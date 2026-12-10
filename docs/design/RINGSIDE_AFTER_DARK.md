@@ -19,7 +19,7 @@ The gold matches Rookie Quest’s existing Ringmaster accent. Keep Jambaloop’s
 
 ## Identity
 
-The emblem combines a crown, ring ropes, and a six-sided crest. The horizontal lockup includes the Rookie Quest endorsement. Letterforms are SVG paths, so logos render without installed fonts. Gold and ivory variants suit dark artwork; ink suits light surfaces. The small emblem works as a favicon or avatar.
+The emblem sets an angular R inside a three-rope ring viewed from the corner. The horizontal lockup includes the Rookie Quest endorsement. Letterforms are SVG paths, so logos render without installed fonts. Gold and ivory variants suit dark artwork; ink suits light surfaces. The small emblem works as a favicon or avatar.
 
 Keep clear space of at least half the emblem width around the lockup. Use the horizontal logo at 180px or wider; use the emblem below that. Do not recolour gold as a status colour or distort the aspect ratio. `ringmaster_logo.svg` remains a compatibility alias for existing screens.
 
