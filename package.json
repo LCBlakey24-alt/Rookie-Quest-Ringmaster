@@ -1,0 +1,13 @@
+{
+  "name": "ringmaster-browser-prototype",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/browser/state-sim.test.cjs",
+    "test:browser": "node tests/browser/playthrough.cjs",
+    "assets:render": "node scripts/render_brand_assets.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "prettier": "3.8.1"
+  }
+}

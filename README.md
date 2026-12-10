@@ -1,5 +1,26 @@
 # Rookie-Quest-Ringmaster
 
+## Play the browser prototype
+
+Run `python -m http.server 3000` from this repository, then open `http://localhost:3000`. Create a promotion, book a show, review the results, and advance the week. Progress stays in this browser; use **Export save** on the main menu to keep a backup.
+
+The latest visual and gameplay pass is documented in [the review](docs/REVIEW_2026-12-10.md). See [Ringside after dark](docs/design/RINGSIDE_AFTER_DARK.md) for the palette, logo family, promotional images and Rookie Quest website handoff. The visual asset catalogue is at `ui/brand_assets.html`.
+
+### Checks
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python tools/validate_wrestlers.py
+npm ci
+npm test
+# With the static server running (set CHROMIUM_PATH to your Chromium executable):
+npm run test:browser
+```
+
+The browser and Python simulation are still separate prototypes. See the review for the remaining integration and release work.
+
+
 A wrestling manager simulation game inspired by the depth of Football Manager, with a focus on storytelling, booking psychology, backstage politics, and business strategy.
 
 ## Vision
@@ -200,7 +221,7 @@ python -m ringmaster.cli
 python -m pytest -q
 ```
 
-> Tip: install locally with `pip install -e .` to run commands without setting `PYTHONPATH`.
+> Tip: install locally with `pip install -e ".[dev]"` to run commands without setting `PYTHONPATH`.
 
 ## New Framework Systems
 
