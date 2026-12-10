@@ -139,6 +139,52 @@ const assert = require("node:assert/strict");
         );
       }
     }
+    // The same challenger selection must book a scripted finish or a competitive match.
+    for (const mode of ["booker", "gm"]) {
+      await go("main_menu.html");
+      await page.evaluate(
+        (mode) =>
+          RingmasterState.startCampaign({ brand_name: "Contender test", mode }),
+        mode,
+      );
+      await go("booking_board_v2.html");
+      await page.click("#pickContender");
+      await page
+        .locator("#contenderRows")
+        .getByRole("button", { name: "Kayla Stone" })
+        .click();
+      assert.equal(
+        await page.locator("#plannedWinner").isVisible(),
+        mode === "booker",
+      );
+      if (mode === "booker")
+        await page.selectOption("#plannedWinner", "Kayla Stone");
+      await page.click("#confirmDefence");
+      const card = await page.evaluate(() => RingmasterState.getBookingCard());
+      assert.equal(card.length, 4);
+      assert.equal(card[3].participants, "L. Cross vs. Kayla Stone");
+      assert.equal(card[3].winner, mode === "booker" ? "Kayla Stone" : "—");
+      await page.click("#runShow");
+      await page.click("#advanceWeek");
+      await page.waitForURL("**/campaign_dashboard.html");
+      await go("booking_board_v2.html");
+      await page.click("#pickContender");
+      const formerOpponent =
+        mode === "booker"
+          ? "L. Cross"
+          : await page.evaluate(() =>
+              RingmasterState.getLastShowReport().card.at(-1).winner ===
+              "L. Cross"
+                ? "Kayla Stone"
+                : "L. Cross",
+            );
+      const previousRow = page
+        .locator("#contenderRows tr")
+        .filter({
+          has: page.getByRole("button", { name: formerOpponent, exact: true }),
+        });
+      assert.match(await previousRow.textContent(), /Week 1 · 1 total/);
+    }
     assert.deepEqual(errors, []);
     console.log(
       "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, and 21 responsive layouts.",

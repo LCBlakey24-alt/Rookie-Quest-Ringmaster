@@ -268,7 +268,13 @@
     <link rel="stylesheet" href="css/ringmaster.css" />
     <link rel="icon" href="../assets/branding/favicon.svg" />
     <script src="js/ringmaster-shell.js" defer></script>
-  </head>
+  <style>
+    #pickContender,#confirmDefence{margin-top:12px}.contender-table{overflow:auto;max-height:40vh}
+    .contender-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .contender-table th,.contender-table td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}
+    .contender-table th{color:var(--muted);font-size:12px;background:#142132;position:sticky;top:0}
+    .contender-table button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+    </style></head>
   <body>
     <div class="wrap">
       <section class="panel top gold">
@@ -347,6 +353,7 @@
         </main>
         <aside class="panel">
           <h2 style="color: var(--gold)">Add Segment</h2>
+          <button class="secondary" id="pickContender">Compare title contenders</button>
           <label>Segment name <input id="name" value="Main Event" /></label>
           <div class="formgrid">
             <label
@@ -456,6 +463,23 @@
         </aside>
       </div>
     </div>
+    <dialog id="contenders" aria-labelledby="deskTitle" style="width:min(850px,95vw);max-width:95vw">
+      <form method="dialog" style="float:right"><button class="secondary">Close</button></form>
+      <h2 id="deskTitle">Championship contenders</h2>
+      <p id="deskEmpty">A defence needs an active singles title with a champion on your roster.</p>
+      <section id="contenderField">
+        <label>Championship<select id="contenderBelt"></select></label>
+        <p>Defending champion · <b id="championName"></b></p>
+        <p class="small">Ranked by momentum, with crowd popularity breaking ties. Title appearances come from saved show history.</p>
+        <div class="contender-table"><table><thead><tr><th>Challenger</th><th>Momentum</th><th>Popularity</th><th>Energy</th><th>Last title appearance</th></tr></thead><tbody id="contenderRows"></tbody></table></div>
+        <p id="defencePreview" role="status"></p>
+        <label>Card position<select id="defenceSlot"></select></label>
+        <label id="bookerWinner">Planned winner · clean pinfall<select id="plannedWinner"></select></label>
+        <p id="gmOutcome">The competitors decide the outcome in the ring.</p>
+        <button class="primary" id="confirmDefence">Book 18-minute defence</button>
+      </section>
+    </dialog>
+    <script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
     <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script>
@@ -979,6 +1003,14 @@
       document.getElementById("titleMatch").addEventListener("change", () => {
         if (document.getElementById("titleMatch").value === "false")
           document.getElementById("titleSelect").value = "";
+      });
+      document.getElementById("pickContender").disabled=!State.hasCampaign();
+      document.getElementById("pickContender").onclick=()=>openContenderDesk({
+        titles,roster,card,history:State.getShowHistory(),isGM:Promotion.isGM(),
+        onBook(segment,slot){
+          if(slot==="new")card.push(segment);else card[Number(slot)]=segment;
+          render();
+        }
       });
       render();
     </script>
