@@ -7,7 +7,7 @@ This repository now includes a practical starter for your requested flow:
 3. Start button to enter game
 
 ## Added Assets
-- `assets/branding/ringmaster_logo.svg` — title/logo artwork.
+- `assets/branding/ringmaster-logo.webp` — title/logo artwork.
 - `ui/intro_screen.html` — interactive intro/start screen prototype.
 
 ## How to Preview

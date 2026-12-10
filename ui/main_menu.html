@@ -17,9 +17,9 @@
     .hero { min-height:560px; display:grid; grid-template-columns:330px 1fr 310px; gap:18px; align-items:stretch; }
     .panel { background:rgba(23,26,33,.88); border:1px solid rgba(212,175,55,.28); border-radius:18px; box-shadow:0 24px 80px rgba(0,0,0,.38); }
     .brand { grid-column:1 / -1; padding:22px 28px; display:flex; justify-content:space-between; align-items:center; background:linear-gradient(135deg, rgba(23,26,33,.95), rgba(11,19,36,.92)); }
-    .logo { letter-spacing:.06em; text-transform:uppercase; line-height:.92; }
-    .logo .rookie { display:block; color:#f7f7f7; font-size:34px; font-weight:900; text-shadow:0 2px 0 #000; }
-    .logo .ring { display:block; color:var(--gold); font-size:64px; font-weight:1000; text-shadow:0 2px 0 #4e3400, 0 0 28px rgba(212,175,55,.24); }
+    .logo { margin: 0; }
+    .logo img { display: block; width: min(100%, 340px); height: auto; }
+    @media (max-width:600px) { .brand { flex-wrap: wrap; gap: 14px; } }
     .tagline { color:var(--muted); text-transform:uppercase; letter-spacing:.14em; font-size:12px; margin-top:6px; }
     .status { text-align:right; color:var(--muted); font-size:13px; }
     .status strong { color:var(--gold); font-size:18px; display:block; margin-bottom:4px; }
@@ -57,7 +57,7 @@
   <div class="wrap">
     <main class="hero">
       <section class="panel brand">
-        <div><div class="logo"><span class="rookie">Rookie Quest:</span><span class="ring">Ringmaster</span></div><div class="tagline">Build the brand. Book the show. Rule the ring.</div></div>
+        <div><h1 class="logo"><img src="../assets/branding/ringmaster-logo.webp" width="1200" height="400" alt="Ringmaster"></h1><div class="tagline">Build the brand. Book the show. Rule the ring.</div></div>
         <div class="status"><strong id="profileStatus">No Campaign Loaded</strong><span id="profileSub">Create or select a brand to begin.</span></div>
       </section>
 
