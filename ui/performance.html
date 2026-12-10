@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Talent development · Ringmaster</title
+  ><link rel="stylesheet" href="css/ringmaster.css" />
+  <script defer src="js/ringmaster-shell.js"></script>
+  <main class="wrap">
+    <section class="panel desk-panel">
+      <h1>Talent development</h1>
+      <label
+        >Wrestler
+        <select id="talent"></select
+      ></label>
+      <p id="stats"></p>
+      <label
+        >Training focus
+        <select id="focus">
+          <option value="technique">Ring technique</option>
+          <option value="presence">Crowd presence</option>
+        </select></label
+      >
+      <button id="train" class="button primary">Train this week</button>
+      <hr />
+      <label>Ring name <input id="alias" maxlength="48" /></label>
+      <label
+        >Personality
+        <select id="personality">
+          <option>Professional</option>
+          <option>Ambitious</option>
+          <option>Showboat</option>
+        </select></label
+      >
+      <button id="change" class="button secondary">Debut new identity</button>
+      <p role="status" id="feedback"></p>
+    </section>
+  </main>
+  <script src="js/ringmaster-state.js"></script>
+  <script src="js/ringmaster-sim.js"></script>
+  <script>
+    const S = RingmasterState,
+      el = (id) => document.getElementById(id);
+    const roster = S.getRoster(),
+      week = S.getWeek();
+    for (const w of roster)
+      el("talent").add(new Option(w.ringName || w.name, w.name));
+    const current = () => roster.find((w) => w.name === el("talent").value);
+    function render() {
+      const w = current();
+      el("stats").textContent =
+        "Energy " +
+        (100 - w.fatigue) +
+        " · Stardom " +
+        w.popularity +
+        " · Technique " +
+        (w.technique ?? 50) +
+        " · Morale " +
+        w.morale;
+      el("alias").value = w.ringName || w.name;
+      el("personality").value = w.personality || "Professional";
+      el("train").disabled =
+        !S.hasCampaign() || w.trainingWeek === week || w.fatigue > 85;
+      el("change").disabled = !S.hasCampaign() || w.identityWeek === week;
+    }
+    el("talent").onchange = () => {
+      el("feedback").textContent = "";
+      render();
+    };
+    el("train").onclick = () => {
+      const w = current();
+      w.trainingWeek = week;
+      w.fatigue += 8;
+      if (el("focus").value === "technique")
+        w.technique = S.clamp((w.technique ?? 50) + 4);
+      else w.popularity = S.clamp(w.popularity + 3);
+      S.setRoster(roster);
+      el("feedback").textContent = "Training completed. Energy fell by 8.";
+      render();
+    };
+    el("change").onclick = () => {
+      const w = current(),
+        alias = el("alias").value.trim(),
+        personality = el("personality").value;
+      if (
+        !alias ||
+        (alias === (w.ringName || w.name) &&
+          personality === (w.personality || "Professional"))
+      )
+        return;
+      const delta = RingmasterSim.seededValue(
+        [week, w.name, alias, personality].join("/"),
+        -4,
+        6,
+      );
+      w.ringName = alias;
+      w.personality = personality;
+      w.identityWeek = week;
+      w.popularity = S.clamp(w.popularity + delta);
+      el("talent").selectedOptions[0].text = alias;
+      S.setRoster(roster);
+      el("feedback").textContent =
+        alias +
+        " debuted to a " +
+        (delta > 0 ? "positive" : delta < 0 ? "cold" : "mixed") +
+        " reception. Stardom change: " +
+        delta;
+      render();
+    };
+    render();
+  </script>
+</html>

@@ -273,7 +273,7 @@
     <div class="wrap">
       <section class="panel top gold">
         <div>
-          <h1 class="title">Booking <span>Board</span></h1>
+          <label>Event format <select id="eventFormat"><option>Weekly show</option><option>Pay-per-view</option></select></label><h1 class="title">Booking <span>Board</span></h1>
           <div class="small" id="meta">Set the stakes. Build the card.</div>
         </div>
         <div class="actions">
@@ -458,7 +458,7 @@
     </div>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script>
     <script>
       const e = window.RingmasterState.escapeHtml;
       const State = window.RingmasterState,
@@ -668,7 +668,7 @@
         document.getElementById("meta").textContent =
           `${profile.show_name || "Tonight"} • Week ${State.getWeek()}`;
       document.getElementById("rosterList").innerHTML = roster
-        .map((w) => `<option value="${e(w.name)}">${e(w.role || "")}</option>`)
+        .map((w) => `<option value="${e(w.name)}">${e(w.ringName || w.role || "")}</option>`)
         .join("");
       document.getElementById("titleSelect").innerHTML =
         '<option value="">No title selected</option>' +
@@ -725,7 +725,7 @@
       let intel = State.getPreShowIntel() || makeIntel();
 
       function validationErrors() {
-        return window.RingmasterSim.validateCard(card);
+        return window.RingmasterSim.validateCard(Promotion.resolve(card));
       }
       function runtimeLabel(total) {
         return total >= 60
@@ -796,6 +796,11 @@
           : "Staff setup not selected yet.";
       }
       function render() {
+        if (Promotion.isGM()) {
+          for (const id of ["winner","finish","protectLoser"]) document.getElementById(id).closest("label").hidden=true;
+          card=card.map(s=>s.type==="Match"?{...s,winner:"—",finish:"Competitive result",protectLoser:false}:s);
+          document.getElementById("meta").textContent="General Manager · Results decided in the ring";
+        }
         document.getElementById("runShow").disabled =
           validationErrors().length > 0 || !State.hasCampaign();
         const total = card.reduce((s, x) => s + Number(x.mins || 0), 0),
@@ -865,7 +870,10 @@
         renderStaff();
         save();
       }
+      document.getElementById("eventFormat").value=card[0]?.eventFormat||"Weekly show";
+      document.getElementById("eventFormat").onchange=()=>save();
       function save() {
+        card.forEach(segment=>segment.eventFormat=document.getElementById("eventFormat").value);
         State.setBookingCard(card);
         State.setPreShowIntel(intel);
       }

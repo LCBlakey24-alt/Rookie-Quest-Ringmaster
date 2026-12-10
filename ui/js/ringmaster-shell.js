@@ -8,6 +8,7 @@
     ["roster_momentum.html", "Roster"],
     ["storyline_management.html", "Storylines"],
     ["title_management.html", "Titles"],
+    ["performance.html", "Talent development"],
   ];
   header.innerHTML = `<a href="main_menu.html" aria-label="Ringmaster main menu"><img src="../assets/branding/ringmaster-lockup-gold.svg" alt="Rookie Quest Ringmaster" width="210" height="42"></a><nav class="rm-nav" aria-label="Main navigation">${links.map(([url, label]) => `<a href="${url}" ${page === url ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav><span class="rm-edition">WRESTLING MANAGEMENT · ALPHA</span>`;
   document.body.prepend(header);

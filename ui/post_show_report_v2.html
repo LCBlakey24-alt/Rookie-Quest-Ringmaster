@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -362,7 +362,7 @@
             "Archived results. This view does not run the show again.";
           return;
         }
-        const errors = Sim.validateCard(State.getBookingCard());
+        const errors = Sim.validateCard(Promotion.resolve(State.getBookingCard()));
         if (!State.hasCampaign() || errors.length) {
           document.getElementById("advanceWeek").disabled = true;
           document.getElementById("meta").textContent =
@@ -481,7 +481,8 @@
         const profile = State.getBrandProfile(),
           staff = State.getStaffSetup(),
           week = State.getWeek();
-        let card = State.getBookingCard();
+        const bookedCard = State.getBookingCard();
+        let card = Promotion.resolve(bookedCard);
         if (!Array.isArray(card) || !card.length)
           card = [
             {
@@ -736,6 +737,12 @@
               `${s.storylineName}: heat ${s.heatBefore} → ${s.heatAfter}, clarity ${s.clarityBefore} → ${s.clarityAfter}.`,
           ),
         );
+        if(card[0]?.eventFormat==="Pay-per-view"){
+          const success=overall>=75 && titleResults.length>0;
+          fallout.cash+=success?20000:-8000;
+          fallout.fanTrust+=success?3:-2;
+          fallout.notes.push(success?"The championship attraction sold the pay-per-view.":"The pay-per-view fell short of audience expectations.");
+        }
         const crowd = overall >= 75 ? "Hot" : overall >= 55 ? "Split" : "Cold";
         document.getElementById("overall").textContent = overall;
         document.getElementById("crowd").textContent = crowd;
@@ -1083,7 +1090,7 @@
             location.href = "campaign_dashboard.html";
             return;
           }
-          if (JSON.stringify(State.getBookingCard()) !== JSON.stringify(card)) {
+          if (JSON.stringify(State.getBookingCard()) !== JSON.stringify(bookedCard)) {
             alert(
               "The card changed in another tab. Return to booking and run the updated show.",
             );
@@ -1093,6 +1100,7 @@
           const backup = State.exportPrototypeSave();
           try {
             const rosterChanges = updateRoster();
+            Promotion.applyOpportunities(card,fallout);
             updateTitles();
             updateStories();
             State.applyFallout(fallout);
@@ -1134,7 +1142,7 @@
             State.addShowHistoryEntry({
               id: `week-${week}-${Date.now()}`,
               week,
-              showName: profile?.show_name || "Untitled Show",
+              showName: (card[0]?.eventFormat==="Pay-per-view"?"PPV · ":"")+(profile?.show_name || "Untitled Show"),
               overall,
               wrestler: wrestlerScore,
               announcer: announcerScore,
