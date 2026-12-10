@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -556,7 +556,8 @@
           productionSetup: production,
         });
         const productionShow = Sim.productionShowEffects(card, production);
-        const overall = Sim.averageScore(results),
+        const touring = Touring.benefits(State.getCampaignState(), card[0]?.eventFormat === "Pay-per-view");
+        const overall = Math.min(99, Sim.averageScore(results) + touring.rating),
           wrestlerScore = Sim.averageScore(results, (s) => s.type === "Match");
         const commentary = Sim.clamp(
           commentator.knowledge * 0.4 +
@@ -721,6 +722,8 @@
           riskyMatches,
           injuryRiskTotal,
         });
+        if(touring.rating) fallout.notes.push("Touring equipment added "+touring.rating+" presentation points (overall capped at 99).");
+        if(touring.recovery) fallout.notes.push("Tour travel provided "+touring.recovery+" extra points of weekly fatigue recovery.");
         fallout.cash +=
           titleResults.reduce((sum, t) => sum + (t.score >= 75 ? 2500 : 0), 0) +
           storyResults.reduce(
@@ -914,7 +917,7 @@
             changes = [];
           roster.forEach((w) => {
             w.notes = Array.isArray(w.notes) ? w.notes : [];
-            w.fatigue = State.clamp(Number(w.fatigue || 0) - 8);
+            w.fatigue = State.clamp(Number(w.fatigue || 0) - 8 - touring.recovery);
           });
           results.forEach((r) => {
             const s = r.segment,

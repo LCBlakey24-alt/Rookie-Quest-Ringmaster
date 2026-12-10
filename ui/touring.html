@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Touring shop · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script defer src="js/ringmaster-shell.js"></script>
+    <style>
+      .shop {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+        gap: 18px;
+      }
+      .shop article {
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+      .shop img {
+        width: 100%;
+        display: block;
+        aspect-ratio: 16/9;
+        object-fit: cover;
+      }
+      .shop .info {
+        padding: 18px;
+      }
+      .info h2 {
+        margin: 0;
+        font-size: 20px;
+      }
+      .info p {
+        color: var(--muted);
+        min-height: 42px;
+      }
+      .info button {
+        width: 100%;
+        font-weight: bold;
+      }
+      .shop-budget {
+        color: var(--gold);
+        font-size: 22px;
+      }
+      .category {
+        margin: 26px 0 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="command-title">
+        <div>
+          <h1>Touring shop</h1>
+          <p>
+            One-time purchases stay with your promotion and take effect
+            automatically.
+          </p>
+        </div>
+        <div>
+          <div class="metric-label">Available funds</div>
+          <b class="shop-budget" id="budget"></b>
+        </div>
+      </header>
+      <a href="production_team.html">← Production office</a>
+      <p id="status" role="status"></p>
+      <h2 class="category">Stage & broadcast</h2>
+      <div class="shop" id="stage"></div>
+      <h2 class="category">Tour travel</h2>
+      <div class="shop" id="travel"></div>
+    </main>
+    <dialog id="offer">
+      <h2 id="itemName"></h2>
+      <p id="terms"></p>
+      <button id="cancel" class="button secondary">Cancel</button>
+      <button id="buy" class="button primary">Confirm purchase</button>
+    </dialog>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/touring.js"></script>
+    <script src="js/touring-shop.js"></script>
+  </body>
+</html>
