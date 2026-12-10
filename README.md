@@ -1,5 +1,7 @@
 # Rookie-Quest-Ringmaster
 
+<img src="assets/branding/ringmaster-logo.webp" alt="Ringmaster" width="300">
+
 A wrestling manager simulation game inspired by the depth of Football Manager, with a focus on storytelling, booking psychology, backstage politics, and business strategy.
 
 ## Vision
