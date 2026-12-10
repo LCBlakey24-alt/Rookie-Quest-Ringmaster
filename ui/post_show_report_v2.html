@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -465,15 +465,7 @@
           return `${n >= 0 ? "+" : "-"}$${Math.abs(Math.round(n)).toLocaleString()}`;
         }
         function qualityBonus(q) {
-          return (
-            {
-              "Basic Plate": 0,
-              "Indie Belt": 2,
-              "TV Ready": 5,
-              "Premium Championship": 9,
-              "Legacy Gold": 14,
-            }[q] || 0
-          );
+          return Commercial.bonuses[Commercial.grades.indexOf(q)] || 0;
         }
         function joinNotes(...sets) {
           return e(sets.flat().filter(Boolean).join(" "));
@@ -557,7 +549,7 @@
         });
         const productionShow = Sim.productionShowEffects(card, production);
         const touring = Touring.benefits(State.getCampaignState(), card[0]?.eventFormat === "Pay-per-view");
-        const overall = Math.min(99, Sim.averageScore(results) + touring.rating),
+        const overall = Math.min(99, Math.round((Sim.averageScore(results) + touring.rating)*10)/10),
           wrestlerScore = Sim.averageScore(results, (s) => s.type === "Match");
         const commentary = Sim.clamp(
           commentator.knowledge * 0.4 +
@@ -722,6 +714,8 @@
           riskyMatches,
           injuryRiskTotal,
         });
+        const paidAd=Commercial.currentAd(State.getCampaignState(),week);
+        if(paidAd){fallout.popularity+=paidAd.buzz;fallout.notes.push(paidAd.name+": $"+paidAd.cost.toLocaleString()+" prepaid advertising, +"+paidAd.buzz+" popularity.");}
         if(touring.rating) fallout.notes.push("Touring equipment added "+touring.rating+" presentation points (overall capped at 99).");
         if(touring.recovery) fallout.notes.push("Tour travel provided "+touring.recovery+" extra points of weekly fatigue recovery.");
         fallout.cash +=
@@ -917,7 +911,7 @@
             changes = [];
           roster.forEach((w) => {
             w.notes = Array.isArray(w.notes) ? w.notes : [];
-            w.fatigue = State.clamp(Number(w.fatigue || 0) - 8 - touring.recovery);
+            w.fatigue = Math.max(0, Math.round((Number(w.fatigue || 0) - 8 - touring.recovery)*10)/10);
           });
           results.forEach((r) => {
             const s = r.segment,
@@ -988,7 +982,7 @@
               w.morale = State.clamp(
                 w.morale + morale + (r.finishEffect.morale || 0),
               );
-              w.fatigue = State.clamp(w.fatigue + fatigue);
+              w.fatigue = Math.min(100, Math.max(0, Math.round((w.fatigue + fatigue)*10)/10));
               w.notes = [
                 ...(w.notes || []),
                 `Week ${week}: ${e(s.name)} scored ${r.score}. Momentum ${before} → ${w.momentum}.`,
@@ -1094,6 +1088,9 @@
           ) {
             location.href = "campaign_dashboard.html";
             return;
+          }
+          if(Commercial.currentAd(State.getCampaignState(),week)?.id!==paidAd?.id){
+            alert("Advertising changed after this report opened. Reload to include the new placement.");return;
           }
           if (JSON.stringify(State.getBookingCard()) !== JSON.stringify(bookedCard)) {
             alert(

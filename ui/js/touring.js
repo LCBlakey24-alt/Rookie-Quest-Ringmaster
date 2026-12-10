@@ -48,30 +48,44 @@ const Touring = (() => {
   function inventory(state) {
     return Array.isArray(state.touringAssets) ? state.touringAssets : [];
   }
-  function benefits(state, isPPV) {
-    const owned = items.filter((item) => inventory(state).includes(item.id));
-    return {
-      rating: owned.reduce(
-        (sum, item) => sum + (!item.ppv || isPPV ? item.rating || 0 : 0),
-        0,
-      ),
-      recovery: Math.max(0, ...owned.map((item) => item.recovery || 0)),
-    };
+  function level(state, id) {
+    const value = state.touringLevels?.[id];
+    return Number.isInteger(value)
+      ? Math.max(0, Math.min(10, value))
+      : inventory(state).includes(id)
+        ? 5
+        : 0;
   }
-  function purchase(id) {
+  function price(item, tier) {
+    return Math.round((item.cost * tier * tier) / 55 / 100) * 100;
+  }
+  function contribution(item, tier) {
+    return Math.round((((item.rating || item.recovery) * tier) / 5) * 10) / 10;
+  }
+  function benefits(state, isPPV) {
+    let rating = 0,
+      recovery = 0;
+    for (const item of items) {
+      const points = contribution(item, level(state, item.id));
+      if (item.recovery) recovery = Math.max(recovery, points);
+      else if (!item.ppv || isPPV) rating += points;
+    }
+    return { rating: Math.round(rating * 10) / 10, recovery };
+  }
+  function purchase(id, tier) {
     const state = RingmasterState.getCampaignState(),
-      item = items.find((item) => item.id === id);
+      item = items.find((i) => i.id === id);
     if (!item || !RingmasterState.hasCampaign())
       throw Error("Start a campaign to purchase equipment.");
-    const owned = inventory(state);
-    if (owned.includes(id))
-      throw Error("Your promotion already owns this asset.");
-    if (state.cash < item.cost) throw Error("Insufficient campaign funds.");
+    if (tier !== level(state, id) + 1 || tier > 10)
+      throw Error("Select the next available upgrade.");
+    const cost = price(item, tier);
+    if (state.cash < cost) throw Error("Insufficient campaign funds.");
     RingmasterState.setCampaignState({
       ...state,
-      cash: state.cash - item.cost,
-      touringAssets: [...owned, id],
+      cash: state.cash - cost,
+      touringLevels: { ...state.touringLevels, [id]: tier },
     });
   }
-  return { items, inventory, benefits, purchase };
+  return { items, level, price, contribution, benefits, purchase };
 })();
