@@ -1,0 +1,152 @@
+// Start python -m http.server 3000 in the repository root before running.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+    headless: true,
+    args: ["--no-sandbox"],
+  });
+  try {
+    const page = await browser.newPage({
+        viewport: { width: 1440, height: 1000 },
+      }),
+      errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const go = (file) => page.goto("http://127.0.0.1:3000/ui/" + file);
+    await go("main_menu.html");
+    assert.equal(await page.locator("#continueCareer").isVisible(), false);
+    await page.locator("#newCareer").click();
+    await page.locator("#brandName").fill("Northstar <test>");
+    await page.locator("#saveContinue").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    assert.equal(
+      await page.locator("#brandTitle").textContent(),
+      "Northstar <test>",
+    );
+    await go("booking_board_v2.html");
+    assert.equal(await page.locator("#segCount").textContent(), "4");
+    await page.locator("#clearCard").click();
+    assert.equal(await page.locator("#runShow").isDisabled(), true);
+    await page.reload();
+    assert.equal(await page.locator("#segCount").textContent(), "0");
+    await go("post_show_report_v2.html");
+    assert.equal(await page.locator("#advanceWeek").isDisabled(), true);
+    assert.equal(await page.evaluate(() => RingmasterState.getWeek()), 1);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.ok(Number(await page.locator("#overall").textContent()) > 0);
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    assert.equal(await page.evaluate(() => RingmasterState.getWeek()), 2);
+    const cash = await page.evaluate(
+      () => RingmasterState.getCampaignState().cash,
+    );
+    assert.equal(
+      await page.evaluate(() => RingmasterState.getShowHistory().length),
+      1,
+    );
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(await page.locator("#advanceWeek").isVisible(), false);
+    await page.reload();
+    assert.equal(
+      await page.evaluate(() => RingmasterState.getCampaignState().cash),
+      cash,
+    );
+    // Two segments in the same feud accumulate, but only one week of story age passes.
+    await page.evaluate(() => {
+      const S = RingmasterState;
+      S.startCampaign({ brand_name: "Regression", starting_cash: 100000 });
+      S.writeJson(S.STORAGE_KEYS.storylines, [
+        {
+          id: "feud",
+          name: "Test feud",
+          participants: "L. Cross vs. Victor Kane",
+          heat: 50,
+          clarity: 60,
+          status: "Building",
+          weeksActive: 2,
+        },
+      ]);
+      S.writeJson(S.STORAGE_KEYS.titles, [
+        {
+          id: "world",
+          name: "World",
+          champion: "L. Cross",
+          prestige: 60,
+          status: "Active",
+          quality: "TV Ready",
+          notes: [],
+        },
+      ]);
+      S.setBookingCard([
+        {
+          name: "Opener",
+          type: "Match",
+          matchType: "Singles Match",
+          participants: "L. Cross vs. Victor Kane",
+          winner: "Victor Kane",
+          finish: "DQ",
+          mins: 12,
+          titleMatch: true,
+          titleId: "world",
+          storylineId: "feud",
+        },
+        {
+          name: "Follow-up",
+          type: "Promo",
+          participants: "L. Cross",
+          winner: "L. Cross",
+          finish: "Promo Win",
+          mins: 5,
+          storylineId: "feud",
+        },
+      ]);
+    });
+    await go("post_show_report_v2.html");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const result = await page.evaluate(() => ({
+      story: RingmasterState.readJson("ringmaster_storylines")[0],
+      title: RingmasterState.readJson("ringmaster_titles")[0],
+      report: RingmasterState.getLastShowReport(),
+    }));
+    assert.equal(result.title.champion, "L. Cross");
+    assert.equal(result.story.weeksActive, 3);
+    assert.equal(
+      result.report.storyResults[1].heatBefore,
+      result.report.storyResults[0].heatAfter,
+    );
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const file of [
+        "main_menu.html",
+        "campaign_dashboard.html",
+        "booking_board_v2.html",
+        "post_show_report_v2.html?view=last",
+        "brand_creator.html",
+        "select_brand.html",
+        "brand_assets.html",
+      ]) {
+        await go(file);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          `${file} overflows at ${width}`,
+        );
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, and 21 responsive layouts.",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

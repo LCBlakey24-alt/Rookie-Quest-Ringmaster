@@ -9,6 +9,9 @@ description = "Framework prototype for a wrestling manager sim"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.optional-dependencies]
+dev = ["pytest>=8", "jsonschema>=4"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 
