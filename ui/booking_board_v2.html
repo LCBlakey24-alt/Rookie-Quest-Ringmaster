@@ -338,6 +338,9 @@
               <span>Unclear</span><b id="unclearCount">0</b>
             </div>
           </div>
+          <details class="intel"><summary style="cursor:pointer">Venue and event artwork</summary>
+          <div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:2 1 250px"><label>Arena tier<select id="venueTier"></select></label><img id="arenaArt" style="width:100%;border-radius:8px;margin-top:8px" alt=""></div>
+          <div id="ppvOptions" style="flex:1 1 190px"><label>Flagship PPV<select id="ppvEdition"></select></label><img id="ppvArt" style="width:min(100%,240px);border-radius:8px;margin-top:8px" alt=""></div></div></details>
           <div class="intel">
             <h3>Pre-Show Intel</h3>
             <div class="small" id="intelText">
@@ -479,7 +482,7 @@
         <button class="primary" id="confirmDefence">Book 18-minute defence</button>
       </section>
     </dialog>
-    <script src="js/contenders.js"></script>
+    <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
     <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script>
@@ -895,9 +898,10 @@
         save();
       }
       document.getElementById("eventFormat").value=card[0]?.eventFormat||"Weekly show";
-      document.getElementById("eventFormat").onchange=()=>save();
+      const readEventArt = configureEventArt(card[0],profile,save);
       function save() {
-        card.forEach(segment=>segment.eventFormat=document.getElementById("eventFormat").value);
+        const presentation=readEventArt();
+        card.forEach(segment=>Object.assign(segment,presentation,{eventFormat:document.getElementById("eventFormat").value}));
         State.setBookingCard(card);
         State.setPreShowIntel(intel);
       }

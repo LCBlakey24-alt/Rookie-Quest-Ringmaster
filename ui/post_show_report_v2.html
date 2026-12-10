@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -315,7 +315,7 @@
             return;
           }
           document.getElementById("meta").textContent =
-            `Completed show · Week ${report.week} · Results already applied`;
+            `${report.showName||"Completed show"} · Week ${report.week} · Results already applied`;
           for (const [id, value] of Object.entries({
             overall: report.overall,
             crowd: report.crowdMood,
@@ -496,6 +496,8 @@
           ];
         let titles = load(TITLE_KEY, defaultTitles),
           stories = load(STORY_KEY, defaultStories);
+        const edition=card[0]?.eventFormat==="Pay-per-view" && RingmasterWorld.promotions.find(p=>p.country===card[0].ppvEdition);
+        const showName=edition?edition.event:(profile?.show_name || "Untitled Show");
         const preShowIntel = State.getPreShowIntel();
         const announcer = (staff.broadcastTeam &&
           staff.broadcastTeam.announcer) || {
@@ -546,7 +548,7 @@
         };
         if (profile)
           document.getElementById("meta").textContent =
-            `${profile.show_name || "Tonight"} • ${profile.country || "US"} • Week ${week}`;
+            `${edition ? edition.event : (profile.show_name || "Tonight")} • ${profile.country || "US"} • Week ${week}`;
         const results = Sim.scoreCard(card, {
           announcerProfile: announcer,
           refereeProfile: referee,
@@ -1115,6 +1117,7 @@
               injuryRiskTotal,
             };
             const report = {
+              showName,
               overall,
               wrestler: wrestlerScore,
               announcer: announcerScore,
@@ -1142,7 +1145,7 @@
             State.addShowHistoryEntry({
               id: `week-${week}-${Date.now()}`,
               week,
-              showName: (card[0]?.eventFormat==="Pay-per-view"?"PPV · ":"")+(profile?.show_name || "Untitled Show"),
+              showName: (card[0]?.eventFormat==="Pay-per-view"?"PPV · ":"")+showName,
               overall,
               wrestler: wrestlerScore,
               announcer: announcerScore,
