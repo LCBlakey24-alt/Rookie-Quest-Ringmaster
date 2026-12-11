@@ -2,6 +2,8 @@
 
 Read this before planning or coding a feature. This is the current product direction, not a list of things already shipped. The [mega backlog](../GAME_FEATURES_AND_BACKLOG.md) is an idea bank; the order and acceptance tests below take priority over older schedules and engine proposals.
 
+**Official game logo:** Use the [original Rookie Quest Games artwork](../assets/branding/ringmaster-logo.png) for the title and menu when integrating the gameplay draft. Older draft artwork and in-game promotion crests are not the primary Ringmaster mark.
+
 ## What exists, and where
 
 | Track | Evidence and limits |
