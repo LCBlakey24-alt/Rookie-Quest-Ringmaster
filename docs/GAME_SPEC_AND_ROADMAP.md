@@ -34,6 +34,28 @@ Use one world, calendar, identity model and save contract where possible. Keep s
 - Specify versioned save inputs and outputs before deeply extending both prototypes. Start with a documented browser state interface and deterministic fixtures; compare Python behavior where useful without quietly replacing either engine. Any engine migration or cloud account flow needs a separate decision.
 - Completed show events should include wrestler IDs, alias snapshots, match stakes, actions and outcomes. A fixed seed plus inputs and IDs must reproduce the same result after a pure alias change and reload. Do not rely on browser tab order or list order.
 
+## 11 December playthrough audit: next decisions
+
+**Revisions:** `main` at `eb32c98`, gameplay draft [#4](https://github.com/LCBlakey24-alt/Rookie-Quest-Ringmaster/pull/4) at `acc3ee2`. Disposable Chromium saves only. The separate Python suite passed 46 tests on each revision. The draft passed 11 JavaScript tests plus its browser suite, including 21 responsive layout checks.
+
+| Priority | Finding | Done when |
+| --- | --- | --- |
+| P0 · confirmed on main | The dashboard's **Open Last Report** opens a writable legacy page. After one show, reopening it and clicking Advance Week moved Week 2 to Week 3, added a second show and credited another $4,000 without booking a new event. The equivalent read-only archive worked in the draft. | Reconcile the draft with main and keep every historic link read-only. A stale tab, repeated click, refresh or reopened report cannot alter cash, roster, title history or the calendar. Run the check against old saves too. |
+| P0 · confirmed on draft | Editing an existing GM promotion's branding allows switching it to Booker/Promoter. The booking board then exposes winner selection in the same save. Save validation also does not currently check mode-specific booking fields on import. | Store the ruleset as career identity, not branding. Keep changing name/colour possible, but never unlock scripted finishes; reject incompatible saved cards clearly without altering the existing career. |
+| P0 · integration blocker | A trial merge conflicts in `README.md` and `ui/main_menu.html`. Main holds approved branding; #4 holds the playable browser work. | Preserve the approved artwork and one active start/booking/report route. Repeat the browser checks on the reconciled build before calling it playable publicly. |
+| P1 · depth, not a missing button | The draft supports a one-time sign-and-book flow. The 1,000 scouting records and name-derived prices do not yet establish deep, persistent wrestler histories or a contract economy. | Give wrestlers stable IDs across renamed aliases. A signed worker can be booked, stage an actual performance, collect a recurring contract cost, and reopen or import correctly. Scout judgments cite dated events. |
+| P1 · feature work | Five shows can be settled in each mode, but the test uses valid default cards, not a developing rivalry or a working multi-show calendar. | Book a four-week rivalry into a special event with a real budget and believable differences between modes. See title lineage, exposure, locker-room reaction and gate changes after reload. |
+
+**Draft browser checks:** New campaigns in Booker and GM each progressed four regular shows and a user-selected pay-per-view to Week 6. Lux Warden signed for $28,500, appeared once in the booking picker, and remained signed in a fresh browser profile after export/import. Both runs kept their five reports, week and cash. Historical reports in the draft did not expose Advance Week. This is two test careers in a single promotion, not a full audit of all 1,000 wrestler records or long-term AI worlds.
+
+### The next useful features, in order
+
+1. **Booking with a purpose.** Give each match a goal (build a challenger, protect a loser, end a feud) and show what actually happened. A Promoter gets to choose the finish; a GM can set the stakes but must handle the result.
+2. **A small working calendar.** One home arena, a competing date and one special event. Show cost and talent conflicts before confirming. Add a second weekly show or touring only once the calendar correctly charges and advances each date.
+3. **A credible roster.** Contracts, fatigue/recovery, morale and refusals should affect who can work. Start with a useful roster and a handful of recruits; do not treat portrait count as readiness.
+4. **A backstage inbox.** Link messages to real booking decisions: a wrestler objects to losing twice, an agent wants guaranteed dates, or an owner asks for a costed plan. Decisions leave a record the next show can use.
+5. **Then expand the world.** Add independent rival promotions, venue economics, scouting from real results and seasonal play. Park ranked online, 3D and both wrestler career modes until Promoter and GM saves are stable.
+
 ## Phase 1: one month worth playing
 
 Use one promotion, a champion and challenger, a small usable roster, four weekly shows and one special event. Keep the core flow short: open the office, read urgent news, plan, book, simulate, review, then advance. Both modes should use this loop, with distinct outcome controls.
