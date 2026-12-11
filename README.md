@@ -4,6 +4,13 @@
 
 A wrestling manager simulation game inspired by the depth of Football Manager, with a focus on storytelling, booking psychology, backstage politics, and business strategy.
 
+
+## Start here: current build brief
+
+Read the [game specification and prioritised roadmap](docs/GAME_SPEC_AND_ROADMAP.md) for current branch status, mode rules, layout, build order and acceptance tests. AI coding tools should also read [AGENTS.md](AGENTS.md). That roadmap supersedes older phase estimates and the suggested architecture below; those sections remain as historical planning context.
+
+**Open the browser prototype on main:** run `python -m http.server 3000` from the repository root, then visit `http://localhost:3000/ui/intro_screen.html`. The Python simulation below runs separately. Neither a local server nor an open PR is a published playtest.
+
 ## Vision
 
 Build the definitive pro wrestling management sim where players can:
