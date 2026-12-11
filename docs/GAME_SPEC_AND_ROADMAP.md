@@ -1,0 +1,74 @@
+# Ringmaster: game specification and build order
+
+Read this before planning or coding a feature. This is the current product direction, not a list of things already shipped. The [mega backlog](../GAME_FEATURES_AND_BACKLOG.md) is an idea bank; the order and acceptance tests below take priority over older schedules and engine proposals.
+
+## What exists, and where
+
+| Track | Evidence and limits |
+| --- | --- |
+| GitHub `main` (reviewed at `eb32c98`) | Static HTML/JS browser prototype in `ui/`, with new Ringmaster wordmark and Rookie Quest Games credit. Serve the repository and open `/ui/intro_screen.html`. Do not assume a route, control, or animated marketing mockup is a working feature. |
+| Browser gameplay draft [#4](https://github.com/LCBlakey24-alt/Rookie-Quest-Ringmaster/pull/4) (reviewed at `acc3ee2`) | Development track only. Includes work on shared browser navigation, validated booking, save import/export, report replay safeguards, a GM resolver, and a directory with 1,000 proposed casting records (including eight starter names) and a signing flow. Signing and persistence were exercised with mocked page/storage at an earlier draft revision, not the complete browser-to-booking/export loop. Fees and some attributes are placeholders; a thousand rows and portrait references do not prove a thousand deep playable wrestlers. Reconcile with current main; retain the approved WebP and publisher mark without restoring outdated gameplay. |
+| Python prototype | `src/ringmaster/` and `tests/`: separate CLI/domain prototype with seeded simulation, finances, morale, stories, contracts, geographic scope and saves. Its rules and persisted state do not automatically power the browser. |
+| Public and private tracks | The [Rookie Quest Games hub](https://rookie-quest-umber.vercel.app/games) points to source, not to an independently verified hosted Ringmaster browser build. Do not count separately reported private scouting snapshots as features on main or pile their roster counts on top of the draft. The older RQW WWE 2K/YouTube project is unrelated. |
+
+## The pitch
+
+Run a fictional wrestling promotion and make decisions with consequences across the ring, locker room, box office and wider wrestling world. One show should be fun to book. Several weeks should reveal consequences and create new choices. New depth should change a decision, not just add another number or screen. Keep the management screens plain and readable until the season loop is reliable.
+
+### Mode boundaries
+
+| Mode | The player controls | The player does not control |
+| --- | --- | --- |
+| **Promoter / Show Creator** (first playable) | In the behind-the-scenes world, choose match participants, winners and finishes; decide who to protect, build stories, allocate airtime and manage shows, venues, talent and risk. Start offline with solo/private play and AI rival promotions. | Crowd reaction, locker-room response, demand, injuries or the business outcome. A planned finish is distinct from an actual finish if a later, approved incident mechanic changes it. |
+| **GM** (first playable) | In the wrestling fiction, book matches, set stakes and manage the roster, egos, wages, trades/loans, hiring/release and owner objectives. Eventually move between promotions without losing the career. | Winners and finishes. Booking and save import must reject scripted outcome fields in this mode; the engine resolves and saves them. The UI must not expose an override. |
+| **Wrestler Career** (later) | Create a wrestler and follow an open career: training, travel, contracts, relationships, rivalries and important match decisions. | Promotion-wide booking and guaranteed match results. |
+| **Story career** (later; “Legendary” working title) | Create a wrestler, then follow a branching written story with texts, email, travel scenes and optional short challenges. Add chapters without restarting a save. | The latest chapter is not part of the management MVP. No requirement for full-time character control. |
+
+Use one world, calendar, identity model and save contract where possible. Keep selected mode explicit in the save. Private offline/AI competition comes before ranked online. Consider cosmetic rank rewards first; keep competitive power and mode rules fair. Text event logs come before 3D highlights; full match animation is not a prerequisite for release.
+
+## Phase 0: stabilise before expanding
+
+- Inspect main, active draft and owning workspace; pin the intended base and preserve existing saves. Resolve only actual conflicts and preserve the approved company/game marks.
+- Give each wrestler, show, match, promotion, title and storyline an immutable ID. A ring name, mask or look can change; identify competitors by ID, keep historical alias snapshots, and surface ambiguous legacy names for repair rather than silently booking phantom wrestlers.
+- Settle a show exactly once. Apply results, title state, dated injuries, match history, attendance, cash, momentum and calendar once or roll back cleanly. Reject stale tabs/retries and malformed imports; report archives never mutate the career. Keep old saves readable using tested migrations; use disposable test copies.
+- Specify versioned save inputs and outputs before deeply extending both prototypes. Start with a documented browser state interface and deterministic fixtures; compare Python behavior where useful without quietly replacing either engine. Any engine migration or cloud account flow needs a separate decision.
+- Completed show events should include wrestler IDs, alias snapshots, match stakes, actions and outcomes. A fixed seed plus inputs and IDs must reproduce the same result after a pure alias change and reload. Do not rely on browser tab order or list order.
+
+## Phase 1: one month worth playing
+
+Use one promotion, a champion and challenger, a small usable roster, four weekly shows and one special event. Keep the core flow short: open the office, read urgent news, plan, book, simulate, review, then advance. Both modes should use this loop, with distinct outcome controls.
+
+| Page | Minimum functional layout |
+| --- | --- |
+| Start | New Career (choose Promoter or GM), Continue, Load/Import, Settings; identify prototype vs unavailable features. |
+| Office / Desk | Date, next show, cash and commitments, inbox, owner goal where relevant, primary Book/Review control. Calendar shows booked shows, travel, recovery, contracts and deadlines. |
+| Booking | Available talent and segment types, running order with reorder controls, time and conflicts, selected segment settings and consequences. Match stakes/eligibility in both modes; winner/finish only in Promoter. Allow promos, angles and matches to set up the big event. |
+| Roster & Scouting | Search/sort by style, region, availability, cost and scout confidence where known; detail panel for profile, traits, health, wage/expiry and dated evidence. Record deal terms, prevent double signings, link a signing to booking. |
+| Stories & Titles | Feud beats and payoff dates, title eligibility, champion and full title lineage; archived aliases remain readable. A feud not booked should not get imaginary heat or a fabricated report. |
+| Results | Short segment-by-segment show report, risks, gate/cost/profit, crowd, morale, injuries, changes to stories, and next actionable choice. Distinguish hard results from staff opinion. Older reports open read-only. |
+
+Define rules as fixtures: missing participants, booked twice in conflicting segments, bad duration, champion absent, protected defeat, draw/no contest, count-out or DQ where title rules require retention. Match types define their own eligible finishes and title handling. Keep GM results deterministic and apply Promoter's valid choices.
+
+## Phase 2: meaningful management
+
+1. **Talent and health.** Profiles tie origin, primary/secondary style, in-ring technique, psychology, stamina, promo skills, chemistry, ambition, reliability, injury risk and travel tolerance to outcomes. Add injuries, recovery, training and opportunities; show availability at booking. Different personalities should create trade-offs, not a universally best type.
+2. **Scout the world.** Academy, regional shows and free agents yield information based on actually saved performances. Date and attribute each observation, indicate confidence, and separate public history from inferred ratings and medical unknowns. Do not claim an academy or rival show occurred unless world simulation produced it. Expand portrait/name variety after identity and roster flows work.
+3. **Contracts, wages and agents.** Term, guarantee, appearance fees, bonuses, exclusivity, touring availability, role promises, renewals, opt-outs, loans/trades where permitted, early release and budgets. A deal may counter, stall or be declined. Show costs before confirming and send expiry messages; save negotiation state. Distinguish one-off scouting offers from recurring commitments.
+4. **Venue, cadence and travel.** Book capacity/availability, operating/travel costs, regional demand, ticket prices, staffing and production. Home-base vs tour affects reach, fatigue and spend; a second weekly show is a trade-off rather than free money. Let expenses and demand turn a full venue into a bad financial decision or a small hall into a good one.
+5. **Story and popularity.** Transfer momentum through opponents, build feuds toward payoffs and track overexposure/rematch fatigue. Separate wrestler popularity, momentum, regional draw and morale. Explain what happened without revealing the engine's hidden truth. Monitor repeat bookings, exhausting crowds and consecutive dates.
+6. **Owners and rival promotions.** Add GM objectives, praise, escalating warnings, dismissal and applications in the same career. Rivals book their own shows, employ talent and compete for regions/slots even when unattended; world news links to real saved events. Promoter mode finances/reputation remain distinct from GM owner requests.
+7. **Long-career economics.** Gate, TV/streaming, merch, sponsorship, venue costs, payroll and travel are separate ledgers; show weekly runway and season summaries. Add promotions, graduates, retirements and new prospects without changing established identities. Require controlled multi-season tests for impossible rosters, bankruptcies, absent champions and runaway cash.
+
+## Phase 3 and later
+
+- First-hour onboarding, accessible keyboard focus and readable large-screen controls. Use approved master wordmark/credit, calm sports-management screens and optional short skippable transitions; no long intro blocking Continue. Controller, Windows/Steam packaging and testing are distinct from browser simulation. Any console or mobile release is separately validated.
+- Private multiplayer and then ranked online only after closed, trustworthy outcomes, reconciliation, moderation, abuse prevention and concurrency are proven. Offline play should remain usable without an account.
+- Later: full open Wrestler Career, branching chapter-based story, structured replay/highlights and eventual 3D. Planned features should not appear as enabled buttons or public copy saying they already work.
+
+## Release gates and regression checklist
+
+- Run the relevant Python suite, available JS regressions and browser checks from the target branch. Run both modes through the opening month, including a career replacement, safe archive reopen and export/import. Confirm cash, titles, injuries/availability, morale, standings/history and week counts survive.
+- Signing case on a draft with scouting: choose Lux Warden (RM009) or another pinned test fixture; offer below required budget, then sign exactly once with sufficient cash. Book and run a show, cold reload and import in fresh storage, verify signed wrestler ID, finance entry and dated result, then reopen old report without advancing or recharging. Repeat after a pure alias/mask change: same simulated inputs and ID, old report retains old alias. Name-derived seed/fee placeholders should not regress into production identity.
+- Verify keyboard only, 390/768/1440 px as appropriate and readable desktop/TV layout; physical devices and native builds are separate evidence. Test stale UI and interrupted writes using disposable data.
+- Keep fictional names, logos, rosters and marks by default. Avoid cloning licensed properties and shipping third-party assets without explicit permission/licensing. Keep private saves and fixtures out of public bundles.
+- No “Play” link on the hub until a public browser build is verified. Test and report what ran, at what revision and with which save; do not equate a PR, local server or test schedule with a live release.
