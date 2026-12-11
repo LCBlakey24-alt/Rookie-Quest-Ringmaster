@@ -7,7 +7,7 @@ This repository now includes a practical starter for your requested flow:
 3. Start button to enter game
 
 ## Added Assets
-- `assets/branding/ringmaster-logo.webp` — title/logo artwork.
+- `assets/branding/ringmaster-logo.png` — official title artwork, identical to the Rookie Quest Games logo.
 - `ui/intro_screen.html` — interactive intro/start screen prototype.
 
 ## How to Preview

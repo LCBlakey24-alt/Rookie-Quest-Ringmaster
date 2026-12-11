@@ -1,9 +1,13 @@
 # Rookie-Quest-Ringmaster
 
-<img src="assets/branding/ringmaster-logo.webp" alt="Ringmaster" width="300">
+<img src="assets/branding/ringmaster-logo.png" alt="Ringmaster" width="300">
 
 A wrestling manager simulation game inspired by the depth of Football Manager, with a focus on storytelling, booking psychology, backstage politics, and business strategy.
 
+
+## Official logo
+
+[Use the original PNG](assets/branding/ringmaster-logo.png), the exact artwork used on the [Rookie Quest Games page](https://rookie-quest-umber.vercel.app/games#ringmaster). Preserve the full mark and its proportions when using it on the title screen, main menu or promotional artwork. The old WebP and SVG are legacy assets, not alternate primary marks.
 
 ## Start here: current build brief
 
@@ -247,7 +251,7 @@ A versioned savegame module is now included at `src/ringmaster/savegame.py` to p
 ## Intro + Start Screen Prototype
 
 Added a playable intro/start concept:
-- `assets/branding/ringmaster_logo.svg`
+- `assets/branding/ringmaster-logo.png` (official title mark)
 - `ui/intro_screen.html`
 - `docs/design/INTRO_VIDEO_AND_START_SCREEN.md`
 
