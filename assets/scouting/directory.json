@@ -1,0 +1,7002 @@
+[
+ {
+  "id": "RM001",
+  "name": "Raven Blade",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM002",
+  "name": "Kayla Stone",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM003",
+  "name": "L. Cross",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM004",
+  "name": "Victor Kane",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM005",
+  "name": "J. Strike",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM006",
+  "name": "Nova Vale",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM007",
+  "name": "Brick Atlas",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM008",
+  "name": "Mara Voltage",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM009",
+  "name": "Lux Warden",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM010",
+  "name": "Perry Vale",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM011",
+  "name": "Indigo Sayer",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM012",
+  "name": "Hollis Ridge",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM013",
+  "name": "Reed Frost",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM014",
+  "name": "Dahlia Dagger",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM015",
+  "name": "Iona Thatch",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM016",
+  "name": "Merritt Ridge",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM017",
+  "name": "Monroe Glass",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM018",
+  "name": "Wren Ironwood",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM019",
+  "name": "Quinn Spindle",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM020",
+  "name": "Lux Rafter",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM021",
+  "name": "Soren Glass",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM022",
+  "name": "Calyx Ironwood",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM023",
+  "name": "Cairo Yarrow",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM024",
+  "name": "Quinn Emberlock",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM025",
+  "name": "Silas Spindle",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM026",
+  "name": "Kestrel Harbor",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM027",
+  "name": "Calyx Vesper",
+  "style": "Striker",
+  "secondary": "Powerhouse",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM028",
+  "name": "Sol Gull",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM029",
+  "name": "Kestrel Vale",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM030",
+  "name": "Orion Sundown",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM031",
+  "name": "Rue Pryor",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM032",
+  "name": "Cedar Crest",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM033",
+  "name": "Sol Ashfall",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM034",
+  "name": "Tess Hightower",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM035",
+  "name": "Shale Morrow",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM036",
+  "name": "Indigo Pike",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM037",
+  "name": "Sage Warden",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM038",
+  "name": "Kit Rook",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM039",
+  "name": "Calla Ridge",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM040",
+  "name": "Hale Hightower",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM041",
+  "name": "Garnet Beacon",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM042",
+  "name": "Cobalt Cinder",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM043",
+  "name": "Onyx Dusk",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM044",
+  "name": "Rowan Fretwork",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM045",
+  "name": "Lux Crowfoot",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM046",
+  "name": "Blaise Sundown",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM047",
+  "name": "Soren Gannet",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM048",
+  "name": "Soren Lowry",
+  "style": "Showboat",
+  "secondary": "High flyer",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM049",
+  "name": "Lux Kite",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM050",
+  "name": "Fenn Sayer",
+  "style": "Submission specialist",
+  "secondary": "Lucha libre",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM051",
+  "name": "Wren Frost",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM052",
+  "name": "Bellamy Quill",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM053",
+  "name": "Silas Brindle",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM054",
+  "name": "Monroe Frost",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM055",
+  "name": "Cobalt Gull",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM056",
+  "name": "Juno Dovetail",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM057",
+  "name": "Calla Blackmere",
+  "style": "Showboat",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM058",
+  "name": "Calla Thorn",
+  "style": "Showboat",
+  "secondary": "High flyer",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM059",
+  "name": "Zora Cinder",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM060",
+  "name": "Riven Brindle",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM061",
+  "name": "Cobalt Rook",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM062",
+  "name": "Cleo Keel",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM063",
+  "name": "Sol Hightower",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM064",
+  "name": "Rowan Ridge",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM065",
+  "name": "Verity Tracer",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM066",
+  "name": "Lennox North",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM067",
+  "name": "Echo Rook",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM068",
+  "name": "Orion West",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM069",
+  "name": "Mika Slate",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM070",
+  "name": "Devon Fairwind",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM071",
+  "name": "Fenn Breakwater",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM072",
+  "name": "Sage Calder",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM073",
+  "name": "Fable Tide",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM074",
+  "name": "Perry Emberlock",
+  "style": "Submission specialist",
+  "secondary": "Lucha libre",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM075",
+  "name": "Silas Fretwork",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM076",
+  "name": "Wren Latch",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM077",
+  "name": "Calyx Glass",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM078",
+  "name": "Orion Ridge",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM079",
+  "name": "Aster Yarrow",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM080",
+  "name": "Tess Rush",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM081",
+  "name": "Niko Dovetail",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM082",
+  "name": "Echo Emberlock",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM083",
+  "name": "Mika Fairwind",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM084",
+  "name": "Fenn Latch",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM085",
+  "name": "Vale Pike",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM086",
+  "name": "Wren Rush",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM087",
+  "name": "Cleo Tide",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM088",
+  "name": "Kestrel Tracer",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM089",
+  "name": "Garnet Blackmere",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM090",
+  "name": "Nyx Sundown",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM091",
+  "name": "Quinn Brindle",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM092",
+  "name": "Quinn Corbel",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM093",
+  "name": "Cairo Sundown",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM094",
+  "name": "Cedar Beacon",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM095",
+  "name": "Tamsin Rush",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM096",
+  "name": "Soren Forge",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM097",
+  "name": "Quinn Ledger",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM098",
+  "name": "Cobalt Pryor",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM099",
+  "name": "Remy Hollow",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM100",
+  "name": "Fable Emberlock",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM101",
+  "name": "Lux Keel",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM102",
+  "name": "Emery Forge",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM103",
+  "name": "Lark Cairn",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM104",
+  "name": "Lux Hightower",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM105",
+  "name": "Juno Calder",
+  "style": "Technician",
+  "secondary": "Tag specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM106",
+  "name": "Onyx Dovetail",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM107",
+  "name": "Cobalt Breakwater",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM108",
+  "name": "Jasper Ridge",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM109",
+  "name": "Blaise Kite",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM110",
+  "name": "Cairo Cinder",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM111",
+  "name": "Rue Glass",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM112",
+  "name": "Remy Harbor",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM113",
+  "name": "Neve Tide",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM114",
+  "name": "Merritt Dagger",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM115",
+  "name": "Vale Glass",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM116",
+  "name": "Indigo Morrow",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM117",
+  "name": "Silas Farrier",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM118",
+  "name": "Kestrel Brindle",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM119",
+  "name": "Wren West",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM120",
+  "name": "Shale Dovetail",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM121",
+  "name": "Flint Rook",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM122",
+  "name": "Cairo Crest",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM123",
+  "name": "Iona Finch",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM124",
+  "name": "Merritt Rush",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM125",
+  "name": "Verity Yarrow",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM126",
+  "name": "Echo Sundown",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM127",
+  "name": "Kit North",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM128",
+  "name": "Mika Finch",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM129",
+  "name": "Nyx Gannet",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM130",
+  "name": "Kit Crest",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM131",
+  "name": "Kestrel Sundown",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM132",
+  "name": "Zora Spindle",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM133",
+  "name": "Rowan Hightower",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM134",
+  "name": "Calla Spindle",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM135",
+  "name": "Rowan Morrow",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM136",
+  "name": "Lennox Crowfoot",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM137",
+  "name": "Niko Sterling",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM138",
+  "name": "Cairo Vale",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM139",
+  "name": "Perry Sterling",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM140",
+  "name": "Fable Cinder",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM141",
+  "name": "Blaise Harbor",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM142",
+  "name": "Dahlia Glass",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM143",
+  "name": "Sol Oriel",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM144",
+  "name": "Rowan Sundown",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM145",
+  "name": "Merritt Lowry",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM146",
+  "name": "Verity Gull",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM147",
+  "name": "Blaise Yarrow",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM148",
+  "name": "Mika Loom",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM149",
+  "name": "Niko Latch",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM150",
+  "name": "Neve Lantern",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM151",
+  "name": "Cobalt Harbor",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM152",
+  "name": "Cobalt Corbel",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM153",
+  "name": "Arden Oriel",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM154",
+  "name": "Wren Calder",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM155",
+  "name": "Niko Emberlock",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM156",
+  "name": "Vale Rafter",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM157",
+  "name": "Tess Ashfall",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM158",
+  "name": "Tess Sayer",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM159",
+  "name": "Remy Crest",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM160",
+  "name": "Hollis Dagger",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM161",
+  "name": "Flint Gale",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM162",
+  "name": "Hollis Warden",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM163",
+  "name": "Corin Finch",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM164",
+  "name": "Jasper Tide",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM165",
+  "name": "Tamsin Wire",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM166",
+  "name": "Kit Cairn",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM167",
+  "name": "Lux Lantern",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM168",
+  "name": "Kestrel West",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM169",
+  "name": "Mika Harbor",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM170",
+  "name": "Iona Wire",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM171",
+  "name": "Maven Emberlock",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM172",
+  "name": "Sol Talon",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM173",
+  "name": "Wren Blackmere",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM174",
+  "name": "Dahlia Loom",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM175",
+  "name": "Verity West",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM176",
+  "name": "Dahlia Beacon",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM177",
+  "name": "Fable Morrow",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM178",
+  "name": "Hollis Beacon",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM179",
+  "name": "Indigo Vale",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM180",
+  "name": "Lark Brindle",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM181",
+  "name": "Quinn Hart",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM182",
+  "name": "Cairo Lantern",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM183",
+  "name": "Hollis Ledger",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM184",
+  "name": "Tess Emberlock",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM185",
+  "name": "Soren Rook",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM186",
+  "name": "Silas Quill",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM187",
+  "name": "Silas Yarrow",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM188",
+  "name": "Reed Warden",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM189",
+  "name": "Vale Thorn",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM190",
+  "name": "Sable Blackmere",
+  "style": "Showboat",
+  "secondary": "High flyer",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM191",
+  "name": "Lux Harbor",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM192",
+  "name": "Sage Crowfoot",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM193",
+  "name": "Zora Hightower",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM194",
+  "name": "Lux Dovetail",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM195",
+  "name": "Niko Yarrow",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM196",
+  "name": "Perry Fairwind",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM197",
+  "name": "Ellis Warden",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM198",
+  "name": "Blaise Dusk",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM199",
+  "name": "Cobalt Forge",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM200",
+  "name": "Shale Fairwind",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM201",
+  "name": "Dahlia Sundown",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM202",
+  "name": "Neve Gannet",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM203",
+  "name": "Orion Fairwind",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM204",
+  "name": "Devon Sayer",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM205",
+  "name": "Sol Beacon",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM206",
+  "name": "Kit Sayer",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM207",
+  "name": "Maven Ledger",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM208",
+  "name": "Silas Slate",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM209",
+  "name": "Perry Quill",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM210",
+  "name": "Cedar Keel",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM211",
+  "name": "Bellamy Hollow",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM212",
+  "name": "Monroe Ironwood",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM213",
+  "name": "Nyx Cairn",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM214",
+  "name": "Echo Keel",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM215",
+  "name": "Cairo West",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM216",
+  "name": "Bellamy Calder",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM217",
+  "name": "Arden Fairwind",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM218",
+  "name": "Sable Dovetail",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM219",
+  "name": "Garnet Brindle",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM220",
+  "name": "Rowan Glass",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM221",
+  "name": "Monroe Farrier",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM222",
+  "name": "Fable Sundown",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM223",
+  "name": "Kit Ridge",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM224",
+  "name": "Flint Wire",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM225",
+  "name": "Wren Corbel",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM226",
+  "name": "Monroe Crowfoot",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM227",
+  "name": "Niko Ironwood",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM228",
+  "name": "Orion Tide",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM229",
+  "name": "Garnet Ironwood",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM230",
+  "name": "Bellamy Cinder",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM231",
+  "name": "Shale Wire",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM232",
+  "name": "Rowan Crest",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM233",
+  "name": "Cairo Gale",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM234",
+  "name": "Blaise Thorn",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM235",
+  "name": "Devon Gannet",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM236",
+  "name": "Marlo Breakwater",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM237",
+  "name": "Kit Gull",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM238",
+  "name": "Perry Dusk",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM239",
+  "name": "Neve Latch",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM240",
+  "name": "Flint Dovetail",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM241",
+  "name": "Perry Pryor",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM242",
+  "name": "Remy Ledger",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM243",
+  "name": "Blaise Beacon",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM244",
+  "name": "Onyx Frost",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM245",
+  "name": "Corin Rook",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM246",
+  "name": "Riven Dusk",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM247",
+  "name": "Blaise Latch",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM248",
+  "name": "Cobalt Tide",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM249",
+  "name": "Riven Ridge",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM250",
+  "name": "Onyx Rafter",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM251",
+  "name": "Shale Pike",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM252",
+  "name": "Maven Talon",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM253",
+  "name": "Kestrel Corbel",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM254",
+  "name": "Aster Vesper",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM255",
+  "name": "Maven Fairwind",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM256",
+  "name": "Devon Beacon",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM257",
+  "name": "Cedar Loom",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM258",
+  "name": "Kestrel Quill",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM259",
+  "name": "Rowan Slate",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM260",
+  "name": "Calla Lantern",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM261",
+  "name": "Maven Frost",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM262",
+  "name": "Nyx Pike",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM263",
+  "name": "Juno North",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM264",
+  "name": "Remy Thorn",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM265",
+  "name": "Zora Gull",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM266",
+  "name": "Onyx Brindle",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM267",
+  "name": "Rowan Thatch",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM268",
+  "name": "Nyx Quill",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM269",
+  "name": "Lennox Calder",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM270",
+  "name": "Hale Cairn",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM271",
+  "name": "Sage Thatch",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM272",
+  "name": "Niko Hightower",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM273",
+  "name": "Lux Sterling",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM274",
+  "name": "Blaise Spindle",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM275",
+  "name": "Wren Breakwater",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM276",
+  "name": "Kestrel Hollow",
+  "style": "Submission specialist",
+  "secondary": "Lucha libre",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM277",
+  "name": "Corin Ashfall",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM278",
+  "name": "Cleo Beacon",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM279",
+  "name": "Monroe Cinder",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM280",
+  "name": "Monroe Hart",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM281",
+  "name": "Cobalt Emberlock",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM282",
+  "name": "Riven Dagger",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM283",
+  "name": "Onyx Hollow",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM284",
+  "name": "Mika Lowry",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM285",
+  "name": "Lark Harbor",
+  "style": "Striker",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM286",
+  "name": "Corin Latch",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM287",
+  "name": "Soren Ledger",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM288",
+  "name": "Neve Quill",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM289",
+  "name": "Niko Crowfoot",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM290",
+  "name": "Dahlia Pike",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM291",
+  "name": "Lark Loom",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM292",
+  "name": "Riven Hollow",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM293",
+  "name": "Remy Gull",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM294",
+  "name": "Neve Kite",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM295",
+  "name": "Kestrel North",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM296",
+  "name": "Lux Pryor",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM297",
+  "name": "Silas Hart",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM298",
+  "name": "Maven Dovetail",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM299",
+  "name": "Corin Fretwork",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM300",
+  "name": "Blaise Rafter",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM301",
+  "name": "Orion Brindle",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM302",
+  "name": "Ellis Thatch",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM303",
+  "name": "Cleo Fretwork",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM304",
+  "name": "Cobalt Crest",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM305",
+  "name": "Kit Kite",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM306",
+  "name": "Garnet Vale",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM307",
+  "name": "Neve Gull",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "win a first televised match"
+ },
+ {
+  "id": "RM308",
+  "name": "Monroe Barrow",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM309",
+  "name": "Shale Farrier",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM310",
+  "name": "Vale Cinder",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM311",
+  "name": "Zora Morrow",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM312",
+  "name": "Bellamy Glass",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM313",
+  "name": "Aster Rush",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM314",
+  "name": "Ellis Beacon",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "lead a stable"
+ },
+ {
+  "id": "RM315",
+  "name": "Blaise Pryor",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "defend against a former mentor"
+ },
+ {
+  "id": "RM316",
+  "name": "Marlo North",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "reunite a former tag team"
+ },
+ {
+  "id": "RM317",
+  "name": "Kestrel Fretwork",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM318",
+  "name": "Lennox Gull",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM319",
+  "name": "Jasper Blackmere",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "prove fitness after a layoff"
+ },
+ {
+  "id": "RM320",
+  "name": "Flint Thatch",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown main event"
+ },
+ {
+  "id": "RM321",
+  "name": "Celia Rosewell",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM322",
+  "name": "Dara Wakefield",
+  "style": "Lucha libre",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM323",
+  "name": "Ida Gable",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM324",
+  "name": "Talia Arkwright",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM325",
+  "name": "Noor Runnel",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM326",
+  "name": "Talia Linton",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM327",
+  "name": "Aldo Mere",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM328",
+  "name": "Noor Rosewell",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM329",
+  "name": "Rosa Ferris",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM330",
+  "name": "Felix Sorrell",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM331",
+  "name": "Max Hollin",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM332",
+  "name": "Mae Heron",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM333",
+  "name": "Rhea Flare",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM334",
+  "name": "Aldo Rill",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM335",
+  "name": "Mae Bracken",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM336",
+  "name": "Jett Northcott",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM337",
+  "name": "Jude Redfern",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM338",
+  "name": "Isolde Vellum",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM339",
+  "name": "Luca Kepler",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM340",
+  "name": "Otto Cairn",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM341",
+  "name": "Delphi Oakes",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM342",
+  "name": "Zadie Heron",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM343",
+  "name": "Zadie Ferris",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM344",
+  "name": "Cerys Cavell",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM345",
+  "name": "Leon Pell",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM346",
+  "name": "Lyra Firth",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM347",
+  "name": "Selene Mere",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM348",
+  "name": "Astrid Saltwick",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM349",
+  "name": "Noor Locke",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM350",
+  "name": "Jett Goldfinch",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM351",
+  "name": "Amara Buckler",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM352",
+  "name": "Sasha Cormorant",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM353",
+  "name": "Elva Carrick",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM354",
+  "name": "Nico Locke",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM355",
+  "name": "Rina Darke",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM356",
+  "name": "Alma Edgeworth",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM357",
+  "name": "Hugo Dunlin",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM358",
+  "name": "Kira Daybreak",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM359",
+  "name": "Bram Wakefield",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM360",
+  "name": "Alma Callow",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM361",
+  "name": "Cerys Heron",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM362",
+  "name": "Lyra Marsh",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM363",
+  "name": "Orla Cray",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM364",
+  "name": "Felix Dale",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM365",
+  "name": "Rina Ibis",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM366",
+  "name": "Delphi Garnett",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM367",
+  "name": "Amara Saltwick",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM368",
+  "name": "Bea Quartz",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM369",
+  "name": "Ira Redfern",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM370",
+  "name": "Rosa Clove",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM371",
+  "name": "Auden Mallory",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM372",
+  "name": "Cerys Arkwright",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM373",
+  "name": "Rosa Quenby",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM374",
+  "name": "Mae Buckler",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM375",
+  "name": "Vera Brightwater",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM376",
+  "name": "Everett Darke",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM377",
+  "name": "Mina Tor",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM378",
+  "name": "Otto Grist",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM379",
+  "name": "Alba Denton",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM380",
+  "name": "Max Cairn",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM381",
+  "name": "Felix Claybrook",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM382",
+  "name": "Leon Gable",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM383",
+  "name": "Zadie Lowbank",
+  "style": "Brawler",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM384",
+  "name": "Talia Clove",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM385",
+  "name": "Freya Fieldglass",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM386",
+  "name": "Amara Flare",
+  "style": "Brawler",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM387",
+  "name": "Remi Hollin",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM388",
+  "name": "Elio Denton",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM389",
+  "name": "Rue Ashcombe",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM390",
+  "name": "Cato Halberd",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM391",
+  "name": "Alba Saltwick",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM392",
+  "name": "Leon Ibis",
+  "style": "Lucha libre",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM393",
+  "name": "Luca Highwater",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM394",
+  "name": "Leon Quenby",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM395",
+  "name": "Cato Skerry",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM396",
+  "name": "Astrid Denton",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM397",
+  "name": "Gaia Fallow",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM398",
+  "name": "Liv Garnett",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM399",
+  "name": "Ines Cormorant",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM400",
+  "name": "Arlo Arkwright",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM401",
+  "name": "Cadence Northcott",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM402",
+  "name": "Zadie Callow",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM403",
+  "name": "Sidney Saltwick",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM404",
+  "name": "Bodhi Marsh",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM405",
+  "name": "Max Darke",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM406",
+  "name": "Rina Kersey",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM407",
+  "name": "Mae Cormorant",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM408",
+  "name": "Rhea Cormorant",
+  "style": "Brawler",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM409",
+  "name": "Isolde Cray",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM410",
+  "name": "Hugo Kepler",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM411",
+  "name": "Liv Foxwell",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM412",
+  "name": "Zadie Redfern",
+  "style": "Lucha libre",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM413",
+  "name": "Freya Cormorant",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM414",
+  "name": "Felix Halberd",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM415",
+  "name": "Elio Mallory",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM416",
+  "name": "Luca Darke",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM417",
+  "name": "Rosa Pell",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM418",
+  "name": "Aldo Crosswind",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM419",
+  "name": "Petra Bellweather",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM420",
+  "name": "Mina Nightingale",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM421",
+  "name": "Bodhi Brassell",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM422",
+  "name": "Sidney Wakefield",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM423",
+  "name": "Adair Harlow",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM424",
+  "name": "Ira Rosewell",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM425",
+  "name": "Dario Bracken",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM426",
+  "name": "Cato Gable",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM427",
+  "name": "Anya Northcott",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM428",
+  "name": "Max Ibis",
+  "style": "Lucha libre",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM429",
+  "name": "Elio Saltwick",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM430",
+  "name": "Mae Cavell",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM431",
+  "name": "Dara Rill",
+  "style": "Lucha libre",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM432",
+  "name": "Anya Firth",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM433",
+  "name": "Celia Harlow",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM434",
+  "name": "Cato Heron",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM435",
+  "name": "Vera Rosewell",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM436",
+  "name": "Mina Darke",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM437",
+  "name": "Selene Fallow",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM438",
+  "name": "Mae Mace",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM439",
+  "name": "Delphi Carrick",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM440",
+  "name": "Jude Heron",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM441",
+  "name": "Ari Callow",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM442",
+  "name": "Everett Fallow",
+  "style": "Lucha libre",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM443",
+  "name": "Nico Nightingale",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM444",
+  "name": "Celia Skerry",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM445",
+  "name": "Kira Highwater",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM446",
+  "name": "Greer Cormorant",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM447",
+  "name": "Max Lorimer",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM448",
+  "name": "Rina Wakefield",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM449",
+  "name": "Nico Goldfinch",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM450",
+  "name": "Jude Rill",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM451",
+  "name": "Jago Fieldglass",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM452",
+  "name": "Vera Sorrell",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM453",
+  "name": "Delphi Greylock",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM454",
+  "name": "Eden Brightwater",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM455",
+  "name": "Lyra Harlow",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM456",
+  "name": "Jett Fenwick",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM457",
+  "name": "Celia Cairn",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM458",
+  "name": "Lyra Baylock",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM459",
+  "name": "Lyra Kettle",
+  "style": "Technician",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM460",
+  "name": "Talia Oakes",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM461",
+  "name": "Ansel Carrick",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM462",
+  "name": "Hugo Garnett",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM463",
+  "name": "Isolde Kepler",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM464",
+  "name": "Rina Dovecote",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM465",
+  "name": "Kira Bellweather",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM466",
+  "name": "Auden Denton",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM467",
+  "name": "Rue Flare",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM468",
+  "name": "Mina Drift",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM469",
+  "name": "Felix Firth",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM470",
+  "name": "Ines Flintlock",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM471",
+  "name": "Anya Saltwick",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM472",
+  "name": "Vera Baylock",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM473",
+  "name": "Luca Bellweather",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM474",
+  "name": "Vera Oakes",
+  "style": "Submission specialist",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM475",
+  "name": "Bea Flintlock",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM476",
+  "name": "Anya Skerry",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM477",
+  "name": "Otto Mallory",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM478",
+  "name": "Jude Hollin",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM479",
+  "name": "Vera Kettle",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM480",
+  "name": "Jett Blythe",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM481",
+  "name": "Alma Crosswind",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM482",
+  "name": "Kira Denton",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM483",
+  "name": "Alba Ashcombe",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM484",
+  "name": "Leon Carrick",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM485",
+  "name": "Alba Kersey",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM486",
+  "name": "Sidney Oakes",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM487",
+  "name": "Delphi Dovecote",
+  "style": "Brawler",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM488",
+  "name": "Jett Gable",
+  "style": "High flyer",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM489",
+  "name": "Anya Claybrook",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM490",
+  "name": "Everett Dovecote",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM491",
+  "name": "Mina Dovecote",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM492",
+  "name": "Delphi Fallow",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM493",
+  "name": "Delphi Blythe",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM494",
+  "name": "Bea Kettle",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM495",
+  "name": "Dario Mace",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM496",
+  "name": "Alba Skerry",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM497",
+  "name": "Talia Rosewell",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM498",
+  "name": "Rue Lorimer",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM499",
+  "name": "Jago Rosewell",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM500",
+  "name": "Ira Dunlin",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM501",
+  "name": "Max Blythe",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM502",
+  "name": "Adair Oakes",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM503",
+  "name": "Lyra Cray",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM504",
+  "name": "Lara Crosswind",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM505",
+  "name": "Celia Ferris",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM506",
+  "name": "Greer Rosewell",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM507",
+  "name": "Petra Tor",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM508",
+  "name": "Celia Linton",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM509",
+  "name": "Isolde Mace",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM510",
+  "name": "Alba Linton",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM511",
+  "name": "Isolde Baylock",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM512",
+  "name": "Hugo Castor",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM513",
+  "name": "Ida Harlow",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM514",
+  "name": "Bea Rosewell",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM515",
+  "name": "Freya Fenwick",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM516",
+  "name": "Jett Nightingale",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM517",
+  "name": "Hugo Cormorant",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM518",
+  "name": "Bea Marsh",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM519",
+  "name": "Freya Flintlock",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM520",
+  "name": "Max Baylock",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM521",
+  "name": "Kira Brightwater",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM522",
+  "name": "Delphi Edgeworth",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM523",
+  "name": "Selene Dale",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM524",
+  "name": "Remi Flare",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM525",
+  "name": "Dario Ashcombe",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM526",
+  "name": "Dario Castor",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM527",
+  "name": "Briar Lowbank",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM528",
+  "name": "Selene Garnett",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM529",
+  "name": "Lyra Callow",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM530",
+  "name": "Talia Mere",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM531",
+  "name": "Rue Ibis",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM532",
+  "name": "Cerys Brassell",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM533",
+  "name": "Ansel Skerry",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM534",
+  "name": "Lara Dale",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM535",
+  "name": "Dara Highwater",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM536",
+  "name": "Max Mere",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM537",
+  "name": "Ira Flare",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM538",
+  "name": "Ira Vellum",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM539",
+  "name": "Alba Kepler",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM540",
+  "name": "Aldo Denton",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM541",
+  "name": "Eden Quenby",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM542",
+  "name": "Mina Rosewell",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM543",
+  "name": "Rhea Vellum",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM544",
+  "name": "Eden Flare",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM545",
+  "name": "Rhea Firth",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM546",
+  "name": "Rosa Carrick",
+  "style": "Lucha libre",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM547",
+  "name": "Mina Bracken",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM548",
+  "name": "Auden Claybrook",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM549",
+  "name": "Mae Edgeworth",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM550",
+  "name": "Sidney Arkwright",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM551",
+  "name": "Zadie Dunlin",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM552",
+  "name": "Elva Bracken",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM553",
+  "name": "Kira Bracken",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM554",
+  "name": "Everett Greylock",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM555",
+  "name": "Leon Dunlin",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM556",
+  "name": "Cato Lorimer",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM557",
+  "name": "Rhea Quartz",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM558",
+  "name": "Ines Lowbank",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM559",
+  "name": "Hugo Baylock",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM560",
+  "name": "Esme Foxwell",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM561",
+  "name": "Ari Fairglass",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM562",
+  "name": "Bram Bracken",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM563",
+  "name": "Adair Gable",
+  "style": "Striker",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM564",
+  "name": "Cato Marsh",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM565",
+  "name": "Nico Denton",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM566",
+  "name": "Amara Dunlin",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM567",
+  "name": "Noor Marsh",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM568",
+  "name": "Anya Bracken",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM569",
+  "name": "Cerys Wakefield",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM570",
+  "name": "Liv Kersey",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM571",
+  "name": "Talia Saltwick",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM572",
+  "name": "Rhea Daybreak",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM573",
+  "name": "Esme Buckler",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM574",
+  "name": "Otto Firth",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM575",
+  "name": "Esme Linton",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM576",
+  "name": "Luca Hollin",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM577",
+  "name": "Briar Mallory",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM578",
+  "name": "Mina Firth",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM579",
+  "name": "Auden Hollin",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM580",
+  "name": "Ira Arkwright",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM581",
+  "name": "Sasha Bellweather",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM582",
+  "name": "Luca Carrick",
+  "style": "Technician",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM583",
+  "name": "Everett Claybrook",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM584",
+  "name": "Liv Dale",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM585",
+  "name": "Leon Tor",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM586",
+  "name": "Orla Goldfinch",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM587",
+  "name": "Max Kettle",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM588",
+  "name": "Sasha Highwater",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM589",
+  "name": "Rosa Firth",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM590",
+  "name": "Arlo Claybrook",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM591",
+  "name": "Ari Redfern",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM592",
+  "name": "Dario Dale",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM593",
+  "name": "Talia Hollin",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM594",
+  "name": "Astrid Northcott",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM595",
+  "name": "Rosa Halberd",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM596",
+  "name": "Bodhi Foxwell",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM597",
+  "name": "Noor Sorrell",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM598",
+  "name": "Bram Bellweather",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM599",
+  "name": "Bea Drift",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM600",
+  "name": "Greer Darke",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM601",
+  "name": "Astrid Quenby",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM602",
+  "name": "Felix Gable",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM603",
+  "name": "Otto Ibis",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM604",
+  "name": "Remi Grist",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM605",
+  "name": "Delphi Kepler",
+  "style": "Brawler",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM606",
+  "name": "Bea Locke",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM607",
+  "name": "Leon Daybreak",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM608",
+  "name": "Luca Pell",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM609",
+  "name": "Gaia Goldfinch",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM610",
+  "name": "Orla Bellweather",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM611",
+  "name": "Freya Heron",
+  "style": "Lucha libre",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM612",
+  "name": "Arlo Highwater",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM613",
+  "name": "Rina Lowbank",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM614",
+  "name": "Bodhi Garnett",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM615",
+  "name": "Auden Bellweather",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM616",
+  "name": "Rhea Rosewell",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM617",
+  "name": "Alma Ashcombe",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM618",
+  "name": "Arlo Tor",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM619",
+  "name": "Wyn Runnel",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM620",
+  "name": "Rue Cairn",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM621",
+  "name": "Adair Ashcombe",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM622",
+  "name": "Celia Ashcombe",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM623",
+  "name": "Jago Flare",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM624",
+  "name": "Anya Wakefield",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM625",
+  "name": "Liv Dunlin",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM626",
+  "name": "Delphi Tor",
+  "style": "Submission specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM627",
+  "name": "Delphi Rosewell",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM628",
+  "name": "Hugo Edgeworth",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM629",
+  "name": "Everett Quartz",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM630",
+  "name": "Talia Flare",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM631",
+  "name": "Ari Bracken",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM632",
+  "name": "Max Pallas",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM633",
+  "name": "Cadence Mallory",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM634",
+  "name": "Eden Wakefield",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM635",
+  "name": "Vera Clove",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM636",
+  "name": "Arlo Baylock",
+  "style": "Powerhouse",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM637",
+  "name": "Wyn Cray",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM638",
+  "name": "Hugo Vellum",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM639",
+  "name": "Rosa Rill",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM640",
+  "name": "Arlo Pell",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM641",
+  "name": "Arlo Buckler",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM642",
+  "name": "Jett Lorimer",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM643",
+  "name": "Felix Wakefield",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM644",
+  "name": "Orla Mace",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM645",
+  "name": "Cadence Harlow",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM646",
+  "name": "Ari Dunlin",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM647",
+  "name": "Amara Dale",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM648",
+  "name": "Zadie Clove",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM649",
+  "name": "Gaia Heron",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM650",
+  "name": "Ansel Mace",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM651",
+  "name": "Ida Tor",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM652",
+  "name": "Wyn Heron",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM653",
+  "name": "Rosa Runnel",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM654",
+  "name": "Luca Redfern",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM655",
+  "name": "Arlo Saltwick",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM656",
+  "name": "Hugo Blythe",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM657",
+  "name": "Kira Baylock",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM658",
+  "name": "Rina Flare",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM659",
+  "name": "Cadence Cormorant",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM660",
+  "name": "Celia Saltwick",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM661",
+  "name": "Ines Northcott",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM662",
+  "name": "Zadie Edgeworth",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM663",
+  "name": "Ansel Marsh",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM664",
+  "name": "Max Kersey",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM665",
+  "name": "Bea Halberd",
+  "style": "Submission specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM666",
+  "name": "Amara Pell",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM667",
+  "name": "Dara Edgeworth",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM668",
+  "name": "Eden Highwater",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM669",
+  "name": "Ida Linton",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM670",
+  "name": "Luca Grist",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM671",
+  "name": "Dario Cairn",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM672",
+  "name": "Briar Carrick",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM673",
+  "name": "Bram Fallow",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM674",
+  "name": "Gaia Mace",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM675",
+  "name": "Cerys Mere",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM676",
+  "name": "Briar Quenby",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM677",
+  "name": "Cadence Clove",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM678",
+  "name": "Rosa Kepler",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM679",
+  "name": "Cerys Quenby",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM680",
+  "name": "Freya Harlow",
+  "style": "Lucha libre",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM681",
+  "name": "Dara Ashcombe",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM682",
+  "name": "Selene Rill",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM683",
+  "name": "Ari Rill",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM684",
+  "name": "Alma Buckler",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM685",
+  "name": "Vera Goldfinch",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM686",
+  "name": "Rina Heron",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM687",
+  "name": "Astrid Cavell",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM688",
+  "name": "Ansel Highwater",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM689",
+  "name": "Liv Dovecote",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM690",
+  "name": "Ira Daybreak",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM691",
+  "name": "Vera Kersey",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM692",
+  "name": "Bram Buckler",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM693",
+  "name": "Felix Redfern",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM694",
+  "name": "Nico Vellum",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM695",
+  "name": "Rhea Crosswind",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM696",
+  "name": "Astrid Rill",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM697",
+  "name": "Everett Foxwell",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM698",
+  "name": "Rue Garnett",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM699",
+  "name": "Gaia Wakefield",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM700",
+  "name": "Selene Flintlock",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM701",
+  "name": "Felix Ashcombe",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM702",
+  "name": "Jago Dunlin",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM703",
+  "name": "Zadie Darke",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM704",
+  "name": "Felix Kersey",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM705",
+  "name": "Ira Cairn",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM706",
+  "name": "Elva Baylock",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM707",
+  "name": "Sidney Fallow",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM708",
+  "name": "Gaia Rill",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM709",
+  "name": "Remi Fairglass",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM710",
+  "name": "Mina Runnel",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM711",
+  "name": "Remi Ashcombe",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM712",
+  "name": "Nico Callow",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM713",
+  "name": "Celia Claybrook",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM714",
+  "name": "Ida Grist",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM715",
+  "name": "Aldo Flare",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM716",
+  "name": "Noor Kersey",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM717",
+  "name": "Astrid Castor",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM718",
+  "name": "Noor Pallas",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM719",
+  "name": "Freya Darke",
+  "style": "Submission specialist",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM720",
+  "name": "Cato Clove",
+  "style": "Brawler",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM721",
+  "name": "Cadence Brassell",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM722",
+  "name": "Dario Harlow",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM723",
+  "name": "Elva Pallas",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM724",
+  "name": "Isolde Denton",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM725",
+  "name": "Sasha Clove",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM726",
+  "name": "Astrid Locke",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM727",
+  "name": "Lara Buckler",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM728",
+  "name": "Isolde Runnel",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM729",
+  "name": "Cadence Quartz",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM730",
+  "name": "Auden Halberd",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM731",
+  "name": "Jago Bellweather",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM732",
+  "name": "Delphi Bellweather",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM733",
+  "name": "Mae Kersey",
+  "style": "Brawler",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM734",
+  "name": "Remi Halberd",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM735",
+  "name": "Sasha Fieldglass",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM736",
+  "name": "Otto Northcott",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM737",
+  "name": "Mina Garnett",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM738",
+  "name": "Petra Rill",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM739",
+  "name": "Cadence Sorrell",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM740",
+  "name": "Felix Buckler",
+  "style": "Lucha libre",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM741",
+  "name": "Isolde Kersey",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM742",
+  "name": "Dara Goldfinch",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM743",
+  "name": "Mae Pallas",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM744",
+  "name": "Petra Northcott",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM745",
+  "name": "Mina Fenwick",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM746",
+  "name": "Talia Ashcombe",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM747",
+  "name": "Liv Kepler",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM748",
+  "name": "Jago Bracken",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM749",
+  "name": "Cerys Fallow",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM750",
+  "name": "Noor Clove",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM751",
+  "name": "Max Drift",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM752",
+  "name": "Noor Baylock",
+  "style": "Showboat",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM753",
+  "name": "Jago Sorrell",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM754",
+  "name": "Ines Quenby",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM755",
+  "name": "Sidney Firth",
+  "style": "Lucha libre",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM756",
+  "name": "Cato Locke",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM757",
+  "name": "Max Daybreak",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM758",
+  "name": "Briar Ferris",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM759",
+  "name": "Sidney Flare",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM760",
+  "name": "Luca Oakes",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM761",
+  "name": "Ines Runnel",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM762",
+  "name": "Astrid Drift",
+  "style": "Brawler",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM763",
+  "name": "Rina Oakes",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM764",
+  "name": "Cato Ibis",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM765",
+  "name": "Isolde Fieldglass",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM766",
+  "name": "Auden Brightwater",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM767",
+  "name": "Liv Highwater",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM768",
+  "name": "Cadence Fieldglass",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM769",
+  "name": "Selene Nightingale",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM770",
+  "name": "Elio Dunlin",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM771",
+  "name": "Dara Pell",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM772",
+  "name": "Vera Redfern",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM773",
+  "name": "Noor Firth",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM774",
+  "name": "Eden Skerry",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM775",
+  "name": "Bodhi Brightwater",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM776",
+  "name": "Ari Fieldglass",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM777",
+  "name": "Rina Hollin",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM778",
+  "name": "Alba Oakes",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM779",
+  "name": "Mae Marsh",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM780",
+  "name": "Bram Cormorant",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM781",
+  "name": "Alba Dunlin",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM782",
+  "name": "Alma Mallory",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM783",
+  "name": "Kira Redfern",
+  "style": "Striker",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM784",
+  "name": "Alma Cray",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM785",
+  "name": "Isolde Kettle",
+  "style": "Technician",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM786",
+  "name": "Ari Arkwright",
+  "style": "Tag specialist",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM787",
+  "name": "Greer Ashcombe",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM788",
+  "name": "Liv Quenby",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM789",
+  "name": "Mina Fallow",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM790",
+  "name": "Lara Ibis",
+  "style": "Lucha libre",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM791",
+  "name": "Cato Pell",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM792",
+  "name": "Leon Quartz",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM793",
+  "name": "Noor Dunlin",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM794",
+  "name": "Kira Grist",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM795",
+  "name": "Vera Harlow",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM796",
+  "name": "Delphi Pell",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM797",
+  "name": "Lara Sorrell",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM798",
+  "name": "Max Garnett",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM799",
+  "name": "Cato Blythe",
+  "style": "Powerhouse",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM800",
+  "name": "Astrid Redfern",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM801",
+  "name": "Otto Fallow",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM802",
+  "name": "Cerys Cray",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM803",
+  "name": "Lara Pallas",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM804",
+  "name": "Arlo Denton",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM805",
+  "name": "Alba Blythe",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM806",
+  "name": "Talia Denton",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM807",
+  "name": "Noor Wakefield",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM808",
+  "name": "Cato Ashcombe",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM809",
+  "name": "Sasha Cairn",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM810",
+  "name": "Leon Callow",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM811",
+  "name": "Vera Brassell",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM812",
+  "name": "Rhea Linton",
+  "style": "Technician",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM813",
+  "name": "Arlo Ibis",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM814",
+  "name": "Nico Quenby",
+  "style": "All-rounder",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM815",
+  "name": "Anya Kepler",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM816",
+  "name": "Mina Daybreak",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM817",
+  "name": "Talia Wakefield",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM818",
+  "name": "Ansel Cormorant",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM819",
+  "name": "Bodhi Bellweather",
+  "style": "Technician",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM820",
+  "name": "Wyn Kersey",
+  "style": "Powerhouse",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM821",
+  "name": "Luca Arkwright",
+  "style": "Showboat",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM822",
+  "name": "Elio Quartz",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM823",
+  "name": "Isolde Highwater",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM824",
+  "name": "Max Locke",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM825",
+  "name": "Vera Mace",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM826",
+  "name": "Orla Redfern",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM827",
+  "name": "Freya Cairn",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM828",
+  "name": "Dara Mace",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM829",
+  "name": "Jett Locke",
+  "style": "Brawler",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM830",
+  "name": "Ira Cray",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM831",
+  "name": "Jude Ibis",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM832",
+  "name": "Wyn Gable",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM833",
+  "name": "Elva Blythe",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM834",
+  "name": "Auden Linton",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM835",
+  "name": "Rhea Dunlin",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM836",
+  "name": "Dara Cray",
+  "style": "Brawler",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM837",
+  "name": "Max Callow",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM838",
+  "name": "Talia Highwater",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM839",
+  "name": "Sidney Clove",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM840",
+  "name": "Everett Drift",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM841",
+  "name": "Dara Lowbank",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM842",
+  "name": "Ines Gable",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM843",
+  "name": "Ari Sorrell",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM844",
+  "name": "Bram Ashcombe",
+  "style": "Technician",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM845",
+  "name": "Kira Darke",
+  "style": "Lucha libre",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM846",
+  "name": "Anya Mace",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM847",
+  "name": "Dara Garnett",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM848",
+  "name": "Liv Locke",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM849",
+  "name": "Astrid Bellweather",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM850",
+  "name": "Greer Oakes",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM851",
+  "name": "Bodhi Nightingale",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM852",
+  "name": "Bodhi Ibis",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM853",
+  "name": "Ira Fieldglass",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM854",
+  "name": "Noor Callow",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM855",
+  "name": "Rina Ashcombe",
+  "style": "Lucha libre",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM856",
+  "name": "Lara Flintlock",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM857",
+  "name": "Ida Bellweather",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM858",
+  "name": "Eden Garnett",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM859",
+  "name": "Freya Brightwater",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM860",
+  "name": "Cato Baylock",
+  "style": "Brawler",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM861",
+  "name": "Esme Greylock",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM862",
+  "name": "Elio Cray",
+  "style": "Striker",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM863",
+  "name": "Jude Flare",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM864",
+  "name": "Rosa Northcott",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM865",
+  "name": "Mina Ibis",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM866",
+  "name": "Mina Greylock",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM867",
+  "name": "Ida Heron",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM868",
+  "name": "Elio Edgeworth",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM869",
+  "name": "Leon Locke",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM870",
+  "name": "Selene Fairglass",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM871",
+  "name": "Sasha Lorimer",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM872",
+  "name": "Max Runnel",
+  "style": "Showboat",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM873",
+  "name": "Eden Quartz",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM874",
+  "name": "Bea Ibis",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM875",
+  "name": "Ida Lowbank",
+  "style": "Brawler",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM876",
+  "name": "Cerys Marsh",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM877",
+  "name": "Jett Dovecote",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM878",
+  "name": "Leon Cray",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM879",
+  "name": "Otto Flare",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM880",
+  "name": "Cerys Firth",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM881",
+  "name": "Delphi Runnel",
+  "style": "Submission specialist",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM882",
+  "name": "Kira Runnel",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM883",
+  "name": "Nico Hollin",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM884",
+  "name": "Rina Runnel",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM885",
+  "name": "Cato Highwater",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM886",
+  "name": "Selene Flare",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM887",
+  "name": "Rina Cormorant",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM888",
+  "name": "Zadie Harlow",
+  "style": "Brawler",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM889",
+  "name": "Wyn Garnett",
+  "style": "Brawler",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM890",
+  "name": "Cerys Dale",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM891",
+  "name": "Adair Pallas",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM892",
+  "name": "Bram Quartz",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM893",
+  "name": "Petra Arkwright",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM894",
+  "name": "Otto Ferris",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM895",
+  "name": "Sidney Kersey",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM896",
+  "name": "Rue Greylock",
+  "style": "Tag specialist",
+  "secondary": "All-rounder",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM897",
+  "name": "Leon Northcott",
+  "style": "Technician",
+  "secondary": "Brawler",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM898",
+  "name": "Nico Ferris",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM899",
+  "name": "Rosa Mallory",
+  "style": "High flyer",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM900",
+  "name": "Mina Linton",
+  "style": "High flyer",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM901",
+  "name": "Rina Cairn",
+  "style": "High flyer",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM902",
+  "name": "Mae Oakes",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM903",
+  "name": "Ansel Castor",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM904",
+  "name": "Sidney Drift",
+  "style": "Technician",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM905",
+  "name": "Wyn Crosswind",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM906",
+  "name": "Jago Grist",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM907",
+  "name": "Ida Fallow",
+  "style": "Technician",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM908",
+  "name": "Rhea Goldfinch",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM909",
+  "name": "Selene Brightwater",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM910",
+  "name": "Arlo Quartz",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM911",
+  "name": "Celia Buckler",
+  "style": "Tag specialist",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM912",
+  "name": "Talia Drift",
+  "style": "Showboat",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM913",
+  "name": "Ari Tor",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM914",
+  "name": "Jett Brassell",
+  "style": "Striker",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM915",
+  "name": "Cato Mace",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM916",
+  "name": "Jago Quartz",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM917",
+  "name": "Bram Cray",
+  "style": "Lucha libre",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM918",
+  "name": "Ira Runnel",
+  "style": "Lucha libre",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM919",
+  "name": "Ari Kettle",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM920",
+  "name": "Otto Edgeworth",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM921",
+  "name": "Luca Ibis",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM922",
+  "name": "Luca Marsh",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM923",
+  "name": "Ira Fallow",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM924",
+  "name": "Alba Fairglass",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM925",
+  "name": "Aldo Clove",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM926",
+  "name": "Elio Kepler",
+  "style": "Technician",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM927",
+  "name": "Isolde Grist",
+  "style": "Striker",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM928",
+  "name": "Esme Vellum",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM929",
+  "name": "Rue Firth",
+  "style": "Tag specialist",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM930",
+  "name": "Orla Blythe",
+  "style": "High flyer",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM931",
+  "name": "Isolde Heron",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM932",
+  "name": "Jago Vellum",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM933",
+  "name": "Ari Kersey",
+  "style": "Striker",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM934",
+  "name": "Everett Carrick",
+  "style": "All-rounder",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM935",
+  "name": "Rue Fieldglass",
+  "style": "Tag specialist",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM936",
+  "name": "Dara Brightwater",
+  "style": "Submission specialist",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM937",
+  "name": "Mina Cavell",
+  "style": "High flyer",
+  "secondary": "Tag specialist",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM938",
+  "name": "Nico Oakes",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM939",
+  "name": "Elio Kettle",
+  "style": "Showboat",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM940",
+  "name": "Briar Dunlin",
+  "style": "High flyer",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM941",
+  "name": "Luca Claybrook",
+  "style": "Tag specialist",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM942",
+  "name": "Bram Flare",
+  "style": "Powerhouse",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM943",
+  "name": "Talia Crosswind",
+  "style": "Lucha libre",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM944",
+  "name": "Esme Lorimer",
+  "style": "All-rounder",
+  "secondary": "Technician",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM945",
+  "name": "Petra Oakes",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM946",
+  "name": "Sidney Ashcombe",
+  "style": "Showboat",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM947",
+  "name": "Jude Carrick",
+  "style": "Submission specialist",
+  "secondary": "Striker",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM948",
+  "name": "Cerys Dunlin",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM949",
+  "name": "Celia Tor",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM950",
+  "name": "Rina Saltwick",
+  "style": "Technician",
+  "secondary": "Powerhouse",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM951",
+  "name": "Everett Ibis",
+  "style": "High flyer",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM952",
+  "name": "Esme Wakefield",
+  "style": "Tag specialist",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM953",
+  "name": "Bodhi Fenwick",
+  "style": "Lucha libre",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM954",
+  "name": "Elva Buckler",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM955",
+  "name": "Felix Castor",
+  "style": "Striker",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM956",
+  "name": "Cato Brassell",
+  "style": "Tag specialist",
+  "secondary": "High flyer",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM957",
+  "name": "Cato Denton",
+  "style": "Showboat",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM958",
+  "name": "Aldo Dale",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM959",
+  "name": "Liv Grist",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM960",
+  "name": "Dario Ibis",
+  "style": "Brawler",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM961",
+  "name": "Eden Ashcombe",
+  "style": "Brawler",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM962",
+  "name": "Dara Cairn",
+  "style": "Submission specialist",
+  "secondary": "Showboat",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM963",
+  "name": "Lara Lowbank",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM964",
+  "name": "Nico Foxwell",
+  "style": "Powerhouse",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM965",
+  "name": "Sidney Claybrook",
+  "style": "Powerhouse",
+  "secondary": "Brawler",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM966",
+  "name": "Alba Mace",
+  "style": "Brawler",
+  "secondary": "Showboat",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM967",
+  "name": "Everett Runnel",
+  "style": "All-rounder",
+  "secondary": "Tag specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM968",
+  "name": "Petra Fallow",
+  "style": "All-rounder",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM969",
+  "name": "Cadence Greylock",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM970",
+  "name": "Luca Locke",
+  "style": "Striker",
+  "secondary": "High flyer",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM971",
+  "name": "Gaia Dale",
+  "style": "Brawler",
+  "secondary": "Technician",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM972",
+  "name": "Rina Edgeworth",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM973",
+  "name": "Ari Kepler",
+  "style": "Submission specialist",
+  "secondary": "Technician",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM974",
+  "name": "Nico Highwater",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM975",
+  "name": "Ida Saltwick",
+  "style": "Technician",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM976",
+  "name": "Cerys Callow",
+  "style": "Powerhouse",
+  "secondary": "Showboat",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM977",
+  "name": "Arlo Dale",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM978",
+  "name": "Esme Flare",
+  "style": "Lucha libre",
+  "secondary": "Striker",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM979",
+  "name": "Alba Flare",
+  "style": "All-rounder",
+  "secondary": "Striker",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM980",
+  "name": "Sidney Tor",
+  "style": "All-rounder",
+  "secondary": "Lucha libre",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM981",
+  "name": "Kira Harlow",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM982",
+  "name": "Petra Wakefield",
+  "style": "Tag specialist",
+  "secondary": "Powerhouse",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM983",
+  "name": "Delphi Buckler",
+  "style": "Brawler",
+  "secondary": "Tag specialist",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM984",
+  "name": "Noor Oakes",
+  "style": "Showboat",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM985",
+  "name": "Esme Dale",
+  "style": "Lucha libre",
+  "secondary": "Technician",
+  "goal": "earn a hometown defence"
+ },
+ {
+  "id": "RM986",
+  "name": "Sidney Cavell",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM987",
+  "name": "Delphi Quartz",
+  "style": "All-rounder",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM988",
+  "name": "Ira Claybrook",
+  "style": "Brawler",
+  "secondary": "High flyer",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM989",
+  "name": "Dara Grist",
+  "style": "All-rounder",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM990",
+  "name": "Talia Nightingale",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM991",
+  "name": "Otto Rill",
+  "style": "Submission specialist",
+  "secondary": "Brawler",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM992",
+  "name": "Greer Castor",
+  "style": "Submission specialist",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM993",
+  "name": "Auden Cormorant",
+  "style": "Powerhouse",
+  "secondary": "Lucha libre",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM994",
+  "name": "Noor Dovecote",
+  "style": "Striker",
+  "secondary": "Submission specialist",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM995",
+  "name": "Sasha Brightwater",
+  "style": "Striker",
+  "secondary": "All-rounder",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM996",
+  "name": "Dara Cavell",
+  "style": "High flyer",
+  "secondary": "Lucha libre",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM997",
+  "name": "Dario Halberd",
+  "style": "Showboat",
+  "secondary": "Submission specialist",
+  "goal": "captain a touring team"
+ },
+ {
+  "id": "RM998",
+  "name": "Lara Edgeworth",
+  "style": "Lucha libre",
+  "secondary": "All-rounder",
+  "goal": "outlast a former mentor"
+ },
+ {
+  "id": "RM999",
+  "name": "Hugo Saltwick",
+  "style": "Showboat",
+  "secondary": "Powerhouse",
+  "goal": "win the winter cup"
+ },
+ {
+  "id": "RM1000",
+  "name": "Leon Blythe",
+  "style": "Powerhouse",
+  "secondary": "Tag specialist",
+  "goal": "captain a touring team"
+ }
+]

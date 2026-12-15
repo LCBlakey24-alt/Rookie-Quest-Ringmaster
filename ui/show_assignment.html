@@ -7,7 +7,9 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Arial,san
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card{background:var(--panel);border:1px solid #2c3140;border-radius:12px;padding:12px}.row{background:var(--card);border:1px solid #2c3140;border-radius:8px;padding:8px;margin-top:8px}
 button{border:0;border-radius:8px;padding:10px 12px;font-weight:700;background:linear-gradient(135deg,var(--primary),var(--ok));color:#091018;cursor:pointer}
 .small{font-size:13px;color:var(--muted)}
-</style></head><body><div class="wrap"><h1>Show Assignment Prototype</h1>
+</style><link rel="stylesheet" href="css/ringmaster.css"><link rel="icon" href="../assets/branding/favicon.svg">
+<script src="js/ringmaster-shell.js" defer></script>
+</head><body><div class="wrap"><h1>Show Assignment Prototype</h1>
 <div class="grid"><section class="card"><h3>Roster Pool</h3><div id="pool"></div><button id="assign">Assign to Weekly Show</button></section>
 <section class="card"><h3>Assignment Report</h3><div id="report" class="small">Run assignment.</div></section></div></div>
 <script>

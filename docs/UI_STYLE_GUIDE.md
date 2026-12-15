@@ -1,5 +1,7 @@
 # Rookie Quest: Ringmaster — UI Style Guide
 
+The current implemented refinement is [Ringside after dark](design/RINGSIDE_AFTER_DARK.md); its palette and asset manifest supersede the initial token values below.
+
 ## Design Direction
 
 Rookie Quest: Ringmaster should look and feel like a premium wrestling management simulation: part executive control room, part sports-broadcast dashboard, part arena production desk.

@@ -2,6 +2,27 @@
 
 <img src="assets/branding/ringmaster-logo.png" alt="Ringmaster" width="300">
 
+## Play the browser prototype
+
+Run `python -m http.server 3000` from this repository, then open `http://localhost:3000`. Create a promotion, book a show, review the results, and advance the week. Progress stays in this browser; use **Export save** on the main menu to keep a backup.
+
+The latest visual and gameplay pass is documented in [the review](docs/REVIEW_2026-12-10.md). See [Ringside after dark](docs/design/RINGSIDE_AFTER_DARK.md) for the palette, logo family, promotional images and Rookie Quest website handoff. The visual asset catalogue is at `ui/brand_assets.html`.
+
+### Checks
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python tools/validate_wrestlers.py
+npm ci
+npm test
+# With the static server running (set CHROMIUM_PATH to your Chromium executable):
+npm run test:browser
+```
+
+The browser and Python simulation are still separate prototypes. See the review for the remaining integration and release work.
+
+
 A wrestling manager simulation game inspired by the depth of Football Manager, with a focus on storytelling, booking psychology, backstage politics, and business strategy.
 
 
@@ -15,7 +36,7 @@ Read the [game specification and prioritised roadmap](docs/GAME_SPEC_AND_ROADMAP
 
 **Current priority:** [Read the playthrough audit](docs/GAME_SPEC_AND_ROADMAP.md#11-december-playthrough-audit-next-decisions). Get read-only reports and locked career modes into one tested build first, then make the first month worth playing.
 
-**Open the browser prototype on main:** run `python -m http.server 3000` from the repository root, then visit `http://localhost:3000/ui/intro_screen.html`. The Python simulation below runs separately. Neither a local server nor an open PR is a published playtest.
+**Open the browser prototype:** run `python -m http.server 3000` from the repository root, then visit `http://localhost:3000`. The Python simulation below runs separately. Neither a local server nor an open PR is a published playtest.
 
 ## Vision
 
@@ -215,14 +236,7 @@ python -m ringmaster.cli
 python -m pytest -q
 ```
 
-Browser prototype checks (separate from the Python suite):
-
-```bash
-node --test tests/js/*.test.js              # shared state rules, no browser needed
-node tests/browser/report_replay_check.js   # headless Chromium; needs the playwright package
-```
-
-> Tip: install locally with `pip install -e .` to run commands without setting `PYTHONPATH`.
+> Tip: install locally with `pip install -e ".[dev]"` to run commands without setting `PYTHONPATH`.
 
 ## New Framework Systems
 

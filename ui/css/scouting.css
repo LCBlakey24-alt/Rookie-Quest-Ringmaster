@@ -1,0 +1,86 @@
+.scouting {
+  max-width: 1360px;
+}
+.scouting .command-title {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 20px;
+}
+.filters,
+.pager {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.filters label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.filters input,
+.filters select,
+.scouting button {
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid #465267;
+  border-radius: 6px;
+  padding: 10px 16px;
+}
+.scouting #count,
+.scouting #page {
+  color: var(--muted);
+  font-size: 13px;
+}
+.scouting #budget {
+  color: var(--gold);
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(295px, 100%), 1fr));
+  gap: 12px;
+}
+.scout-card {
+  display: grid;
+  grid-template-columns: 94px 1fr;
+  align-items: start;
+  gap: 16px;
+  background: #111d2b;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.scout-face {
+  width: 94px;
+  aspect-ratio: 1;
+  background-color: #1f3140;
+  background-size: 1000% 1000%;
+  border-radius: 6px;
+}
+.scout-card h2 {
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+.scout-card small,
+.scout-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.scout-card p {
+  margin: 8px 0 12px;
+}
+.scout-card button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.pager {
+  margin: 20px 0;
+  justify-content: center;
+}
+.scouting dialog {
+  max-width: min(440px, 94vw);
+}
+.scouting button.primary {
+  background: var(--gold);
+  color: #111722;
+}
