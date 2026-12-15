@@ -21,8 +21,13 @@
     lastShowReport: 'ringmaster_last_show_report',
     lastFallout: 'ringmaster_last_fallout',
     lastRosterChanges: 'ringmaster_last_roster_changes',
-    showHistory: 'ringmaster_show_history'
+    showHistory: 'ringmaster_show_history',
+    titles: 'ringmaster_titles',
+    storylines: 'ringmaster_storylines',
+    pendingShow: 'ringmaster_pending_show'
   });
+
+  const SAVE_PREFIX = 'ringmaster_';
 
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
     week: 1,
@@ -215,6 +220,68 @@
     return writeJson(STORAGE_KEYS.lastRosterChanges, Array.isArray(changes) ? changes : []);
   }
 
+  /*
+    Exactly-once show settlement.
+
+    Running a card from a booking board opens one pending show for the current
+    week. A night report may settle only that pending show, once. Reopened
+    reports, stale tabs, repeated clicks and refreshes find no matching pending
+    show and are refused, so they cannot move cash, roster, titles, stories or
+    the calendar. Saves made before this guard simply have no pending show.
+  */
+  function getPendingShow() {
+    const pending = readJson(STORAGE_KEYS.pendingShow, null);
+    if (!pending || typeof pending !== 'object' || !pending.id) return null;
+    return pending;
+  }
+
+  function beginShow() {
+    const week = getWeek();
+    return writeJson(STORAGE_KEYS.pendingShow, {
+      id: `show-w${week}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      week,
+      startedAt: new Date().toISOString()
+    });
+  }
+
+  function canSettleShow(showId) {
+    const pending = getPendingShow();
+    return Boolean(pending && showId && pending.id === showId && Number(pending.week) === getWeek());
+  }
+
+  function snapshotSave() {
+    const snapshot = {};
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(SAVE_PREFIX)) snapshot[key] = window.localStorage.getItem(key);
+    }
+    return snapshot;
+  }
+
+  function restoreSave(snapshot) {
+    Object.keys(snapshotSave()).forEach((key) => {
+      if (!Object.prototype.hasOwnProperty.call(snapshot, key)) window.localStorage.removeItem(key);
+    });
+    Object.entries(snapshot).forEach(([key, value]) => window.localStorage.setItem(key, value));
+  }
+
+  // Applies a show's consequences and advances the week exactly once.
+  // Returns false, changing nothing, when showId is not the pending show.
+  // If applying throws, the whole save is rolled back and the show stays pending.
+  function settleShow(showId, applyConsequences) {
+    if (!canSettleShow(showId)) return false;
+    const snapshot = snapshotSave();
+    try {
+      remove(STORAGE_KEYS.pendingShow);
+      applyConsequences();
+      advanceWeek();
+    } catch (error) {
+      restoreSave(snapshot);
+      throw error;
+    }
+    return true;
+  }
+
   function getStaffSetup() {
     return {
       broadcastTeam: readJson(STORAGE_KEYS.broadcastTeam, null),
@@ -256,6 +323,11 @@
         writeJson(key, payload.keys[key]);
       }
     });
+    // A pending show belongs to the career it was booked in; never carry the
+    // local one over an imported save that did not bring its own.
+    if (!Object.prototype.hasOwnProperty.call(payload.keys, STORAGE_KEYS.pendingShow)) {
+      remove(STORAGE_KEYS.pendingShow);
+    }
     return true;
   }
 
@@ -290,6 +362,10 @@
     setLastFallout,
     getLastRosterChanges,
     setLastRosterChanges,
+    getPendingShow,
+    beginShow,
+    canSettleShow,
+    settleShow,
     getStaffSetup,
     getPreShowIntel,
     setPreShowIntel,

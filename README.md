@@ -215,6 +215,13 @@ python -m ringmaster.cli
 python -m pytest -q
 ```
 
+Browser prototype checks (separate from the Python suite):
+
+```bash
+node --test tests/js/*.test.js              # shared state rules, no browser needed
+node tests/browser/report_replay_check.js   # headless Chromium; needs the playwright package
+```
+
 > Tip: install locally with `pip install -e .` to run commands without setting `PYTHONPATH`.
 
 ## New Framework Systems

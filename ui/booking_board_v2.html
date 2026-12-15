@@ -44,7 +44,7 @@ document.getElementById('addSegment').onclick=()=>{const type=document.getElemen
 document.getElementById('reactIntel').onclick=()=>{card.push({name:intel.segment,type:'Promo',matchType:'None',participants:intel.name,mins:6,winner:intel.name,finish:'Promo Win',titleMatch:false,titleId:'',titleName:'',storylineId:'',storylineName:'',protectLoser:false,lateChange:true,intelReaction:true,intelType:intel.type});intel.status='reacted';intel.reacted=true;intel.ignored=false;render()};
 document.getElementById('ignoreIntel').onclick=()=>{intel.status='ignored';intel.ignored=true;intel.reacted=false;render()};
 document.getElementById('saveCard').onclick=()=>{save();document.getElementById('staffNote').textContent='Booking card saved.'};
-document.getElementById('runShow').onclick=()=>{save();location.href='post_show_report_v2.html'};
+document.getElementById('runShow').onclick=()=>{save();State.beginShow();location.href='post_show_report_v2.html'};
 document.getElementById('resetDefault').onclick=()=>{card=defaultSegments.map(s=>({...s}));State.clearPreShowIntel();intel=makeIntel();render()};
 document.getElementById('clearCard').onclick=()=>{card=[];render()};
 document.getElementById('titleMatch').addEventListener('change',()=>{if(document.getElementById('titleMatch').value==='false')document.getElementById('titleSelect').value=''});
