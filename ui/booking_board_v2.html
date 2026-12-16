@@ -279,7 +279,7 @@
     <div class="wrap">
       <section class="panel top gold">
         <div>
-          <label>Event format <select id="eventFormat"><option>Weekly show</option><option>Pay-per-view</option></select></label><h1 class="title">Booking <span>Board</span></h1>
+          <label>Event format (set by the calendar) <select id="eventFormat" disabled><option>Weekly show</option><option>Pay-per-view</option></select></label><h1 class="title">Booking <span>Board</span></h1>
           <div class="small" id="meta">Set the stakes. Build the card.</div>
         </div>
         <div class="actions">
@@ -351,6 +351,7 @@
               ><button class="secondary" id="ignoreIntel">Ignore</button>
             </div>
           </div>
+          <div class="intel" id="dateBrief"></div>
           <div id="warnings"></div>
           <div id="segments"></div>
         </main>
@@ -500,7 +501,7 @@
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script>
     <script>
       const e = window.RingmasterState.escapeHtml;
       const State = window.RingmasterState,
@@ -796,6 +797,7 @@
           ).length,
           titleNoBelt = card.filter((s) => s.titleMatch && !s.titleId).length;
         const out = validationErrors();
+        out.push(...RingmasterCalendar.talentConflicts(card, State.getRoster()));
         if (total > 150)
           out.push(
             "Runtime is over 150 minutes. Broadcast overrun risk is live.",
@@ -912,7 +914,10 @@
         renderStaff();
         save();
       }
-      document.getElementById("eventFormat").value=card[0]?.eventFormat||"Weekly show";
+      const showDate=RingmasterCalendar.dateFor(State.getWeek());
+      document.getElementById("eventFormat").value=showDate.type;
+      (()=>{const p=RingmasterCalendar.projection(showDate,State.getCampaignState()),money=n=>"$"+Math.round(n).toLocaleString();
+        document.getElementById("dateBrief").innerHTML=`<h3>This date · Week ${showDate.week}</h3><div class="small">${e(showDate.special?"Special event":"Weekly show")} at the ${e(showDate.venue.toLowerCase())} · ${p.capacity.toLocaleString()} seats at ${money(showDate.ticket)}<br>Venue hire due tonight: <b>${money(p.hireDue)}</b>${p.depositPaid?` (deposit of ${money(p.depositPaid)} already paid)`:""} · Projected crowd: <b>${p.attendance.toLocaleString()}</b> · Projected gate: <b>${money(p.gate)}</b>${showDate.competing?`<br><b style="color:var(--amber,#ffb020)">${e(showDate.rival)} is running the same night.</b> Expect about a quarter fewer fans.`:""}<br>Running the show confirms this date. Venue and gate are settled once, with the night report.</div>`;})();
       const readEventArt = configureEventArt(card[0],profile,save);
       function save() {
         const presentation=readEventArt();

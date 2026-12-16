@@ -25,9 +25,11 @@ function setup() {
       fs.readFileSync(`ui/js/ringmaster-${name}.js`, "utf8"),
       context,
     );
+  vm.runInContext(fs.readFileSync("ui/js/calendar.js", "utf8"), context);
   return {
     S: context.window.RingmasterState,
     M: context.window.RingmasterSim,
+    C: context.window.RingmasterCalendar,
     data,
     fail: () => {
       fail = true;
@@ -257,4 +259,78 @@ test("a card with a goal needs the wrestler or storyline the goal is about", () 
   assert.match(M.validateCard(match({ goal: "end" }))[0], /needs a linked storyline/);
   assert.equal(M.validateCard(match({ goal: "end", storylineId: "s1" })).length, 0);
   assert.match(M.validateCard(match({ goal: "bury" }))[0], /unknown booking goal/);
+});
+
+test("each month has four home dates, exactly one rival date, and no special event until one is confirmed", () => {
+  const { S, C } = setup();
+  S.startCampaign(profile);
+  for (const month of [1, 2, 5]) {
+    const dates = C.weeksIn(month).map((week) => C.dateFor(week));
+    assert.equal(dates.length, 4);
+    assert.equal(dates.filter((d) => d.competing).length, 1);
+    assert.ok(dates.every((d) => d.type === C.WEEKLY && d.venue === "Home arena" && d.month === month));
+  }
+  assert.equal(JSON.stringify(C.dateFor(3)), JSON.stringify(C.dateFor(3)));
+  assert.equal(C.monthOf(4), 1);
+  assert.equal(C.monthOf(5), 2);
+});
+test("confirming the special event charges the deposit once and fixes the date", () => {
+  const { S, C } = setup();
+  S.startCampaign({ ...profile, starting_cash: 100000 });
+  assert.match(C.specialProblem(5), /current month/);
+  const date = C.confirmSpecial(3);
+  assert.equal(date.type, C.SPECIAL);
+  assert.equal(date.depositPaid, 10000);
+  assert.equal(S.getCampaignState().cash, 90000);
+  assert.throws(() => C.confirmSpecial(4), /already confirmed/);
+  assert.throws(() => C.confirmSpecial(3), /already confirmed/);
+  assert.equal(S.getCampaignState().cash, 90000);
+  assert.equal(C.dateFor(3).special, true);
+  assert.equal(C.dateFor(2).special, false);
+  assert.equal(C.dateFor(7).special, false);
+
+  const exported = JSON.parse(JSON.stringify(S.exportPrototypeSave()));
+  S.startCampaign(profile);
+  assert.equal(C.dateFor(3).special, false, "a new career starts with an empty calendar");
+  S.importPrototypeSave(exported);
+  assert.equal(C.dateFor(3).special, true);
+});
+test("a past date or an empty bank cannot host the special event", () => {
+  const { S, C } = setup();
+  S.startCampaign({ ...profile, starting_cash: 9999 });
+  assert.throws(() => C.confirmSpecial(2), /deposit/);
+  S.setCampaignState({ ...S.getCampaignState(), cash: 50000 });
+  S.addShowHistoryEntry({ week: 1, overall: 70 });
+  S.setWeek(2);
+  assert.throws(() => C.confirmSpecial(1), /already been run/);
+  assert.equal(S.getCampaignState().cash, 50000);
+  C.confirmSpecial(2);
+  assert.equal(S.getCampaignState().cash, 40000);
+});
+test("a date charges its venue and banks its gate; a rival night and the deposit change the sums", () => {
+  const { C } = setup();
+  const campaign = { popularity: 67, fanTrust: 68 };
+  const home = { capacity: 1200, ticket: 20, hire: 6000, depositPaid: 0, special: false, competing: false };
+  const quiet = C.projection(home, campaign);
+  assert.equal(quiet.attendance, 986);
+  assert.equal(quiet.gate, 19720);
+  assert.equal(quiet.net, 13720);
+  const clash = C.projection({ ...home, competing: true }, campaign);
+  assert.equal(clash.attendance, 740);
+  assert.ok(clash.net < quiet.net);
+  const special = C.projection({ capacity: 5000, ticket: 35, hire: 40000, depositPaid: 10000, special: true, competing: false }, campaign);
+  assert.equal(special.hireDue, 30000);
+  assert.equal(special.net, special.gate - 30000);
+  assert.ok(C.projection(home, { popularity: 100, fanTrust: 100 }).attendance <= 1200);
+  assert.ok(C.projection({ ...home, competing: true }, { popularity: 0, fanTrust: 0 }).attendance >= 240);
+});
+test("talent conflicts name double-booked and worn-down wrestlers on the card", () => {
+  const { C } = setup();
+  const roster = [{ name: "Raven Blade", fatigue: 72 }, { name: "J. Strike", fatigue: 20 }, { name: "Brick Atlas", fatigue: 90 }];
+  const match = (participants) => ({ type: "Match", participants });
+  const found = C.talentConflicts([match("Raven Blade vs. J. Strike"), match("J. Strike vs. Nova Vale"), { type: "Promo", participants: "Brick Atlas" }], roster);
+  assert.equal(found.length, 2);
+  assert.match(found.join(" "), /J\. Strike is booked in 2 matches/);
+  assert.match(found.join(" "), /Raven Blade is wrestling on fatigue 72/);
+  assert.equal(C.fatigueOutlook(roster, 2).map((w) => w.name).join(), "Brick Atlas");
 });

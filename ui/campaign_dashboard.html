@@ -110,6 +110,14 @@
             <div id="storyList"></div>
           </section>
         </div>
+        <section class="panel desk-panel" style="margin-top: 20px" id="calendarPanel">
+          <div class="section-head">
+            <h2 id="calendarTitle">This month</h2>
+            <span class="small">One home arena · one rival date · one special event</span>
+          </div>
+          <div id="calendarRows"></div>
+          <p class="message" id="calendarMessage" role="status" aria-live="polite"></p>
+        </section>
         <section class="panel desk-panel" style="margin-top: 20px">
           <div class="section-head">
             <h2>From the office</h2>
@@ -120,6 +128,8 @@
       </div>
     </main>
     <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/calendar.js"></script>
     <script src="js/ringmaster-dashboard.js"></script>
   </body>
 </html>

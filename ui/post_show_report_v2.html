@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -479,6 +479,14 @@
           week = State.getWeek();
         const bookedCard = State.getBookingCard();
         let card = Promotion.resolve(bookedCard);
+        // The calendar, not the saved card, decides what kind of show this week holds.
+        const showDate = RingmasterCalendar.dateFor(week);
+        if (Array.isArray(card))
+          card = card.map((s) => ({
+            ...s,
+            eventFormat: showDate.type,
+            ppvEdition: showDate.special ? s.ppvEdition || profile?.country || "US" : null,
+          }));
         if (!Array.isArray(card) || !card.length)
           card = [
             {
@@ -740,6 +748,10 @@
               `${s.storylineName}: heat ${s.heatBefore} → ${s.heatAfter}, clarity ${s.clarityBefore} → ${s.clarityAfter}.`,
           ),
         );
+        const gate = RingmasterCalendar.projection(showDate, State.getCampaignState());
+        fallout.cash += gate.net;
+        fallout.notes.push(RingmasterCalendar.describe(showDate, gate));
+        const calendarResult = { ...showDate, ...gate };
         const goalResults = results.map((r) => Sim.evaluateGoal(r)).filter(Boolean);
         for (const g of goalResults) {
           fallout.storyClarity += g.met ? 1 : -1;
@@ -1139,6 +1151,7 @@
               titleResults,
               storyResults,
               goalResults,
+              calendar: calendarResult,
               crowdMood: crowd,
               rosterChanges,
               fallout,
@@ -1172,6 +1185,8 @@
               refereeIncidents: { badCalls, refBumps, refInjuries },
               notes: fallout.notes,
               card,
+              goalResults,
+              calendar: calendarResult,
             });
             State.clearPreShowIntel();
             State.clearBookingCard();

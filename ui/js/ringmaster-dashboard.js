@@ -91,4 +91,68 @@
   document.getElementById("officeNotes").innerHTML = notes
     .map((n) => `<div class="data-row"><span>${e(n)}</span></div>`)
     .join("");
+  // This month's calendar: what each date is, what it costs, and where the
+  // one special event goes.
+  const Calendar = window.RingmasterCalendar;
+  function renderCalendar() {
+    const rows = Calendar.monthView(),
+      campaign = S.getCampaignState(),
+      specialSet = rows.some((d) => d.special);
+    document.getElementById("calendarTitle").textContent =
+      `Month ${rows[0].month} calendar`;
+    document.getElementById("calendarRows").innerHTML = rows
+      .map((d) => {
+        const p = Calendar.projection(d, campaign);
+        const what = `${d.special ? "Special event" : "Weekly show"} · ${e(d.venue)}`;
+        const rival = d.competing
+          ? `<br><span style="color:var(--amber,#ffb020)">${e(d.rival)} runs the same night</span>`
+          : "";
+        let right;
+        if (d.status === "done")
+          right = `<div><b>${e(d.show.overall)}<small> / 100</small></b><small>${d.show.calendar ? `${e(Number(d.show.calendar.attendance).toLocaleString())} fans · gate ${e(money(d.show.calendar.gate))}` : "Completed"}</small></div>`;
+        else if (d.status === "missed")
+          right = "<div><small>No show was run</small></div>";
+        else
+          right = `<div><b>${e(money(p.net))}</b><small>projected: ${e(p.attendance.toLocaleString())} fans, hire ${e(money(p.hireDue))}</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<br><button class="button secondary" data-special="${d.week}">Hold the special event here</button>` : ""}</div>`;
+        return `<div class="data-row" data-week="${d.week}" data-status="${d.status}"><div><b>Week ${d.week}${d.status === "next" ? " · next show" : ""}</b><small>${what}${rival}</small></div>${right}</div>`;
+      })
+      .join("");
+    if (!specialSet && rows.every((d) => d.status === "done" || d.status === "missed" || Calendar.specialProblem(d.week)))
+      document.getElementById("calendarMessage").textContent =
+        Calendar.specialProblem(week) || "";
+    document.querySelectorAll("[data-special]").forEach((button) => {
+      button.onclick = () => {
+        const target = Number(button.dataset.special),
+          date = { ...Calendar.dateFor(target), type: Calendar.SPECIAL, special: true, venue: Calendar.VENUES.special.name, capacity: Calendar.VENUES.special.capacity, ticket: Calendar.VENUES.special.ticket, hire: Calendar.VENUES.special.hire, depositPaid: Calendar.VENUES.special.deposit },
+          p = Calendar.projection(date, S.getCampaignState()),
+          tired = Calendar.fatigueOutlook(S.getRoster(), target - week);
+        const lines = [
+          `Hold this month's special event in Week ${target}?`,
+          "",
+          `Venue: ${date.venue}, ${date.capacity.toLocaleString()} seats.`,
+          `Deposit now: ${money(date.depositPaid)} (not refundable). Balance on the night: ${money(p.hireDue)}.`,
+          `Projected crowd ${p.attendance.toLocaleString()}, projected gate ${money(p.gate)}.`,
+          date.competing
+            ? `Conflict: ${date.rival} runs the same night. Expect about a quarter fewer fans.`
+            : "No rival show that night.",
+          tired.length
+            ? `Talent at risk: ${tired.map((w) => `${w.name} (fatigue ${w.fatigue})`).join(", ")}.`
+            : "No wrestler is projected to be carrying heavy fatigue.",
+          "",
+          "Once confirmed, the date cannot be moved.",
+        ];
+        if (!confirm(lines.join("\n"))) return;
+        try {
+          Calendar.confirmSpecial(target);
+          location.reload();
+        } catch (error) {
+          document.getElementById("calendarMessage").textContent = error.message;
+        }
+      };
+    });
+  }
+  renderCalendar();
+  const today = Calendar.dateFor(week);
+  document.getElementById("eventMeta").textContent =
+    `Week ${week} · ${profile.country || "US"} · ${today.special ? "Special event" : "Weekly broadcast"} · ${today.venue}`;
 })();

@@ -247,9 +247,64 @@ const assert = require("node:assert/strict");
       return before === JSON.stringify(RingmasterState.exportPrototypeSave().keys);
     });
     assert.equal(roundTrip, true);
+    // Calendar: one special event per month, charged once, on the date the calendar says.
+    page.on("dialog", (d) => d.accept());
+    await go("brand_creator.html?new=1");
+    await page.locator("#brandName").fill("Harbour City Wrestling");
+    await page.locator("#saveContinue").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    assert.equal(await page.locator("#calendarRows .data-row").count(), 4);
+    assert.equal(await page.locator("#calendarRows [data-special]").count(), 4);
+    const cashOf = () => page.evaluate(() => RingmasterState.getCampaignState().cash);
+    const startCash = await cashOf();
+    await page.locator('[data-special="2"]').click();
+    await page.waitForLoadState("load");
+    await page.locator('#calendarRows [data-week="2"]').waitFor();
+    assert.equal(await cashOf(), startCash - 10000);
+    assert.equal(await page.locator("#calendarRows [data-special]").count(), 0);
+    assert.match(await page.locator('#calendarRows [data-week="2"]').textContent(), /Special event/);
+    const runWeek = async () => {
+      await go("booking_board_v2.html");
+      const format = await page.locator("#eventFormat").inputValue();
+      assert.equal(await page.locator("#eventFormat").isDisabled(), true);
+      const brief = await page.locator("#dateBrief").textContent();
+      await page.locator("#resetDefault").click();
+      await page.locator("#runShow").click();
+      await page.waitForURL("**/post_show_report_v2.html");
+      await page.locator("#advanceWeek").click();
+      await page.waitForURL("**/campaign_dashboard.html");
+      return { format, brief, show: await page.evaluate(() => RingmasterState.getShowHistory()[0]) };
+    };
+    const week1 = await runWeek();
+    assert.equal(week1.format, "Weekly show");
+    assert.equal(week1.show.calendar.venue, "Home arena");
+    assert.equal(week1.show.calendar.hireDue, 6000);
+    assert.equal(week1.show.calendar.net, week1.show.calendar.gate - 6000);
+    assert.match(week1.brief, /Venue hire due tonight: \$6,000/);
+    const beforeSpecial = await cashOf();
+    const week2 = await runWeek();
+    assert.equal(week2.format, "Pay-per-view");
+    assert.equal(week2.show.calendar.venue, "Special event arena");
+    assert.equal(week2.show.calendar.hireDue, 30000);
+    assert.match(week2.show.showName, /^PPV · /);
+    assert.equal(await cashOf(), Math.max(0, beforeSpecial + week2.show.fallout.cash));
+    assert.equal(week2.show.calendar.competing, /same night/.test(week2.brief));
+    const afterSpecial = await cashOf();
+    await go("post_show_report_v2.html?view=last");
+    await page.reload();
+    await go("campaign_dashboard.html");
+    assert.equal(await cashOf(), afterSpecial);
+    assert.equal(await page.locator('#calendarRows [data-status="done"]').count(), 2);
+    assert.equal(await page.locator("#calendarRows [data-special]").count(), 0);
+    assert.equal(
+      await page.evaluate(() => { try { RingmasterCalendar.confirmSpecial(4); return "moved"; } catch (e) { return e.message; } }),
+      "This month's special event is already confirmed.",
+    );
+    const week3 = await runWeek();
+    assert.equal(week3.format, "Weekly show");
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once.",
     );
   } finally {
     await browser.close();
