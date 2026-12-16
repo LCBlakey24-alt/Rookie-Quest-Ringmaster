@@ -433,9 +433,58 @@ const assert = require("node:assert/strict");
     await go("inbox.html");
     assert.equal(await page.locator(`[data-id="${openStreak.id}"] [data-commitment="${verdict.commitment.status}"]`).count(), 1);
     console.log(`  inbox: ${openStreak.about} promise ${verdict.commitment.status}; ${inboxNow.length} messages after week 2`);
+    // The territory: rivals run their own shows; a clash night is settled once, on the saved scores.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Territory Test Wrestling", mode: "booker", starting_cash: 100000 }));
+    await go("campaign_dashboard.html");
+    assert.equal(await page.locator("#worldRows [data-promotion]").count(), 5);
+    assert.match(await page.locator("#worldRecord").textContent(), /0 won · 0 lost · 0 drawn/);
+    const rivalsAtStart = await page.evaluate(() => RingmasterTerritory.read().rivals);
+    let clashes = 0;
+    for (let w = 1; w <= 4; w++) {
+      const before = await page.evaluate(() => ({ pop: RingmasterState.getCampaignState().popularity, world: localStorage.getItem("ringmaster_world") }));
+      await go("booking_board_v2.html");
+      await page.locator("#resetDefault").click();
+      const date = await page.evaluate(() => RingmasterCalendar.dateFor(RingmasterState.getWeek()));
+      assert.equal(await page.locator("#dateBrief [data-rival-form]").count(), date.competing ? 1 : 0);
+      await page.locator("#runShow").click();
+      await page.waitForURL("**/post_show_report_v2.html");
+      assert.equal(await page.evaluate(() => localStorage.getItem("ringmaster_world")), before.world, "opening the report must not move the territory");
+      const reportText = await page.locator("body").textContent();
+      assert.equal(/Head to head:/.test(reportText), date.competing);
+      await page.locator("#advanceWeek").click();
+      await page.waitForURL("**/campaign_dashboard.html");
+      const after = await page.evaluate(() => ({
+        show: RingmasterState.getShowHistory()[0],
+        world: RingmasterTerritory.read(),
+        pop: RingmasterState.getCampaignState().popularity,
+      }));
+      assert.equal(after.world.results.length, w);
+      assert.equal(after.world.rivals.every((r) => r.shows === w && r.lastShow.week === w), true);
+      assert.equal(after.show.world.week, w);
+      if (date.competing) {
+        clashes += 1;
+        const clash = after.show.world.clash;
+        assert.equal(clash.rival, date.rival);
+        assert.equal(clash.yourRating, Math.round(after.show.overall));
+        assert.equal(clash.outcome, clash.yourRating > clash.rivalRating ? "won" : clash.yourRating < clash.rivalRating ? "lost" : "drew");
+        assert.equal(clash.popularity, clash.outcome === "won" ? 2 : clash.outcome === "lost" ? -2 : 0);
+        assert.ok(after.show.fallout.notes.includes(clash.note), "the swing is itemised in the saved fallout");
+        assert.ok(reportText.includes(clash.note));
+      } else assert.equal(after.show.world.clash, null);
+      assert.equal(after.pop, Math.max(0, Math.min(100, before.pop + after.show.fallout.popularity)), "popularity moved by the saved fallout, once");
+    }
+    assert.equal(clashes, 1, "one clash night in the month");
+    const territory = await page.evaluate(() => ({ record: RingmasterTerritory.record(), table: RingmasterTerritory.standings(), raw: localStorage.getItem("ringmaster_world") }));
+    assert.equal(territory.record.wins + territory.record.losses + territory.record.draws, 1);
+    assert.match(await page.locator("#worldRecord").textContent(), new RegExp(`${territory.record.wins} won · ${territory.record.losses} lost · ${territory.record.draws} drawn`));
+    assert.equal(await page.locator('#worldRows [data-rank="1"]').getAttribute("data-promotion"), territory.table[0].id);
+    assert.notEqual(JSON.stringify(territory.table.filter((p) => !p.you).map((p) => p.popularity)), JSON.stringify(rivalsAtStart.map((r) => r.popularity)), "rivals should have moved on their own results");
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(await page.evaluate(() => localStorage.getItem("ringmaster_world")), territory.raw, "the archive must not move the territory");
+    console.log(`  territory: ${JSON.stringify(territory.record)}; ${territory.table.map((p) => `${p.rank}. ${p.name} ${p.popularity}`).join(", ")}`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, and a backstage inbox whose promise was judged on a later show.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, and four rival promotions with one head-to-head night settled once.",
     );
   } finally {
     await browser.close();

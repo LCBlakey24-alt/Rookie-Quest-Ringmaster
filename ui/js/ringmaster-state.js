@@ -27,6 +27,7 @@
     selectedBrand: "ringmaster_selected_brand",
     calendar: "ringmaster_calendar",
     inbox: "ringmaster_inbox",
+    world: "ringmaster_world",
   });
 
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({

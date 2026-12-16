@@ -148,6 +148,7 @@
 
   window.RingmasterCalendar = Object.freeze({
     WEEKS_PER_MONTH,
+    RIVALS: Object.freeze(RIVALS.slice()),
     WEEKLY,
     SPECIAL,
     VENUES,

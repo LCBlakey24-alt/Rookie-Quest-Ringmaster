@@ -175,4 +175,15 @@
           )
           .join("")
       : '<div class="empty-state">Nothing waiting for you.</div>';
+  const World = window.RingmasterTerritory,
+    record = World.record(),
+    nextDate = window.RingmasterCalendar.dateFor(S.getWeek());
+  document.getElementById("worldRecord").textContent =
+    `Head to head: ${record.wins} won · ${record.losses} lost · ${record.draws} drawn`;
+  document.getElementById("worldRows").innerHTML = World.standings()
+    .map(
+      (p) =>
+        `<div class="data-row" data-promotion="${e(p.id)}" data-rank="${p.rank}"><div><b>${p.rank}. ${e(p.name)}${p.you ? " (you)" : ""}</b><small>${p.lastShow ? `Last show: Week ${e(p.lastShow.week)}, scored ${e(p.lastShow.rating)}` : "No show run yet"}${!p.you && nextDate.rival === p.name ? '<br><span style="color:var(--amber,#ffb020)">Runs against your next show</span>' : ""}</small></div><div><b>${e(p.popularity)}</b><small>popularity</small></div></div>`,
+    )
+    .join("");
 })();

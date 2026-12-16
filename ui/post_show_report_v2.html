@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/roster.js"></script><script src="js/inbox.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/roster.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -755,6 +755,11 @@
         fallout.cash += gate.net;
         fallout.notes.push(RingmasterCalendar.describe(showDate, gate));
         const calendarResult = { ...showDate, ...gate, payroll: payroll.total };
+        const worldResult = RingmasterTerritory.preview(showDate.week, overall);
+        if (worldResult.clash) {
+          fallout.popularity += worldResult.popularity;
+          fallout.notes.push(worldResult.clash.note);
+        }
         const goalResults = results.map((r) => Sim.evaluateGoal(r)).filter(Boolean);
         for (const g of goalResults) {
           fallout.storyClarity += g.met ? 1 : -1;
@@ -768,6 +773,11 @@
         }
         const crowd = overall >= 75 ? "Hot" : overall >= 55 ? "Split" : "Cold";
         document.getElementById("overall").textContent = overall;
+        if (worldResult.clash)
+          document.getElementById("segments").insertAdjacentHTML(
+            "beforebegin",
+            `<div class="alert ${worldResult.clash.outcome === "lost" ? "warn" : "good"}" data-clash="${e(worldResult.clash.outcome)}">${e(worldResult.clash.note)}</div>`,
+          );
         document.getElementById("crowd").textContent = crowd;
         document.getElementById("wrestlers").textContent = wrestlerScore;
         document.getElementById("titlesKpi").textContent = titleResults.length;
@@ -1147,6 +1157,7 @@
               storyResults,
               goalResults,
               calendar: calendarResult,
+              world: worldResult,
               crowdMood: crowd,
               rosterChanges,
               fallout,
@@ -1182,7 +1193,9 @@
               card,
               goalResults,
               calendar: calendarResult,
+              world: worldResult,
             });
+            RingmasterTerritory.commit(week, overall);
             RingmasterInbox.afterShow(week);
             State.clearPreShowIntel();
             State.clearBookingCard();

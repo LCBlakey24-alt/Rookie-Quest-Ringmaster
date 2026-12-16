@@ -28,12 +28,14 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/calendar.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/inbox.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
   return {
     S: context.window.RingmasterState,
     M: context.window.RingmasterSim,
     C: context.window.RingmasterCalendar,
     R: context.window.RingmasterRoster,
     I: context.window.RingmasterInbox,
+    W: context.window.RingmasterTerritory,
     data,
     fail: () => {
       fail = true;
@@ -572,4 +574,76 @@ test("the inbox travels with the save and is cleared by a new career", () => {
   assert.equal(I.read().length, 0);
   S.importPrototypeSave(save);
   assert.equal(JSON.stringify(I.read()), before);
+});
+
+function worldCareer() {
+  const kit = setup();
+  kit.S.startCampaign(profile);
+  kit.clashWeek = [1, 2, 3, 4].find((w) => kit.C.dateFor(w).competing);
+  kit.quietWeek = [1, 2, 3, 4].find((w) => !kit.C.dateFor(w).competing);
+  return kit;
+}
+test("every rival runs its own show each week, and the same career and week always give the same result", () => {
+  const { W, C, data } = worldCareer();
+  const first = W.preview(1, 80);
+  assert.equal(first.shows.length, C.RIVALS.length);
+  for (const show of first.shows) {
+    assert.ok(show.rating >= 30 && show.rating <= 98, show.name);
+    assert.ok(Math.abs(show.popularity - show.popularityBefore) <= 1 + W.CLASH_SWING, show.name);
+  }
+  assert.equal(JSON.stringify(W.preview(1, 80)), JSON.stringify(first));
+  assert.equal(data.has("ringmaster_world"), false, "a preview saves nothing");
+  const other = setup();
+  other.S.startCampaign({ ...profile, brand_name: "Somewhere Else" });
+  assert.notEqual(JSON.stringify(other.W.read().rivals), JSON.stringify(W.read().rivals));
+});
+test("a clash night is won, lost or drawn on the two saved scores and moves popularity both ways; a quiet week moves nothing of yours", () => {
+  const { W, C, clashWeek, quietWeek } = worldCareer();
+  const rival = C.dateFor(clashWeek).rival,
+    theirs = W.preview(clashWeek, 0).clash.rivalRating,
+    drift = (score) => {
+      const result = W.preview(clashWeek, score),
+        show = result.shows.find((s) => s.name === rival);
+      return [result.clash.outcome, result.popularity, show.popularity];
+    };
+  const [, , base] = drift(theirs);
+  assert.equal(JSON.stringify(drift(theirs)), JSON.stringify(["drew", 0, base]));
+  assert.equal(JSON.stringify(drift(theirs + 1)), JSON.stringify(["won", 2, base - 2]));
+  assert.equal(JSON.stringify(drift(theirs - 1)), JSON.stringify(["lost", -2, base + 2]));
+  assert.match(W.preview(clashWeek, theirs + 1).clash.note, new RegExp(`against ${rival}'s ${theirs}\\. You won the night and gained 2 popularity`));
+  const quiet = W.preview(quietWeek, 99);
+  assert.equal(quiet.clash, null);
+  assert.equal(quiet.popularity, 0);
+});
+test("a week is saved once, updates each rival and the head-to-head record, and travels with the save", () => {
+  const { W, S, clashWeek } = worldCareer();
+  const expected = W.preview(clashWeek, 99);
+  const saved = W.commit(clashWeek, 99);
+  assert.equal(JSON.stringify(saved), JSON.stringify(expected));
+  assert.equal(W.commit(clashWeek, 10), null, "a second settlement of the week changes nothing");
+  assert.equal(JSON.stringify(W.record()), JSON.stringify({ wins: 1, losses: 0, draws: 0 }));
+  for (const rival of W.read().rivals) {
+    assert.equal(rival.shows, 1);
+    assert.equal(rival.lastShow.week, clashWeek);
+    assert.equal(rival.popularity, expected.shows.find((s) => s.id === rival.id).popularity);
+  }
+  const save = S.exportPrototypeSave(),
+    before = JSON.stringify(W.read());
+  S.startCampaign(profile);
+  assert.equal(W.read().results.length, 0);
+  assert.equal(W.read().rivals.every((r) => r.shows === 0), true);
+  S.importPrototypeSave(save);
+  assert.equal(JSON.stringify(W.read()), before);
+});
+test("the territory ranks every promotion, yours included, by popularity", () => {
+  const { W, S, C } = worldCareer();
+  S.setCampaignState({ popularity: 100 });
+  let table = W.standings();
+  assert.equal(table.length, C.RIVALS.length + 1);
+  assert.equal(table[0].you, true);
+  assert.equal(table.map((p) => p.rank).join(), "1,2,3,4,5");
+  S.setCampaignState({ popularity: 0 });
+  table = W.standings();
+  assert.equal(table.at(-1).you, true);
+  for (let i = 1; i < table.length; i++) assert.ok(table[i - 1].popularity >= table[i].popularity);
 });
