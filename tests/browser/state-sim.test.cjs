@@ -647,3 +647,70 @@ test("the territory ranks every promotion, yours included, by popularity", () =>
   assert.equal(table.at(-1).you, true);
   for (let i = 1; i < table.length; i++) assert.ok(table[i - 1].popularity >= table[i].popularity);
 });
+
+test("a weekly date can move venue and price before it runs; the special event keeps its arena; a run date is fixed", () => {
+  const { S, C, data } = setup();
+  S.startCampaign({ ...profile, starting_cash: 50000 });
+  const before = C.dateFor(1);
+  assert.equal([before.venueId, before.priceId, before.capacity, before.ticket, before.hire].join(), "home,standard,1200,20,6000");
+  assert.equal(data.has("ringmaster_calendar"), false);
+  const hall = C.setPlan(1, { venue: "hall", price: "value" });
+  assert.equal([hall.venueId, hall.priceId, hall.capacity, hall.ticket, hall.hire].join(), "hall,value,600,14,2500");
+  assert.equal(C.setPlan(1, { price: "premium" }).venueId, "hall", "changing the price keeps the venue");
+  assert.equal(S.getCampaignState().cash, 50000, "nothing is charged until the show settles");
+  assert.throws(() => C.setPlan(1, { venue: "moon" }), /venue on the list/);
+  assert.throws(() => C.setPlan(1, { price: "free" }), /price on the list/);
+  C.confirmSpecial(2);
+  assert.throws(() => C.setPlan(2, { venue: "hall" }), /special event arena is already booked/);
+  assert.equal(C.setPlan(2, { price: "premium" }).ticket, 49);
+  assert.equal(C.dateFor(2).venueId, "special");
+  S.addShowHistoryEntry({ week: 1, showName: "One", overall: 70 });
+  S.advanceWeek();
+  assert.throws(() => C.setPlan(1, { venue: "civic" }), /passed|already been run/);
+});
+test("demand follows price, capacity caps the crowd, and each option is costed before you choose", () => {
+  const { S, C } = setup();
+  S.startCampaign(profile);
+  const quiet = [1, 2, 3, 4].find((w) => !C.dateFor(w).competing);
+  const by = Object.fromEntries(C.options(quiet).map((o) => [`${o.venueId}/${o.priceId}`, o]));
+  assert.equal(Object.keys(by).length, 9);
+  const home = by["home/standard"];
+  assert.equal(home.chosen, true);
+  assert.equal(home.demand, 1315);
+  assert.equal(home.attendance, 1200);
+  assert.equal(home.turnedAway, 115);
+  assert.equal(home.net, 1200 * 20 - 6000);
+  assert.ok(by["home/value"].demand > home.demand && home.demand > by["home/premium"].demand);
+  assert.equal(by["civic/standard"].attendance, 1315, "a bigger room lets everyone in");
+  assert.equal(by["hall/standard"].attendance, 600);
+  for (const o of Object.values(by)) {
+    assert.equal(o.attendance, Math.min(o.capacity, o.demand));
+    assert.equal(o.net, o.attendance * o.ticket - o.hire);
+  }
+  assert.ok(by["home/premium"].gate / by["home/premium"].attendance > home.gate / home.attendance);
+  const p = C.projection(C.dateFor(quiet), S.getCampaignState());
+  assert.equal(p.net, home.net, "the report charges exactly what the board showed");
+});
+test("a full house earns trust, a half-empty one costs it, and a bigger rival takes more of the crowd", () => {
+  const { S, C, W } = setup();
+  S.startCampaign(profile);
+  const quiet = [1, 2, 3, 4].find((w) => !C.dateFor(w).competing),
+    clash = [1, 2, 3, 4].find((w) => C.dateFor(w).competing),
+    campaign = S.getCampaignState();
+  const full = C.crowdEffect(C.dateFor(quiet), C.projection(C.dateFor(quiet), campaign));
+  assert.equal(full.fanTrust, 1);
+  assert.match(full.note, /home arena was full and about 115 more wanted tickets/);
+  const big = C.setPlan(quiet, { venue: "civic", price: "premium" });
+  const empty = C.crowdEffect(big, C.projection(big, campaign));
+  assert.equal(empty.fanTrust, -1);
+  assert.match(empty.note, /civic centre was less than half full/);
+  const middling = C.setPlan(quiet, { venue: "civic", price: "standard" });
+  assert.equal(C.crowdEffect(middling, C.projection(middling, campaign)).fanTrust, 0);
+
+  const rival = W.rival(C.dateFor(clash).rival);
+  const pullAt = (popularity) => C.projection(C.dateFor(clash), { ...campaign, popularity }).rivalPull;
+  assert.equal(pullAt(rival.popularity), 0.25);
+  assert.ok(pullAt(rival.popularity - 20) > 0.25 && pullAt(rival.popularity - 20) <= 0.4);
+  assert.ok(pullAt(rival.popularity + 20) < 0.25 && pullAt(rival.popularity + 20) >= 0.1);
+  assert.match(C.describe(C.dateFor(clash), C.projection(C.dateFor(clash), campaign)), /took \d+% of the crowd/);
+});

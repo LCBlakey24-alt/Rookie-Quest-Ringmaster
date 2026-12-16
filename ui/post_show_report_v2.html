@@ -754,6 +754,11 @@
         const gate = RingmasterCalendar.projection(showDate, State.getCampaignState());
         fallout.cash += gate.net;
         fallout.notes.push(RingmasterCalendar.describe(showDate, gate));
+        const crowdEffect = RingmasterCalendar.crowdEffect(showDate, gate);
+        if (crowdEffect.fanTrust) {
+          fallout.fanTrust += crowdEffect.fanTrust;
+          fallout.notes.push(crowdEffect.note);
+        }
         const calendarResult = { ...showDate, ...gate, payroll: payroll.total };
         const worldResult = RingmasterTerritory.preview(showDate.week, overall);
         if (worldResult.clash) {

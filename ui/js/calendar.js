@@ -13,9 +13,23 @@
   const WEEKLY = "Weekly show",
     SPECIAL = "Pay-per-view";
   const VENUES = Object.freeze({
+    hall: Object.freeze({ id: "hall", name: "Community hall", capacity: 600, hire: 2500, ticket: 20, deposit: 0 }),
     home: Object.freeze({ id: "home", name: "Home arena", capacity: 1200, hire: 6000, ticket: 20, deposit: 0 }),
+    civic: Object.freeze({ id: "civic", name: "Civic centre", capacity: 2500, hire: 9000, ticket: 20, deposit: 0 }),
     special: Object.freeze({ id: "special", name: "Special event arena", capacity: 5000, hire: 40000, ticket: 35, deposit: 10000 }),
   });
+  // A weekly show can be put in any of these; the special event has its own arena.
+  const WEEKLY_VENUES = Object.freeze(["hall", "home", "civic"]);
+  // How many people a date could draw at full interest and the standard price.
+  const MARKET = Object.freeze({ weekly: 1600, special: 4500 });
+  // Price moves demand more than it moves the ticket: only a full house rewards a dear seat.
+  const PRICES = Object.freeze({
+    value: Object.freeze({ id: "value", name: "Value", ticket: 0.7, demand: 1.3 }),
+    standard: Object.freeze({ id: "standard", name: "Standard", ticket: 1, demand: 1 }),
+    premium: Object.freeze({ id: "premium", name: "Premium", ticket: 1.4, demand: 0.65 }),
+  });
+  const SELL_OUT = 0.95,
+    HALF_EMPTY = 0.5;
   const RIVALS = ["Beacon State Championship", "Black Hour Wrestling", "Lucha Obsidiana", "Kodō Strong Pro"];
   const TIRED = 60,
     WEEKLY_RECOVERY = 8;
@@ -27,7 +41,46 @@
   function read() {
     const saved = State.readJson(State.STORAGE_KEYS.calendar, null);
     const specials = saved && typeof saved.specials === "object" && saved.specials ? saved.specials : {};
-    return { specials: { ...specials } };
+    const plans = saved && typeof saved.plans === "object" && saved.plans ? saved.plans : {};
+    return { specials: { ...specials }, plans: { ...plans } };
+  }
+
+  // The venue and price chosen for a date. A special event keeps its own arena.
+  function planFor(week, special) {
+    const saved = read().plans[week] || {};
+    return {
+      venue: special ? "special" : WEEKLY_VENUES.includes(saved.venue) ? saved.venue : "home",
+      price: PRICES[saved.price] ? saved.price : "standard",
+    };
+  }
+
+  function planProblem(week, plan) {
+    week = Number(week);
+    if (!Number.isInteger(week) || week < State.getWeek()) return "That date has passed.";
+    if (State.getShowHistory().some((show) => Number(show.week) === week)) return "That date has already been run.";
+    if (plan.price !== undefined && !PRICES[plan.price]) return "Choose a ticket price on the list.";
+    if (plan.venue !== undefined) {
+      if (specialWeek(monthOf(week)) === week) return "The special event arena is already booked for this date.";
+      if (!WEEKLY_VENUES.includes(plan.venue)) return "Choose a venue on the list.";
+    }
+    return "";
+  }
+
+  // Sets the venue, the price or both for a date that has not run. Nothing is charged until the show settles.
+  function setPlan(week, plan) {
+    const problem = planProblem(week, plan || {});
+    if (problem) throw new Error(problem);
+    const calendar = read();
+    calendar.plans[week] = { ...planFor(week, false), ...calendar.plans[week], ...plan };
+    State.writeJson(State.STORAGE_KEYS.calendar, calendar);
+    return dateFor(week);
+  }
+
+  // How much of your crowd a rival takes: a quarter between equals, more if they are the bigger name.
+  function rivalPull(rivalName, campaign) {
+    const rival = rivalName && window.RingmasterTerritory ? window.RingmasterTerritory.rival(rivalName) : null;
+    if (!rival) return 0.25;
+    return Math.max(0.1, Math.min(0.4, 0.25 + (rival.popularity - Number(campaign.popularity || 0)) * 0.005));
   }
 
   // The rival's date is fixed by the career, not by when the page is opened.
@@ -49,15 +102,22 @@
     const month = monthOf(week),
       rival = rivalDate(month),
       special = specialWeek(month) === week,
-      venue = special ? VENUES.special : VENUES.home;
+      plan = planFor(week, special),
+      venue = VENUES[plan.venue],
+      price = PRICES[plan.price];
     return {
       week,
       month,
       type: special ? SPECIAL : WEEKLY,
       special,
       venue: venue.name,
+      venueId: venue.id,
       capacity: venue.capacity,
-      ticket: venue.ticket,
+      ticket: Math.round(venue.ticket * price.ticket),
+      priceId: price.id,
+      price: price.name,
+      priceDemand: price.demand,
+      market: special ? MARKET.special : MARKET.weekly,
       hire: venue.hire,
       depositPaid: special ? Number(read().specials[month]?.deposit || 0) : 0,
       competing: rival.week === week,
@@ -67,14 +127,53 @@
 
   // What the date costs and should draw, from the campaign as it stands.
   function projection(date, campaign) {
-    let fill = 0.35 + Number(campaign.popularity || 0) * 0.004 + Number(campaign.fanTrust || 0) * 0.003;
-    if (date.special) fill *= 0.9;
-    if (date.competing) fill *= 0.75;
-    fill = Math.max(0.2, Math.min(1, fill));
-    const attendance = Math.round(date.capacity * fill),
+    let interest = 0.35 + Number(campaign.popularity || 0) * 0.004 + Number(campaign.fanTrust || 0) * 0.003;
+    // A date with no stated market draws on its own building, as dates did before venues could be chosen.
+    const market = date.market ?? date.capacity * (date.special ? 0.9 : 1),
+      pull = date.competing ? rivalPull(date.rival, campaign) : 0;
+    interest = Math.max(0.2, Math.min(1, interest * (1 - pull)));
+    const demand = Math.round(market * interest * (date.priceDemand ?? 1)),
+      attendance = Math.min(date.capacity, demand),
       gate = attendance * date.ticket,
       hireDue = Math.max(0, date.hire - date.depositPaid);
-    return { attendance, capacity: date.capacity, gate, hire: date.hire, depositPaid: date.depositPaid, hireDue, net: gate - hireDue };
+    return {
+      demand,
+      attendance,
+      capacity: date.capacity,
+      fill: attendance / date.capacity,
+      turnedAway: Math.max(0, demand - date.capacity),
+      rivalPull: pull,
+      gate,
+      hire: date.hire,
+      depositPaid: date.depositPaid,
+      hireDue,
+      net: gate - hireDue,
+    };
+  }
+
+  // What the look of the room does to fan trust.
+  function crowdEffect(date, ledger) {
+    if (ledger.fill >= SELL_OUT)
+      return {
+        fanTrust: 1,
+        note: `The ${date.venue.toLowerCase()} was full${ledger.turnedAway ? ` and about ${ledger.turnedAway.toLocaleString()} more wanted tickets` : ""}. Fan trust +1.`,
+      };
+    if (ledger.fill < HALF_EMPTY)
+      return { fanTrust: -1, note: `The ${date.venue.toLowerCase()} was less than half full, and it showed. Fan trust -1.` };
+    return { fanTrust: 0, note: "" };
+  }
+
+  // Every venue and price open to a date, with what each would bring in.
+  function options(week, campaign = State.getCampaignState()) {
+    const date = dateFor(week),
+      venues = date.special ? ["special"] : WEEKLY_VENUES;
+    return venues.flatMap((venueId) =>
+      Object.values(PRICES).map((price) => {
+        const venue = VENUES[venueId],
+          option = { ...date, venue: venue.name, venueId, capacity: venue.capacity, hire: venue.hire, ticket: Math.round(venue.ticket * price.ticket), priceId: price.id, price: price.name, priceDemand: price.demand };
+        return { ...option, ...projection(option, campaign), chosen: venueId === date.venueId && price.id === date.priceId };
+      }),
+    );
   }
 
   function describe(date, ledger) {
@@ -82,7 +181,7 @@
       `${date.venue}: ${ledger.attendance.toLocaleString()} of ${ledger.capacity.toLocaleString()} seats, ` +
       `gate $${ledger.gate.toLocaleString()}, venue hire $${ledger.hireDue.toLocaleString()}` +
       (ledger.depositPaid ? ` after the $${ledger.depositPaid.toLocaleString()} deposit` : "") +
-      (date.competing ? `. ${date.rival} ran the same night and took a quarter of the crowd.` : ".")
+      (date.competing ? `. ${date.rival} ran the same night and took ${Math.round((ledger.rivalPull ?? 0.25) * 100)}% of the crowd.` : ".")
     );
   }
 
@@ -152,6 +251,11 @@
     WEEKLY,
     SPECIAL,
     VENUES,
+    WEEKLY_VENUES,
+    PRICES,
+    setPlan,
+    options,
+    crowdEffect,
     monthOf,
     weeksIn,
     dateFor,

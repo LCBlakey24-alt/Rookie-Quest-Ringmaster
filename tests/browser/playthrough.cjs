@@ -482,9 +482,41 @@ const assert = require("node:assert/strict");
     await go("post_show_report_v2.html?view=last");
     assert.equal(await page.evaluate(() => localStorage.getItem("ringmaster_world")), territory.raw, "the archive must not move the territory");
     console.log(`  territory: ${JSON.stringify(territory.record)}; ${territory.table.map((p) => `${p.rank}. ${p.name} ${p.popularity}`).join(", ")}`);
+    // Venue economics: the board costs every option, the choice is charged once, and a run date is fixed.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Venue Test Wrestling", mode: "booker", starting_cash: 100000 }));
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.equal(await page.locator("#venueOptions tbody tr").count(), 9);
+    assert.equal(await page.locator('#venueOptions [data-chosen="true"]').getAttribute("data-option"), "home/standard");
+    await page.locator("#venueChoice").selectOption("hall");
+    await page.locator("#priceChoice").selectOption("premium");
+    assert.equal(await page.locator('#venueOptions [data-chosen="true"]').getAttribute("data-option"), "hall/premium");
+    const promised = Number(await page.locator('#venueOptions [data-chosen="true"] [data-net]').getAttribute("data-net"));
+    assert.match(await page.locator("#dateBrief").textContent(), /community hall · 600 seats at \$28/);
+    await page.reload();
+    assert.equal(await page.locator("#venueChoice").inputValue(), "hall");
+    const cashBeforeVenue = await cashOf();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.equal(await cashOf(), cashBeforeVenue, "choosing and opening the report charge nothing");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const venueShow = await page.evaluate(() => RingmasterState.getShowHistory()[0]);
+    assert.equal([venueShow.calendar.venueId, venueShow.calendar.priceId, venueShow.calendar.capacity, venueShow.calendar.ticket, venueShow.calendar.hireDue].join(), "hall,premium,600,28,2500");
+    assert.equal(venueShow.calendar.net, promised, "the settled gate is the one the board showed");
+    assert.equal(venueShow.calendar.attendance, Math.min(600, venueShow.calendar.demand));
+    assert.equal(venueShow.fallout.notes.some((n) => /community hall was full/.test(n)), venueShow.calendar.fill >= 0.95);
+    assert.match(await page.locator('#calendarRows [data-week="1"]').textContent(), /Community hall/);
+    assert.match(await page.locator('#calendarRows [data-week="2"]').textContent(), /Home arena/);
+    assert.equal(
+      await page.evaluate(() => { try { RingmasterCalendar.setPlan(1, { venue: "civic" }); return "changed"; } catch (error) { return error.message; } }),
+      "That date has passed.",
+    );
+    assert.equal(await page.evaluate(() => RingmasterCalendar.dateFor(1).venueId), "hall");
+    console.log(`  venue: hall/premium drew ${venueShow.calendar.attendance} of ${venueShow.calendar.demand} wanting in, net $${venueShow.calendar.net}`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, and four rival promotions with one head-to-head night settled once.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, and a chosen venue and ticket price charged as quoted.",
     );
   } finally {
     await browser.close();
