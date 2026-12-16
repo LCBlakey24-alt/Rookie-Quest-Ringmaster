@@ -31,18 +31,21 @@
 
   // Every saved appearance of a wrestler, newest first.
   function appearances(name, shows = showsNewestFirst()) {
-    const out = [];
+    const out = [],
+      id = window.RingmasterTalent ? window.RingmasterTalent.resolve(name, Roster.load()) : "";
     for (const show of shows)
       for (const segment of Array.isArray(show.card) ? show.card : []) {
-        const names = Sim.splitParticipants(segment.participants);
-        if (!names.some((n) => same(n, name))) continue;
+        const names = Sim.splitParticipants(segment.participants),
+          ids = Array.isArray(segment.participantIds) ? segment.participantIds : [];
+        // A saved ID is the record; the name is only the fallback for shows saved before IDs.
+        if (!(id && ids.includes(id)) && !names.some((n) => same(n, name))) continue;
         const isMatch = segment.type === "Match",
           draw = /no contest|time limit/i.test(segment.finish || "") || !segment.winner || segment.winner === "—";
         out.push({
           week: Number(show.week),
           segment: segment.name,
           isMatch,
-          result: !isMatch ? "appeared" : draw ? "draw" : same(segment.winner, name) ? "win" : "loss",
+          result: !isMatch ? "appeared" : draw ? "draw" : (id && segment.winnerId ? segment.winnerId === id : same(segment.winner, name)) ? "win" : "loss",
           opponent: names.filter((n) => !same(n, name)).join(" and "),
           finish: segment.finish || "",
           winner: segment.winner || "",

@@ -30,9 +30,11 @@
   // Rosters saved before contracts existed get a deal whose length depends
   // only on the wrestler's name, so it is the same on every page and reload.
   function withContract(w) {
-    return hasContract(w)
-      ? w
-      : { ...w, contract: { wage: wageFor(w.popularity), weeksLeft: 6 + (hash(w.name) % 9) } };
+    const id = window.RingmasterTalent ? window.RingmasterTalent.idOf(w) : w.id;
+    const known = id && w.id !== id ? { ...w, id } : w;
+    return hasContract(known)
+      ? known
+      : { ...known, contract: { wage: wageFor(w.popularity), weeksLeft: 6 + (hash(w.name) % 9) } };
   }
   const signingContract = (popularity) => ({ wage: wageFor(popularity), weeksLeft: RENEWAL_WEEKS });
 
@@ -40,7 +42,7 @@
   // Writes the derived contracts into the save so wages stop tracking popularity.
   function ensureContracts() {
     const raw = State.getRoster();
-    if (State.hasCampaign() && raw.some((w) => !hasContract(w))) State.setRoster(raw.map(withContract));
+    if (State.hasCampaign() && raw.some((w) => withContract(w) !== w)) State.setRoster(raw.map(withContract));
     return load();
   }
 

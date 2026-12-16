@@ -25,16 +25,24 @@
   const signed = (roster, person) =>
     roster.some(
       (w) =>
-        w.castingId === person.id ||
+        Talent.idOf(w) === person.id ||
         w.name.toLowerCase() === person.name.toLowerCase(),
     );
-  const rating = (person) => {
+  const Talent = window.RingmasterTalent,
+    Territory = window.RingmasterTerritory;
+  const baseRating = (person) => {
     let hash = 0;
     for (const character of person.name)
       hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
     return 35 + (hash % 40);
   };
-  const fee = (person) => rating(person) * 500;
+  // A wrestler is worth more for main events won this career, and less for ones lost.
+  const rating = (person) => {
+    const record = Territory.recordOf(person.id);
+    return Math.max(30, Math.min(90, baseRating(person) + (record.wins - record.losses) * 2));
+  };
+  // Buying a wrestler out of a rival's contract costs double.
+  const fee = (person) => rating(person) * 500 * (Territory.employer(person.id) ? 2 : 1);
   let page = 0,
     selected = null;
   const pageSize = 12;
@@ -45,6 +53,9 @@
     byId("budget").textContent = campaign
       ? "Available funds · " + formatMoney(cash)
       : "Start a campaign to sign talent";
+    const world = new Map(
+      Territory.read().rivals.flatMap((rival) => rival.roster.map((id) => [id, rival])),
+    );
     const query = byId("search").value.trim().toLowerCase(),
       style = byId("style").value,
       availability = byId("availability").value;
@@ -53,8 +64,19 @@
         person.name.toLowerCase().includes(query) &&
         (!style || person.style === style || person.secondary === style) &&
         (!availability ||
-          signed(roster, person) === (availability === "signed")),
+          (availability === "signed"
+            ? signed(roster, person)
+            : !signed(roster, person) &&
+              Boolean(world.get(person.id)) === (availability === "rival"))),
     );
+    const order = byId("order").value,
+      net = (person) => {
+        const record = Territory.recordOf(person.id);
+        return record.wins - record.losses;
+      };
+    if (order === "record")
+      matches.sort((a, b) => net(b) - net(a) || Territory.recordOf(b.id).wins - Territory.recordOf(a.id).wins || a.id.localeCompare(b.id));
+    if (order === "rating") matches.sort((a, b) => rating(b) - rating(a) || a.id.localeCompare(b.id));
     const pages = Math.ceil(matches.length / pageSize);
     page = Math.min(page, Math.max(0, pages - 1));
     byId("count").textContent = matches.length + " wrestlers found";
@@ -66,21 +88,26 @@
     byId("cards").innerHTML = matches
       .slice(page * pageSize, (page + 1) * pageSize)
       .map((person) => {
-        const index = Number(person.id.slice(2)) - 1,
-          owned = signed(roster, person);
-        const position =
-          ((index % 10) * 100) / 9 +
-          "% " +
-          ((Math.floor(index / 10) % 10) * 100) / 9 +
-          "%";
+        const owned = signed(roster, person),
+          rival = world.get(person.id),
+          record = Territory.recordOf(person.id);
         return (
-          '<article class="scout-card"><div class="scout-face" aria-hidden="true" style="background-image:url(../assets/scouting/page-' +
-          Math.floor(index / 100) +
-          ".webp);background-position:" +
-          position +
+          '<article class="scout-card" data-talent="' +
+          person.id +
+          '" data-employer="' +
+          (owned ? "you" : rival ? rival.id : "free") +
+          '"><div class="scout-face" aria-hidden="true" style="' +
+          Talent.portraitStyle(person.id) +
           '"></div><div><h2>' +
           encode(person.name) +
-          "</h2><small>" +
+          '</h2><small class="scout-where">' +
+          encode(owned ? "Your roster" : rival ? rival.name : "Free agent") +
+          (record.wins + record.losses
+            ? " · " + record.wins + "–" + record.losses + " in main events"
+            : "") +
+          " · rated " +
+          rating(person) +
+          "</small><br /><small>" +
           encode(person.style) +
           " · " +
           encode(person.secondary) +
@@ -93,7 +120,7 @@
               person.id +
               '" ' +
               (!campaign ? "disabled" : "") +
-              ">Offer " +
+              ">" + (rival ? "Buy out " : "Offer ") +
               formatMoney(fee(person)) +
               "</button>") +
           "</div></article>"
@@ -101,7 +128,7 @@
       })
       .join("");
   }
-  for (const id of ["search", "style", "availability"])
+  for (const id of ["search", "style", "availability", "order"])
     byId(id).oninput = () => {
       page = 0;
       render();
@@ -123,7 +150,9 @@
       cash = state.getCampaignState().cash;
     byId("offerName").textContent = "Sign " + selected.name + "?";
     byId("terms").textContent =
-      "One-time signing fee " +
+      (Territory.employer(selected.id)
+        ? "Buying out their " + Territory.employer(selected.id).name + " contract costs "
+        : "One-time signing fee ") +
       formatMoney(price) +
       ", then " +
       formatMoney(RingmasterRoster.signingContract(rating(selected)).wage) +
@@ -156,6 +185,7 @@
       state.setRoster([
         ...roster,
         {
+          id: selected.id,
           castingId: selected.id,
           name: selected.name,
           role: selected.style,
@@ -170,6 +200,7 @@
       ]);
       try {
         state.setCampaignState({ ...campaign, cash: campaign.cash - price });
+        Territory.release(selected.id);
       } catch (error) {
         if (previous === null)
           localStorage.removeItem(state.STORAGE_KEYS.rosterState);

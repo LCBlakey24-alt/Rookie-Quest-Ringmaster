@@ -26,6 +26,7 @@ function setup() {
       context,
     );
   vm.runInContext(fs.readFileSync("ui/js/calendar.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/talent.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/inbox.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
@@ -36,6 +37,7 @@ function setup() {
     R: context.window.RingmasterRoster,
     I: context.window.RingmasterInbox,
     W: context.window.RingmasterTerritory,
+    T: context.window.RingmasterTalent,
     data,
     fail: () => {
       fail = true;
@@ -713,4 +715,90 @@ test("a full house earns trust, a half-empty one costs it, and a bigger rival ta
   assert.ok(pullAt(rival.popularity - 20) > 0.25 && pullAt(rival.popularity - 20) <= 0.4);
   assert.ok(pullAt(rival.popularity + 20) < 0.25 && pullAt(rival.popularity + 20) >= 0.1);
   assert.match(C.describe(C.dateFor(clash), C.projection(C.dateFor(clash), campaign)), /took \d+% of the crowd/);
+});
+
+test("every wrestler has one permanent ID: founders by name, signings by their directory record, strangers none", () => {
+  const { S, R, T } = setup();
+  S.startCampaign(profile);
+  assert.equal(S.getRoster().some((w) => w.id), false, "a save from before IDs");
+  const roster = R.ensureContracts();
+  assert.equal(roster.map((w) => w.id).join(), "RM001,RM002,RM003,RM004,RM005,RM006,RM007,RM008");
+  assert.equal(S.getRoster()[0].id, "RM001", "the ID is written into the save");
+  assert.equal(T.idOf({ name: "Anyone", castingId: "RM412" }), "RM412");
+  assert.equal(T.idOf({ name: "Renamed Founder", id: "RM005" }), "RM005");
+  assert.equal(T.idOf({ name: "Total Stranger" }), "");
+  assert.equal(T.idOf({ name: "Forged", id: "RM9999" }), "");
+  assert.equal(T.resolve("j. strike", roster), "RM005");
+  assert.equal(JSON.stringify(T.portrait("RM001")), JSON.stringify({ sheet: "../assets/scouting/page-0.webp", position: "0% 0%" }));
+  assert.equal(JSON.stringify(T.portrait("RM1000")), JSON.stringify({ sheet: "../assets/scouting/page-9.webp", position: "100% 100%" }));
+  assert.equal(T.portrait("nobody"), null);
+  assert.equal(T.portraitStyle(""), "");
+});
+test("a saved result follows the wrestler's ID, not the name they had that night", () => {
+  const { S, R, I } = setup();
+  S.startCampaign(profile);
+  R.ensureContracts();
+  S.addShowHistoryEntry({
+    week: 1,
+    overall: 70,
+    card: [{ type: "Match", name: "Opener", participants: "Raven Blade vs. J. Strike", participantIds: ["RM001", "RM005"], winner: "Raven Blade", winnerId: "RM001", finish: "Clean Pinfall" }],
+  });
+  S.setRoster(S.getRoster().map((w) => (w.id === "RM005" ? { ...w, name: "Jay Strike" } : w)));
+  const seen = I.appearances("Jay Strike");
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].result, "loss");
+  assert.equal(I.appearances("Raven Blade")[0].result, "win");
+  assert.equal(I.appearances("Nova Vale").length, 0);
+});
+test("each rival opens with its own 24 wrestlers from the pool: no founders, no overlap, fixed by the career", () => {
+  const { W, T } = worldCareer();
+  const rosters = W.read().rivals.map((r) => r.roster),
+    all = rosters.flat();
+  assert.equal(rosters.every((r) => r.length === 24), true);
+  assert.equal(new Set(all).size, 96);
+  assert.equal(all.every((id) => T.numberOf(id) > 8 && T.numberOf(id) <= 1000), true);
+  assert.equal(JSON.stringify(W.read().rivals.map((r) => r.roster)), JSON.stringify(rosters));
+  const other = setup();
+  other.S.startCampaign({ ...profile, brand_name: "Somewhere Else" });
+  assert.notEqual(JSON.stringify(other.W.read().rivals.map((r) => r.roster)), JSON.stringify(rosters));
+  assert.equal(W.employer(rosters[2][5]).id, W.read().rivals[2].id);
+  assert.equal(W.employer("RM001"), null);
+});
+test("rival main events are between their own wrestlers and build the records scouting reads", () => {
+  const { W } = worldCareer();
+  for (let week = 1; week <= 6; week++) {
+    const result = W.commit(week, 70);
+    for (const show of result.shows) {
+      const roster = W.read().rivals.find((r) => r.id === show.id).roster;
+      assert.ok(roster.includes(show.mainEvent.winner) && roster.includes(show.mainEvent.loser), `${show.name} week ${week}`);
+      assert.notEqual(show.mainEvent.winner, show.mainEvent.loser);
+    }
+  }
+  const world = W.read(),
+    totals = Object.values(world.records).reduce((t, r) => [t[0] + r.wins, t[1] + r.losses], [0, 0]);
+  assert.equal(totals.join(), "24,24", "six weeks, four rivals, one winner and one loser each");
+  const winner = world.results[0].shows[0].mainEvent.winner;
+  assert.ok(W.recordOf(winner).wins >= 1);
+  assert.equal(JSON.stringify(W.recordOf("RM001")), JSON.stringify({ wins: 0, losses: 0 }));
+});
+test("a wrestler you buy out leaves their rival for good and keeps their record", () => {
+  const { W, S } = worldCareer();
+  W.commit(1, 70);
+  const show = W.read().results[0].shows[0],
+    star = show.mainEvent.winner;
+  assert.equal(W.release(star), true);
+  assert.equal(W.release(star), false, "they can only leave once");
+  assert.equal(W.release("RM001"), false);
+  assert.equal(W.employer(star), null);
+  assert.equal(W.read().rivals.find((r) => r.id === show.id).roster.length, 23);
+  assert.equal(W.recordOf(star).wins, 1);
+  for (let week = 2; week <= 12; week++) {
+    const mine = W.commit(week, 70).shows.find((s) => s.id === show.id).mainEvent;
+    assert.ok(mine.winner !== star && mine.loser !== star, `week ${week}`);
+  }
+  const save = S.exportPrototypeSave();
+  S.startCampaign(profile);
+  assert.equal(W.employer(star).id, show.id, "a new career starts from the opening rosters");
+  S.importPrototypeSave(save);
+  assert.equal(W.employer(star), null);
 });

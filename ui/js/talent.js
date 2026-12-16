@@ -1,0 +1,83 @@
+/*
+  Ringmaster talent: one identity for every wrestler in the world.
+
+  The scouting directory (assets/scouting/directory.json) is the world's
+  talent pool: 1,000 fictional wrestlers, each with a permanent ID (RM001 to
+  RM1000) and a portrait on the directory's sheets. A wrestler's ID never
+  changes and is what saved records point at; a name is only how they are
+  shown and typed on a card.
+*/
+(function () {
+  const POOL_SIZE = 1000;
+  // The eight wrestlers every career starts with are the first eight in the directory.
+  const FOUNDERS = Object.freeze({
+    "raven blade": "RM001",
+    "kayla stone": "RM002",
+    "l. cross": "RM003",
+    "victor kane": "RM004",
+    "j. strike": "RM005",
+    "nova vale": "RM006",
+    "brick atlas": "RM007",
+    "mara voltage": "RM008",
+  });
+  const idAt = (number) => "RM" + String(number).padStart(3, "0");
+  const numberOf = (id) => {
+    const n = /^RM(\d{3,4})$/.exec(String(id || "")) ? Number(String(id).slice(2)) : NaN;
+    return n >= 1 && n <= POOL_SIZE ? n : NaN;
+  };
+  const key = (name) => String(name || "").trim().toLowerCase();
+
+  // The permanent ID of a roster entry. Entries saved before IDs existed are
+  // recognised by their scouting record or, for the founders, their name.
+  function idOf(wrestler) {
+    if (!wrestler) return "";
+    if (!Number.isNaN(numberOf(wrestler.id))) return wrestler.id;
+    if (!Number.isNaN(numberOf(wrestler.castingId))) return wrestler.castingId;
+    return FOUNDERS[key(wrestler.name)] || "";
+  }
+
+  // Who a name on a card refers to, on a given roster.
+  function resolve(name, roster) {
+    const found = (Array.isArray(roster) ? roster : []).find((w) => key(w.name) === key(name));
+    return found ? idOf(found) : "";
+  }
+
+  // Where a wrestler's portrait sits on the directory sheets (ten by ten per sheet).
+  function portrait(id) {
+    const n = numberOf(id);
+    if (Number.isNaN(n)) return null;
+    const index = n - 1;
+    return {
+      sheet: `../assets/scouting/page-${Math.floor(index / 100)}.webp`,
+      position: `${((index % 10) * 100) / 9}% ${((Math.floor(index / 10) % 10) * 100) / 9}%`,
+    };
+  }
+  function portraitStyle(id) {
+    const p = portrait(id);
+    return p ? `background-image:url(${p.sheet});background-position:${p.position}` : "";
+  }
+
+  let directory = null;
+  // The directory itself, fetched once per page. Pages that only need IDs and portraits never load it.
+  async function load() {
+    if (directory) return directory;
+    const response = await fetch("../assets/scouting/directory.json");
+    if (!response.ok) throw new Error("The talent directory could not load.");
+    const people = await response.json();
+    directory = new Map(people.map((person) => [person.id, person]));
+    return directory;
+  }
+
+  window.RingmasterTalent = Object.freeze({
+    POOL_SIZE,
+    FOUNDER_COUNT: Object.keys(FOUNDERS).length,
+    idAt,
+    numberOf,
+    idOf,
+    resolve,
+    portrait,
+    portraitStyle,
+    load,
+    nameOf: (id) => directory?.get(id)?.name || id,
+  });
+})();

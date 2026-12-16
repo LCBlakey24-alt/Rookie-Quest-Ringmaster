@@ -514,9 +514,56 @@ const assert = require("node:assert/strict");
     );
     assert.equal(await page.evaluate(() => RingmasterCalendar.dateFor(1).venueId), "hall");
     console.log(`  venue: hall/premium drew ${venueShow.calendar.attendance} of ${venueShow.calendar.demand} wanting in, net $${venueShow.calendar.net}`);
+    // Talent: IDs and portraits on the roster, rival rosters in scouting, a buyout that moves a wrestler.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Talent Test Wrestling", mode: "booker", starting_cash: 400000 }));
+    await runWeek();
+    await runWeek();
+    const lastCard = await page.evaluate(() => RingmasterState.getShowHistory()[0].card);
+    for (const segment of lastCard.filter((s) => s.type === "Match")) {
+      assert.equal(segment.participantIds.every((id) => /^RM00[1-8]$/.test(id)), true, segment.name);
+      assert.ok(segment.participantIds.includes(segment.winnerId), segment.name);
+    }
+    assert.equal(await page.locator("#worldRows [data-main-event]").count(), 4);
+    assert.equal(await page.locator('#worldRows [data-promotion="you"]').getAttribute("data-roster"), "8");
+    await page.waitForFunction(() => ![...document.querySelectorAll("#worldRows [data-main-event]")].some((n) => /RM\d{3}/.test(n.textContent)));
+    await go("roster_momentum.html");
+    assert.equal(await page.locator('[data-talent="RM001"] .talent-face').getAttribute("style"), "background-image:url(../assets/scouting/page-0.webp);background-position:0% 0%");
+    assert.equal(await page.locator("[data-talent]").count(), 8);
+    await go("scouting.html");
+    await page.locator(".scout-card").first().waitFor();
+    assert.match(await page.locator("#count").textContent(), /^1000 wrestlers found/);
+    await page.locator("#availability").selectOption("rival");
+    assert.match(await page.locator("#count").textContent(), /^96 wrestlers found/);
+    await page.locator("#order").selectOption("record");
+    const target = await page.evaluate(() => {
+      const card = document.querySelector(".scout-card");
+      return { id: card.dataset.talent, employer: card.dataset.employer, text: card.textContent, record: RingmasterTerritory.recordOf(card.dataset.talent) };
+    });
+    assert.ok(target.record.wins >= 1 && target.record.losses === 0, "best record first");
+    assert.match(target.text, new RegExp(`${target.record.wins}–0 in main events`));
+    assert.match(target.text, /Buy out \$/);
+    const cashBeforeBuyout = await cashOf();
+    const quoted = Number((await page.locator(`[data-talent="${target.id}"] button`).textContent()).replace(/[^0-9]/g, ""));
+    await page.locator(`[data-talent="${target.id}"] button`).click();
+    assert.match(await page.locator("#terms").textContent(), /Buying out their .* contract costs \$/);
+    await page.locator("#confirm").click();
+    await page.locator("#status").filter({ hasText: "signed and is available" }).waitFor();
+    assert.equal(await cashOf(), cashBeforeBuyout - quoted);
+    const moved = await page.evaluate((id) => ({
+      mine: RingmasterRoster.load().find((w) => w.id === id),
+      employer: RingmasterTerritory.employer(id),
+      rivalSize: RingmasterTerritory.read().rivals.map((r) => r.roster.length).sort().join(),
+    }), target.id);
+    assert.equal(moved.mine.id, target.id);
+    assert.equal(moved.employer, null);
+    assert.equal(moved.rivalSize, "23,24,24,24");
+    assert.match(await page.locator("#count").textContent(), /^95 wrestlers found/);
+    await go("roster_momentum.html");
+    assert.equal(await page.locator(`[data-talent="${target.id}"]`).count(), 1);
+    console.log(`  talent: bought out ${moved.mine.name} (${target.id}, ${target.record.wins}-0) from ${target.employer} for $${quoted}`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, and a chosen venue and ticket price charged as quoted.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, and a wrestler bought out of a rival on their main-event record.",
     );
   } finally {
     await browser.close();

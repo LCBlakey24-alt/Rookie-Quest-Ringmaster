@@ -180,10 +180,15 @@
     nextDate = window.RingmasterCalendar.dateFor(S.getWeek());
   document.getElementById("worldRecord").textContent =
     `Head to head: ${record.wins} won · ${record.losses} lost · ${record.draws} drawn`;
-  document.getElementById("worldRows").innerHTML = World.standings()
+  const Talent = window.RingmasterTalent,
+    face = (id) => `<span class="talent-face small" style="display:inline-block;vertical-align:middle;${Talent.portraitStyle(id)}" aria-hidden="true"></span>`;
+  const renderWorld = () => (document.getElementById("worldRows").innerHTML = World.standings()
     .map(
       (p) =>
-        `<div class="data-row" data-promotion="${e(p.id)}" data-rank="${p.rank}"><div><b>${p.rank}. ${e(p.name)}${p.you ? " (you)" : ""}</b><small>${p.lastShow ? `Last show: Week ${e(p.lastShow.week)}, scored ${e(p.lastShow.rating)}` : "No show run yet"}${!p.you && nextDate.rival === p.name ? '<br><span style="color:var(--amber,#ffb020)">Runs against your next show</span>' : ""}</small></div><div><b>${e(p.popularity)}</b><small>popularity</small></div></div>`,
+        `<div class="data-row" data-promotion="${e(p.id)}" data-rank="${p.rank}" data-roster="${p.roster.length}"><div><b>${p.rank}. ${e(p.name)}${p.you ? " (you)" : ""}</b><small>${p.roster.length} wrestlers · ${p.lastShow ? `Last show: Week ${e(p.lastShow.week)}, scored ${e(p.lastShow.rating)}` : "No show run yet"}${p.lastShow?.mainEvent ? `<br><span data-main-event>${face(p.lastShow.mainEvent.winner)} ${e(Talent.nameOf(p.lastShow.mainEvent.winner))} beat ${e(Talent.nameOf(p.lastShow.mainEvent.loser))} in the main event</span>` : ""}${!p.you && nextDate.rival === p.name ? '<br><span style="color:var(--amber,#ffb020)">Runs against your next show</span>' : ""}</small></div><div><b>${e(p.popularity)}</b><small>popularity</small></div></div>`,
     )
-    .join("");
+    .join(""));
+  renderWorld();
+  // Names come from the directory; IDs stand in until it has loaded.
+  Talent.load().then(renderWorld, () => {});
 })();

@@ -15,8 +15,9 @@
         <div>
           <h1>Scouting office</h1>
           <p>
-            Find a style your roster needs. Signing a wrestler adds them to your
-            booking board.
+            Every wrestler in the territory is here. Some work for your rivals
+            and can be bought out; their records come from the main events
+            those rivals have actually run.
           </p>
         </div>
         <strong id="budget"></strong>
@@ -35,7 +36,14 @@
           >Availability<select id="availability">
             <option value="">All talent</option>
             <option value="free">Free agents</option>
+            <option value="rival">With a rival</option>
             <option value="signed">Your roster</option>
+          </select></label
+        ><label
+          >Order<select id="order">
+            <option value="">Directory order</option>
+            <option value="record">Best record this career</option>
+            <option value="rating">Highest rated</option>
           </select></label
         >
       </section>
@@ -58,7 +66,8 @@
     </main>
     <script src="js/ringmaster-state.js"></script>
     <script src="js/ringmaster-sim.js"></script>
-    <script src="js/roster.js"></script>
+    <script src="js/talent.js"></script><script src="js/roster.js"></script>
+    <script src="js/calendar.js"></script><script src="js/territory.js"></script>
     <script src="js/scouting.js"></script>
   </body>
 </html>

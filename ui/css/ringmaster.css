@@ -698,3 +698,23 @@ select {
   height: auto;
   margin: 0 0 26px;
 }
+
+/* A wrestler's portrait from the talent directory sheets (ten by ten per sheet). */
+.talent-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.talent-face {
+  flex: none;
+  width: 72px;
+  aspect-ratio: 1;
+  background-color: #1f3140;
+  background-size: 1000% 1000%;
+  border-radius: 8px;
+  border: 1px solid #273242;
+}
+.talent-face.small {
+  width: 40px;
+  border-radius: 6px;
+}
