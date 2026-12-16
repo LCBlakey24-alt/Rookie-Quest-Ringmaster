@@ -9,6 +9,9 @@
 */
 (function () {
   const POOL_SIZE = 1000;
+  // The wrestlers the world is built around: the founders plus the next 200.
+  // Rival rosters are only ever drawn from this group, so art made for it is seen in every career.
+  const FEATURED_SIZE = 200;
   // The eight wrestlers every career starts with are the first eight in the directory.
   const FOUNDERS = Object.freeze({
     "raven blade": "RM001",
@@ -43,9 +46,13 @@
   }
 
   // Where a wrestler's portrait sits on the directory sheets (ten by ten per sheet).
+  // Wrestlers with a photo of their own (assets/portraits/talent/<ID>.webp), listed by talent-photos.js.
+  const hasPhoto = (id) => Array.isArray(window.RingmasterTalentPhotos) && window.RingmasterTalentPhotos.includes(id);
+
   function portrait(id) {
     const n = numberOf(id);
     if (Number.isNaN(n)) return null;
+    if (hasPhoto(id)) return { photo: true, sheet: `../assets/portraits/talent/${id}.webp`, position: "center top" };
     const index = n - 1;
     return {
       sheet: `../assets/scouting/page-${Math.floor(index / 100)}.webp`,
@@ -54,7 +61,8 @@
   }
   function portraitStyle(id) {
     const p = portrait(id);
-    return p ? `background-image:url(${p.sheet});background-position:${p.position}` : "";
+    if (!p) return "";
+    return `background-image:url(${p.sheet});background-position:${p.position}` + (p.photo ? ";background-size:cover" : "");
   }
 
   let directory = null;
@@ -70,6 +78,8 @@
 
   window.RingmasterTalent = Object.freeze({
     POOL_SIZE,
+    FEATURED_SIZE,
+    hasPhoto,
     FOUNDER_COUNT: Object.keys(FOUNDERS).length,
     idAt,
     numberOf,

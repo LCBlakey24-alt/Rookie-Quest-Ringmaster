@@ -20,12 +20,12 @@
   const brand = () => State.getBrandProfile()?.brand_name || "promotion";
 
   // Which wrestlers each rival opened the career with: a fixed draw from the
-  // pool, never the founders, never the same wrestler twice.
+  // featured group, never the founders, never the same wrestler twice.
   let drawn = { brand: null, rosters: null };
   function openingRosters() {
     if (drawn.brand === brand()) return drawn.rosters;
     const order = [];
-    for (let n = Talent.FOUNDER_COUNT + 1; n <= Talent.POOL_SIZE; n++)
+    for (let n = Talent.FOUNDER_COUNT + 1; n <= Talent.FOUNDER_COUNT + Talent.FEATURED_SIZE; n++)
       order.push([Sim.seededValue(`${brand()}/pool/${n}`, 0, 99999), n]);
     order.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const rosters = {};

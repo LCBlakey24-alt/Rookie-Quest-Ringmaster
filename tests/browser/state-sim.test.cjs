@@ -761,7 +761,7 @@ test("each rival opens with its own 24 wrestlers from the pool: no founders, no 
     all = rosters.flat();
   assert.equal(rosters.every((r) => r.length === 24), true);
   assert.equal(new Set(all).size, 96);
-  assert.equal(all.every((id) => T.numberOf(id) > 8 && T.numberOf(id) <= 1000), true);
+  assert.equal(all.every((id) => T.numberOf(id) > 8 && T.numberOf(id) <= 208), true, "only the featured group");
   assert.equal(JSON.stringify(W.read().rivals.map((r) => r.roster)), JSON.stringify(rosters));
   const other = setup();
   other.S.startCampaign({ ...profile, brand_name: "Somewhere Else" });
@@ -906,4 +906,20 @@ test("the broadcast card names both sides, the kind of match, the stake and the 
   assert.equal(B.matchCard({ type: "Promo", participants: "Raven Blade" }, roster), "");
   assert.equal(B.matchCard({ type: "Match", participants: "Raven Blade" }, roster), "");
   assert.match(B.matchCard({ type: "Match", participants: "<b>X</b> vs. Nobody Known" }, roster), /&lt;b&gt;X&lt;\/b&gt;/);
+});
+
+test("a wrestler with a photo of their own uses it everywhere; everyone else keeps their directory portrait", () => {
+  const { T, B, R, S, context } = setup();
+  S.startCampaign(profile);
+  const roster = R.ensureContracts();
+  assert.equal(T.hasPhoto("RM005"), false, "no list, no photos");
+  context.window.RingmasterTalentPhotos = ["RM005"];
+  assert.equal(T.hasPhoto("RM005"), true);
+  assert.equal(T.portraitStyle("RM005"), "background-image:url(../assets/portraits/talent/RM005.webp);background-position:center top;background-size:cover");
+  assert.match(T.portraitStyle("RM001"), /page-0\.webp\);background-position:0% 0%$/);
+  const card = B.matchCard({ type: "Match", participants: "Raven Blade vs. J. Strike" }, roster);
+  assert.match(card, /portraits\/talent\/RM005\.webp/);
+  assert.match(card, /scouting\/page-0\.webp/);
+  context.window.RingmasterTalentPhotos = ["RM9999", "junk"];
+  assert.equal(T.portraitStyle("RM9999"), "");
 });
