@@ -217,3 +217,44 @@ test("import rejects GM saves with scripted results and leaves the current caree
   S.importPrototypeSave(save("booker", [match({ winner: "L. Cross", finish: "Clean Pinfall" })]));
   assert.equal(S.getCareerMode(), "booker");
 });
+
+test("booking goals are judged on what actually happened, not on what was planned", () => {
+  const { M } = setup();
+  const result = (segment, score, finishEffect = {}) => ({
+    index: 0,
+    score,
+    finishEffect,
+    segment: { type: "Match", participants: "Raven Blade vs. J. Strike", winner: "Raven Blade", storylineId: "s1", storylineName: "Breakout Division Pressure", ...segment },
+  });
+  assert.equal(M.evaluateGoal(result({}, 90)), null);
+  assert.equal(M.evaluateGoal(result({ type: "Promo", goal: "build", goalTarget: "Raven Blade" }, 90)), null);
+
+  const build = { goal: "build", goalTarget: "Raven Blade" };
+  assert.equal(M.evaluateGoal(result(build, 80)).met, true);
+  assert.equal(M.evaluateGoal(result(build, 60)).met, false);
+  assert.match(M.evaluateGoal(result({ ...build, winner: "J. Strike" }, 95)).note, /did not win/);
+
+  const protect = { goal: "protect", goalTarget: "J. Strike" };
+  assert.equal(M.evaluateGoal(result(protect, 50)).met, false);
+  assert.equal(M.evaluateGoal(result(protect, 50, { dirty: true })).met, true);
+  assert.equal(M.evaluateGoal(result(protect, 50, { protectedLoser: true })).met, true);
+  assert.equal(M.evaluateGoal(result(protect, 80)).met, true);
+  assert.equal(M.evaluateGoal(result({ ...protect, winner: "J. Strike" }, 40)).met, true);
+
+  const end = { goal: "end" };
+  assert.equal(M.evaluateGoal(result(end, 75)).met, true);
+  assert.equal(M.evaluateGoal(result(end, 75, { unclear: true })).met, false);
+  assert.equal(M.evaluateGoal(result(end, 60)).met, false);
+  assert.equal(M.evaluateGoal(result(end, 75)).storylineName, "Breakout Division Pressure");
+});
+test("a card with a goal needs the wrestler or storyline the goal is about", () => {
+  const { M } = setup();
+  const match = (extra) => [{ name: "Opener", type: "Match", participants: "Raven Blade vs. J. Strike", mins: 10, winner: "Raven Blade", finish: "Clean Pinfall", ...extra }];
+  assert.equal(M.validateCard(match({})).length, 0);
+  assert.equal(M.validateCard(match({ goal: "build", goalTarget: "raven blade" })).length, 0);
+  assert.match(M.validateCard(match({ goal: "build", goalTarget: "L. Cross" }))[0], /needs a wrestler who is in the match/);
+  assert.match(M.validateCard(match({ goal: "protect" }))[0], /needs a wrestler who is in the match/);
+  assert.match(M.validateCard(match({ goal: "end" }))[0], /needs a linked storyline/);
+  assert.equal(M.validateCard(match({ goal: "end", storylineId: "s1" })).length, 0);
+  assert.match(M.validateCard(match({ goal: "bury" }))[0], /unknown booking goal/);
+});

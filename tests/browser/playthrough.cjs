@@ -214,9 +214,42 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator("#winner").isVisible(), false);
     assert.equal(await page.locator("#finish").isVisible(), false);
     assert.match(await page.locator("#meta").textContent(), /General Manager/);
+    // A GM sets a goal but not the result; the report and its archive show what happened.
+    await page.locator("#name").fill("Proving Ground");
+    await page.locator("#participants").fill("Raven Blade vs. J. Strike");
+    await page.locator("#goal").selectOption("build");
+    await page.locator("#goalTarget").fill("Nobody Booked");
+    await page.locator("#addSegment").click();
+    assert.equal(await page.locator("#runShow").isDisabled(), true);
+    await page.locator("#segments [data-del]").last().click();
+    await page.locator("#goalTarget").fill("Raven Blade");
+    await page.locator("#addSegment").click();
+    assert.match(await page.locator("#segments").textContent(), /Goal: Build a challenger · Raven Blade/);
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    const liveGoal = await page.locator("#segments [data-goal]").textContent();
+    assert.match(liveGoal, /Goal (achieved|missed): Build a challenger · Raven Blade/);
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const saved = await page.evaluate(() => RingmasterState.getLastShowReport());
+    assert.equal(saved.goalResults.length, 1);
+    const goalMatch = saved.card[saved.goalResults[0].index];
+    assert.equal(
+      saved.goalResults[0].met,
+      goalMatch.winner === "Raven Blade" &&
+        /achieved/.test(liveGoal),
+    );
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(await page.locator("#segments [data-goal]").textContent(), liveGoal);
+    const roundTrip = await page.evaluate(() => {
+      const before = JSON.stringify(RingmasterState.exportPrototypeSave().keys);
+      RingmasterState.importPrototypeSave(RingmasterState.exportPrototypeSave());
+      return before === JSON.stringify(RingmasterState.exportPrototypeSave().keys);
+    });
+    assert.equal(roundTrip, true);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, and a locked GM career mode.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive.",
     );
   } finally {
     await browser.close();

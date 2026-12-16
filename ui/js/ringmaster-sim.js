@@ -63,10 +63,87 @@
           errors.push(`${label}: choose a winner who is in the match.`);
         if (segment.titleMatch && !segment.titleId)
           errors.push(`${label}: choose a championship for this title match.`);
+        const goal = BOOKING_GOALS[segment.goal];
+        if (segment.goal && !goal)
+          errors.push(`${label}: unknown booking goal.`);
+        else if (
+          goal?.needsTarget &&
+          !participants.some(
+            (name) =>
+              name.toLowerCase() ===
+              String(segment.goalTarget || "").toLowerCase(),
+          )
+        )
+          errors.push(
+            `${label}: the goal "${goal.label}" needs a wrestler who is in the match.`,
+          );
+        else if (goal?.needsStoryline && !segment.storylineId)
+          errors.push(
+            `${label}: the goal "${goal.label}" needs a linked storyline.`,
+          );
       } else if (segment.titleMatch)
         errors.push(`${label}: only matches can contest a championship.`);
     });
     return errors;
+  }
+
+  // Why a match is on the card. A goal never decides the result: the report
+  // compares it with what actually happened, in Booker and GM alike.
+  const BOOKING_GOALS = Object.freeze({
+    build: Object.freeze({ label: "Build a challenger", needsTarget: true }),
+    protect: Object.freeze({ label: "Protect a wrestler", needsTarget: true }),
+    end: Object.freeze({ label: "End a feud", needsStoryline: true }),
+  });
+
+  // result is one scoreCard entry; its segment carries the actual winner.
+  function evaluateGoal(result) {
+    const segment = result?.segment || {};
+    const goal = BOOKING_GOALS[segment.goal];
+    if (!goal || segment.type !== "Match") return null;
+    const same = (a, b) =>
+      String(a || "").toLowerCase() === String(b || "").toLowerCase();
+    const target = segment.goalTarget || "";
+    const score = Number(result.score || 0);
+    const finish = result.finishEffect || {};
+    const won = Boolean(target) && same(segment.winner, target);
+    let met = false,
+      note = "";
+    if (segment.goal === "build") {
+      met = won && score >= 65;
+      note = !won
+        ? `${target} did not win, so the push stalled.`
+        : met
+          ? `${target} won a match the crowd rated ${score}. The push is credible.`
+          : `${target} won, but a ${score} match did not convince the crowd.`;
+    } else if (segment.goal === "protect") {
+      const shielded = finish.unclear || finish.dirty || finish.protectedLoser;
+      met = won || shielded || score >= 75;
+      note = won
+        ? `${target} won and lost nothing.`
+        : shielded
+          ? `${target} lost, but the finish kept them strong.`
+          : score >= 75
+            ? `${target} lost clean, but a ${score} match made them look like a star.`
+            : `${target} lost clean in a ${score} match and looks weaker for it.`;
+    } else {
+      const decisive = !finish.unclear && Boolean(segment.winner) && segment.winner !== "—";
+      met = decisive && score >= 70;
+      const story = segment.storylineName || "The feud";
+      note = !decisive
+        ? `${story} did not get a decisive finish, so nothing was settled.`
+        : met
+          ? `${segment.winner} won decisively in a ${score} match. ${story} has its ending.`
+          : `${segment.winner} won decisively, but a ${score} match was a flat ending for ${story}.`;
+    }
+    return {
+      index: result.index,
+      goal: segment.goal,
+      label: goal.label,
+      target: goal.needsTarget ? target : "",
+      storylineName: goal.needsStoryline ? segment.storylineName || "" : "",
+      met,
+      note,
+    };
   }
 
   function titleCanChange(segment) {
@@ -971,6 +1048,8 @@
 
   window.RingmasterSim = Object.freeze({
     validateCard,
+    BOOKING_GOALS,
+    evaluateGoal,
     titleCanChange,
     seededValue,
     clamp,

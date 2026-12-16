@@ -445,6 +445,21 @@
               <option value="false">No</option>
               <option value="true">Yes</option>
             </select></label
+          ><label
+            >Why is this match on the card?
+            <select id="goal">
+              <option value="">No specific goal</option>
+              <option value="build">Build a challenger</option>
+              <option value="protect">Protect a wrestler</option>
+              <option value="end">End a feud (needs a storyline)</option>
+            </select></label
+          ><label id="goalTargetLabel" hidden
+            >Who is the goal about?
+            <input id="goalTarget" list="rosterList" placeholder="A wrestler in this match"
+          /></label
+          ><p class="small" id="goalHelp" style="margin: 6px 0 0">
+            Goals apply to matches. The night report checks each one against what actually happened.
+          </p
           ><button
             class="primary"
             id="addSegment"
@@ -863,7 +878,7 @@
         document.getElementById("segments").innerHTML = card
           .map(
             (s, i) =>
-              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes</div></article>`,
+              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes</div></article>`,
           )
           .join("");
         document.querySelectorAll("[data-up]").forEach(
@@ -913,6 +928,10 @@
           !cur || cur === "—" ? pick : `${cur} vs. ${pick}`;
         document.getElementById("participantPick").value = "";
       };
+      document.getElementById("goal").onchange = () => {
+        document.getElementById("goalTargetLabel").hidden =
+          !window.RingmasterSim.BOOKING_GOALS[document.getElementById("goal").value]?.needsTarget;
+      };
       document.getElementById("addSegment").onclick = () => {
         const type = document.getElementById("type").value,
           titleId = document.getElementById("titleSelect").value,
@@ -947,6 +966,12 @@
           storylineClarityBefore: story ? story.clarity : 0,
           protectLoser:
             document.getElementById("protectLoser").value === "true",
+          goal: type === "Match" ? document.getElementById("goal").value : "",
+          goalTarget:
+            type === "Match" &&
+            window.RingmasterSim.BOOKING_GOALS[document.getElementById("goal").value]?.needsTarget
+              ? document.getElementById("goalTarget").value.trim()
+              : "",
         });
         render();
       };

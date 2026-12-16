@@ -306,6 +306,10 @@
           TITLE_KEY = "ringmaster_titles",
           STORY_KEY = "ringmaster_storylines";
         const e = State.escapeHtml;
+        const goalLine = (g) =>
+          g
+            ? `<div class="alert ${g.met ? "good" : "warn"}" data-goal="${g.met ? "met" : "missed"}"><strong>Goal ${g.met ? "achieved" : "missed"}: ${e(g.label)}${g.target ? ` · ${e(g.target)}` : ""}</strong><br><small>${e(g.note)}</small></div>`
+            : "";
         if (new URLSearchParams(location.search).get("view") === "last") {
           const report = State.getLastShowReport();
           document.getElementById("advanceWeek").hidden = true;
@@ -328,7 +332,7 @@
           document.getElementById("segments").innerHTML = (report.card || [])
             .map(
               (s, i) =>
-                `<article class="seg"><h3>${i + 1}. ${e(s.name)}</h3><p>${e(s.participants)} · ${e(s.mins)} minutes</p><span class="pill">${e(s.finish)}</span></article>`,
+                `<article class="seg"><h3>${i + 1}. ${e(s.name)}</h3><p>${e(s.participants)} · ${e(s.mins)} minutes</p><span class="pill">${e(s.finish)}</span>${goalLine((report.goalResults || []).find((g) => g && g.index === i))}</article>`,
             )
             .join("");
           document.getElementById("consequences").innerHTML = (
@@ -736,6 +740,11 @@
               `${s.storylineName}: heat ${s.heatBefore} → ${s.heatAfter}, clarity ${s.clarityBefore} → ${s.clarityAfter}.`,
           ),
         );
+        const goalResults = results.map((r) => Sim.evaluateGoal(r)).filter(Boolean);
+        for (const g of goalResults) {
+          fallout.storyClarity += g.met ? 1 : -1;
+          fallout.notes.push(`Goal ${g.met ? "achieved" : "missed"} (${g.label}): ${g.note}`);
+        }
         if(card[0]?.eventFormat==="Pay-per-view"){
           const success=overall>=75 && titleResults.length>0;
           fallout.cash+=success?20000:-8000;
@@ -788,7 +797,7 @@
             const storyBadge = s.storylineId
               ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>`
               : "";
-            return `<article class="seg"><div class="seg-head"><div><div class="seg-title">${r.index + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill risk">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill finish">${e(s.finish || "Finish n/a")}</span>${s.winner ? `<span class="pill finish">Winner: ${e(s.winner)}</span>` : ""}${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}</div><div class="score">${r.score}</div></div><div class="note">${joinNotes(r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div></article>`;
+            return `<article class="seg"><div class="seg-head"><div><div class="seg-title">${r.index + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill risk">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill finish">${e(s.finish || "Finish n/a")}</span>${s.winner ? `<span class="pill finish">Winner: ${e(s.winner)}</span>` : ""}${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}</div><div class="score">${r.score}</div></div><div class="note">${joinNotes(r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${goalLine(goalResults.find((g) => g.index === r.index))}</article>`;
           })
           .join("");
         document.getElementById("storyOutcomes").innerHTML = storyResults.length
@@ -1129,6 +1138,7 @@
               matchTypeStats,
               titleResults,
               storyResults,
+              goalResults,
               crowdMood: crowd,
               rosterChanges,
               fallout,
