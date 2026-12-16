@@ -818,3 +818,193 @@ button:active:not(:disabled) {
   display: block;
   margin: 0 0 4px;
 }
+
+/* Broadcast match card: portraits, nameplates, the kind of match and who presents it. */
+.tv-card {
+  --tv-sponsor: var(--gold, #f5c542);
+  position: relative;
+  margin: 0 0 14px;
+  padding: 0 0 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(10, 16, 28, 0.2), rgba(10, 16, 28, 0.92)),
+    radial-gradient(120% 140% at 50% 0%, #24344d 0%, #0b1220 70%);
+  border: 1px solid #2a3a55;
+}
+.tv-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: linear-gradient(90deg, var(--gold, #f5c542), #b8891f);
+  color: #0b1220;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.tv-stake {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: right;
+}
+.tv-sides {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px 14px 4px;
+}
+.tv-side {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  justify-content: center;
+}
+.tv-wrestler {
+  margin: 0;
+  width: min(150px, 100%);
+  text-align: center;
+}
+.tv-photo {
+  width: 100%;
+  aspect-ratio: 1;
+  background-color: #1f3140;
+  background-size: 1000% 1000%;
+  border-radius: 8px 8px 0 0;
+  border: 2px solid #3a4c6b;
+  border-bottom: 0;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.tv-photo-empty {
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  font-weight: 800;
+  color: #5b6f91;
+}
+.tv-name {
+  padding: 7px 6px;
+  background: #0b1220;
+  border: 2px solid var(--gold, #f5c542);
+  border-radius: 0 0 8px 8px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+.tv-vs {
+  align-self: center;
+  font-size: 30px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--gold, #f5c542);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+.tv-sponsor {
+  margin: 12px 14px 0;
+  padding: 7px 12px;
+  border-left: 5px solid var(--tv-sponsor);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  color: #cfd8e6;
+}
+.tv-sponsor span {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+  color: #9fb0c8;
+}
+.tv-sponsor b {
+  color: #fff;
+}
+.tv-sponsor i {
+  color: #9fb0c8;
+}
+/* The same card, full screen, before the match result arrives. */
+.tv-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 7, 14, 0.86);
+  animation: rm-enter 0.25s ease-out both;
+}
+.tv-stage .tv-card {
+  width: min(760px, 100%);
+  margin: 0;
+  animation: tv-slam 0.55s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.tv-stage .tv-wrestler {
+  width: min(230px, 100%);
+}
+.tv-stage .tv-name {
+  font-size: 20px;
+  padding: 10px 8px;
+}
+.tv-stage .tv-banner {
+  font-size: 16px;
+  padding: 12px 18px;
+}
+.tv-stage .tv-vs {
+  font-size: 54px;
+  animation: rm-pop 0.5s 0.35s ease-out both;
+}
+.tv-stage .tv-side:first-child {
+  animation: tv-from-left 0.5s 0.1s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.tv-stage .tv-side:last-child {
+  animation: tv-from-right 0.5s 0.1s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.tv-stage .tv-sponsor {
+  font-size: 16px;
+  animation: rm-enter 0.4s 0.7s ease-out both;
+}
+@keyframes tv-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tv-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tv-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(60px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 640px) {
+  .tv-sides {
+    gap: 8px;
+    padding: 12px 8px 4px;
+  }
+  .tv-name {
+    font-size: 11px;
+  }
+  .tv-vs {
+    font-size: 20px;
+  }
+}

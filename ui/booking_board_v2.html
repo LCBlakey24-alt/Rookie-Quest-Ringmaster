@@ -458,6 +458,11 @@
             >Who is the goal about?
             <input id="goalTarget" list="rosterList" placeholder="A wrestler in this match"
           /></label
+          ><label
+            >Presented by
+            <select id="sponsor">
+              <option value="">No sponsor</option>
+            </select></label
           ><p class="small" id="goalHelp" style="margin: 6px 0 0">
             Goals apply to matches. The night report checks each one against what actually happened.
           </p
@@ -501,7 +506,7 @@
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script>
     <script>
       const e = window.RingmasterState.escapeHtml;
       const State = window.RingmasterState,
@@ -770,6 +775,7 @@
       function validationErrors() {
         return window.RingmasterSim.validateCard(Promotion.resolve(card)).concat(
           RingmasterRoster.bookingProblems(card),
+          RingmasterSponsors.bookingProblems(card, RingmasterSponsors.ringFor(State.getWeek())?.id || ""),
         );
       }
       function runtimeLabel(total) {
@@ -842,6 +848,7 @@
           : "Staff setup not selected yet.";
       }
       function render() {
+        try { if (document.getElementById("venueChoice")) renderDateBrief(); } catch {}
         if (Promotion.isGM()) {
           for (const id of ["winner","finish","protectLoser"]) document.getElementById(id).closest("label").hidden=true;
           card=card.map(s=>s.type==="Match"?{...s,winner:"—",finish:"Competitive result",protectLoser:false}:s);
@@ -882,7 +889,7 @@
         document.getElementById("segments").innerHTML = card
           .map(
             (s, i) =>
-              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes</div></article>`,
+              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${RingmasterSponsors.byId(s.sponsorId) ? `<span class="pill" data-sponsor="${e(s.sponsorId)}" style="border-color:${e(RingmasterSponsors.byId(s.sponsorId).colour)}">Presented by ${e(RingmasterSponsors.byId(s.sponsorId).name)}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes</div></article>`,
           )
           .join("");
         document.querySelectorAll("[data-up]").forEach(
@@ -922,10 +929,14 @@
       const renderDateBrief=()=>{showDate=RingmasterCalendar.dateFor(State.getWeek());const p=RingmasterCalendar.projection(showDate,State.getCampaignState()),money=n=>"$"+Math.round(n).toLocaleString();
         document.getElementById("dateBrief").innerHTML=`<h3>This date · Week ${showDate.week}</h3><div class="small">${e(showDate.special?"Special event":"Weekly show")} at the ${e(showDate.venue.toLowerCase())} · ${p.capacity.toLocaleString()} seats at ${money(showDate.ticket)}<br>Venue hire due tonight: <b>${money(p.hireDue)}</b>${p.depositPaid?` (deposit of ${money(p.depositPaid)} already paid)`:""} · Projected crowd: <b>${p.attendance.toLocaleString()}</b> · Projected gate: <b>${money(p.gate)}</b>${showDate.competing?`<br><b style="color:var(--amber,#ffb020)">${e(showDate.rival)} is running the same night.</b> Expect about ${Math.round(p.rivalPull*100)}% fewer fans. <span data-rival-form>They stand at popularity ${e(RingmasterTerritory.rival(showDate.rival)?.popularity)}${RingmasterTerritory.rival(showDate.rival)?.lastShow?`, and their last show scored ${e(RingmasterTerritory.rival(showDate.rival).lastShow.rating)}`:""}. Outscore them to take ${RingmasterTerritory.CLASH_SWING} popularity; fall short and you lose it.</span>`:""}<br>Payroll due tonight: <b>${money(RingmasterRoster.payroll().total)}</b> for ${RingmasterRoster.payroll().count} wrestlers under contract${RingmasterInbox.pendingCommitments().map(c=>`<br><b data-promise="${e(c.kind)}">Promise due: ${e(c.text)}</b>`).join("")}${RingmasterInbox.open().length?`<br><a href="inbox.html">${RingmasterInbox.open().length} message(s) need a reply before this show.</a>`:""}<br>Running the show confirms this date. Venue and gate are settled once, with the night report.</div>
 <div class="small" style="margin-top:10px"><label>Venue <select id="venueChoice" ${showDate.special?"disabled":""}>${(showDate.special?["special"]:RingmasterCalendar.WEEKLY_VENUES).map(id=>{const v=RingmasterCalendar.VENUES[id];return `<option value="${id}" ${id===showDate.venueId?"selected":""}>${e(v.name)} · ${v.capacity.toLocaleString()} seats · hire ${money(v.hire)}</option>`}).join("")}</select></label> <label>Tickets <select id="priceChoice">${Object.values(RingmasterCalendar.PRICES).map(x=>`<option value="${x.id}" ${x.id===showDate.priceId?"selected":""}>${e(x.name)}</option>`).join("")}</select></label></div>
+<div class="small" style="margin-top:10px"><label>Name on the ring <select id="ringSponsor"><option value="">No ring sponsor</option>${RingmasterSponsors.available().map(x=>`<option value="${x.id}" ${RingmasterSponsors.ringFor(showDate.week)?.id===x.id?"selected":""}>${e(x.name)} · about ${money(RingmasterSponsors.quote(x,p.attendance,"ring"))}${x.family?" · family brand":""}</option>`).join("")}</select></label><div id="sponsorBrief" style="margin-top:6px">${(()=>{const deals=card.filter(s=>RingmasterSponsors.byId(s.sponsorId)).map(s=>RingmasterSponsors.quote(RingmasterSponsors.byId(s.sponsorId),p.attendance)),ring=RingmasterSponsors.ringFor(showDate.week),total=deals.reduce((a,b)=>a+b,0)+(ring?RingmasterSponsors.quote(ring,p.attendance,"ring"):0);return total?`Sponsors should pay about <b data-sponsor-total="${total}">${money(total)}</b> tonight (${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}). Family brands pay half for dirty finishes and dangerous matches.${deals.length+(ring?1:0)>RingmasterSponsors.MAX_SEGMENT_DEALS?" Selling every slot costs 1 fan trust.":""}`:"No sponsors on this show yet."})()} <a href="sponsors.html">See every sponsor →</a></div></div>
 <table class="small" id="venueOptions" style="margin-top:8px;width:100%;border-collapse:collapse"><thead><tr><th align="left">Venue</th><th align="left">Tickets</th><th align="right">Want in</th><th align="right">Crowd</th><th align="right">Gate</th><th align="right">After hire</th></tr></thead><tbody>${RingmasterCalendar.options(showDate.week).map(o=>`<tr data-option="${o.venueId}/${o.priceId}" ${o.chosen?'data-chosen="true" style="color:var(--gold,#f5c542);font-weight:700"':""}><td>${e(o.venue)}</td><td>${e(o.price)} ${money(o.ticket)}</td><td align="right">${o.demand.toLocaleString()}</td><td align="right">${o.attendance.toLocaleString()} / ${o.capacity.toLocaleString()}</td><td align="right">${money(o.gate)}</td><td align="right" data-net="${o.net}">${o.net<0?"−":""}${money(Math.abs(o.net))}</td></tr>`).join("")}</tbody></table>`;
         document.getElementById("venueChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{venue:ev.target.value});renderDateBrief();};
         document.getElementById("priceChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{price:ev.target.value});renderDateBrief();};
-      };renderDateBrief();
+        document.getElementById("ringSponsor").onchange=ev=>{RingmasterSponsors.setRing(showDate.week,ev.target.value);renderDateBrief();render();};
+      };
+      document.getElementById("sponsor").insertAdjacentHTML("beforeend",RingmasterSponsors.available().map(x=>`<option value="${x.id}">${e(x.name)} · ${e(x.category)} · from $${x.fee.toLocaleString()}${x.family?" · family brand":""}</option>`).join(""));
+      renderDateBrief();
       const readEventArt = configureEventArt(card[0],profile,save);
       function save() {
         const presentation=readEventArt();
@@ -979,6 +990,7 @@
           storylineClarityBefore: story ? story.clarity : 0,
           protectLoser:
             document.getElementById("protectLoser").value === "true",
+          sponsorId: document.getElementById("sponsor").value,
           goal: type === "Match" ? document.getElementById("goal").value : "",
           goalTarget:
             type === "Match" &&

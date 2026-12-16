@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sponsors · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script defer src="js/ringmaster-shell.js"></script>
+    <style>
+      .sponsors { max-width: 1180px; margin: 0 auto; padding: 32px 24px 60px; }
+      .sponsors h1 { margin: 0 0 6px; }
+      .sponsors .lead { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+      .sponsor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+      .sponsor-card { border-left: 6px solid var(--brand); padding: 16px; }
+      .sponsor-card h2 { margin: 0 0 2px; font-size: 18px; }
+      .sponsor-card .cat { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
+      .sponsor-card .tag { font-style: italic; margin: 10px 0; }
+      .sponsor-card .terms { color: var(--muted); font-size: 13px; }
+      .sponsor-card[data-open="false"] { opacity: 0.55; }
+      .sponsor-card .lock { color: var(--amber, #ffb020); font-size: 13px; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main class="sponsors">
+      <h1>Sponsors</h1>
+      <p class="lead">
+        Brands that will pay to be on your show. Put one on a segment or on the
+        ring from the booking board. They pay when the show settles, by the
+        crowd that came. Family brands pay half for dirty finishes and
+        dangerous matches, and a show with every slot sold costs fan trust.
+      </p>
+      <p class="small" id="sponsorSummary" role="status"></p>
+      <div class="sponsor-grid" id="sponsorGrid"></div>
+    </main>
+    <script src="js/motion.js"></script>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/sponsors.js"></script>
+    <script>
+      (() => {
+        const S = RingmasterState, Sponsors = RingmasterSponsors, e = S.escapeHtml;
+        const popularity = S.getCampaignState().popularity,
+          open = Sponsors.available(popularity);
+        document.getElementById("sponsorSummary").textContent =
+          `${open.length} of ${Sponsors.SPONSORS.length} brands will work with a promotion at popularity ${popularity}.`;
+        document.getElementById("sponsorGrid").innerHTML = [...Sponsors.SPONSORS]
+          .sort((a, b) => a.tier - b.tier || b.fee - a.fee)
+          .map((s) => {
+            const unlocked = open.includes(s);
+            return `<article class="panel sponsor-card" data-sponsor="${e(s.id)}" data-open="${unlocked}" style="--brand:${e(s.colour)}">
+              <div class="cat">${e(s.category)}${s.family ? " · family brand" : ""}</div>
+              <h2>${e(s.name)}</h2>
+              <p class="tag">“${e(s.tagline)}”</p>
+              <div class="terms">Segment from $${s.fee.toLocaleString()} · ring from $${(s.fee * 2).toLocaleString()}</div>
+              ${unlocked ? "" : `<div class="lock">Wants popularity ${Sponsors.TIER_POPULARITY[s.tier]}</div>`}
+            </article>`;
+          })
+          .join("");
+        RingmasterMotion.stagger(document.querySelectorAll(".sponsor-card"), 20);
+      })();
+    </script>
+  </body>
+</html>

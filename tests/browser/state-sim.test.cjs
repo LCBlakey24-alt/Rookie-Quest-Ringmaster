@@ -29,6 +29,8 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/talent.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/inbox.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/sponsors.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/broadcast.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
   return {
     S: context.window.RingmasterState,
@@ -38,6 +40,9 @@ function setup() {
     I: context.window.RingmasterInbox,
     W: context.window.RingmasterTerritory,
     T: context.window.RingmasterTalent,
+    P: context.window.RingmasterSponsors,
+    B: context.window.RingmasterBroadcast,
+    context,
     data,
     fail: () => {
       fail = true;
@@ -801,4 +806,104 @@ test("a wrestler you buy out leaves their rival for good and keeps their record"
   assert.equal(W.employer(star).id, show.id, "a new career starts from the opening rosters");
   S.importPrototypeSave(save);
   assert.equal(W.employer(star), null);
+});
+
+function sponsorKit() {
+  const kit = setup();
+  kit.context.window.RingmasterState.startCampaign(profile);
+  return kit;
+}
+test("the sponsor list is invented, unique and tiered by how popular you are", () => {
+  const { P, S } = sponsorKit();
+  assert.equal(P.SPONSORS.length, 40);
+  assert.equal(new Set(P.SPONSORS.map((s) => s.id)).size, 40);
+  assert.equal(new Set(P.SPONSORS.map((s) => s.name)).size, 40);
+  for (const s of P.SPONSORS) assert.ok(s.name && s.category && s.tagline && s.fee > 0 && /^#[0-9a-f]{6}$/.test(s.colour), s.id);
+  assert.equal(P.available(0).every((s) => s.tier === 1), true);
+  assert.ok(P.available(0).length >= 15);
+  assert.equal(P.available(60).some((s) => s.tier === 2), true);
+  assert.equal(P.available(60).some((s) => s.tier === 3), false);
+  assert.equal(P.available(75).length, 40);
+  assert.equal(P.available().length, P.available(S.getCampaignState().popularity).length);
+});
+test("a card can carry two segment sponsors, each brand once, and only brands that will work with you", () => {
+  const { P } = sponsorKit();
+  const seg = (name, sponsorId) => ({ type: "Match", name, participants: "A vs. B", sponsorId });
+  assert.equal(P.bookingProblems([seg("One", "big-ottos"), seg("Two", "copperline"), seg("Three", "")], "northgate", 50).length, 0);
+  assert.match(P.bookingProblems([seg("One", "big-ottos"), seg("Two", "copperline"), seg("Three", "northgate")], "", 50).join(" "), /Only 2 segments can be sponsored/);
+  assert.match(P.bookingProblems([seg("One", "big-ottos"), seg("Two", "big-ottos")], "", 50).join(" "), /Big Otto's Burgers is on this show more than once/);
+  assert.match(P.bookingProblems([seg("One", "big-ottos")], "big-ottos", 50).join(" "), /more than once/);
+  assert.match(P.bookingProblems([seg("One", "meridian")], "", 50).join(" "), /Meridian Motors will not sponsor a promotion with popularity under 75/);
+  assert.match(P.bookingProblems([seg("One", "made-up")], "", 50).join(" "), /not on the list/);
+  assert.match(P.bookingProblems([], "comet", 50).join(" "), /Comet Streaming will not put its name on your ring yet/);
+});
+test("sponsors pay at settlement by the crowd that came and what happened in their segment", () => {
+  const { P } = sponsorKit();
+  const card = [
+    { type: "Match", name: "Opener", participants: "A vs. B", finish: "Clean Pinfall", sponsorId: "copperline" },
+    { type: "Match", name: "Main Event", participants: "C vs. D", finish: "Dirty Pinfall", sponsorId: "big-ottos" },
+    { type: "Promo", name: "Talk", participants: "E" },
+  ];
+  const plain = P.settle(card, [{ index: 0, score: 70 }, { index: 1, score: 95 }, { index: 2, score: 60 }], 1200, "");
+  assert.equal(plain.lines.length, 2);
+  assert.equal(plain.lines[0].amount, 1100, "the base fee at a full home arena");
+  assert.equal(plain.lines[1].amount, 450, "a family brand pays half for a dirty finish, whatever it scored");
+  assert.match(plain.lines[1].note, /family brand does not want its name on a dirty finish/);
+  assert.equal(plain.total, 1550);
+  assert.equal(plain.fanTrust, 0);
+
+  const hot = P.settle(card, [{ index: 0, score: 80 }, { index: 1, score: 95 }], 1200, "");
+  assert.equal(hot.lines[0].amount, 1375, "a quarter more for a segment that scored 80");
+  assert.equal(P.settle(card, [{ index: 0, score: 70 }], 600, "").lines[0].amount, 550, "half the crowd, half the fee");
+  assert.equal(P.settle(card, [{ index: 0, score: 70 }], 100, "").lines[0].amount, 550, "never under half");
+  assert.equal(P.settle(card, [{ index: 0, score: 70 }], 9000, "").lines[0].amount, 2750, "never over two and a half times");
+
+  const sold = P.settle(card, [{ index: 0, score: 70 }, { index: 1, score: 70 }], 1200, "northgate");
+  assert.equal(sold.lines.length, 3);
+  assert.equal(sold.lines[2].placement, "ring");
+  assert.equal(sold.lines[2].amount, 2000, "the ring pays double");
+  assert.equal(sold.fanTrust, -1);
+  assert.match(sold.note, /felt like an advert/);
+
+  const cage = [{ type: "Match", name: "Cage", participants: "A vs. B", matchType: "Cage Match", finish: "Clean Pinfall" }];
+  assert.equal(P.settle(cage, [{ index: 0, score: 90 }], 1200, "sudsworth").lines[0].amount, 850, "a family brand on the ring pays half after a cage match");
+  assert.equal(P.settle(cage, [{ index: 0, score: 90 }], 1200, "steelbrook").lines[0].amount, 2200);
+  assert.equal(P.quote(P.byId("copperline"), 1200), 1100);
+  assert.equal(P.quote(P.byId("copperline"), 1200, "ring"), 2200);
+});
+test("the ring deal is set per date, costs nothing until settlement, travels with the save and locks once the date has run", () => {
+  const { P, S } = sponsorKit();
+  assert.equal(P.ringFor(1), null);
+  assert.equal(P.setRing(1, "copperline").name, "Copperline Tools");
+  assert.equal(P.ringFor(2), null);
+  assert.throws(() => P.setRing(1, "nobody"), /sponsor on the list/);
+  S.setCampaignState({ popularity: 10 });
+  assert.throws(() => P.setRing(1, "meridian"), /will not work with a promotion your size yet/);
+  const save = S.exportPrototypeSave();
+  S.startCampaign(profile);
+  assert.equal(P.ringFor(1), null, "a new career has no deals");
+  S.importPrototypeSave(save);
+  assert.equal(P.ringFor(1).id, "copperline");
+  assert.equal(P.setRing(1, ""), null);
+  S.addShowHistoryEntry({ week: 1, overall: 70 });
+  S.advanceWeek();
+  assert.throws(() => P.setRing(1, "copperline"), /already been run/);
+});
+test("the broadcast card names both sides, the kind of match, the stake and the sponsor", () => {
+  const { B, R, P } = sponsorKit();
+  const roster = R.ensureContracts();
+  assert.equal(JSON.stringify(B.sides("Raven Blade & Kayla Stone vs. J. Strike")), JSON.stringify([["Raven Blade", "Kayla Stone"], ["J. Strike"]]));
+  const html = B.matchCard(
+    { type: "Match", participants: "Raven Blade vs. J. Strike", matchType: "Cage Match", titleMatch: true, titleName: "RQ World Championship" },
+    roster,
+    P.byId("ironjaw"),
+  );
+  assert.match(html, /data-talent="RM001"[\s\S]*Raven Blade[\s\S]*VS[\s\S]*data-talent="RM005"[\s\S]*J\. Strike/);
+  assert.match(html, /Cage Match/);
+  assert.match(html, /RQ World Championship/);
+  assert.match(html, /Presented by<\/span> <b>Ironjaw Energy<\/b> <i>Bite down\. Power up\.<\/i>/);
+  assert.match(html, /page-0\.webp/);
+  assert.equal(B.matchCard({ type: "Promo", participants: "Raven Blade" }, roster), "");
+  assert.equal(B.matchCard({ type: "Match", participants: "Raven Blade" }, roster), "");
+  assert.match(B.matchCard({ type: "Match", participants: "<b>X</b> vs. Nobody Known" }, roster), /&lt;b&gt;X&lt;\/b&gt;/);
 });

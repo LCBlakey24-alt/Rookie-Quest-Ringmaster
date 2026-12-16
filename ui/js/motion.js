@@ -8,6 +8,7 @@
 */
 (function () {
   const SEGMENT_MS = 750,
+    CARD_MS = 2200,
     COUNT_MS = 600;
 
   function enabled() {
@@ -68,7 +69,7 @@
     this only hides it and plays it back. "Skip" (or reduced motion) shows it
     all at once.
   */
-  function revealShow({ segments, scores, headline, extras = [], skipHost }) {
+  function revealShow({ segments, scores, headline, extras = [], cards = [], skipHost }) {
     const root = segments[0]?.parentElement;
     const finishAll = [];
     const complete = () => {
@@ -76,6 +77,7 @@
       segments.forEach((segment) => segment.classList.remove("rm-waiting"));
       extras.forEach((extra) => extra.classList.remove("rm-waiting"));
       document.getElementById("skipReveal")?.remove();
+      document.getElementById("tvStage")?.remove();
       if (root) root.dataset.reveal = "done";
     };
     if (!enabled() || !segments.length) {
@@ -109,14 +111,33 @@
     };
     skip.onclick = stop;
 
+    // A match is announced first: its broadcast card fills the screen, then the result arrives.
+    const announce = (card) => {
+      document.getElementById("tvStage")?.remove();
+      const stage = document.createElement("div");
+      stage.id = "tvStage";
+      stage.className = "tv-stage";
+      stage.setAttribute("role", "presentation");
+      stage.append(card.cloneNode(true));
+      stage.onclick = stop;
+      document.body.append(stage);
+    };
+    let at = 0;
     segments.forEach((segment, i) => {
+      if (cards[i]) {
+        timers.push(setTimeout(() => announce(cards[i]), at));
+        at += CARD_MS;
+      }
       timers.push(
         setTimeout(() => {
+          document.getElementById("tvStage")?.remove();
           segment.classList.remove("rm-waiting");
           segment.classList.add("rm-arrive");
+          segment.scrollIntoView({ block: "nearest", behavior: "smooth" });
           if (scores[i]) finishAll.push(countUp(scores[i], scoreFinals[i], { duration: SEGMENT_MS * 0.7 }));
-        }, i * SEGMENT_MS),
+        }, at),
       );
+      at += SEGMENT_MS;
     });
     timers.push(
       setTimeout(() => {
@@ -130,10 +151,10 @@
           extra.classList.add("rm-arrive");
         });
         timers.push(setTimeout(stop, COUNT_MS + 100));
-      }, segments.length * SEGMENT_MS),
+      }, at),
     );
     return stop;
   }
 
-  window.RingmasterMotion = Object.freeze({ SEGMENT_MS, COUNT_MS, enabled, countUp, stagger, revealShow });
+  window.RingmasterMotion = Object.freeze({ SEGMENT_MS, CARD_MS, COUNT_MS, enabled, countUp, stagger, revealShow });
 })();

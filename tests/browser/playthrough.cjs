@@ -563,6 +563,54 @@ const assert = require("node:assert/strict");
     await go("roster_momentum.html");
     assert.equal(await page.locator(`[data-talent="${target.id}"]`).count(), 1);
     console.log(`  talent: bought out ${moved.mine.name} (${target.id}, ${target.record.wins}-0) from ${target.employer} for $${quoted}`);
+    // Sponsors and the broadcast card: deals are quoted on the board, shown on the match card and paid once.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Sponsor Test Wrestling", mode: "booker", starting_cash: 100000 }));
+    await go("sponsors.html");
+    assert.equal(await page.locator(".sponsor-card").count(), 40);
+    assert.equal(await page.locator('.sponsor-card[data-open="false"]').count(), await page.evaluate(() => RingmasterSponsors.SPONSORS.length - RingmasterSponsors.available().length));
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.equal(await page.locator("#sponsor option").count(), (await page.evaluate(() => RingmasterSponsors.available().length)) + 1);
+    assert.match(await page.locator("#sponsorBrief").textContent(), /No sponsors on this show yet/);
+    await page.evaluate(() => {
+      const card = RingmasterState.getBookingCard();
+      card[1].sponsorId = "big-ottos";
+      card[3].sponsorId = "ironjaw";
+      RingmasterState.setBookingCard(card);
+    });
+    await page.reload();
+    await page.locator("#ringSponsor").selectOption("copperline");
+    assert.equal(await page.locator("#cardList [data-sponsor], .card [data-sponsor]").count() >= 2, true);
+    const quotedSponsors = Number(await page.locator("#sponsorBrief [data-sponsor-total]").getAttribute("data-sponsor-total"));
+    assert.match(await page.locator("#sponsorBrief").textContent(), /2 segments and the ring.*Selling every slot costs 1 fan trust/);
+    const beforeSponsors = await page.evaluate(() => RingmasterState.getCampaignState());
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.equal(await page.locator("#segments [data-tv-card]").count(), 2, "each match has a broadcast card");
+    const mainCard = page.locator("#segments [data-tv-card]").nth(1);
+    assert.equal(await mainCard.locator(".tv-wrestler").count(), 2);
+    assert.match(await mainCard.textContent(), /Cage Match[\s\S]*VS[\s\S]*Presented by Ironjaw Energy Bite down\. Power up\./);
+    assert.match(await mainCard.locator(".tv-photo").first().getAttribute("style"), /page-0\.webp/);
+    assert.equal(await page.locator("[data-sponsor-paid]").count(), 3);
+    assert.equal(await page.locator("[data-ring-sponsor='copperline']").count(), 1);
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const sponsored = await page.evaluate(() => ({ show: RingmasterState.getShowHistory()[0], state: RingmasterState.getCampaignState() }));
+    const paid = sponsored.show.sponsors;
+    assert.equal(paid.lines.length, 3);
+    assert.equal(paid.total, paid.lines.reduce((sum, line) => sum + line.amount, 0));
+    assert.equal(paid.fanTrust, -1);
+    assert.ok(paid.total >= quotedSponsors * 0.5 && paid.total <= quotedSponsors * 1.25, `paid ${paid.total} against a quote of ${quotedSponsors}`);
+    for (const line of paid.lines) assert.ok(sponsored.show.fallout.notes.includes(line.note), line.note);
+    assert.equal(sponsored.state.cash, beforeSponsors.cash + sponsored.show.fallout.cash, "the sponsor money is inside the one settled cash change");
+    await go("sponsors.html");
+    assert.equal(
+      await page.evaluate(() => { try { RingmasterSponsors.setRing(1, "northgate"); return "changed"; } catch (error) { return error.message; } }),
+      "That date has already been run.",
+    );
+    await go("post_show_report_v2.html?view=last");
+    assert.ok((await page.locator("#consequences").textContent()).includes(paid.lines[2].note), "the archive itemises the ring deal");
+    console.log(`  sponsors: quoted $${quotedSponsors}, paid $${paid.total} (${paid.lines.map((l) => `${l.sponsor} $${l.amount}`).join(", ")})`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -592,6 +640,8 @@ const assert = require("node:assert/strict");
     assert.equal(opening.skip, true);
     assert.ok(opening.waiting > 0, "segments wait their turn");
     assert.equal(opening.overall, "…");
+    await moving.locator("#tvStage [data-tv-card]").waitFor({ timeout: 8000 });
+    assert.equal(await moving.locator("#tvStage .tv-wrestler").count(), 2, "the match is announced full screen before its result");
     await moving.waitForFunction(() => document.getElementById("segments").dataset.reveal === "done", null, { timeout: 15000 });
     const played = await readReport();
     assert.equal(played.waiting, 0);
@@ -623,7 +673,7 @@ const assert = require("node:assert/strict");
     console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, and a night report that plays back, skips and switches off to the same result.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
     );
   } finally {
     await browser.close();
