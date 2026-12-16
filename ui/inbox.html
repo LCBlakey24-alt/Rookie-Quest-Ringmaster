@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Inbox · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script defer src="js/ringmaster-shell.js"></script>
+    <style>
+      .inbox { max-width: 980px; margin: 0 auto; padding: 32px 24px 60px; }
+      .inbox h1 { margin: 0 0 6px; }
+      .inbox .lead { color: var(--muted); margin: 0 0 24px; }
+      .msg { margin-bottom: 16px; }
+      .msg header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+      .msg h2 { margin: 0; font-size: 20px; }
+      .msg .from { color: var(--gold); font-weight: 700; }
+      .msg .tag { border: 1px solid #273242; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); }
+      .msg .tag.open { color: var(--gold); border-color: var(--gold); }
+      .msg ul { margin: 10px 0; padding-left: 18px; color: var(--muted); }
+      .msg .replies { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+      .msg .record { border-left: 3px solid #273242; padding-left: 12px; margin-top: 12px; color: var(--muted); }
+      .msg .promise { margin-top: 12px; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main class="inbox">
+      <h1>Backstage inbox</h1>
+      <p class="lead">
+        Messages come from shows you have actually run. A promise you make here
+        is checked against the next cards you book.
+      </p>
+      <p class="message" id="inboxStatus" role="status" aria-live="polite"></p>
+      <div id="messages"></div>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/roster.js"></script>
+    <script src="js/inbox.js"></script>
+    <script>
+      (() => {
+        const S = RingmasterState, Inbox = RingmasterInbox, e = S.escapeHtml;
+        const TAGS = { open: "Needs a reply", answered: "Answered", ignored: "Went unanswered" };
+        function render() {
+          const messages = Inbox.read();
+          document.getElementById("messages").innerHTML = messages.length
+            ? messages
+                .map((m) => {
+                  const promise = m.commitment
+                    ? `<p class="promise" data-commitment="${e(m.commitment.status)}">${
+                        m.commitment.status === "pending"
+                          ? `Promise outstanding: due by Week ${e(m.commitment.byWeek)}.`
+                          : m.commitment.status === "kept"
+                            ? `Promise kept in Week ${e(m.commitment.resolvedWeek)}.`
+                            : `Promise broken in Week ${e(m.commitment.resolvedWeek)}.`
+                      }</p>`
+                    : "";
+                  return `<article class="panel desk-panel msg" data-id="${e(m.id)}" data-status="${e(m.status)}">
+                    <header><div><span class="from">${e(m.from)}</span> · after Week ${e(m.week)}<h2>${e(m.subject)}</h2></div><span class="tag ${e(m.status)}">${TAGS[m.status] || e(m.status)}</span></header>
+                    <p>${e(m.body)}</p>
+                    <ul>${(m.evidence || []).map((ev) => `<li>Week ${e(ev.week)}: ${e(ev.text)}</li>`).join("")}</ul>
+                    ${m.status === "open" ? `<div class="replies">${Inbox.optionsFor(m).map((o) => `<button class="button secondary" data-reply="${e(o.id)}">${e(o.label)}</button>`).join("")}</div>` : ""}
+                    ${promise}
+                    ${(m.record || []).length ? `<div class="record">${m.record.map((r) => `<div>Week ${e(r.week)}: ${e(r.text)}</div>`).join("")}</div>` : ""}
+                  </article>`;
+                })
+                .join("")
+            : '<div class="empty-state">No messages yet.<br>Run a show and the locker room will have something to say.</div>';
+          document.querySelectorAll("[data-reply]").forEach((button) => {
+            button.onclick = () => {
+              try {
+                const done = Inbox.answer(button.closest("[data-id]").dataset.id, button.dataset.reply);
+                document.getElementById("inboxStatus").textContent = done.record.at(-1).text;
+              } catch (error) {
+                document.getElementById("inboxStatus").textContent = error.message;
+              }
+              render();
+            };
+          });
+        }
+        render();
+      })();
+    </script>
+  </body>
+</html>

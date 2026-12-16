@@ -27,11 +27,13 @@ function setup() {
     );
   vm.runInContext(fs.readFileSync("ui/js/calendar.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/inbox.js", "utf8"), context);
   return {
     S: context.window.RingmasterState,
     M: context.window.RingmasterSim,
     C: context.window.RingmasterCalendar,
     R: context.window.RingmasterRoster,
+    I: context.window.RingmasterInbox,
     data,
     fail: () => {
       fail = true;
@@ -422,4 +424,152 @@ test("renewal adds twelve weeks and charges the bonus once; unhappy or unafforda
   assert.throws(() => R.renew("Total Stranger"), /not on your roster/);
   assert.equal(JSON.stringify([S.getRoster(), S.getCampaignState()]), poor);
   assert.notEqual(snapshot, "");
+});
+
+const bout = (a, b, winner, finish = "Clean pin") => ({
+  type: "Match",
+  name: `${a} vs ${b}`,
+  participants: `${a}, ${b}`,
+  winner,
+  finish,
+});
+function inboxCareer(mode = "booker") {
+  const kit = setup();
+  kit.S.startCampaign({ ...profile, mode });
+  // Quiet agents by default, so each test raises only the message it is about.
+  kit.S.setRoster(kit.R.ensureContracts().map((w) => ({ ...w, momentum: 10 })));
+  kit.show = (week, card, cash = 1000) =>
+    kit.S.addShowHistoryEntry({ week, showName: `Week ${week}`, overall: 70, card, fallout: { cash } });
+  kit.morale = (name) => kit.R.load().find((w) => w.name === name).morale;
+  return kit;
+}
+test("a wrestler who loses twice in a row writes in, quoting both saved results; one loss raises nothing", () => {
+  const { I, show } = inboxCareer();
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  assert.equal(I.afterShow(1).raised.length, 0);
+  show(2, [bout("Kayla Stone", "J. Strike", "Kayla Stone", "Submission")]);
+  const raised = I.afterShow(2).raised;
+  assert.equal(raised.length, 1);
+  const message = I.read()[0];
+  assert.equal(message.from, "J. Strike");
+  assert.equal(message.status, "open");
+  assert.equal(JSON.stringify(message.evidence.map((e) => [e.week, e.text])), JSON.stringify([
+      [2, "Lost to Kayla Stone in Kayla Stone vs J. Strike (Submission)."],
+      [1, "Lost to Raven Blade in Raven Blade vs J. Strike (Clean pin)."],
+    ]));
+  assert.equal(I.afterShow(2).raised.length, 0, "running it again raises no duplicate");
+});
+test("a promised win is kept by the next saved result, and the reply and outcome stay on the record", () => {
+  const { I, S, show, morale } = inboxCareer();
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  show(2, [bout("Kayla Stone", "J. Strike", "Kayla Stone")]);
+  I.afterShow(2);
+  S.advanceWeek();
+  S.advanceWeek();
+  const id = I.read()[0].id,
+    before = morale("J. Strike");
+  assert.equal(JSON.stringify(I.optionsFor(I.read()[0]).map((o) => o.commitment || "")), JSON.stringify(["win", "", ""]));
+  I.answer(id, "promise");
+  assert.equal(morale("J. Strike"), before + 3);
+  assert.throws(() => I.answer(id, "dismiss"), /already been dealt with/);
+  assert.equal(JSON.stringify(I.pendingCommitments().map((c) => [c.kind, c.about, c.byWeek])), JSON.stringify([["win", "J. Strike", 4]]));
+  show(3, [bout("J. Strike", "Nova Vale", "J. Strike")]);
+  assert.equal(I.afterShow(3).resolved.join(), id);
+  const done = I.read().find((m) => m.id === id);
+  assert.equal(done.commitment.status, "kept");
+  assert.equal(morale("J. Strike"), before + 3 + 6);
+  assert.match(done.record.map((r) => r.text).join(" | "), /You replied: Promise a win.*\| Promise kept on the Week 3 show/);
+  assert.equal(I.pendingCommitments().length, 0);
+});
+test("a promise is broken only once its deadline passes, and costs morale once", () => {
+  const { I, S, show, morale } = inboxCareer();
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  show(2, [bout("Kayla Stone", "J. Strike", "Kayla Stone")]);
+  I.afterShow(2);
+  S.advanceWeek();
+  S.advanceWeek();
+  const id = I.read()[0].id;
+  I.answer(id, "promise");
+  const promised = morale("J. Strike");
+  show(3, [bout("Raven Blade", "Nova Vale", "Raven Blade")]);
+  assert.equal(I.afterShow(3).resolved.length, 0);
+  assert.equal(morale("J. Strike"), promised);
+  show(4, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  assert.equal(I.afterShow(4).resolved.join(), id);
+  assert.equal(I.read().find((m) => m.id === id).commitment.status, "broken");
+  assert.equal(morale("J. Strike"), promised - 10);
+  I.afterShow(4);
+  assert.equal(morale("J. Strike"), promised - 10);
+});
+test("an unanswered message is marked ignored at the next show and costs morale", () => {
+  const { I, show, morale } = inboxCareer();
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  show(2, [bout("Kayla Stone", "J. Strike", "Kayla Stone")]);
+  I.afterShow(2);
+  const before = morale("J. Strike");
+  show(3, [bout("Raven Blade", "Kayla Stone", "Raven Blade")]);
+  const result = I.afterShow(3);
+  assert.equal(result.ignored.length, 1);
+  assert.equal(I.read().find((m) => m.type === "streak").status, "ignored");
+  assert.equal(morale("J. Strike"), before - 5);
+  assert.equal(result.raised.some((id) => /streak-j-strike/.test(id)), false, "no repeat inside the quiet period");
+});
+test("an agent asks for dates only for a popular wrestler left off two shows; the promise is kept by any appearance", () => {
+  const { I, S, R, show } = inboxCareer();
+  const roster = R.load();
+  roster.forEach((w) => (w.momentum = w.name === "Nova Vale" ? 80 : 10));
+  S.setRoster(roster);
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  assert.equal(I.afterShow(1).raised.length, 0);
+  show(2, [bout("J. Strike", "Raven Blade", "J. Strike")]);
+  I.afterShow(2);
+  const message = I.read()[0];
+  assert.equal(message.type, "dates");
+  assert.equal(message.from, "Nova Vale's agent");
+  assert.match(message.evidence[0].text, /Not used on any of your 2 shows/);
+  S.advanceWeek();
+  S.advanceWeek();
+  I.answer(message.id, "promise");
+  show(3, [{ type: "Promo", name: "Nova speaks", participants: "Nova Vale" }]);
+  I.afterShow(3);
+  assert.equal(I.read().find((m) => m.id === message.id).commitment.status, "kept");
+});
+test("the owner asks a General Manager for a costed plan after a loss, never a Promoter; the outcome moves the budget", () => {
+  const booker = inboxCareer("booker");
+  booker.show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")], -3000);
+  assert.equal(booker.I.afterShow(1).raised.length, 0);
+
+  const { I, S, show } = inboxCareer("gm");
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")], -3000);
+  I.afterShow(1);
+  const message = I.read()[0];
+  assert.equal(message.from, "The owner");
+  assert.match(message.evidence[0].text, /The show lost \$3,000/);
+  S.advanceWeek();
+  I.answer(message.id, "promise");
+  const cash = S.getCampaignState().cash;
+  show(2, [bout("Raven Blade", "Kayla Stone", "Raven Blade")], 500);
+  I.afterShow(2);
+  assert.equal(S.getCampaignState().cash, cash + 5000);
+  assert.equal(I.read().find((m) => m.id === message.id).commitment.status, "kept");
+});
+test("a General Manager can promise a match but not a win", () => {
+  const { I, show } = inboxCareer("gm");
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  show(2, [bout("Kayla Stone", "J. Strike", "Kayla Stone")]);
+  I.afterShow(2);
+  const streak = I.read().find((m) => m.type === "streak");
+  assert.equal(JSON.stringify(I.optionsFor(streak).map((o) => o.commitment || "")), JSON.stringify(["match", "", ""]));
+});
+test("the inbox travels with the save and is cleared by a new career", () => {
+  const { I, S, show } = inboxCareer();
+  show(1, [bout("Raven Blade", "J. Strike", "Raven Blade")]);
+  show(2, [bout("Kayla Stone", "J. Strike", "Kayla Stone")]);
+  I.afterShow(2);
+  const save = S.exportPrototypeSave(),
+    before = JSON.stringify(I.read());
+  S.startCampaign(profile);
+  assert.equal(I.read().length, 0);
+  S.importPrototypeSave(save);
+  assert.equal(JSON.stringify(I.read()), before);
 });

@@ -156,4 +156,23 @@
   const today = Calendar.dateFor(week);
   document.getElementById("eventMeta").textContent =
     `Week ${week} · ${profile.country || "US"} · ${today.special ? "Special event" : "Weekly broadcast"} · ${today.venue}`;
+  const Inbox = window.RingmasterInbox,
+    waiting = Inbox.open(),
+    promises = Inbox.pendingCommitments();
+  document.getElementById("inboxRows").innerHTML =
+    waiting.length || promises.length
+      ? waiting
+          .slice(0, 3)
+          .map(
+            (m) =>
+              `<div class="data-row" data-open="${e(m.id)}"><div><b>${e(m.from)}: ${e(m.subject)}</b><small>${e(m.body)}</small></div><a class="button secondary" href="inbox.html">Reply</a></div>`,
+          )
+          .concat(
+            promises.map(
+              (c) =>
+                `<div class="data-row" data-promise="${e(c.kind)}"><div><b>Promise outstanding</b><small>${e(c.text)}</small></div></div>`,
+            ),
+          )
+          .join("")
+      : '<div class="empty-state">Nothing waiting for you.</div>';
 })();

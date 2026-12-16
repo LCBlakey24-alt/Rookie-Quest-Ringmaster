@@ -362,9 +362,80 @@ const assert = require("node:assert/strict");
       await page.evaluate(() => RingmasterState.getRoster().some((w) => /unsigned/i.test(w.role || ""))),
       false,
     );
+    // Backstage inbox: messages come from saved results, a promise is judged on later shows.
+    // The calendar career left its messages unanswered; that is recorded, not lost.
+    const neglected = await page.evaluate(() => RingmasterInbox.read());
+    assert.ok(neglected.length > 0 && neglected.every((m) => m.status === "ignored" && /No reply before the Week \d show/.test(m.record[0].text)));
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Inbox City Wrestling", mode: "booker", starting_cash: 100000 }));
+    assert.equal(await page.evaluate(() => RingmasterInbox.read().length), 0);
+    await runWeek();
+    assert.equal(await page.evaluate(() => RingmasterInbox.read().length), 0, "one loss is not a streak");
+    await runWeek();
+    const inboxNow = await page.evaluate(() => RingmasterInbox.read());
+    assert.ok(inboxNow.length > 0, "two shows with repeat losers must raise a message");
+    for (const m of inboxNow) {
+      assert.ok(m.evidence.length > 0, `${m.id} cites no saved event`);
+      for (const ev of m.evidence) assert.ok(ev.week >= 1 && ev.week <= 2, `${m.id} cites week ${ev.week}`);
+    }
+    const openStreak = inboxNow.find((m) => m.status === "open" && m.type === "streak");
+    assert.ok(openStreak, "expected an open losing-streak message after week 2");
+    const streakLosses = await page.evaluate(
+      (name) => RingmasterInbox.appearances(name).filter((a) => a.isMatch).slice(0, 2).map((a) => a.result),
+      openStreak.about,
+    );
+    assert.deepEqual(streakLosses, ["loss", "loss"]);
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator(`#inboxRows [data-open="${openStreak.id}"]`).textContent(), /Two losses in a row/);
+    assert.match(await page.locator('.site-nav a[href="inbox.html"], nav a[href="inbox.html"]').first().textContent(), /Inbox \(\d+\)/);
+    await go("inbox.html");
+    const moraleBefore = await page.evaluate((n) => RingmasterRoster.load().find((w) => w.name === n).morale, openStreak.about);
+    const card = page.locator(`[data-id="${openStreak.id}"]`);
+    assert.match(await card.textContent(), /Lost to .* in /);
+    await card.locator('[data-reply="promise"]').click();
+    assert.equal(await page.locator(`[data-id="${openStreak.id}"] [data-reply]`).count(), 0);
+    assert.equal(await page.locator(`[data-id="${openStreak.id}"] [data-commitment="pending"]`).count(), 1);
+    assert.equal(
+      await page.evaluate((n) => RingmasterRoster.load().find((w) => w.name === n).morale, openStreak.about),
+      Math.min(100, moraleBefore + 3),
+    );
+    await page.reload();
+    assert.equal(await page.locator(`[data-id="${openStreak.id}"][data-status="answered"]`).count(), 1);
+    const week5 = await runWeek();
+    assert.match(week5.brief, new RegExp(`Promise due: ${openStreak.about} needs a win by Week 4`));
+    const judge = () =>
+      page.evaluate((id) => {
+        const m = RingmasterInbox.read().find((x) => x.id === id);
+        return {
+          commitment: m.commitment,
+          record: m.record.map((r) => r.text),
+          wins: RingmasterInbox.appearances(m.about).filter((a) => a.week >= 3 && a.result === "win").map((a) => a.week),
+          morale: RingmasterRoster.load().find((w) => w.name === m.about).morale,
+        };
+      }, openStreak.id);
+    let verdict = await judge();
+    if (!verdict.wins.length) {
+      assert.equal(verdict.commitment.status, "pending", "one week of grace remains");
+      await runWeek();
+      verdict = await judge();
+    }
+    assert.equal(verdict.commitment.status, verdict.wins.length ? "kept" : "broken");
+    assert.match(verdict.record.at(-1), verdict.wins.length ? /Promise kept on the Week \d show/ : /Promise broken on the Week 4 show/);
+    const inboxSettled = await page.evaluate(() => localStorage.getItem("ringmaster_inbox"));
+    await go("post_show_report_v2.html?view=last");
+    await go("show_history.html");
+    assert.equal(await page.evaluate(() => localStorage.getItem("ringmaster_inbox")), inboxSettled, "reading old reports must not touch the inbox");
+    const inboxSave = await page.evaluate(() => RingmasterState.exportPrototypeSave());
+    await page.evaluate((save) => {
+      localStorage.removeItem("ringmaster_inbox");
+      RingmasterState.importPrototypeSave(save);
+    }, inboxSave);
+    assert.equal(await page.evaluate(() => localStorage.getItem("ringmaster_inbox")), inboxSettled);
+    await go("inbox.html");
+    assert.equal(await page.locator(`[data-id="${openStreak.id}"] [data-commitment="${verdict.commitment.status}"]`).count(), 1);
+    console.log(`  inbox: ${openStreak.about} promise ${verdict.commitment.status}; ${inboxNow.length} messages after week 2`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, and roster contracts, payroll and availability.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, and a backstage inbox whose promise was judged on a later show.",
     );
   } finally {
     await browser.close();
