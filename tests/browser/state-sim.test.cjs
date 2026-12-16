@@ -923,3 +923,33 @@ test("a wrestler with a photo of their own uses it everywhere; everyone else kee
   context.window.RingmasterTalentPhotos = ["RM9999", "junk"];
   assert.equal(T.portraitStyle("RM9999"), "");
 });
+
+test("who is booked changes the score: tired or unhappy wrestlers cost a match, stars and momentum lift it", () => {
+  const { M } = setup();
+  const match = { type: "Match", name: "Main", participants: "Ace vs. Bolt", mins: 12, finish: "Clean pin", winner: "Ace" };
+  const person = (name, extra = {}) => ({ name, popularity: 60, momentum: 50, morale: 60, fatigue: 10, ...extra });
+  const scoreWith = (roster) => M.scoreCard([match], roster ? { roster } : {})[0];
+  const plain = scoreWith(null);
+  assert.equal(plain.performerEffect.score, 0, "no roster, no effect");
+  assert.equal(scoreWith([person("Ace"), person("Bolt")]).score, plain.score, "an average pair changes nothing");
+  assert.equal(scoreWith([person("Someone Else")]).score, plain.score, "unknown names add nothing");
+
+  const worn = scoreWith([person("Ace", { fatigue: 70 }), person("Bolt", { fatigue: 45 })]);
+  assert.equal(worn.performerEffect.condition, -4);
+  assert.equal(worn.score, plain.score - 4);
+  assert.match(worn.performerEffect.notes.join(" "), /Ace worked worn down/);
+
+  const unhappy = scoreWith([person("Ace", { morale: 40 }), person("Bolt")]);
+  assert.equal(unhappy.score, plain.score - 2);
+
+  const stars = scoreWith([person("Ace", { popularity: 85, momentum: 75, morale: 80 }), person("Bolt", { popularity: 80, momentum: 70, morale: 78 })]);
+  assert.equal(stars.performerEffect.star, 5);
+  assert.equal(stars.performerEffect.momentum, 2);
+  assert.equal(stars.performerEffect.condition, 2);
+  assert.equal(stars.score, Math.min(99, plain.score + 9));
+
+  const promo = M.performerEffect({ type: "Promo", participants: "Ace" }, [person("Ace", { fatigue: 90, morale: 30 })]);
+  assert.equal(promo.condition, 0, "fitness and mood only count in matches");
+  const wreck = M.performerEffect({ type: "Match", participants: "A vs. B vs. C vs. D" }, ["A", "B", "C", "D"].map((n) => person(n, { fatigue: 80, morale: 40 })));
+  assert.equal(wreck.condition, -10, "the cost is capped");
+});

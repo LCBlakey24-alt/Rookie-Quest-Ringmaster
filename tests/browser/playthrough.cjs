@@ -611,6 +611,32 @@ const assert = require("node:assert/strict");
     await go("post_show_report_v2.html?view=last");
     assert.ok((await page.locator("#consequences").textContent()).includes(paid.lines[2].note), "the archive itemises the ring deal");
     console.log(`  sponsors: quoted $${quotedSponsors}, paid $${paid.total} (${paid.lines.map((l) => `${l.sponsor} $${l.amount}`).join(", ")})`);
+    // Form: who is booked changes the score, the board says so before the show and the report agrees.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Form Test Wrestling", mode: "booker", starting_cash: 100000 }));
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    const formBefore = await page.evaluate(() => {
+      const roster = RingmasterRoster.load(), card = RingmasterState.getBookingCard();
+      const index = card.findIndex((s) => s.type === "Match");
+      const name = RingmasterSim.splitParticipants(card[index].participants).find((n) => roster.some((w) => w.name === n));
+      const score = RingmasterSim.scoreCard(card, { roster })[index].performerEffect.score;
+      RingmasterState.setRoster(RingmasterState.getRoster().map((w) => (w.name === name ? { ...w, fatigue: 70 } : w)));
+      return { index, name, score };
+    });
+    await page.reload();
+    const boardForm = page.locator(".card [data-form]").nth(await page.evaluate((i) => RingmasterState.getBookingCard().slice(0, i).filter((s) => RingmasterSim.performerEffect(s, RingmasterRoster.load()).score || RingmasterSim.performerEffect(s, RingmasterRoster.load()).notes.length).length, formBefore.index));
+    const formAfter = Number(await boardForm.getAttribute("data-form"));
+    assert.ok(formAfter <= formBefore.score - 3, `form fell from ${formBefore.score} to ${formAfter}`);
+    assert.ok((await page.locator("#cardList, body").first().textContent()).includes(`${formBefore.name} worked worn down`), "the board names who is worn down");
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    const reportForm = await page.evaluate((i) => {
+      const seg = document.querySelectorAll("#segments > .seg")[i];
+      return { form: Number(seg.querySelector("[data-form]").dataset.form), text: seg.textContent };
+    }, formBefore.index);
+    assert.equal(reportForm.form, formAfter, "the report charges what the board quoted");
+    assert.ok(reportForm.text.includes(`${formBefore.name} worked worn down`));
+    console.log(`  form: ${formBefore.name} worn down took the match from form ${formBefore.score} to ${formAfter}, on the board and in the report`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -673,7 +699,7 @@ const assert = require("node:assert/strict");
     console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
     );
   } finally {
     await browser.close();

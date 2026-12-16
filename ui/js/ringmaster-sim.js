@@ -829,6 +829,48 @@
     };
   }
 
+  // Who is in the segment now matters. Star power and momentum lift any
+  // segment; tired or unhappy wrestlers drag a match down. Names that are not
+  // on the roster add nothing, so a card scored without a roster is unchanged.
+  const FORM = Object.freeze({ wornAt: 60, tiringAt: 40, unhappyBelow: 50, happyAt: 75 });
+  function performerEffect(segment, roster) {
+    const list = Array.isArray(roster) ? roster : [],
+      people = splitParticipants(segment.participants)
+        .map((name) => list.find((w) => String(w.name).toLowerCase() === name.toLowerCase()))
+        .filter(Boolean),
+      notes = [];
+    if (!people.length) return { score: 0, star: 0, momentum: 0, condition: 0, notes };
+    const average = (key, fallback) =>
+      people.reduce((sum, w) => sum + Number(w[key] ?? fallback), 0) / people.length;
+    const star = clamp(Math.round((average("popularity", 60) - 60) / 5), -4, 6),
+      momentum = clamp(Math.round((average("momentum", 50) - 50) / 10), -3, 3);
+    let condition = 0;
+    if (segment.type === "Match") {
+      const worn = [], tiring = [], unhappy = [], happy = [];
+      for (const w of people) {
+        const fatigue = Number(w.fatigue || 0), morale = Number(w.morale ?? 60);
+        if (fatigue >= FORM.wornAt) worn.push(w.name);
+        else if (fatigue >= FORM.tiringAt) tiring.push(w.name);
+        if (morale < FORM.unhappyBelow) unhappy.push(w.name);
+        else if (morale >= FORM.happyAt) happy.push(w.name);
+      }
+      condition = clamp(
+        -3 * worn.length - tiring.length - 2 * unhappy.length + (happy.length === people.length ? 2 : 0),
+        -10,
+        2,
+      );
+      if (worn.length) notes.push(`${worn.join(" and ")} worked worn down and the match suffered (-${3 * worn.length}).`);
+      if (tiring.length) notes.push(`${tiring.join(" and ")} looked a step slow (-${tiring.length}).`);
+      if (unhappy.length) notes.push(`${unhappy.join(" and ")} went through the motions while unhappy (-${2 * unhappy.length}).`);
+      if (happy.length === people.length) notes.push("Everyone in the match was fresh in spirit and it showed (+2).");
+    }
+    if (star >= 3) notes.push(`Star power carried the segment (+${star}).`);
+    else if (star <= -2) notes.push(`The crowd did not know these names well enough yet (${star}).`);
+    if (momentum >= 2) notes.push(`Hot momentum had the crowd ready (+${momentum}).`);
+    else if (momentum <= -2) notes.push(`Cold momentum left the crowd flat (${momentum}).`);
+    return { score: star + momentum + condition, star, momentum, condition, notes };
+  }
+
   function scoreCard(card, context = {}) {
     const safeCard = Array.isArray(card) && card.length ? card : [];
     return safeCard.map((segment, index) => {
@@ -850,8 +892,10 @@
       const finishResult = finishEffect(segment);
       const matchTypeResult = matchTypeEffect(segment);
       const base = baseSegmentScore(segment, index, safeCard.length);
+      const performerResult = performerEffect(segment, context.roster);
       const score = clamp(
         base +
+          performerResult.score +
           announcerResult.boost +
           announcerResult.audience +
           refereeResult.score +
@@ -882,6 +926,7 @@
         productionEffect: productionResult,
         finishEffect: finishResult,
         matchTypeEffect: matchTypeResult,
+        performerEffect: performerResult,
       };
     });
   }
@@ -1067,6 +1112,8 @@
     intelEffect,
     productionSegmentEffect,
     productionShowEffects,
+    performerEffect,
+    FORM,
     scoreCard,
     averageScore,
     buildFallout,
