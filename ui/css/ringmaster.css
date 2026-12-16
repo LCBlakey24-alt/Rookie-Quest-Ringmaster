@@ -718,3 +718,103 @@ select {
   width: 40px;
   border-radius: 6px;
 }
+
+/* Motion. Each rule is switched off by the reduced-motion rules above. */
+@keyframes rm-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rm-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rm-land {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+    color: var(--gold, #f5c542);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rm-pop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.rm-enter {
+  animation: rm-enter 0.35s ease-out both;
+}
+.rm-waiting {
+  display: none !important;
+}
+.rm-arrive {
+  animation: rm-arrive 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rm-arrive .pill.finish {
+  animation: rm-pop 0.4s 0.3s ease-out both;
+}
+.rm-land {
+  display: inline-block;
+  animation: rm-land 0.6s ease-out both;
+}
+.rm-skip {
+  display: block;
+  margin: 0 0 12px auto;
+}
+.button,
+button {
+  transition:
+    transform 0.08s ease,
+    filter 0.15s ease;
+}
+.button:active,
+button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+.data-row,
+.panel {
+  transition: border-color 0.2s ease;
+}
+.bar > span {
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.seg-winner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-weight: 700;
+}
+.talent-head > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.talent-head .state {
+  float: none;
+  display: block;
+  margin: 0 0 4px;
+}

@@ -10,6 +10,8 @@ const assert = require("node:assert/strict");
   try {
     const page = await browser.newPage({
         viewport: { width: 1440, height: 1000 },
+        // The suite reads finished pages; motion has its own scenario at the end.
+        reducedMotion: "reduce",
       }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -561,9 +563,67 @@ const assert = require("node:assert/strict");
     await go("roster_momentum.html");
     assert.equal(await page.locator(`[data-talent="${target.id}"]`).count(), 1);
     console.log(`  talent: bought out ${moved.mine.name} (${target.id}, ${target.record.wins}-0) from ${target.employer} for $${quoted}`);
+    // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
+    const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
+    moving.on("pageerror", (e) => errors.push("motion: " + e.message));
+    const goMoving = (file) => moving.goto("http://127.0.0.1:3000/ui/" + file);
+    await goMoving("campaign_dashboard.html");
+    await moving.evaluate(() => {
+      localStorage.clear();
+      RingmasterState.startCampaign({ brand_name: "Motion Test Wrestling", mode: "booker", starting_cash: 100000 });
+    });
+    await goMoving("booking_board_v2.html");
+    await moving.locator("#resetDefault").click();
+    await moving.locator("#runShow").click();
+    await moving.waitForURL("**/post_show_report_v2.html");
+    const readReport = () =>
+      moving.evaluate(() => ({
+        state: document.getElementById("segments").dataset.reveal,
+        waiting: document.querySelectorAll(".rm-waiting").length,
+        skip: !!document.getElementById("skipReveal"),
+        overall: document.getElementById("overall").textContent,
+        net: document.getElementById("net").textContent,
+        crowd: document.getElementById("crowd").textContent,
+        scores: [...document.querySelectorAll("#segments .score")].map((n) => n.textContent).join(),
+        winners: document.querySelectorAll("#segments [data-winner] .talent-face").length,
+      }));
+    const opening = await readReport();
+    assert.equal(opening.state, "playing");
+    assert.equal(opening.skip, true);
+    assert.ok(opening.waiting > 0, "segments wait their turn");
+    assert.equal(opening.overall, "…");
+    await moving.waitForFunction(() => document.getElementById("segments").dataset.reveal === "done", null, { timeout: 15000 });
+    const played = await readReport();
+    assert.equal(played.waiting, 0);
+    assert.equal(played.skip, false);
+    assert.ok(Number(played.overall) > 0 && /^[+−-]?\$[\d,]+$/.test(played.net), JSON.stringify(played));
+    assert.ok(played.scores.split(",").every((score) => Number(score) > 0));
+    assert.ok(played.winners >= 1, "a match shows its winner's portrait");
+    await moving.reload();
+    await moving.locator("#skipReveal").click();
+    assert.deepEqual(await readReport(), played, "skipping shows exactly what playing it through shows");
+    await moving.evaluate(() => localStorage.setItem("ringmaster_settings", JSON.stringify({ reduceMotion: true })));
+    await moving.reload();
+    await moving.locator("#segments .seg").first().waitFor();
+    assert.deepEqual(await readReport(), played, "with motion off the finished report is simply there");
+    await moving.evaluate(() => localStorage.setItem("ringmaster_settings", "{}"));
+    await moving.reload();
+    await moving.locator("#advanceWeek").click();
+    await moving.waitForURL("**/campaign_dashboard.html");
+    assert.ok((await moving.locator("#metrics [data-moved]").count()) >= 1, "figures that changed are marked as moving");
+    await moving.waitForFunction(() => !document.querySelector("#metrics [data-counting]"), null, { timeout: 5000 });
+    const landed = await moving.evaluate(() => ({
+      shown: document.querySelector("#metrics .metric-value").textContent,
+      cash: RingmasterState.getCampaignState().cash,
+      weeks: RingmasterState.getShowHistory().length,
+    }));
+    assert.equal(landed.shown, "$" + landed.cash.toLocaleString("en-US"));
+    assert.equal(landed.weeks, 1, "playing, skipping and reloading the report settled the show once");
+    await moving.close();
+    console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, and a wrestler bought out of a rival on their main-event record.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, and a night report that plays back, skips and switches off to the same result.",
     );
   } finally {
     await browser.close();

@@ -33,6 +33,7 @@
       <p class="message" id="inboxStatus" role="status" aria-live="polite"></p>
       <div id="messages"></div>
     </main>
+    <script src="js/motion.js"></script>
     <script src="js/ringmaster-state.js"></script>
     <script src="js/ringmaster-sim.js"></script>
     <script src="js/talent.js"></script><script src="js/roster.js"></script>
@@ -79,6 +80,7 @@
           });
         }
         render();
+        RingmasterMotion.stagger(document.querySelectorAll("#messages .msg"), 70);
       })();
     </script>
   </body>

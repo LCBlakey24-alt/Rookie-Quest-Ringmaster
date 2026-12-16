@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/motion.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -788,6 +788,7 @@
         document.getElementById("titlesKpi").textContent = titleResults.length;
         document.getElementById("storiesKpi").textContent = storyResults.length;
         document.getElementById("net").textContent = money(fallout.cash);
+        const reportRoster = RingmasterRoster.load();
         document.getElementById("segments").innerHTML = results
           .map((r) => {
             const s = r.segment,
@@ -827,9 +828,24 @@
             const storyBadge = s.storylineId
               ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>`
               : "";
-            return `<article class="seg"><div class="seg-head"><div><div class="seg-title">${r.index + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill risk">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill finish">${e(s.finish || "Finish n/a")}</span>${s.winner ? `<span class="pill finish">Winner: ${e(s.winner)}</span>` : ""}${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}</div><div class="score">${r.score}</div></div><div class="note">${joinNotes(r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${goalLine(goalResults.find((g) => g.index === r.index))}</article>`;
+            return `<article class="seg"><div class="seg-head"><div><div class="seg-title">${r.index + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill risk">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill finish">${e(s.finish || "Finish n/a")}</span>${s.winner ? `<span class="pill finish">Winner: ${e(s.winner)}</span>` : ""}${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}</div><div class="score">${r.score}</div></div><div class="note">${joinNotes(r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${s.type === "Match" && RingmasterTalent.resolve(s.winner, reportRoster) ? `<div class="seg-winner" data-winner="${e(RingmasterTalent.resolve(s.winner, reportRoster))}"><span class="talent-face small" aria-hidden="true" style="${RingmasterTalent.portraitStyle(RingmasterTalent.resolve(s.winner, reportRoster))}"></span>${e(s.winner)} wins</div>` : ""}${goalLine(goalResults.find((g) => g.index === r.index))}</article>`;
           })
           .join("");
+        // Everything above is already on the page; this only plays it back.
+        const stopReveal = RingmasterMotion.revealShow({
+          segments: [...document.querySelectorAll("#segments > .seg")],
+          scores: [...document.querySelectorAll("#segments > .seg .score")],
+          headline: [
+            { element: document.getElementById("overall"), value: overall, format: (n) => String(Math.round(n * 10) / 10) },
+            { element: document.getElementById("crowd") },
+            { element: document.getElementById("wrestlers") },
+            { element: document.getElementById("net"), value: fallout.cash, format: (n) => money(Math.round(n)) },
+          ],
+          extras: [...document.querySelectorAll("[data-clash]")],
+          skipHost: document.getElementById("segments").parentElement,
+        });
+        document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
+
         document.getElementById("storyOutcomes").innerHTML = storyResults.length
           ? storyResults
               .map(
@@ -1208,6 +1224,7 @@
             });
             RingmasterTerritory.commit(week, overall);
             RingmasterInbox.afterShow(week);
+            try { sessionStorage.setItem("ringmaster_settled", JSON.stringify(fallout)); } catch {}
             State.clearPreShowIntel();
             State.clearBookingCard();
             State.advanceWeek();

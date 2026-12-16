@@ -47,6 +47,28 @@
         `<article class="panel"><div class="metric-label">${label}</div><div class="metric-value">${e(value)}</div><div class="metric-note">${note}</div></article>`,
     )
     .join("");
+  // Arriving straight from a settled show: let each figure travel from where it stood before it.
+  let settled = null;
+  try {
+    settled = JSON.parse(sessionStorage.getItem("ringmaster_settled") || "null");
+    sessionStorage.removeItem("ringmaster_settled");
+  } catch {}
+  if (settled && window.RingmasterMotion) {
+    const values = document.querySelectorAll("#metrics .metric-value"),
+      moved = [
+        [state.cash, Number(settled.cash || 0), money],
+        [state.popularity, Number(settled.popularity || 0)],
+        [state.fanTrust, Number(settled.fanTrust || 0)],
+        [state.morale, Number(settled.morale || 0)],
+        [state.storyClarity, Number(settled.storyClarity || 0)],
+      ];
+    moved.forEach(([now, delta, format], i) => {
+      if (!delta) return;
+      values[i].dataset.moved = delta > 0 ? "up" : "down";
+      window.RingmasterMotion.countUp(values[i], now, { from: now - delta, duration: 900, format: format ? (n) => format(Math.round(n)) : undefined });
+    });
+  }
+  if (window.RingmasterMotion) window.RingmasterMotion.stagger(document.querySelectorAll("#metrics .panel"));
   document.getElementById("lastReport").innerHTML = report
     ? `<div class="data-row"><div><b>Week ${e(report.week)}</b><small>${e(report.crowdMood || "Show complete")} crowd · overall rating</small></div><b class="score">${e(report.overall)}<small>/ 100</small></b></div><div class="data-row"><span>Campaign cash change</span><b>${e(money(report.fallout?.cash || 0))}</b></div><a class="button secondary" style="margin-top:18px" href="post_show_report_v2.html?view=last">Review night report →</a>`
     : '<div class="empty-state">The first bell is still ahead.<br>Book and complete a show to see its results here.</div>';
@@ -189,6 +211,7 @@
     )
     .join(""));
   renderWorld();
+  if (window.RingmasterMotion) window.RingmasterMotion.stagger(document.querySelectorAll("#worldRows .data-row, #inboxRows .data-row"), 50);
   // Names come from the directory; IDs stand in until it has loaded.
   Talent.load().then(renderWorld, () => {});
 })();
