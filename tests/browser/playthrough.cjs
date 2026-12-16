@@ -302,9 +302,69 @@ const assert = require("node:assert/strict");
     );
     const week3 = await runWeek();
     assert.equal(week3.format, "Weekly show");
+    // Roster: payroll is charged with each show, contracts tick, and availability blocks a card.
+    assert.equal(week3.show.calendar.payroll, week1.show.calendar.payroll);
+    assert.ok(week1.show.calendar.payroll > 0);
+    assert.match(week1.brief, /Payroll due tonight: \$[\d,]+ for 8 wrestlers/);
+    assert.equal(
+      week1.show.fallout.notes.some((n) => /^Payroll: \$[\d,]+ paid to 8 wrestlers/.test(n)),
+      true,
+    );
+    const contractsNow = await page.evaluate(() => RingmasterRoster.load().map((w) => [w.name, w.contract.weeksLeft]));
+    await go("roster_momentum.html");
+    assert.equal(await page.locator("#grid [data-renew]").count(), 8);
+    await page.evaluate(() => {
+      const roster = RingmasterRoster.load();
+      const set = (name, change) => Object.assign(roster.find((w) => w.name === name), change);
+      set("Raven Blade", { fatigue: 90 });
+      set("J. Strike", { morale: 20 });
+      set("Kayla Stone", { contract: { wage: 1400, weeksLeft: 0 } });
+      RingmasterState.setRoster(roster);
+    });
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.equal(await page.locator("#runShow").isDisabled(), true);
+    const blocked = await page.locator("#warnings").textContent();
+    assert.match(blocked, /Raven Blade is exhausted/);
+    assert.match(blocked, /J\. Strike refuses to wrestle/);
+    assert.match(blocked, /Kayla Stone's contract has expired/);
+    const weekBefore = await page.evaluate(() => RingmasterState.getWeek());
+    await go("post_show_report_v2.html");
+    assert.equal(await page.locator("#advanceWeek").isDisabled(), true);
+    assert.equal(await page.evaluate(() => RingmasterState.getWeek()), weekBefore);
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator("#officeNotes").textContent(), /Kayla Stone's contract has expired/);
+    await go("roster_momentum.html");
+    assert.equal(await page.locator('[data-renew="J. Strike"]').isDisabled(), true);
+    const cashBeforeRenewal = await cashOf();
+    const kaylaOffer = await page.evaluate(() =>
+      RingmasterRoster.renewalOffer(RingmasterRoster.load().find((w) => w.name === "Kayla Stone")),
+    );
+    assert.equal(kaylaOffer.bonus, kaylaOffer.wage * 2);
+    await page.locator('[data-renew="Kayla Stone"]').click();
+    assert.equal(await cashOf(), cashBeforeRenewal - kaylaOffer.bonus);
+    assert.equal(
+      await page.evaluate(() => RingmasterRoster.load().find((w) => w.name === "Kayla Stone").contract.weeksLeft),
+      12,
+    );
+    await page.evaluate(() => {
+      const roster = RingmasterRoster.load();
+      Object.assign(roster.find((w) => w.name === "Raven Blade"), { fatigue: 10 });
+      Object.assign(roster.find((w) => w.name === "J. Strike"), { morale: 70 });
+      RingmasterState.setRoster(roster);
+    });
+    const week4 = await runWeek();
+    assert.equal(week4.format, "Weekly show");
+    const contractsAfter = await page.evaluate(() => Object.fromEntries(RingmasterRoster.load().map((w) => [w.name, w.contract.weeksLeft])));
+    for (const [name, weeks] of contractsNow)
+      assert.equal(contractsAfter[name], name === "Kayla Stone" ? 11 : weeks - 1, name);
+    assert.equal(
+      await page.evaluate(() => RingmasterState.getRoster().some((w) => /unsigned/i.test(w.role || ""))),
+      false,
+    );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, and roster contracts, payroll and availability.",
     );
   } finally {
     await browser.close();

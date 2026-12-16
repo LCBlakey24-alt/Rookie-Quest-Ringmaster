@@ -79,6 +79,7 @@
     notes.push(
       "Some talent are carrying heavy fatigue. Consider giving them a week away from the ring.",
     );
+  notes.push(...window.RingmasterRoster.concerns().slice(0, 4));
   if (state.morale < 45)
     notes.push(
       "Locker room morale needs attention. Review your recent finishes and late changes.",
@@ -113,7 +114,7 @@
         else if (d.status === "missed")
           right = "<div><small>No show was run</small></div>";
         else
-          right = `<div><b>${e(money(p.net))}</b><small>projected: ${e(p.attendance.toLocaleString())} fans, hire ${e(money(p.hireDue))}</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<br><button class="button secondary" data-special="${d.week}">Hold the special event here</button>` : ""}</div>`;
+          right = `<div><b>${e(money(p.net))}</b><small>projected: ${e(p.attendance.toLocaleString())} fans, hire ${e(money(p.hireDue))}, before ${e(money(window.RingmasterRoster.payroll().total))} payroll</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<br><button class="button secondary" data-special="${d.week}">Hold the special event here</button>` : ""}</div>`;
         return `<div class="data-row" data-week="${d.week}" data-status="${d.status}"><div><b>Week ${d.week}${d.status === "next" ? " · next show" : ""}</b><small>${what}${rival}</small></div>${right}</div>`;
       })
       .join("");

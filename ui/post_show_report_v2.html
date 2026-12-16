@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/roster.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -366,7 +366,7 @@
             "Archived results. This view does not run the show again.";
           return;
         }
-        const errors = Sim.validateCard(Promotion.resolve(State.getBookingCard()));
+        const errors = Sim.validateCard(Promotion.resolve(State.getBookingCard())).concat(RingmasterRoster.bookingProblems(State.getBookingCard()));
         if (!State.hasCampaign() || errors.length) {
           document.getElementById("advanceWeek").disabled = true;
           document.getElementById("meta").textContent =
@@ -748,10 +748,13 @@
               `${s.storylineName}: heat ${s.heatBefore} → ${s.heatAfter}, clarity ${s.clarityBefore} → ${s.clarityAfter}.`,
           ),
         );
+        const payroll = RingmasterRoster.payroll();
+        fallout.cash -= payroll.total;
+        fallout.notes.push(`Payroll: $${payroll.total.toLocaleString()} paid to ${payroll.count} wrestlers under contract.`);
         const gate = RingmasterCalendar.projection(showDate, State.getCampaignState());
         fallout.cash += gate.net;
         fallout.notes.push(RingmasterCalendar.describe(showDate, gate));
-        const calendarResult = { ...showDate, ...gate };
+        const calendarResult = { ...showDate, ...gate, payroll: payroll.total };
         const goalResults = results.map((r) => Sim.evaluateGoal(r)).filter(Boolean);
         for (const g of goalResults) {
           fallout.storyClarity += g.met ? 1 : -1;
@@ -943,18 +946,9 @@
               let w = roster.find(
                 (x) => x.name.toLowerCase() === name.toLowerCase(),
               );
-              if (!w) {
-                w = {
-                  name,
-                  role: "Unsigned/extra talent",
-                  popularity: 40,
-                  morale: 60,
-                  fatigue: 10,
-                  momentum: 40,
-                  notes: [],
-                };
-                roster.push(w);
-              }
+              // Only contracted roster members carry consequences; a name that is
+              // not on the roster never becomes a wrestler by being typed on a card.
+              if (!w) return;
               const before = w.momentum,
                 isWinner = winner && name.toLowerCase() === winner;
               let mom =
@@ -1123,6 +1117,7 @@
           const backup = State.exportPrototypeSave();
           try {
             const rosterChanges = updateRoster();
+            RingmasterRoster.tickContracts();
             Promotion.applyOpportunities(card,fallout);
             updateTitles();
             updateStories();

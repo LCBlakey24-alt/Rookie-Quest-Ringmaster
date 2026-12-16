@@ -26,10 +26,12 @@ function setup() {
       context,
     );
   vm.runInContext(fs.readFileSync("ui/js/calendar.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);
   return {
     S: context.window.RingmasterState,
     M: context.window.RingmasterSim,
     C: context.window.RingmasterCalendar,
+    R: context.window.RingmasterRoster,
     data,
     fail: () => {
       fail = true;
@@ -333,4 +335,91 @@ test("talent conflicts name double-booked and worn-down wrestlers on the card", 
   assert.match(found.join(" "), /J\. Strike is booked in 2 matches/);
   assert.match(found.join(" "), /Raven Blade is wrestling on fatigue 72/);
   assert.equal(C.fatigueOutlook(roster, 2).map((w) => w.name).join(), "Brick Atlas");
+});
+
+test("every wrestler has a stable contract, and payroll covers only those under contract", () => {
+  const { S, R } = setup();
+  S.startCampaign(profile);
+  const first = R.load(), again = R.load();
+  assert.equal(first.length, 8);
+  assert.equal(JSON.stringify(first.map((w) => w.contract)), JSON.stringify(again.map((w) => w.contract)));
+  assert.ok(first.every((w) => w.contract.weeksLeft >= 6 && w.contract.weeksLeft <= 14 && w.contract.wage === R.wageFor(w.popularity)));
+  assert.equal(R.payroll().count, 8);
+  assert.equal(R.payroll().total, first.reduce((sum, w) => sum + w.contract.wage, 0));
+  const roster = R.ensureContracts();
+  roster[0].contract.weeksLeft = 0;
+  S.setRoster(roster);
+  assert.equal(R.payroll().count, 7);
+  assert.equal(R.payroll().total, roster.slice(1).reduce((sum, w) => sum + w.contract.wage, 0));
+  assert.equal(R.signingContract(60).weeksLeft, 12);
+});
+test("contracts tick down once a week, expire, and an expired wrestler stops being paid", () => {
+  const { S, R } = setup();
+  S.startCampaign(profile);
+  const roster = R.ensureContracts();
+  roster[0].contract.weeksLeft = 3;
+  roster[1].contract.weeksLeft = 1;
+  S.setRoster(roster);
+  let news = R.tickContracts();
+  assert.equal(news.expired.join(), roster[1].name);
+  assert.ok(news.expiring.includes(roster[0].name));
+  assert.equal(R.status(R.load()[1]).code, "expired");
+  const before = R.load()[1].contract.weeksLeft;
+  news = R.tickContracts();
+  assert.equal(R.load()[1].contract.weeksLeft, before, "an expired deal does not go negative");
+  assert.equal(news.expired.length, 0);
+  assert.match(R.concerns().join(" "), new RegExp(roster[1].name.replace(".", "\\.") + "'s contract has expired"));
+  assert.match(R.concerns().join(" "), new RegExp(roster[0].name.replace(".", "\\.") + "'s contract ends in 1 week\\."));
+});
+test("a card cannot run with unsigned, expired, refusing or exhausted wrestlers in a match", () => {
+  const { S, R } = setup();
+  S.startCampaign(profile);
+  const roster = R.ensureContracts();
+  const by = (name) => roster.find((w) => w.name === name);
+  const match = (participants) => ({ type: "Match", participants });
+  assert.equal(R.bookingProblems([match("Raven Blade vs. J. Strike")]).length, 0);
+  assert.match(R.bookingProblems([match("Raven Blade vs. Total Stranger")])[0], /Total Stranger is not on your roster/);
+  assert.equal(R.bookingProblems([{ type: "Promo", participants: "Total Stranger" }]).length, 0);
+
+  by("Raven Blade").fatigue = 85;
+  by("J. Strike").morale = 34;
+  by("Kayla Stone").contract.weeksLeft = 0;
+  by("Nova Vale").fatigue = 84;
+  by("Nova Vale").morale = 35;
+  S.setRoster(roster);
+  const problems = R.bookingProblems([
+    match("Raven Blade vs. J. Strike"),
+    match("raven blade vs. Nova Vale"),
+    { type: "Promo", participants: "Kayla Stone" },
+    { type: "Promo", participants: "J. Strike" },
+  ]);
+  assert.equal(problems.length, 3);
+  assert.match(problems.join(" "), /Raven Blade is exhausted \(fatigue 85\)/);
+  assert.match(problems.join(" "), /J\. Strike refuses to wrestle while morale is 34/);
+  assert.match(problems.join(" "), /Kayla Stone's contract has expired/);
+  assert.equal(R.status(by("Nova Vale")).code, "tired");
+  assert.equal(R.bookingProblems([{ type: "Promo", participants: "Raven Blade" }]).length, 0);
+});
+test("renewal adds twelve weeks and charges the bonus once; unhappy or unaffordable deals change nothing", () => {
+  const { S, R } = setup();
+  S.startCampaign({ ...profile, starting_cash: 10000 });
+  const roster = R.ensureContracts();
+  roster[0].contract.weeksLeft = 0;
+  roster[1].morale = 39;
+  S.setRoster(roster);
+  const offer = R.renewalOffer(roster[0]);
+  assert.equal(offer.bonus, offer.wage * 2);
+  const renewed = R.renew(roster[0].name);
+  assert.equal(renewed.contract.weeksLeft, 12);
+  assert.equal(S.getCampaignState().cash, 10000 - offer.bonus);
+  assert.equal(R.status(R.load()[0]).canWrestle, true);
+
+  const snapshot = JSON.stringify([S.getRoster(), S.getCampaignState()]);
+  assert.throws(() => R.renew(roster[1].name), /will not sign a new deal while morale is 39/);
+  S.setCampaignState({ ...S.getCampaignState(), cash: 100 });
+  const poor = JSON.stringify([S.getRoster(), S.getCampaignState()]);
+  assert.throws(() => R.renew(roster[2].name), /cannot cover/);
+  assert.throws(() => R.renew("Total Stranger"), /not on your roster/);
+  assert.equal(JSON.stringify([S.getRoster(), S.getCampaignState()]), poor);
+  assert.notEqual(snapshot, "");
 });

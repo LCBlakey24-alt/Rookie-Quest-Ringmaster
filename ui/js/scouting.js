@@ -125,7 +125,11 @@
     byId("terms").textContent =
       "One-time signing fee " +
       formatMoney(price) +
-      ". Available funds " +
+      ", then " +
+      formatMoney(RingmasterRoster.signingContract(rating(selected)).wage) +
+      " a week for " +
+      RingmasterRoster.RENEWAL_WEEKS +
+      " weeks. Available funds " +
       formatMoney(cash) +
       ".";
     byId("decision").textContent =
@@ -160,6 +164,7 @@
           momentum: 45,
           morale: 70,
           fatigue: 10,
+          contract: RingmasterRoster.signingContract(rating(selected)),
           notes: ["Signed in week " + state.getWeek() + "."],
         },
       ]);
