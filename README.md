@@ -7,7 +7,7 @@ A wrestling manager simulation game inspired by the depth of Football Manager, w
 
 ## Official logo
 
-[Use the original PNG](assets/branding/ringmaster-logo.png), the exact artwork used on the [Rookie Quest Games page](https://rookie-quest-umber.vercel.app/games#ringmaster). Preserve the full mark and its proportions when using it on the title screen, main menu or promotional artwork. The old WebP and SVG are legacy assets, not alternate primary marks.
+[Use the original PNG](assets/branding/ringmaster-logo.png), the exact artwork used on the [Rookie Quest Games page](https://rookie-quest-umber.vercel.app/games#ringmaster). Preserve the full mark and its proportions when using it on the title screen, main menu or promotional artwork. The old WebP and SVG are legacy assets, not alternate primary marks. The [brand note](docs/BRAND.md) lists the logo, colours and fonts for contributors and AI assistants.
 
 ## Start here: current build brief
 
