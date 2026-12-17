@@ -1034,6 +1034,15 @@
     });
   }
 
+  // Gains come slower the closer a figure is to the top: fans who already
+  // trust you completely cannot trust you more. Losses are never softened.
+  function dampGain(delta, current) {
+    const d = Number(delta) || 0, c = Number(current) || 0;
+    if (d <= 0) return d;
+    const factor = c >= 90 ? 0.25 : c >= 80 ? 0.5 : 1;
+    return Math.floor(d * factor);
+  }
+
   function averageScore(results, predicate = null) {
     const filtered = predicate
       ? results.filter((result) => predicate(result.segment, result))
@@ -1072,15 +1081,18 @@
       notes: [],
     };
     if (overall >= 75) {
-      fallout.fanTrust += 4;
+      fallout.fanTrust += 3;
       fallout.popularity += 3;
       fallout.notes.push("Strong show lifted fan trust and ticket demand.");
     } else if (overall < 55) {
       fallout.fanTrust -= 5;
       fallout.popularity -= 2;
       fallout.notes.push("Weak show hurt fan trust.");
-    } else {
+    } else if (overall >= 65) {
       fallout.fanTrust += 1;
+      fallout.popularity += 1;
+      fallout.notes.push("Solid show won over a few more fans.");
+    } else {
       fallout.notes.push("Steady show kept the company moving.");
     }
     if (commentary < 50) {
@@ -1219,6 +1231,7 @@
     performerEffect,
     FORM,
     scoreCard,
+    dampGain,
     averageScore,
     buildFallout,
   });

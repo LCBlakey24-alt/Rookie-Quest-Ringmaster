@@ -1140,3 +1140,19 @@ test("a save from before contracts, IDs, rivals, sponsors and finance loads and 
   assert.equal(R.bookingProblems(card).length, 0);
   assert.ok(M.scoreCard(card, { roster })[0].score > 0);
 });
+
+test("gains slow near the top, running costs follow the building, and a solid show earns a little popularity", () => {
+  const { M, F } = setup();
+  assert.equal(M.dampGain(4, 70), 4);
+  assert.equal(M.dampGain(4, 85), 2);
+  assert.equal(M.dampGain(4, 95), 1);
+  assert.equal(M.dampGain(1, 85), 0);
+  assert.equal(M.dampGain(-5, 95), -5, "losses are never softened");
+  assert.equal(F.runningCosts({ venueId: "hall" }), 3000);
+  assert.equal(F.runningCosts({ venueId: "home" }), 12000);
+  assert.equal(F.runningCosts({ venueId: "civic" }), 16000);
+  assert.equal(F.runningCosts({ special: true, venueId: "special" }), 24000);
+  assert.equal(M.buildFallout({ overall: 70 }).popularity, 1);
+  assert.equal(M.buildFallout({ overall: 60 }).popularity, 0);
+  assert.equal(M.buildFallout({ overall: 80 }).fanTrust, 3);
+});

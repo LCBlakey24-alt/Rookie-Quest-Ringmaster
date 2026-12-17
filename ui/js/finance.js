@@ -17,7 +17,8 @@
 (function () {
   const State = window.RingmasterState;
 
-  const RUNNING_COSTS = Object.freeze({ weekly: 12000, special: 24000 }),
+  // Running costs scale with the building: a hall needs a smaller crew.
+  const RUNNING_COSTS = Object.freeze({ hall: 3000, home: 12000, civic: 16000, special: 24000, weekly: 12000 }),
     MERCH_PER_HEAD = Object.freeze({ strong: 6, steady: 3, weak: 1 }),
     OVERDRAFT_RATE = 0.05,
     FORECLOSURE_WEEKS = 4,
@@ -41,7 +42,7 @@
     };
   };
   const write = (patch) => State.writeJson(State.STORAGE_KEYS.finance, { ...read(), ...patch });
-  const runningCosts = (date) => (date?.special ? RUNNING_COSTS.special : RUNNING_COSTS.weekly);
+  const runningCosts = (date) => (date?.special ? RUNNING_COSTS.special : RUNNING_COSTS[date?.venueId] || RUNNING_COSTS.weekly);
   const band = (overall) => (overall >= 75 ? "strong" : overall < 55 ? "weak" : "steady");
   function merchandise(attendance, overall) {
     const perHead = MERCH_PER_HEAD[band(Number(overall) || 0)];

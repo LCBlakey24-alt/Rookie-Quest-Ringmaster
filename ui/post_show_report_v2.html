@@ -811,6 +811,16 @@
           fallout.fanTrust+=success?3:-2;
           fallout.notes.push(success?"The championship attraction sold the pay-per-view.":"The pay-per-view fell short of audience expectations.");
         }
+        {
+          const now = State.getCampaignState();
+          for (const [key, label] of [["fanTrust", "Fan trust"], ["popularity", "Popularity"]]) {
+            const raw = fallout[key], applied = Sim.dampGain(raw, now[key]);
+            if (applied !== raw) {
+              fallout[key] = applied;
+              fallout.notes.push(`${label} is already ${now[key]}: tonight's +${raw} counts as +${applied}. Near the top, gains come slower.`);
+            }
+          }
+        }
         const crowd = overall >= 75 ? "Hot" : overall >= 55 ? "Split" : "Cold";
         document.getElementById("overall").textContent = overall;
         const ringLine = sponsorResult.lines.find((line) => line.placement === "ring");
