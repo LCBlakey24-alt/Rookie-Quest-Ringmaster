@@ -949,6 +949,7 @@
           row=(label,amount,attrs="",sub="")=>`<div class="ledger-row ${amount<0?"out":"in"}" ${attrs}><span>${label}${sub?`<small>${sub}</small>`:""}</span><b>${amount<0?"−":"+"}${money(Math.abs(amount))}</b></div>`,
           rival=RingmasterTerritory.rival(showDate.rival),
           alerts=[
+            RingmasterCalendar.isFinale(showDate.week)?`<div class="alert info" data-finale="${RingmasterCalendar.seasonOf(showDate.week)}"><b>Season ${RingmasterCalendar.seasonOf(showDate.week)} finale.</b> It draws about a quarter more fans and counts twice toward the season grade. The season review follows this show.</div>`:"",
             showDate.competing?`<div class="alert warn"><b>${e(showDate.rival)} is running the same night.</b> Expect about ${Math.round(p.rivalPull*100)}% fewer fans. <span data-rival-form>They stand at popularity ${e(rival?.popularity)}${rival?.lastShow?`, and their last show scored ${e(rival.lastShow.rating)}`:""}. Outscore them to take ${RingmasterTerritory.CLASH_SWING} popularity; fall short and you lose it.</span></div>`:"",
             st.code!=="solvent"?`<div class="alert bad" data-finance="${st.code}">${e(st.note)} ${st.code==="insolvent"?`<a href="career_over.html">See how the career ended →</a>`:`<a href="finances.html">Ways out of trouble →</a>`}</div>`:"",
             ...RingmasterInbox.pendingCommitments().map(c=>`<div class="alert warn" data-promise="${e(c.kind)}">Promise due: ${e(c.text)}</div>`),

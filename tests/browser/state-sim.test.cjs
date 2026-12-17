@@ -33,7 +33,9 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/finance.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/broadcast.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/seasons.js", "utf8"), context);
   return {
+    Z: context.window.RingmasterSeasons,
     S: context.window.RingmasterState,
     M: context.window.RingmasterSim,
     C: context.window.RingmasterCalendar,
@@ -1155,4 +1157,100 @@ test("gains slow near the top, running costs follow the building, and a solid sh
   assert.equal(M.buildFallout({ overall: 70 }).popularity, 1);
   assert.equal(M.buildFallout({ overall: 60 }).popularity, 0);
   assert.equal(M.buildFallout({ overall: 80 }).fanTrust, 3);
+});
+
+test("a season is twelve weeks and its finale draws a quarter more", () => {
+  const { C } = setup();
+  assert.equal(C.seasonOf(1), 1);
+  assert.equal(C.seasonOf(12), 1);
+  assert.equal(C.seasonOf(13), 2);
+  assert.ok(C.isFinale(12) && C.isFinale(24) && !C.isFinale(11) && !C.isFinale(13));
+  const weekly = C.dateFor(11), finale = C.dateFor(12);
+  assert.equal(finale.finale, true);
+  assert.equal(finale.season, 1);
+  if (!weekly.special && !finale.special) assert.equal(finale.market, Math.round(weekly.market * C.FINALE_DRAW));
+  assert.ok(C.options(12).every((o) => o.market === finale.market), "venue options carry the finale market");
+});
+
+test("a season is reviewed once, on its finale, with awards from the saved cards", () => {
+  const { S, Z } = setup();
+  S.startCampaign(profile);
+  S.setRoster([
+    { name: "Raven Blade", id: "RM001", popularity: 60, morale: 60 },
+    { name: "J. Strike", id: "RM002", popularity: 50, morale: 60 },
+    { name: "Mara Quinn", id: "RM003", popularity: 40, morale: 60 },
+  ]);
+  const start = Z.current();
+  assert.equal(start.season, 1);
+  assert.equal(start.late, false);
+  assert.deepEqual(Z.current(), start, "the starting picture is not retaken");
+  const match = (winner, loser, name) => ({ type: "Match", name, participants: `${winner} vs. ${loser}`, winner, finish: "Clean Pinfall" });
+  for (let week = 1; week <= 12; week += 1)
+    S.addShowHistoryEntry({
+      id: `week-${week}`,
+      week,
+      showName: `Show ${week}`,
+      overall: week === 12 ? 90 : 70,
+      card: [match("Raven Blade", "J. Strike", "Opener"), { type: "Promo", name: "Words", participants: "—" }, match(week % 2 ? "Mara Quinn" : "Raven Blade", "J. Strike", "Main")],
+      scores: [60, 50, week === 7 ? 95 : 70],
+      fallout: { cash: 2000 },
+      storyResults: [{ storylineName: "The long road", heatAfter: 60 + week }],
+      titleResults: week === 6 ? [{ changed: true }] : [],
+      world: week === 4 ? { clash: { outcome: "won" } } : week === 8 ? { clash: { outcome: "lost" } } : {},
+    });
+  const roster = S.getRoster();
+  roster.find((w) => w.name === "Mara Quinn").popularity = 55;
+  S.setRoster(roster);
+  S.writeJson(S.STORAGE_KEYS.campaignState, { ...S.getCampaignState(), popularity: start.popularity + 6, fanTrust: start.fanTrust + 4 });
+
+  assert.equal(Z.commit(11), null, "a review waits for the finale");
+  const review = Z.commit(12);
+  assert.ok(review);
+  assert.equal(review.shows, 12);
+  assert.equal(review.finale.overall, 90);
+  assert.equal(review.average, Math.round(((11 * 70 + 90) / 12) * 10) / 10);
+  assert.equal(review.parts.find((p) => p.id === "rating").value, Math.round(((11 * 70 + 180) / 13) * 10) / 10, "the finale counts twice");
+  assert.equal(review.parts.find((p) => p.id === "money").value, 6);
+  assert.equal(review.parts.find((p) => p.id === "rivals").value, 0);
+  assert.equal(review.parts.find((p) => p.id === "fans").value, 3.2, "(6 popularity + 4 fan trust / 2) × 0.4");
+  assert.equal(review.titleChanges, 1);
+  assert.deepEqual({ ...review.record }, { won: 1, lost: 1, drew: 0 });
+  const award = (id) => review.awards.find((a) => a.id === id);
+  assert.equal(award("wrestler").name, "Raven Blade");
+  assert.match(award("wrestler").detail, /^18 wins/);
+  assert.equal(award("breakout").name, "Mara Quinn");
+  assert.equal(award("match").detail.includes("Week 7, scored 95"), true);
+  assert.equal(award("feud").name, "The long road");
+  assert.equal(award("show").name, "Show 12");
+  assert.equal(review.grade, review.score >= 85 ? "A" : review.score >= 77 ? "B" : review.score >= 70 ? "C" : review.score >= 62 ? "D" : "F");
+
+  const morale = () => Object.fromEntries(S.getRoster().map((w) => [w.name, w.morale]));
+  assert.deepEqual(morale(), { "Raven Blade": 65, "J. Strike": 60, "Mara Quinn": 65 });
+  assert.equal(Z.commit(12), null, "a second settlement of the same finale does nothing");
+  assert.deepEqual(morale(), { "Raven Blade": 65, "J. Strike": 60, "Mara Quinn": 65 }, "awards lift morale once");
+  assert.equal(Z.reviews().length, 1);
+  assert.equal(Z.reviewFor(1).grade, review.grade);
+
+  S.setWeek(13);
+  const next = Z.current();
+  assert.equal(next.season, 2);
+  assert.equal(next.late, undefined, "season two starts from the picture filed at the finale");
+  assert.equal(next.roster.find((r) => r.name === "Mara Quinn").popularity, 55);
+});
+
+test("an older save that reaches a season midway counts it from then, and its review survives export and import", () => {
+  const { S, Z } = setup();
+  S.startCampaign(profile);
+  S.setWeek(9);
+  assert.equal(Z.current().late, true);
+  S.addShowHistoryEntry({ id: "w12", week: 12, showName: "Finale", overall: 64, card: [], fallout: { cash: -8000 } });
+  const review = Z.commit(12);
+  assert.equal(review.late, true);
+  assert.equal(review.shows, 1);
+  assert.equal(review.awards.length, 1, "only the show award without scored matches");
+  const saved = S.exportPrototypeSave();
+  const other = setup();
+  other.S.importPrototypeSave(saved);
+  assert.equal(other.Z.reviewFor(1).score, review.score);
+  assert.equal(other.Z.commit(12), null, "an imported finale is not reviewed again");
 });

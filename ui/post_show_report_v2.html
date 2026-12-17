@@ -385,7 +385,7 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -641,6 +641,8 @@
         const profile = State.getBrandProfile(),
           staff = State.getStaffSetup(),
           week = State.getWeek();
+        // Make sure the season in progress has its starting picture before tonight changes anything.
+        RingmasterSeasons.current();
         const bookedCard = State.getBookingCard();
         let card = Promotion.resolve(bookedCard);
         // The calendar, not the saved card, decides what kind of show this week holds.
@@ -1465,12 +1467,19 @@
               scores: results.map((r) => r.score),
             });
             RingmasterTerritory.commit(week, overall);
+            // A finale files the season review once; the backup above covers it if anything after fails.
+            const seasonReview = RingmasterSeasons.commit(week);
             RingmasterInbox.afterShow(week);
             try { sessionStorage.setItem("ringmaster_settled", JSON.stringify(fallout)); } catch {}
             State.clearPreShowIntel();
             State.clearBookingCard();
             State.advanceWeek();
-            location.href = financeAfter.code === "insolvent" ? "career_over.html" : "campaign_dashboard.html";
+            location.href =
+              financeAfter.code === "insolvent"
+                ? "career_over.html"
+                : seasonReview
+                  ? `season_review.html?season=${seasonReview.season}&new=1`
+                  : "campaign_dashboard.html";
           } catch (error) {
             State.importPrototypeSave(backup);
             document.getElementById("advanceWeek").disabled = false;

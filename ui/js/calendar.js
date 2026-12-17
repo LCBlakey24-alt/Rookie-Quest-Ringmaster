@@ -9,7 +9,10 @@
 (function () {
   const State = window.RingmasterState,
     Sim = window.RingmasterSim;
-  const WEEKS_PER_MONTH = 4;
+  const WEEKS_PER_MONTH = 4,
+    // A season is three months; its last week holds the season finale, which draws a quarter more.
+    WEEKS_PER_SEASON = 12,
+    FINALE_DRAW = 1.25;
   const WEEKLY = "Weekly show",
     SPECIAL = "Pay-per-view";
   const VENUES = Object.freeze({
@@ -34,6 +37,8 @@
   const TIRED = 60,
     WEEKLY_RECOVERY = 8;
 
+  const seasonOf = (week) => Math.floor((Math.max(1, Number(week) || 1) - 1) / WEEKS_PER_SEASON) + 1;
+  const isFinale = (week) => Number(week) % WEEKS_PER_SEASON === 0;
   const monthOf = (week) => Math.floor((Math.max(1, Number(week) || 1) - 1) / WEEKS_PER_MONTH) + 1;
   const weeksIn = (month) =>
     Array.from({ length: WEEKS_PER_MONTH }, (_, i) => (month - 1) * WEEKS_PER_MONTH + i + 1);
@@ -117,7 +122,9 @@
       priceId: price.id,
       price: price.name,
       priceDemand: price.demand,
-      market: special ? MARKET.special : MARKET.weekly,
+      market: Math.round((special ? MARKET.special : MARKET.weekly) * (isFinale(week) ? FINALE_DRAW : 1)),
+      season: seasonOf(week),
+      finale: isFinale(week),
       hire: venue.hire,
       depositPaid: special ? Number(read().specials[month]?.deposit || 0) : 0,
       competing: rival.week === week,
@@ -247,6 +254,10 @@
 
   window.RingmasterCalendar = Object.freeze({
     WEEKS_PER_MONTH,
+    WEEKS_PER_SEASON,
+    FINALE_DRAW,
+    seasonOf,
+    isFinale,
     RIVALS: Object.freeze(RIVALS.slice()),
     WEEKLY,
     SPECIAL,

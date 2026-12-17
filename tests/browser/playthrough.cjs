@@ -787,6 +787,61 @@ const assert = require("node:assert/strict");
     const change = goalSaved.report.rosterChanges?.find((c) => c.name === squash.star);
     if (change) assert.equal(goalSaved.star.momentum, Math.max(0, Math.min(100, change.wAfter - 3)), "the stake is applied once, after the match result");
     console.log(`  goals: ${squash.star} (85) beating ${squash.weak} (40) was flagged on the board, missed in the report, and cost 3 momentum once (${momentumBefore} → ${goalSaved.star.momentum})`);
+    // Seasons: Week 11 settles to HQ; the Week 12 finale files one review, lifts the award winners once and opens the review.
+    await page.evaluate(() => {
+      RingmasterState.startCampaign({ brand_name: "Season Test Wrestling", mode: "booker", starting_cash: 400000 });
+    });
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator("#weekBadge").textContent(), /SEASON 1 · WEEK 1 OF 12/);
+    await page.evaluate(() => RingmasterState.setWeek(11));
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator("#nextChecklist").textContent(), /Season 1 finale in Week 12/);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    assert.equal(await page.evaluate(() => RingmasterSeasons.reviews().length), 0, "Week 11 files no review");
+    assert.match(await page.locator("#nextChecklist").textContent(), /Season 1 finale tonight/);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.equal(await page.locator('#dateBrief [data-finale="1"]').count(), 1);
+    const finaleDraw = await page.evaluate(() => ({ finale: RingmasterCalendar.dateFor(12).market, weekly: RingmasterCalendar.dateFor(11).market, special11: RingmasterCalendar.dateFor(11).special, special12: RingmasterCalendar.dateFor(12).special }));
+    if (!finaleDraw.special11 && !finaleDraw.special12) assert.equal(finaleDraw.finale, Math.round(finaleDraw.weekly * 1.25));
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.equal(await page.evaluate(() => RingmasterSeasons.reviews().length), 0, "opening the finale report files nothing");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/season_review.html?season=1&new=1");
+    const filed = await page.evaluate(() => ({ reviews: RingmasterSeasons.reviews(), roster: RingmasterState.getRoster(), week: RingmasterState.getWeek(), started: RingmasterState.readJson("ringmaster_seasons").started }));
+    assert.equal(filed.reviews.length, 1);
+    assert.equal(filed.week, 13);
+    assert.equal(filed.started.season, 2);
+    const review = filed.reviews[0];
+    assert.equal(review.shows, 2);
+    assert.equal(review.late, false, "HQ took the season's starting picture in Week 1");
+    assert.deepEqual(review.weeks, [1, 12]);
+    assert.equal(await page.locator("#gradeLetter").textContent(), review.grade);
+    assert.match(await page.locator("#nextSeason").textContent(), /Start season 2/);
+    assert.equal(await page.locator("#awards [data-award]").count(), review.awards.length);
+    assert.equal(await page.locator("#parts [data-part]").count(), 4);
+    for (const award of review.awards.filter((a) => a.morale)) {
+      const after = filed.roster.find((w) => w.name === award.name);
+      // The report's own roster changes land first; the award adds 5 on top, so the note is the proof.
+      assert.ok(after.notes.some((n) => n === `Season 1: ${award.title}.`), `${award.name} has the award note`);
+    }
+    await page.reload();
+    await go("post_show_report_v2.html?view=last");
+    await go("season_review.html?season=1");
+    const again = await page.evaluate(() => ({ reviews: RingmasterSeasons.reviews().length, notes: RingmasterState.getRoster().flatMap((w) => w.notes || []).filter((n) => /^Season 1:/.test(n)).length }));
+    assert.equal(again.reviews, 1, "reloading and the archive file nothing more");
+    assert.equal(again.notes, review.awards.filter((a) => a.morale).length, "the awards were given once");
+    assert.match(await page.locator("#nextSeason").textContent(), /Back to HQ/);
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator("#weekBadge").textContent(), /SEASON 2 · WEEK 1 OF 12/);
+    assert.match(await page.locator("#nextChecklist").textContent(), new RegExp(`Season 1 graded ${review.grade}`));
+    console.log(`  seasons: the Week 12 finale filed one review (grade ${review.grade}, score ${review.score}, ${review.awards.length} awards), opened it, and reloads gave nothing twice`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -920,7 +975,7 @@ const assert = require("node:assert/strict");
     console.log(`  console: gamepad moved focus, turned to the booking board, kept a price change only on A (${priceBefore} → ${priceAfter}) and backed out; TV mode scaled five pages without sideways scrolling`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, and a gamepad and TV mode that work the pages.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, and a gamepad and TV mode that work the pages.",
     );
   } finally {
     await browser.close();

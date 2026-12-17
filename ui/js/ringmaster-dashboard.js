@@ -21,8 +21,12 @@
   document.getElementById("brandTitle").textContent = profile.brand_name;
   document.getElementById("subtitle").textContent =
     `Promotion HQ / Week ${week} / ${profile.country || "US"}`;
+  const Seasons = window.RingmasterSeasons,
+    season = Seasons.seasonOf(week),
+    seasonEnd = Seasons.weeksOf(season)[1];
+  Seasons.current();
   document.getElementById("weekBadge").textContent =
-    `WEEK ${String(week).padStart(2, "0")}`;
+    `SEASON ${season} · WEEK ${week - Seasons.weeksOf(season)[0] + 1} OF ${Seasons.WEEKS}`;
   document.getElementById("nextShowName").textContent =
     profile.show_name || `${profile.brand_name}: Live`;
   document.getElementById("eventMeta").textContent =
@@ -132,7 +136,7 @@
     document.getElementById("calendarRows").innerHTML = rows
       .map((d) => {
         const p = Calendar.projection(d, campaign);
-        const what = `${d.special ? "Special event" : "Weekly show"} · ${e(d.venue)}`;
+        const what = `${d.finale ? `<span data-finale style="color:var(--gold,#d4af37)">Season ${d.season} finale</span> · ` : ""}${d.special ? "Special event" : "Weekly show"} · ${e(d.venue)}`;
         const rival = d.competing
           ? `<br><span style="color:var(--amber,#ffb020)">${e(d.rival)} runs the same night</span>`
           : "";
@@ -200,6 +204,13 @@
     items.push(item(net < 0 ? "warn" : "good", `A steady night leaves about ${F ? F.money(net) : money(net)}`, `${e(date.venue)} · ${p.attendance.toLocaleString()} fans · payroll ${money(payroll.total)}${F ? ` · running costs ${money(f.runningCosts)}` : ""}. Sponsors and a strong show add more.`, "booking_board_v2.html"));
     if (fin.code !== "solvent") items.push(item("bad", "You are overdrawn", e(fin.note), "finances.html"));
     if (F && F.inTrouble()) items.push(item(fin.code === "solvent" ? "warn" : "bad", "Ways out of trouble", `Take a bank loan, cut wages or release a wrestler. Each one costs something.${F.read().loan ? ` Loan owed: ${money(F.read().loan.balance)}.` : ""}`, "finances.html"));
+    if (date.finale)
+      items.push(item("warn", `Season ${season} finale tonight`, `It draws about a quarter more fans and counts twice toward the season grade. Book your strongest card.`, "booking_board_v2.html"));
+    else if (seasonEnd - week <= 3)
+      items.push(item("good", `Season ${season} finale in Week ${seasonEnd}`, `${seasonEnd - week} week${seasonEnd - week === 1 ? "" : "s"} to build to it. The season is graded on shows, fans, money and head-to-head nights.`));
+    const lastReview = Seasons.reviews().slice(-1)[0];
+    if (lastReview && lastReview.season === season - 1 && week <= Seasons.weeksOf(season)[0] + 1)
+      items.push(item("good", `Season ${lastReview.season} graded ${e(lastReview.grade)}`, `Score ${e(lastReview.score)}. Read the review and the awards.`, `season_review.html?season=${lastReview.season}`));
     if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
     if (openCount || promises.length) items.push(item("warn", `${openCount} message${openCount === 1 ? "" : "s"} waiting${promises.length ? ` · ${promises.length} promise${promises.length === 1 ? "" : "s"} due` : ""}`, promises.length ? e(promises[0].text) : "Reply before the show, or the sender decides for you.", "inbox.html"));
     items.push(tired.length || unhappy.length
@@ -209,7 +220,7 @@
   })();
   const today = Calendar.dateFor(week);
   document.getElementById("eventMeta").textContent =
-    `Week ${week} · ${profile.country || "US"} · ${today.special ? "Special event" : "Weekly broadcast"} · ${today.venue}`;
+    `Week ${week} · Season ${season}${today.finale ? " finale" : ""} · ${profile.country || "US"} · ${today.special ? "Special event" : "Weekly broadcast"} · ${today.venue}`;
   const Inbox = window.RingmasterInbox,
     waiting = Inbox.open(),
     promises = Inbox.pendingCommitments();

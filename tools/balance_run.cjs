@@ -89,7 +89,7 @@ async function play(browser, style) {
     await page.locator("#runShow").click();
     await page.waitForURL("**/post_show_report_v2.html");
     await page.locator("#advanceWeek").click();
-    await page.waitForURL(/campaign_dashboard|career_over/);
+    await page.waitForURL(/campaign_dashboard|career_over|season_review/);
     const row = await page.evaluate(() => {
       const h = RingmasterState.getShowHistory()[0], s = RingmasterState.getCampaignState(), roster = RingmasterState.getRoster().map((w) => ({ ...w, contract: w.contract || { weeksLeft: 1 } }));
       return {
@@ -102,11 +102,12 @@ async function play(browser, style) {
     weeks.push(row);
     if (page.url().includes("career_over")) { ended = "bank closed the promotion"; break; }
   }
+  const seasons = await page.evaluate(() => (RingmasterState.readJson("ringmaster_seasons", null)?.reviews || []).map((r) => `S${r.season} ${r.grade} (${r.score})`));
   await page.close();
-  return { style, weeks, ended, errors, renewals };
+  return { style, weeks, ended, errors, renewals, seasons };
 }
 
-function summarise({ style, weeks, ended, errors, renewals }) {
+function summarise({ style, weeks, ended, errors, renewals, seasons }) {
   const nets = weeks.map((w) => w.net), last = weeks[weeks.length - 1] || {};
   const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
   return {
@@ -125,6 +126,7 @@ function summarise({ style, weeks, ended, errors, renewals }) {
     expiredAtEnd: last.expired,
     renewals: renewals.length,
     refusals: renewals.filter((r) => /refused/.test(r)).length,
+    seasons: seasons.join(", ") || "none finished",
     pageErrors: errors.length,
   };
 }
