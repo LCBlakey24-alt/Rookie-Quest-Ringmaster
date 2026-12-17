@@ -1208,7 +1208,7 @@
             updateTitles();
             updateStories();
             State.applyFallout(fallout);
-            RingmasterFinance.commit();
+            const financeAfter = RingmasterFinance.commit();
             const finishStats = {
               unclearFinishes,
               dirtyFinishes,
@@ -1280,7 +1280,7 @@
             State.clearPreShowIntel();
             State.clearBookingCard();
             State.advanceWeek();
-            location.href = "campaign_dashboard.html";
+            location.href = financeAfter.code === "insolvent" ? "career_over.html" : "campaign_dashboard.html";
           } catch (error) {
             State.importPrototypeSave(backup);
             document.getElementById("advanceWeek").disabled = false;

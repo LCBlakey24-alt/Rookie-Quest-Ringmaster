@@ -1041,3 +1041,55 @@ test("harder goals: a build needs a worthy opponent, an ending needs a hot feud,
   assert.equal(M.goalOutlook(seg({ goal: "build", goalTarget: "Star" }), { roster }).warnings.length, 0);
   assert.equal(M.goalOutlook({ type: "Promo", goal: "build" }, {}), null);
 });
+
+test("a promotion in trouble can borrow, cut wages or release a wrestler, and each costs something", () => {
+  const { S, F, R } = setup();
+  S.startCampaign({ ...profile, starting_cash: 100000 });
+  R.ensureContracts();
+  assert.equal(F.loanOffer().available, false, "the bank does not lend to a healthy promotion");
+  assert.match(F.wageCutOffer().reason, /less than \$25,000/);
+  S.setCampaignState({ ...S.getCampaignState(), cash: -10000 });
+
+  const loan = F.takeLoan();
+  assert.equal(S.getCampaignState().cash, 40000);
+  assert.equal(loan.balance, 60000);
+  assert.throws(() => F.takeLoan(), /still owe \$60,000/);
+  const quoted = F.preview({ special: false }, 1000, 60);
+  assert.equal(quoted.loanPayment, 4000);
+  assert.equal(quoted.net, 3000 - 12000 - 4000);
+  assert.match(quoted.notes.join(" "), /Loan repayment: \$4,000 \(\$56,000 still owed after tonight\)/);
+  F.commit();
+  assert.equal(F.read().loan.balance, 56000, "one repayment per settled show");
+
+  S.setCampaignState({ ...S.getCampaignState(), cash: 10000 });
+  const payBefore = R.payroll().total, moraleBefore = S.getRoster().map((w) => w.morale);
+  const saving = F.cutWages();
+  assert.ok(saving > 0);
+  assert.equal(R.payroll().total, payBefore - saving);
+  assert.equal(JSON.stringify(S.getRoster().map((w) => w.morale)), JSON.stringify(moraleBefore.map((m) => Math.max(0, m - 10))));
+  assert.match(F.wageCutOffer().reason, /will not accept another cut before Week 9/);
+
+  const champion = F.releaseOffer("L. Cross");
+  const someone = S.getRoster().find((w) => w.name !== "L. Cross");
+  const offer = F.releaseOffer(someone.name);
+  assert.equal(offer.available, true);
+  const payAfterCut = R.payroll().total, cash = S.getCampaignState().cash;
+  F.release(someone.name);
+  assert.equal(S.getRoster().some((w) => w.name === someone.name), false);
+  assert.equal(S.getCampaignState().cash, cash - offer.severance);
+  assert.equal(R.payroll().total, payAfterCut - offer.saving);
+  assert.equal(F.read().released[0].name, someone.name);
+  assert.equal(typeof champion.available, "boolean");
+});
+
+test("a champion cannot be released, and a closed career offers no rescue", () => {
+  const { S, F, R } = setup();
+  S.startCampaign({ ...profile, starting_cash: 1000 });
+  R.ensureContracts();
+  S.writeJson(S.STORAGE_KEYS.titles, [{ name: "Test Title", champion: "Raven Blade" }]);
+  assert.match(F.releaseOffer("Raven Blade").reason, /holds the Test Title/);
+  S.writeJson(S.STORAGE_KEYS.finance, { weeksInRed: 4 });
+  assert.equal(F.status().code, "insolvent");
+  assert.equal(F.loanOffer().available, false);
+  assert.equal(F.wageCutOffer().available, false);
+});

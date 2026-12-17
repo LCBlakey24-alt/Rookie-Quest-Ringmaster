@@ -34,6 +34,10 @@
     state.morale < 45
       ? "Morale is low. Give the locker room a steady week."
       : "Review morale and fatigue before choosing your main event.";
+  if (window.RingmasterFinance && window.RingmasterFinance.status().code === "insolvent") {
+    location.replace("career_over.html");
+    return;
+  }
   const metrics = [
     ["Available funds", money(state.cash), window.RingmasterFinance && window.RingmasterFinance.status().code !== "solvent" ? (window.RingmasterFinance.status().code === "insolvent" ? "Closed by the bank" : `Overdrawn · ${window.RingmasterFinance.status().weeksLeft} more red show${window.RingmasterFinance.status().weeksLeft === 1 ? "" : "s"} allowed`) : "Campaign balance"],
     ["Popularity", state.popularity, "Your reach"],
@@ -194,7 +198,8 @@
     const item = (tone, title, text, href) =>
       `<li class="tone-${tone}"><span class="step">${tone === "bad" ? "!" : tone === "warn" ? "•" : "✓"}</span><div><b>${href ? `<a href="${href}">${title}</a>` : title}</b><small>${text}</small></div></li>`;
     items.push(item(net < 0 ? "warn" : "good", `A steady night leaves about ${F ? F.money(net) : money(net)}`, `${e(date.venue)} · ${p.attendance.toLocaleString()} fans · payroll ${money(payroll.total)}${F ? ` · running costs ${money(f.runningCosts)}` : ""}. Sponsors and a strong show add more.`, "booking_board_v2.html"));
-    if (fin.code !== "solvent") items.push(item("bad", fin.code === "insolvent" ? "The bank has closed the promotion" : "You are overdrawn", e(fin.note)));
+    if (fin.code !== "solvent") items.push(item("bad", "You are overdrawn", e(fin.note), "finances.html"));
+    if (F && F.inTrouble()) items.push(item(fin.code === "solvent" ? "warn" : "bad", "Ways out of trouble", `Take a bank loan, cut wages or release a wrestler. Each one costs something.${F.read().loan ? ` Loan owed: ${money(F.read().loan.balance)}.` : ""}`, "finances.html"));
     if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
     if (openCount || promises.length) items.push(item("warn", `${openCount} message${openCount === 1 ? "" : "s"} waiting${promises.length ? ` · ${promises.length} promise${promises.length === 1 ? "" : "s"} due` : ""}`, promises.length ? e(promises[0].text) : "Reply before the show, or the sender decides for you.", "inbox.html"));
     items.push(tired.length || unhappy.length

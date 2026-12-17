@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Career over · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <style>
+      body { min-height: 100vh; display: grid; place-items: center; }
+      .final { max-width: 980px; width: 100%; padding: 48px 28px 60px; text-align: center; }
+      .final .eyebrow { color: var(--crimson); letter-spacing: 0.2em; text-transform: uppercase; font-size: 13px; font-weight: 800; }
+      .final h1 { font-size: clamp(36px, 5vw, 64px); margin: 10px 0 8px; }
+      .final .lead { color: var(--muted); max-width: 60ch; margin: 0 auto 32px; line-height: 1.6; }
+      .record { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 24px; text-align: left; }
+      .record .panel { padding: 16px 18px; }
+      .record b { display: block; font-size: 28px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+      .record small { color: var(--muted); }
+      .story { text-align: left; margin: 0 auto 28px; padding: 20px 24px; }
+      .story .data-row { padding: 10px 0; }
+      .actions-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <main class="final" id="final">
+      <div class="eyebrow">The bank has called in the overdraft</div>
+      <h1 id="promoName">Lights out</h1>
+      <p class="lead" id="lead"></p>
+      <div class="record" id="record"></div>
+      <section class="panel story"><div class="section-head"><h2>The run</h2></div><div id="highlights"></div></section>
+      <div class="actions-row">
+        <a class="button primary" href="brand_creator.html?new" id="startAgain">Start a new promotion</a>
+        <button class="button secondary" id="exportFinal">Export this career</button>
+        <a class="button secondary" href="show_history.html">Read every report</a>
+      </div>
+      <p class="message" id="finalMessage" role="status" aria-live="polite"></p>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/calendar.js"></script>
+    <script src="js/talent.js"></script>
+    <script src="js/territory.js"></script>
+    <script src="js/finance.js"></script>
+    <script>
+      (function () {
+        const S = window.RingmasterState, F = window.RingmasterFinance, e = S.escapeHtml, m = F.money;
+        if (!S.hasCampaign()) { location.replace("main_menu.html"); return; }
+        if (F.status().code !== "insolvent") { location.replace("campaign_dashboard.html"); return; }
+        const profile = S.getBrandProfile() || {}, state = S.getCampaignState(), history = S.getShowHistory(), record = window.RingmasterTerritory.record();
+        const ratings = history.map((h) => Number(h.overall || 0));
+        const best = history.slice().sort((a, b) => Number(b.overall || 0) - Number(a.overall || 0))[0];
+        const titleChanges = history.flatMap((h) => (h.titleResults || []).filter((t) => t.changed).map((t) => ({ week: h.week, text: `${t.afterChampion} won the ${t.titleName}` })));
+        document.getElementById("promoName").textContent = profile.brand_name || "Lights out";
+        document.title = `${profile.brand_name || "Career"} is over · Ringmaster`;
+        document.getElementById("lead").textContent = `${profile.brand_name || "The promotion"} ran ${history.length} show${history.length === 1 ? "" : "s"} before the money ran out. The bank closed it after ${F.read().weeksInRed} shows in a row ended in the red, with the account at ${m(state.cash)}.`;
+        document.getElementById("record").innerHTML = [
+          ["Shows run", history.length, `${S.getCareerMode() === "gm" ? "General Manager" : "Promoter"} career`],
+          ["Average rating", ratings.length ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : "—", best ? `Best: ${best.overall} in Week ${best.week}` : "No show completed"],
+          ["Popularity", state.popularity, `Fan trust ${state.fanTrust}`],
+          ["Head to head", `${record.wins}–${record.losses}–${record.draws}`, "won · lost · drawn against rivals"],
+        ].map(([label, value, note]) => `<div class="panel" data-final="${e(label)}"><div class="metric-label">${label}</div><b>${e(value)}</b><small>${e(note)}</small></div>`).join("");
+        const lines = [
+          best ? { week: best.week, text: `Best night: ${best.showName || "the show"} rated ${best.overall}` } : null,
+          ...titleChanges,
+          ...(F.read().released || []).map((r) => ({ week: r.week, text: `Released ${r.name} to cut the payroll` })),
+        ].filter(Boolean).sort((a, b) => a.week - b.week);
+        document.getElementById("highlights").innerHTML = lines.length
+          ? lines.map((l) => `<div class="data-row"><div><b>Week ${e(l.week)}</b></div><div>${e(l.text)}</div></div>`).join("")
+          : '<div class="empty-state">No highlights were recorded.</div>';
+        document.getElementById("exportFinal").onclick = () => {
+          const blob = new Blob([JSON.stringify(S.exportPrototypeSave(), null, 2)], { type: "application/json" });
+          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${(profile.brand_name || "ringmaster").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-final.json` });
+          a.click();
+          document.getElementById("finalMessage").textContent = "Career exported.";
+        };
+        document.getElementById("startAgain").focus();
+      })();
+    </script>
+  </body>
+</html>

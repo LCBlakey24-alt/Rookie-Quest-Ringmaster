@@ -667,6 +667,42 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator("#runShow").isDisabled(), true, "an insolvent promotion cannot run another show");
     assert.ok((await page.locator("body").textContent()).includes("This career is over"));
     console.log(`  money: a show run $30,000 overdrawn paid $1,500 interest and ended at $${broke.cash}; four shows in the red closed the career`);
+    // Rescue and the end: a loan is quoted and repaid once; a fourth red show ends on the final screen.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Rescue Test Wrestling", mode: "booker", starting_cash: 100000 }));
+    await page.evaluate(() => RingmasterState.setCampaignState({ ...RingmasterState.getCampaignState(), cash: -20000 }));
+    await go("finances.html");
+    assert.match(await page.locator('[data-finance="overdrawn"]').textContent(), /Overdrawn by \$20,000/);
+    assert.equal(await page.locator("[data-release]").count(), 8);
+    await page.locator("#takeLoan").click();
+    assert.match(await page.locator("#financeMessage").textContent(), /lent you \$50,000/);
+    assert.equal(await page.locator("#takeLoan").isDisabled(), true);
+    assert.equal(await page.evaluate(() => RingmasterState.getCampaignState().cash), 30000);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.match(await page.locator("#dateBrief").textContent(), /Loan repayment\$60,000 still owed−\$4,000/);
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const repaid = await page.evaluate(() => ({ loan: RingmasterFinance.read().loan, show: RingmasterState.getShowHistory()[0] }));
+    assert.equal(repaid.loan.balance, 56000, "one repayment for one show");
+    assert.equal(repaid.show.calendar.finance.loanPayment, 4000);
+    await page.evaluate(() => {
+      RingmasterState.setCampaignState({ ...RingmasterState.getCampaignState(), cash: -200000 });
+      RingmasterState.writeJson(RingmasterState.STORAGE_KEYS.finance, { ...RingmasterFinance.read(), weeksInRed: 3 });
+    });
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/career_over.html");
+    assert.equal(await page.locator("#promoName").textContent(), "Rescue Test Wrestling");
+    assert.match(await page.locator('[data-final="Shows run"]').textContent(), /Shows run2/);
+    assert.match(await page.locator("#lead").textContent(), /closed it after 4 shows in a row ended in the red/);
+    await go("campaign_dashboard.html");
+    await page.waitForURL("**/career_over.html");
+    console.log("  rescue: a $50,000 loan was repaid $4,000 once per show; the fourth red show ended on the final screen, and the dashboard sends you back to it");
     // Harder goals: the board warns that a squash will not build anyone, the report agrees, and the stake lands once.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Goal Test Wrestling", mode: "booker", starting_cash: 100000 }));
     await go("booking_board_v2.html");
@@ -762,7 +798,7 @@ const assert = require("node:assert/strict");
     console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
     );
   } finally {
     await browser.close();
