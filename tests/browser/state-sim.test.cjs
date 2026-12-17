@@ -1093,3 +1093,50 @@ test("a champion cannot be released, and a closed career offers no rescue", () =
   assert.equal(F.loanOffer().available, false);
   assert.equal(F.wageCutOffer().available, false);
 });
+
+test("an overdrawn career survives export and import", () => {
+  const { S, F } = setup();
+  S.startCampaign({ ...profile, starting_cash: 1000 });
+  S.applyFallout({ cash: -31000 });
+  F.commit();
+  const save = S.exportPrototypeSave();
+  S.startCampaign({ ...profile, starting_cash: 99999 });
+  S.importPrototypeSave(save);
+  assert.equal(S.getCampaignState().cash, -30000);
+  assert.equal(F.read().weeksInRed, 1);
+});
+
+test("a save from before contracts, IDs, rivals, sponsors and finance loads and can book a show", () => {
+  const { S, R, F, W, P, C, M } = setup();
+  const old = {
+    version: 1,
+    exportedAt: "2025-01-01T00:00:00.000Z",
+    keys: {
+      ringmaster_brand_profile: { brand_name: "Old Save Wrestling", show_name: "Old Save Live", mode: "booker", starting_cash: 500000 },
+      ringmaster_campaign_state: { cash: 480000, week: 3, popularity: 66, fanTrust: 70, morale: 71, storyClarity: 64 },
+      ringmaster_week: 3,
+      ringmaster_roster_state: [
+        { name: "Raven Blade", role: "High-flying rebel", popularity: 64, morale: 70, fatigue: 18, momentum: 58, notes: [] },
+        { name: "J. Strike", role: "Technician", popularity: 57, morale: 72, fatigue: 15, momentum: 52, notes: [] },
+        { name: "Someone Custom", role: "Created wrestler", popularity: 50, morale: 60, fatigue: 0, momentum: 50 },
+      ],
+      ringmaster_show_history: [{ week: 2, overall: 70, fallout: { cash: 4000, notes: [] } }],
+    },
+  };
+  S.importPrototypeSave(old);
+  const roster = R.ensureContracts();
+  assert.equal(roster.length, 3);
+  assert.ok(roster.every((w) => w.contract && w.contract.weeksLeft > 0), "contracts are derived for old wrestlers");
+  assert.equal(roster.find((w) => w.name === "Raven Blade").id, "RM001");
+  assert.equal(F.read().weeksInRed, 0);
+  assert.equal(F.read().loan, null);
+  assert.equal(F.status().code, "solvent");
+  assert.equal(W.standings().length, 5, "rivals are created for an old career");
+  assert.equal(P.ringFor(3), null);
+  const date = C.dateFor(3);
+  assert.ok(C.projection(date, S.getCampaignState()).attendance > 0);
+  const card = [{ type: "Match", name: "Opener", participants: "Raven Blade vs. J. Strike", winner: "Raven Blade", mins: 10, finish: "Clean Pinfall", matchType: "Singles Match" }];
+  assert.equal(M.validateCard(card).length, 0);
+  assert.equal(R.bookingProblems(card).length, 0);
+  assert.ok(M.scoreCard(card, { roster })[0].score > 0);
+});

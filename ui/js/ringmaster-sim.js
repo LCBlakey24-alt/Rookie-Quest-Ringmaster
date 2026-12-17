@@ -933,7 +933,9 @@
   // segment; tired or unhappy wrestlers drag a match down. Names that are not
   // on the roster add nothing, so a card scored without a roster is unchanged.
   const FORM = Object.freeze({ wornAt: 60, tiringAt: 40, unhappyBelow: 50, happyAt: 75 });
-  function performerEffect(segment, roster) {
+  // when: "after" (the report, past tense) or "before" (the board's forecast).
+  function performerEffect(segment, roster, when = "after") {
+    const ahead = when === "before";
     const list = Array.isArray(roster) ? roster : [],
       people = splitParticipants(segment.participants)
         .map((name) => list.find((w) => String(w.name).toLowerCase() === name.toLowerCase()))
@@ -959,15 +961,16 @@
         -10,
         2,
       );
-      if (worn.length) notes.push(`${worn.join(" and ")} worked worn down and the match suffered (-${3 * worn.length}).`);
-      if (tiring.length) notes.push(`${tiring.join(" and ")} looked a step slow (-${tiring.length}).`);
-      if (unhappy.length) notes.push(`${unhappy.join(" and ")} went through the motions while unhappy (-${2 * unhappy.length}).`);
-      if (happy.length === people.length) notes.push("Everyone in the match was fresh in spirit and it showed (+2).");
+      const both = (list) => list.join(" and "), are = (list) => (list.length === 1 ? "is" : "are");
+      if (worn.length) notes.push(ahead ? `${both(worn)} ${are(worn)} worn down and will drag the match (-${3 * worn.length}).` : `${both(worn)} worked worn down and the match suffered (-${3 * worn.length}).`);
+      if (tiring.length) notes.push(ahead ? `${both(tiring)} ${are(tiring)} tiring and may look a step slow (-${tiring.length}).` : `${both(tiring)} looked a step slow (-${tiring.length}).`);
+      if (unhappy.length) notes.push(ahead ? `${both(unhappy)} ${are(unhappy)} unhappy and may go through the motions (-${2 * unhappy.length}).` : `${both(unhappy)} went through the motions while unhappy (-${2 * unhappy.length}).`);
+      if (happy.length === people.length) notes.push(ahead ? "Everyone in the match is in good spirits (+2)." : "Everyone in the match was fresh in spirit and it showed (+2).");
     }
-    if (star >= 3) notes.push(`Star power carried the segment (+${star}).`);
-    else if (star <= -2) notes.push(`The crowd did not know these names well enough yet (${star}).`);
-    if (momentum >= 2) notes.push(`Hot momentum had the crowd ready (+${momentum}).`);
-    else if (momentum <= -2) notes.push(`Cold momentum left the crowd flat (${momentum}).`);
+    if (star >= 3) notes.push(ahead ? `Star power should carry the segment (+${star}).` : `Star power carried the segment (+${star}).`);
+    else if (star <= -2) notes.push(ahead ? `The crowd does not know these names well yet (${star}).` : `The crowd did not know these names well enough yet (${star}).`);
+    if (momentum >= 2) notes.push(ahead ? `Hot momentum has the crowd ready (+${momentum}).` : `Hot momentum had the crowd ready (+${momentum}).`);
+    else if (momentum <= -2) notes.push(ahead ? `Cold momentum may leave the crowd flat (${momentum}).` : `Cold momentum left the crowd flat (${momentum}).`);
     return { score: star + momentum + condition, star, momentum, condition, notes };
   }
 

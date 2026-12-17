@@ -438,7 +438,8 @@
         "morale",
         "storyClarity",
       ]) {
-        if (!Number.isFinite(campaign[field]) || campaign[field] < 0)
+        // Cash may be negative: that is the overdraft (finance.js).
+        if (!Number.isFinite(campaign[field]) || (field !== "cash" && campaign[field] < 0))
           throw new Error("Invalid campaign value: " + field);
       }
     return payload;

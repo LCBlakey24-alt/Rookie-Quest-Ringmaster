@@ -540,7 +540,10 @@
           toughness: 60,
           drama: 50,
         };
-        const production = staff.productionSetup || {
+        // The show-level sponsor package is retired: sponsor money now comes
+        // only from the deals sold on the booking board (sponsors.js).
+        const RETIRED_SPONSOR = { name: "No Major Sponsor", money: 0, pressure: 0, mentions: 0, fine: 0 };
+        const productionSaved = staff.productionSetup || {
           crew: {
             name: "Default Crew",
             camera: 60,
@@ -564,6 +567,7 @@
           },
           timing: { name: "Flexible Slot", fineRisk: 10, overtimeFine: 0 },
         };
+        const production = { ...productionSaved, sponsor: RETIRED_SPONSOR };
         if (profile)
           document.getElementById("meta").textContent =
             `${edition ? edition.event : (profile.show_name || "Tonight")} • ${profile.country || "US"} • Week ${week}`;

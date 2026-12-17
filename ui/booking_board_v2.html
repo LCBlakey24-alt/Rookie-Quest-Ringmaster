@@ -860,12 +860,12 @@
       }
       // What the people booked in a segment will add or cost on the night.
       function goalOutlookLine(s) {
-        const o = window.RingmasterSim.goalOutlook(s, { roster: RingmasterRoster.load(), storylines: State.getStorylines ? State.getStorylines() : State.readJson(State.STORAGE_KEYS.storylines, []) });
+        const o = window.RingmasterSim.goalOutlook(s, { roster: RingmasterRoster.load(), storylines: stories });
         if (!o) return "";
         return `<div class="small" data-goal-outlook="${o.warnings.length ? "at-risk" : "ok"}" style="margin-top:6px"><b>Goal needs:</b> ${e(o.needs)} <span style="opacity:.8">${e(o.stakes)}</span>${o.warnings.map((w) => `<br><b style="color:var(--amber,#ffb020)">⚠ ${e(w)}</b>`).join("")}</div>`;
       }
       function formLine(s) {
-        const f = window.RingmasterSim.performerEffect(s, RingmasterRoster.load());
+        const f = window.RingmasterSim.performerEffect(s, RingmasterRoster.load(), "before");
         if (!f.score && !f.notes.length) return "";
         return ` · <b data-form="${f.score}" style="color:${f.score < 0 ? "var(--amber,#ffb020)" : "inherit"}">Form ${f.score > 0 ? "+" : ""}${f.score}</b>${f.notes.length ? " — " + e(f.notes.join(" ")) : ""}`;
       }

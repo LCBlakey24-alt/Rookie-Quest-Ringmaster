@@ -627,7 +627,7 @@ const assert = require("node:assert/strict");
     const boardForm = page.locator(".card [data-form]").nth(await page.evaluate((i) => RingmasterState.getBookingCard().slice(0, i).filter((s) => RingmasterSim.performerEffect(s, RingmasterRoster.load()).score || RingmasterSim.performerEffect(s, RingmasterRoster.load()).notes.length).length, formBefore.index));
     const formAfter = Number(await boardForm.getAttribute("data-form"));
     assert.ok(formAfter <= formBefore.score - 3, `form fell from ${formBefore.score} to ${formAfter}`);
-    assert.ok((await page.locator("#cardList, body").first().textContent()).includes(`${formBefore.name} worked worn down`), "the board names who is worn down");
+    assert.ok((await page.locator("#cardList, body").first().textContent()).includes(`${formBefore.name} is worn down and will drag the match`), "the board names who is worn down");
     await page.locator("#runShow").click();
     await page.waitForURL("**/post_show_report_v2.html");
     const reportForm = await page.evaluate((i) => {
@@ -703,6 +703,30 @@ const assert = require("node:assert/strict");
     await go("campaign_dashboard.html");
     await page.waitForURL("**/career_over.html");
     console.log("  rescue: a $50,000 loan was repaid $4,000 once per show; the fourth red show ended on the final screen, and the dashboard sends you back to it");
+    // An old save (no contracts, IDs, rivals, sponsors or finance) plays a full show; an old sponsor package pays nothing.
+    await page.evaluate(() => RingmasterState.importPrototypeSave({
+      version: 1,
+      exportedAt: "2025-01-01T00:00:00.000Z",
+      keys: {
+        ringmaster_brand_profile: { brand_name: "Old Save Wrestling", show_name: "Old Save Live", mode: "booker", starting_cash: 500000 },
+        ringmaster_campaign_state: { cash: 480000, week: 3, popularity: 66, fanTrust: 70, morale: 71, storyClarity: 64 },
+        ringmaster_week: 3,
+        ringmaster_production_setup: { crew: { name: "Old Crew", camera: 60, timing: 60, director: 60, cost: 0 }, sponsor: { name: "Beaconwire Media", money: 42000, pressure: 75, mentions: 5, fine: 15000 }, equipment: { name: "Old Kit", safety: 60, visuals: 60, reliability: 60, cost: 0 }, timing: { name: "Flexible", fineRisk: 10, overtimeFine: 0 } },
+      },
+    }));
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.doesNotMatch(await page.locator("body").textContent(), /Beaconwire Media contributed/);
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const oldSave = await page.evaluate(() => ({ week: RingmasterState.getWeek(), history: RingmasterState.getShowHistory().length, roster: RingmasterRoster.load(), show: RingmasterState.getShowHistory()[0] }));
+    assert.equal(oldSave.week, 4);
+    assert.equal(oldSave.history, 1);
+    assert.ok(oldSave.roster.every((w) => w.id && w.contract), "IDs and contracts were filled in");
+    assert.ok(!oldSave.show.fallout.notes.some((n) => /sponsor revenue/.test(n)), "the retired package paid nothing");
+    console.log(`  old save: a save without contracts, IDs, rivals, sponsors or finance ran Week 3 and settled; the old $42,000 sponsor package paid nothing`);
     // Harder goals: the board warns that a squash will not build anyone, the report agrees, and the stake lands once.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Goal Test Wrestling", mode: "booker", starting_cash: 100000 }));
     await go("booking_board_v2.html");
@@ -798,7 +822,7 @@ const assert = require("node:assert/strict");
     console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
     );
   } finally {
     await browser.close();
