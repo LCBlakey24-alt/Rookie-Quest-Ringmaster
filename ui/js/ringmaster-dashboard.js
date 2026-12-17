@@ -35,7 +35,7 @@
       ? "Morale is low. Give the locker room a steady week."
       : "Review morale and fatigue before choosing your main event.";
   const metrics = [
-    ["Available funds", money(state.cash), "Campaign balance"],
+    ["Available funds", money(state.cash), window.RingmasterFinance && window.RingmasterFinance.status().code !== "solvent" ? (window.RingmasterFinance.status().code === "insolvent" ? "Closed by the bank" : `Overdrawn · ${window.RingmasterFinance.status().weeksLeft} more red show${window.RingmasterFinance.status().weeksLeft === 1 ? "" : "s"} allowed`) : "Campaign balance"],
     ["Popularity", state.popularity, "Your reach"],
     ["Fan trust", state.fanTrust, "Audience confidence"],
     ["Morale", state.morale, "Backstage atmosphere"],
@@ -44,7 +44,7 @@
   document.getElementById("metrics").innerHTML = metrics
     .map(
       ([label, value, note]) =>
-        `<article class="panel"><div class="metric-label">${label}</div><div class="metric-value">${e(value)}</div><div class="metric-note">${note}</div></article>`,
+        `<article class="panel${label === "Available funds" && state.cash < 0 ? " metric-alarm" : ""}"><div class="metric-label">${label}</div><div class="metric-value">${e(value)}</div><div class="metric-note">${note}</div></article>`,
     )
     .join("");
   // Arriving straight from a settled show: let each figure travel from where it stood before it.
@@ -138,8 +138,8 @@
         else if (d.status === "missed")
           right = "<div><small>No show was run</small></div>";
         else
-          right = `<div><b>${e(money(p.net))}</b><small>projected: ${e(p.attendance.toLocaleString())} fans, hire ${e(money(p.hireDue))}, before ${e(money(window.RingmasterRoster.payroll().total))} payroll</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<br><button class="button secondary" data-special="${d.week}">Hold the special event here</button>` : ""}</div>`;
-        return `<div class="data-row" data-week="${d.week}" data-status="${d.status}"><div><b>Week ${d.week}${d.status === "next" ? " · next show" : ""}</b><small>${what}${rival}</small></div>${right}</div>`;
+          right = `<div><b>${e(money(p.net))}</b><small>after hire, before payroll · ${e(p.attendance.toLocaleString())} fans</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<button class="button secondary cal-special" data-special="${d.week}">Make this the special event</button>` : ""}</div>`;
+        return `<div class="data-row cal-week${d.status === "next" ? " is-next" : ""}${d.special ? " is-special" : ""}${d.competing ? " is-clash" : ""}" data-week="${d.week}" data-status="${d.status}"><div><b>Week ${d.week}${d.status === "next" ? " · next show" : ""}</b><small>${what}${rival}</small></div>${right}</div>`;
       })
       .join("");
     if (!specialSet && rows.every((d) => d.status === "done" || d.status === "missed" || Calendar.specialProblem(d.week)))
@@ -177,12 +177,38 @@
     });
   }
   renderCalendar();
+  // Before the next show: the few things that change what to book, live.
+  (function renderChecklist() {
+    const date = Calendar.dateFor(week),
+      p = Calendar.projection(date, S.getCampaignState()),
+      payroll = window.RingmasterRoster.payroll(),
+      F = window.RingmasterFinance,
+      f = F ? F.preview(date, p.attendance) : { net: 0 },
+      net = p.gate - p.hireDue - payroll.total + f.net,
+      fin = F ? F.status() : { code: "solvent" },
+      openCount = window.RingmasterInbox.open().length,
+      promises = window.RingmasterInbox.pendingCommitments(),
+      tired = roster.filter((w) => Number(w.fatigue || 0) >= 60).map((w) => w.name),
+      unhappy = roster.filter((w) => Number(w.morale ?? 60) < 50).map((w) => w.name),
+      items = [];
+    const item = (tone, title, text, href) =>
+      `<li class="tone-${tone}"><span class="step">${tone === "bad" ? "!" : tone === "warn" ? "•" : "✓"}</span><div><b>${href ? `<a href="${href}">${title}</a>` : title}</b><small>${text}</small></div></li>`;
+    items.push(item(net < 0 ? "warn" : "good", `A steady night leaves about ${F ? F.money(net) : money(net)}`, `${e(date.venue)} · ${p.attendance.toLocaleString()} fans · payroll ${money(payroll.total)}${F ? ` · running costs ${money(f.runningCosts)}` : ""}. Sponsors and a strong show add more.`, "booking_board_v2.html"));
+    if (fin.code !== "solvent") items.push(item("bad", fin.code === "insolvent" ? "The bank has closed the promotion" : "You are overdrawn", e(fin.note)));
+    if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
+    if (openCount || promises.length) items.push(item("warn", `${openCount} message${openCount === 1 ? "" : "s"} waiting${promises.length ? ` · ${promises.length} promise${promises.length === 1 ? "" : "s"} due` : ""}`, promises.length ? e(promises[0].text) : "Reply before the show, or the sender decides for you.", "inbox.html"));
+    items.push(tired.length || unhappy.length
+      ? item("warn", "Mind the locker room", `${tired.length ? `Worn down: ${e(tired.join(", "))}. ` : ""}${unhappy.length ? `Unhappy: ${e(unhappy.join(", "))}.` : ""} They cost a match points.`, "roster_momentum.html")
+      : item("good", "Locker room is fit", "Nobody is worn down or unhappy enough to hurt a match.", "roster_momentum.html"));
+    document.getElementById("nextChecklist").innerHTML = items.join("");
+  })();
   const today = Calendar.dateFor(week);
   document.getElementById("eventMeta").textContent =
     `Week ${week} · ${profile.country || "US"} · ${today.special ? "Special event" : "Weekly broadcast"} · ${today.venue}`;
   const Inbox = window.RingmasterInbox,
     waiting = Inbox.open(),
     promises = Inbox.pendingCommitments();
+  document.getElementById("inboxPanel").hidden = !(waiting.length || promises.length);
   document.getElementById("inboxRows").innerHTML =
     waiting.length || promises.length
       ? waiting

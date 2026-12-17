@@ -1008,3 +1008,77 @@ button:active:not(:disabled) {
     font-size: 20px;
   }
 }
+
+/* Shared notices. Pages may still restyle .alert locally. */
+.alert {
+  margin-top: 10px;
+  background: rgba(17, 21, 28, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.alert.good { border-left: 3px solid var(--green); }
+.alert.warn { border-left: 3px solid var(--amber); }
+.alert.danger,
+.alert.bad { border-left: 3px solid var(--crimson); color: var(--text); }
+.alert.info { border-left: 3px solid var(--gold); }
+.alert a { color: var(--gold); }
+
+/* Dashboard: live checklist, month strip and territory grid. */
+.checklist li.tone-good .step { color: var(--green); }
+.checklist li.tone-warn .step { color: var(--amber); }
+.checklist li.tone-bad .step { color: var(--crimson); }
+.checklist li.tone-bad b { color: var(--crimson); }
+.checklist b a { color: inherit; text-decoration: none; }
+.checklist b a:hover { color: var(--gold); }
+.metric-alarm { border-color: rgba(255, 130, 130, 0.55) !important; }
+.metric-alarm .metric-value { color: var(--crimson); }
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.cal-grid .data-row.cal-week {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(17, 28, 43, 0.6);
+  min-height: 150px;
+}
+.cal-grid .data-row.cal-week:last-child { border: 1px solid var(--border); }
+.cal-grid .cal-week.is-next { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(227, 189, 79, 0.25) inset; }
+.cal-grid .cal-week.is-special { background: linear-gradient(160deg, rgba(227, 189, 79, 0.16), rgba(17, 28, 43, 0.6)); }
+.cal-grid .cal-week.is-clash { border-left: 3px solid var(--amber); }
+.cal-grid .cal-week[data-status="done"],
+.cal-grid .cal-week[data-status="missed"] { opacity: 0.72; }
+.cal-grid .cal-week b { font-size: 15px; }
+.cal-grid .cal-week > div:last-child b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.cal-special { margin-top: 10px; width: 100%; font-size: 12px; padding: 8px 10px; }
+.world-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 12px;
+}
+.world-grid .data-row {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  align-items: flex-start;
+  background: rgba(17, 28, 43, 0.6);
+}
+.world-grid .data-row:last-child { border: 1px solid var(--border); }
+.world-grid .data-row[data-promotion="you"] { border-color: var(--gold); }
+@media (max-width: 900px) {
+  .cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .cal-grid { grid-template-columns: 1fr; }
+  .cal-grid .data-row.cal-week { min-height: 0; }
+}
+#calendarMessage:empty { display: none; }

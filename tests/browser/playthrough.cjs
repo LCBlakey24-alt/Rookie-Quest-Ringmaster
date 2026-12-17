@@ -282,7 +282,7 @@ const assert = require("node:assert/strict");
     assert.equal(week1.show.calendar.venue, "Home arena");
     assert.equal(week1.show.calendar.hireDue, 6000);
     assert.equal(week1.show.calendar.net, week1.show.calendar.gate - 6000);
-    assert.match(week1.brief, /Venue hire due tonight: \$6,000/);
+    assert.match(week1.brief, /Venue hire−\$6,000/);
     const beforeSpecial = await cashOf();
     const week2 = await runWeek();
     assert.equal(week2.format, "Pay-per-view");
@@ -307,7 +307,7 @@ const assert = require("node:assert/strict");
     // Roster: payroll is charged with each show, contracts tick, and availability blocks a card.
     assert.equal(week3.show.calendar.payroll, week1.show.calendar.payroll);
     assert.ok(week1.show.calendar.payroll > 0);
-    assert.match(week1.brief, /Payroll due tonight: \$[\d,]+ for 8 wrestlers/);
+    assert.match(week1.brief, /Payroll8 wrestlers under contract−\$[\d,]+/);
     assert.equal(
       week1.show.fallout.notes.some((n) => /^Payroll: \$[\d,]+ paid to 8 wrestlers/.test(n)),
       true,
@@ -641,11 +641,11 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Money Test Wrestling", mode: "booker", starting_cash: 50000 }));
     await go("booking_board_v2.html");
     await page.locator("#resetDefault").click();
-    assert.match(await page.locator("#dateBrief").textContent(), /Running costs due tonight: \$12,000 · Merchandise at a steady show: about \$/);
+    assert.match(await page.locator("#dateBrief").textContent(), /Merchandiseat a steady show, \$3 a head\+\$[\d,]+[\s\S]*Running costscrew, production, insurance, office−\$12,000/);
     assert.equal(await page.locator("#dateBrief [data-finance]").count(), 0);
     await page.evaluate(() => RingmasterState.setCampaignState({ ...RingmasterState.getCampaignState(), cash: -30000 }));
     await page.reload();
-    assert.match(await page.locator("#dateBrief").textContent(), /Overdraft interest: \$1,500/);
+    assert.match(await page.locator("#dateBrief").textContent(), /Overdraft interest5% of -\$30,000−\$1,500/);
     assert.match(await page.locator('#dateBrief [data-finance="overdrawn"]').textContent(), /Overdrawn by \$30,000[\s\S]*End 4 more shows in the red/);
     await page.locator("#runShow").click();
     await page.waitForURL("**/post_show_report_v2.html");

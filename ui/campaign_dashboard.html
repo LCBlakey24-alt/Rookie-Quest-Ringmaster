@@ -55,38 +55,22 @@
           </section>
           <section class="panel desk-panel">
             <div class="section-head">
-              <h2>The week ahead</h2>
+              <h2>Before the next show</h2>
               <span class="eyebrow" id="weekBadge"></span>
             </div>
-            <ol class="checklist">
-              <li>
-                <span class="step">01</span>
-                <div>
-                  <b>Read the room</b
-                  ><small id="moraleAdvice"
-                    >Review the roster before making promises.</small
-                  >
-                </div>
-              </li>
-              <li>
-                <span class="step">02</span>
-                <div>
-                  <b>Build the card</b
-                  ><small>Balance big moments with clear finishes.</small>
-                </div>
-              </li>
-              <li>
-                <span class="step">03</span>
-                <div>
-                  <b>Make it count</b
-                  ><small
-                    >Run the show, review the fallout, advance the week.</small
-                  >
-                </div>
-              </li>
+            <ol class="checklist" id="nextChecklist">
+              <li><span class="step">01</span><div><b>Read the room</b><small id="moraleAdvice">Review the roster before making promises.</small></div></li>
             </ol>
           </section>
         </div>
+        <section class="panel desk-panel" style="margin: 20px 0" id="calendarPanel">
+          <div class="section-head">
+            <h2 id="calendarTitle">This month</h2>
+            <span class="small">Three venues · one rival date · one special event</span>
+          </div>
+          <div id="calendarRows" class="cal-grid"></div>
+          <p class="message" id="calendarMessage" role="status" aria-live="polite"></p>
+        </section>
         <div class="desk-bottom">
           <section class="panel desk-panel">
             <div class="section-head">
@@ -110,27 +94,19 @@
             <div id="storyList"></div>
           </section>
         </div>
-        <section class="panel desk-panel" style="margin-top: 20px" id="inboxPanel">
+        <section class="panel desk-panel" style="margin-top: 20px" id="inboxPanel" hidden>
           <div class="section-head">
             <h2>Inbox</h2>
             <a href="inbox.html">Open inbox →</a>
           </div>
           <div id="inboxRows"></div>
         </section>
-        <section class="panel desk-panel" style="margin-top: 20px" id="calendarPanel">
-          <div class="section-head">
-            <h2 id="calendarTitle">This month</h2>
-            <span class="small">Three venues · one rival date · one special event</span>
-          </div>
-          <div id="calendarRows"></div>
-          <p class="message" id="calendarMessage" role="status" aria-live="polite"></p>
-        </section>
         <section class="panel desk-panel" style="margin-top: 20px" id="worldPanel">
           <div class="section-head">
             <h2>The territory</h2>
             <span class="small" id="worldRecord"></span>
           </div>
-          <div id="worldRows"></div>
+          <div id="worldRows" class="world-grid"></div>
         </section>
         <section class="panel desk-panel" style="margin-top: 20px">
           <div class="section-head">
