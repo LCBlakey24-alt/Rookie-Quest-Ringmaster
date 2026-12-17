@@ -34,7 +34,9 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/broadcast.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/seasons.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/tv.js", "utf8"), context);
   return {
+    V: context.window.RingmasterTv,
     Z: context.window.RingmasterSeasons,
     S: context.window.RingmasterState,
     M: context.window.RingmasterSim,
@@ -1336,4 +1338,64 @@ test("ending a feud that is Payoff Ready pays half as much again", () => {
   const judged = M.evaluateGoal({ segment: seg, score: 80, index: 2, finishEffect: {} }, { storylines: [{ id: "s1", heat: 80, status: "Payoff Ready" }] });
   assert.equal(judged.met, true);
   assert.equal(judged.storylineId, "s1", "the report can finish the story it names");
+});
+
+test("a TV deal is offered to a popular promotion, pays every show once, and three strikes end it", () => {
+  const { S, V } = setup();
+  S.startCampaign(profile);
+  S.setCampaignState({ ...S.getCampaignState(), popularity: 77 });
+  assert.match(V.offer().reason, /popularity 78 or more/);
+  S.setCampaignState({ ...S.getCampaignState(), popularity: 81 });
+  assert.match(V.offer().reason, /4 shows first/);
+  for (let w = 1; w <= 4; w += 1) S.addShowHistoryEntry({ id: `w${w}`, week: w, overall: 70 });
+  S.setWeek(5);
+  const offer = V.offer();
+  assert.equal(offer.available, true);
+  assert.equal(offer.fee, V.feeFor(81));
+  assert.equal(offer.fee, 5750, "$3,000 plus $250 for each point over 70, to the nearest $250");
+  V.accept();
+  assert.throws(() => V.accept(), /already on/);
+  assert.equal(V.preview(4), null, "the deal starts with this week's show");
+  const quoted = V.preview(5);
+  assert.equal(quoted.fee, offer.fee);
+  assert.equal(quoted.popularity, 0, "the board quotes the fee only");
+  const good = V.preview(5, 72);
+  assert.equal(good.strike, false);
+  assert.equal(good.popularity, 1);
+  assert.equal(V.read().deal.paid.length, 0, "preview writes nothing");
+  assert.equal(V.commit(5, 72).fee, offer.fee);
+  assert.equal(V.commit(5, 72), null, "a week is paid once");
+  assert.equal(V.read().deal.shows, 1);
+  assert.equal(V.commit(6, 55).strikes, 1);
+  assert.equal(V.commit(7, 58).strikes, 2);
+  const third = V.preview(8, 40);
+  assert.equal(third.cancelled, true);
+  assert.match(third.note, /cancelled the deal/);
+  V.commit(8, 40);
+  assert.equal(V.read().deal, null);
+  assert.equal(V.read().past[0].cancelled, true);
+  assert.equal(V.preview(9, 80), null);
+  S.setWeek(10);
+  assert.match(V.offer().reason, /talk again in Week 16/);
+  S.setWeek(16);
+  assert.equal(V.offer().available, true);
+  const saved = S.exportPrototypeSave();
+  const other = setup();
+  other.S.importPrototypeSave(saved);
+  assert.equal(other.V.read().past.length, 1, "the TV history survives export and import");
+});
+
+test("a TV deal that is kept runs its twelve shows and then ends", () => {
+  const { S, V } = setup();
+  S.startCampaign(profile);
+  S.setCampaignState({ ...S.getCampaignState(), popularity: 80 });
+  for (let w = 1; w <= 4; w += 1) S.addShowHistoryEntry({ id: `w${w}`, week: w, overall: 70 });
+  S.setWeek(5);
+  V.accept();
+  for (let w = 5; w <= 15; w += 1) assert.equal(V.commit(w, 70).ends, false);
+  const last = V.commit(16, 70);
+  assert.equal(last.ends, true);
+  assert.match(last.note, /last show of the deal/);
+  assert.equal(V.read().past[0].shows, 12);
+  assert.equal(V.read().past[0].cancelled, false);
 });

@@ -385,7 +385,7 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/tv.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -933,6 +933,13 @@
         const financeResult = RingmasterFinance.preview(showDate, gate.attendance, overall);
         fallout.cash += financeResult.net;
         fallout.notes.push(...financeResult.notes);
+        // The TV deal pays for every show it carries; a show under the network's floor is a strike.
+        const tvResult = RingmasterTv.preview(week, overall);
+        if (tvResult) {
+          fallout.cash += tvResult.fee;
+          fallout.popularity += tvResult.popularity;
+          fallout.notes.push(tvResult.note);
+        }
         const ringSponsor = RingmasterSponsors.ringFor(showDate.week),
           sponsorResult = RingmasterSponsors.settle(card, results, gate.attendance, ringSponsor?.id || "");
         fallout.cash += sponsorResult.total;
@@ -1016,6 +1023,7 @@
           titleBonus && { id: "titles", label: "Title match bonus", amount: titleBonus, sub: "$2,500 for each title match scoring 75+" },
           storyBonus && { id: "stories", label: "Storyline bonus", amount: storyBonus, sub: "$1,500 for each story that gained 5+ heat" },
           goalCash && { id: "goals", label: "Feud payoff", amount: goalCash, sub: "a booking goal met" },
+          tvResult && { id: "tv", label: "TV rights", amount: tvResult.fee, sub: tvResult.network },
           ppvCash && { id: "ppv", label: ppvCash > 0 ? "Pay-per-view buys" : "Pay-per-view shortfall", amount: ppvCash },
           productionNet && { id: "production", label: "Production", amount: productionNet, sub: `${production.crew.name}, ${production.equipment.name}` },
           onTheNight && { id: "incidents", label: "On the night", amount: onTheNight, sub: "medical bills, repairs and pre-show buzz" },
@@ -1045,6 +1053,11 @@
           document.getElementById("nightAlerts").insertAdjacentHTML(
             "beforeend",
             `<div class="alert good" data-ring-sponsor="${e(ringLine.sponsorId)}" data-sponsor-paid="${ringLine.amount}">${e(ringLine.note)} <i>“${e(ringSponsor.tagline)}”</i></div>`,
+          );
+        if (tvResult)
+          document.getElementById("nightAlerts").insertAdjacentHTML(
+            "beforeend",
+            `<div class="alert ${tvResult.strike ? "bad" : "good"}" data-tv="${tvResult.strike ? "strike" : "aired"}">${e(tvResult.note)}</div>`,
           );
         if (worldResult.clash)
           document.getElementById("nightAlerts").insertAdjacentHTML(
@@ -1467,6 +1480,7 @@
               calendar: calendarResult,
               world: worldResult,
               sponsors: sponsorResult,
+              tv: tvResult,
               ledger,
               scores: results.map((r) => r.score),
               crowdMood: crowd,
@@ -1508,11 +1522,13 @@
               calendar: calendarResult,
               world: worldResult,
               sponsors: sponsorResult,
+              tv: tvResult,
               ledger,
               scores: results.map((r) => r.score),
             });
             RingmasterTerritory.commit(week, overall);
             // A finale files the season review once; the backup above covers it if anything after fails.
+            RingmasterTv.commit(week, overall);
             const seasonReview = RingmasterSeasons.commit(week);
             RingmasterInbox.afterShow(week);
             try { sessionStorage.setItem("ringmaster_settled", JSON.stringify(fallout)); } catch {}

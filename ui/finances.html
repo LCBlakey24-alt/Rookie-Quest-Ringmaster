@@ -23,13 +23,17 @@
       .rescue .why { font-size: 13px; color: var(--muted); }
       .rescue button { margin-top: auto; }
       .release-list { display: grid; gap: 8px; margin-top: 6px; }
+      .tv-panel { padding: 20px; margin-bottom: 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+      .tv-panel h2 { margin: 0; font-size: 20px; }
+      .tv-panel p { margin: 0; color: var(--muted); line-height: 1.5; }
+      .tv-panel .button { grid-row: 1 / span 3; grid-column: 2; }
       .release-list .data-row { padding: 8px 0; }
       @media (max-width: 900px) { .money-strip, .rescue { grid-template-columns: 1fr 1fr; } }
     </style>
   </head>
   <body>
     <main class="office">
-      <h1>The bank and the books</h1>
+      <h1>The bank, the books and TV</h1>
       <p class="lead">
         Every way out of trouble costs something. These options open once you
         have less than <span id="troubleLine">$25,000</span> in the bank.
@@ -37,6 +41,7 @@
       <div class="money-strip" id="strip"></div>
       <div id="financeStatus"></div>
       <p class="message" id="financeMessage" role="status" aria-live="polite"></p>
+      <section class="panel tv-panel" id="tvPanel"></section>
       <div class="rescue">
         <section class="panel" id="loanPanel"></section>
         <section class="panel" id="wagePanel"></section>
@@ -48,6 +53,7 @@
     <script src="js/calendar.js"></script>
     <script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script>
     <script src="js/finance.js"></script>
+    <script src="js/tv.js"></script>
     <script>
       (function () {
         const S = window.RingmasterState, F = window.RingmasterFinance, R = window.RingmasterRoster, e = S.escapeHtml, m = F.money;
@@ -68,6 +74,14 @@
           document.getElementById("financeStatus").innerHTML = st.code === "overdrawn"
             ? `<div class="alert bad" data-finance="overdrawn">${e(st.note)}</div>`
             : F.inTrouble() ? `<div class="alert warn">Funds are low. A bad night could put you in the red.</div>` : `<div class="alert good">The books are healthy. The bank will not lend and the locker room will not accept a pay cut while you can pay your way.</div>`;
+          const T = window.RingmasterTv, deal = T.read().deal, tvOffer = T.offer();
+          document.getElementById("tvPanel").innerHTML = deal
+            ? `<h2>On ${e(deal.network)}</h2><p data-tv-deal="${deal.fee}">${m(deal.fee)} for every show until Week ${deal.endWeek} (${deal.shows} of ${T.TERMS.weeks} aired). Each show rated ${T.TERMS.floor}+ adds ${T.TERMS.exposure} popularity.</p><p class="${deal.strikes ? "cost" : ""}">Strikes: ${deal.strikes} of ${T.TERMS.strikesToCancel}. A show under ${T.TERMS.floor} is a strike; the third ends the deal.</p>`
+            : tvOffer.available
+              ? `<h2>${e(tvOffer.network)} wants your show</h2><p data-tv-offer="${tvOffer.fee}"><b>${m(tvOffer.fee)}</b> for every show for the next ${tvOffer.weeks} shows, starting with Week ${S.getWeek()}. Each show rated ${tvOffer.floor}+ adds ${T.TERMS.exposure} popularity from the exposure.</p><p class="cost">A show under ${tvOffer.floor} is a strike; ${tvOffer.strikes} strikes and the network walks away and will not call for ${T.TERMS.cooldown} weeks.</p><button class="button primary" id="acceptTv">Sign the TV deal</button>`
+              : `<h2>TV deal</h2><p>${e(tvOffer.reason)}</p>${T.read().past.length ? `<p>Past deals: ${T.read().past.map((d) => `Weeks ${d.startWeek}–${d.ended}${d.cancelled ? " (cancelled after 3 strikes)" : ""}`).join(", ")}.</p>` : ""}`;
+          const acceptTv = document.getElementById("acceptTv");
+          if (acceptTv) acceptTv.onclick = () => act(() => T.accept());
           const loan = F.loanOffer();
           document.getElementById("loanPanel").innerHTML = `<h2>Bank loan</h2><p>Borrow <b>${m(F.LOAN.amount)}</b> now. Repay <b>${m(F.LOAN.repay)}</b> at <b>${m(F.LOAN.payment)}</b> out of every show until it is cleared.</p><p class="cost">Costs ${m(F.LOAN.repay - F.LOAN.amount)} in interest. One loan at a time.</p>${f.loan ? `<p class="why" data-loan-owed="${f.loan.balance}">Owed: ${m(f.loan.balance)}, ${Math.ceil(f.loan.balance / f.loan.payment)} more show${Math.ceil(f.loan.balance / f.loan.payment) === 1 ? "" : "s"}.</p>` : ""}${loan.available ? "" : `<p class="why">${e(loan.reason)}</p>`}<button class="button primary" id="takeLoan" ${loan.available ? "" : "disabled"}>Take the loan</button>`;
           const cut = F.wageCutOffer();

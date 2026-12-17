@@ -924,6 +924,40 @@ const assert = require("node:assert/strict");
     await go("roster_momentum.html");
     assert.match(await page.locator(`tr[data-talent] [data-status="injured"]`).first().textContent(), /Injured/);
     console.log(`  stories: an idle Hot feud cooled 72 → ${crownAfter1.heat} once; chemistry by Week 3 ${singlesBoard.join(", ")} on the board and in the report; ${hurtName} hurt in Week 3, out ${hurt.injury.weeksOut} show(s), and the house card swapped them out`);
+    // TV deal: offered on the finances page, quoted on the board, paid once in the report's ledger.
+    await page.evaluate(() => {
+      RingmasterState.startCampaign({ brand_name: "TV Test Wrestling", mode: "booker", starting_cash: 300000 });
+      RingmasterState.setCampaignState({ ...RingmasterState.getCampaignState(), popularity: 78 });
+      for (let w = 1; w <= 4; w++) RingmasterState.addShowHistoryEntry({ id: `tv-${w}`, week: w, overall: 70, card: [], fallout: { cash: 0 } });
+      RingmasterState.setWeek(5);
+    });
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator("#nextChecklist").textContent(), /Northline Sports Network wants to carry your show/);
+    await go("finances.html");
+    const tvFee = Number(await page.locator("[data-tv-offer]").getAttribute("data-tv-offer"));
+    assert.equal(tvFee, 5000, "$3,000 + 8 points over 70 at $250");
+    await page.locator("#acceptTv").click();
+    assert.match(await page.locator("#financeMessage").textContent(), /will carry your next 12 shows at \$5,000/);
+    assert.equal(Number(await page.locator("[data-tv-deal]").getAttribute("data-tv-deal")), tvFee);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.match(await page.locator("#dateBrief [data-tv-fee]").textContent(), /TV rights.*\+\$5,000/);
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.equal(Number(await page.locator('[data-ledger="tv"]').getAttribute("data-amount")), tvFee);
+    const tvAlert = await page.locator("#nightAlerts [data-tv]").getAttribute("data-tv");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const aired = await page.evaluate(() => ({ tv: RingmasterTv.read().deal, show: RingmasterState.getShowHistory()[0] }));
+    assert.deepEqual(aired.tv.paid, [5]);
+    assert.equal(aired.tv.shows, 1);
+    assert.equal(aired.tv.strikes, tvAlert === "strike" ? 1 : 0);
+    assert.equal(aired.show.tv.fee, tvFee);
+    assert.ok(aired.show.ledger.some((r) => r.id === "tv" && r.amount === tvFee));
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(Number(await page.locator('[data-ledger="tv"]').getAttribute("data-amount")), tvFee);
+    assert.deepEqual(await page.evaluate(() => RingmasterTv.read().deal.paid), [5], "the archive pays nothing more");
+    console.log(`  tv: signed at $${tvFee.toLocaleString()} a show, quoted on the board, paid once in Week 5 (${tvAlert})`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -1057,7 +1091,7 @@ const assert = require("node:assert/strict");
     console.log(`  console: gamepad moved focus, turned to the booking board, kept a price change only on A (${priceBefore} → ${priceAfter}) and backed out; TV mode scaled five pages without sideways scrolling`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, idle stories that cool once, chemistry quoted and applied alike, an injury rolled the same on reload and swapped out of the house card, and a gamepad and TV mode that work the pages.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, idle stories that cool once, chemistry quoted and applied alike, an injury rolled the same on reload and swapped out of the house card, a TV deal signed and paid once, and a gamepad and TV mode that work the pages.",
     );
   } finally {
     await browser.close();

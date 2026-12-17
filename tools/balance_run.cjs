@@ -11,6 +11,7 @@
     sponsored - default card, two presented segments and a ring sponsor
     cheap     - community hall, value tickets
     premium   - civic centre, premium tickets, sponsors
+  Every style signs a TV deal when the network offers one.
   Every style swaps out wrestlers who cannot wrestle for rested ones, so a
   career only stalls when the whole roster is unavailable. Careers use
   disposable fictional saves and never touch a real save in another browser.
@@ -77,6 +78,8 @@ async function play(browser, style) {
         if (sponsors[2]) RingmasterSponsors.setRing(week, sponsors[2].id);
       }
       S.setBookingCard(card);
+      // Every style signs a TV deal when one is offered, as a player would.
+      if (RingmasterTv.offer().available) RingmasterTv.accept();
       const date = RingmasterCalendar.dateFor(week);
       if (!date.special) {
         if (style === "cheap") RingmasterCalendar.setPlan(week, { venue: "hall", price: "value" });
@@ -94,7 +97,7 @@ async function play(browser, style) {
       const h = RingmasterState.getShowHistory()[0], s = RingmasterState.getCampaignState(), roster = RingmasterState.getRoster().map((w) => ({ ...w, contract: w.contract || { weeksLeft: 1 } }));
       return {
         week: h.week, overall: h.overall, net: h.fallout.cash, cash: s.cash, popularity: s.popularity, fanTrust: s.fanTrust, morale: s.morale,
-        attendance: h.calendar?.attendance, special: Boolean(h.calendar?.special), sponsors: h.sponsors?.total || 0,
+        attendance: h.calendar?.attendance, special: Boolean(h.calendar?.special), sponsors: h.sponsors?.total || 0, tv: h.tv?.fee || 0,
         tired: roster.filter((w) => w.fatigue >= 60).length, unhappy: roster.filter((w) => (w.morale ?? 60) < 50).length,
         expired: roster.filter((w) => w.contract.weeksLeft <= 0).length,
       };
@@ -126,6 +129,7 @@ function summarise({ style, weeks, ended, errors, renewals, seasons }) {
     expiredAtEnd: last.expired,
     renewals: renewals.length,
     refusals: renewals.filter((r) => /refused/.test(r)).length,
+    tvShows: weeks.filter((w) => w.tv).length,
     seasons: seasons.join(", ") || "none finished",
     pageErrors: errors.length,
   };

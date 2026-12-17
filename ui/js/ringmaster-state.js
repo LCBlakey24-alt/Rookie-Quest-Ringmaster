@@ -31,6 +31,7 @@
     sponsors: "ringmaster_sponsors",
     finance: "ringmaster_finance",
     seasons: "ringmaster_seasons",
+    tv: "ringmaster_tv",
   });
 
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({

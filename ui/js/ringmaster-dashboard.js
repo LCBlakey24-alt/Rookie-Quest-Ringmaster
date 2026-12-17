@@ -211,6 +211,11 @@
     const lastReview = Seasons.reviews().slice(-1)[0];
     if (lastReview && lastReview.season === season - 1 && week <= Seasons.weeksOf(season)[0] + 1)
       items.push(item("good", `Season ${lastReview.season} graded ${e(lastReview.grade)}`, `Score ${e(lastReview.score)}. Read the review and the awards.`, `season_review.html?season=${lastReview.season}`));
+    const Tv = window.RingmasterTv, deal = Tv.active(week), tvOffer = Tv.offer();
+    if (deal)
+      items.push(item(deal.strikes ? "warn" : "good", `On ${e(deal.network)}: ${F ? F.money(deal.fee) : money(deal.fee)} tonight`, `Show ${deal.shows + 1} of ${Tv.TERMS.weeks}. Strikes ${deal.strikes} of ${Tv.TERMS.strikesToCancel}: keep the show at ${Tv.TERMS.floor} or better.`, "finances.html"));
+    else if (tvOffer.available)
+      items.push(item("good", `${e(tvOffer.network)} wants to carry your show`, `${F ? F.money(tvOffer.fee) : money(tvOffer.fee)} a show for ${tvOffer.weeks} shows, if they rate ${tvOffer.floor} or better. Sign it on the finances page.`, "finances.html"));
     if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
     if (openCount || promises.length) items.push(item("warn", `${openCount} message${openCount === 1 ? "" : "s"} waiting${promises.length ? ` · ${promises.length} promise${promises.length === 1 ? "" : "s"} due` : ""}`, promises.length ? e(promises[0].text) : "Reply before the show, or the sender decides for you.", "inbox.html"));
     items.push(tired.length || unhappy.length

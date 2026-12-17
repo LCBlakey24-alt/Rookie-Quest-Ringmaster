@@ -509,7 +509,7 @@
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script>
     <script>
       const e = window.RingmasterState.escapeHtml;
       const State = window.RingmasterState,
@@ -985,7 +985,8 @@
         const payroll=RingmasterRoster.payroll(),fin=RingmasterFinance.preview(showDate,p.attendance),st=RingmasterFinance.status(),
           deals=card.filter(s=>RingmasterSponsors.byId(s.sponsorId)).map(s=>RingmasterSponsors.quote(RingmasterSponsors.byId(s.sponsorId),p.attendance)),
           ring=RingmasterSponsors.ringFor(showDate.week),sponsorTotal=deals.reduce((a,b)=>a+b,0)+(ring?RingmasterSponsors.quote(ring,p.attendance,"ring"):0),
-          due=p.gate-p.hireDue-payroll.total+fin.net,
+          tv=RingmasterTv.preview(showDate.week),
+          due=p.gate-p.hireDue-payroll.total+fin.net+(tv?tv.fee:0),
           row=(label,amount,attrs="",sub="")=>`<div class="ledger-row ${amount<0?"out":"in"}" ${attrs}><span>${label}${sub?`<small>${sub}</small>`:""}</span><b>${amount<0?"−":"+"}${money(Math.abs(amount))}</b></div>`,
           rival=RingmasterTerritory.rival(showDate.rival),
           alerts=[
@@ -1001,7 +1002,7 @@
 ${alerts}
 <div class="brief-choices"><label>Venue <select id="venueChoice" ${showDate.special?"disabled":""}>${(showDate.special?["special"]:RingmasterCalendar.WEEKLY_VENUES).map(id=>{const v=RingmasterCalendar.VENUES[id];return `<option value="${id}" ${id===showDate.venueId?"selected":""}>${e(v.name)} · ${v.capacity.toLocaleString()} seats · hire ${money(v.hire)}</option>`}).join("")}</select></label><label>Tickets <select id="priceChoice">${Object.values(RingmasterCalendar.PRICES).map(x=>`<option value="${x.id}" ${x.id===showDate.priceId?"selected":""}>${e(x.name)}</option>`).join("")}</select></label><label>Name on the ring <select id="ringSponsor"><option value="">No ring sponsor</option>${RingmasterSponsors.available().map(x=>`<option value="${x.id}" ${ring?.id===x.id?"selected":""}>${e(x.name)} · about ${money(RingmasterSponsors.quote(x,p.attendance,"ring"))}${x.family?" · family brand":""}</option>`).join("")}</select></label></div>
 <div class="ledger" aria-label="Tonight's money">
-${row("Gate",p.gate,"",`${p.attendance.toLocaleString()} fans`)}${row("Merchandise",fin.merchandise,"",`at a steady show, ${money(fin.perHead)} a head`)}${sponsorTotal?row("Sponsors",sponsorTotal,"",`${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}`):""}
+${row("Gate",p.gate,"",`${p.attendance.toLocaleString()} fans`)}${row("Merchandise",fin.merchandise,"",`at a steady show, ${money(fin.perHead)} a head`)}${tv?row("TV rights",tv.fee,'data-tv-fee',`${e(tv.network)} · a show under ${RingmasterTv.TERMS.floor} is a strike (${RingmasterTv.read().deal.strikes} of ${RingmasterTv.TERMS.strikesToCancel} so far)`):""}${sponsorTotal?row("Sponsors",sponsorTotal,"",`${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}`):""}
 ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid)} already paid`:"")}${row("Payroll",-payroll.total,"",`${payroll.count} wrestlers under contract`)}${row("Running costs",-fin.runningCosts,"","crew, production, insurance, office")}${fin.interest?row("Overdraft interest",-fin.interest,"",`5% of ${RingmasterFinance.money(State.getCampaignState().cash)}`):""}${fin.loanPayment?row("Loan repayment",-fin.loanPayment,"",`${money(RingmasterFinance.read().loan.balance)} still owed`):""}
 <div class="ledger-total" data-night-estimate="${due}"><span>A steady night leaves about<small>before sponsors, goals and title bonuses; a strong show sells more merchandise</small></span><b class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b></div>
 </div>
