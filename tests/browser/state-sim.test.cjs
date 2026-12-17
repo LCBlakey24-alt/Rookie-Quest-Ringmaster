@@ -1399,3 +1399,40 @@ test("a TV deal that is kept runs its twelve shows and then ends", () => {
   assert.equal(V.read().past[0].shows, 12);
   assert.equal(V.read().past[0].cancelled, false);
 });
+
+test("sponsors remember their deals: delivering raises the fee, flops and halved payments lower it", () => {
+  const { S, P } = setup();
+  S.startCampaign(profile);
+  S.setCampaignState({ ...S.getCampaignState(), popularity: 50 });
+  const ironjaw = P.byId("ironjaw"), otto = P.byId("big-ottos");
+  assert.deepEqual({ ...P.relationship("ironjaw") }, { level: 0, deals: 0, factor: 1, status: "new", label: "New" });
+  const base = P.quote(ironjaw, 1200);
+  const line = (sponsorId, outcome, index = 1) => ({ sponsorId, placement: "segment", index, amount: 1000, outcome, note: "" });
+  const show = (week, lines, scores = [60, 82]) => ({ week, overall: 70, scores, card: [], sponsors: { lines } });
+  S.addShowHistoryEntry(show(1, [line("ironjaw", "delivered"), line("big-ottos", "halved", 0)]));
+  S.addShowHistoryEntry(show(2, [line("ironjaw", "delivered"), line("big-ottos", "flat", 0)]));
+  S.addShowHistoryEntry(show(3, [line("ironjaw", "delivered")]));
+  const warm = P.relationship("ironjaw");
+  assert.equal(warm.level, 6);
+  assert.equal(warm.status, "partner");
+  assert.equal(warm.factor, 1.06);
+  assert.equal(P.relationLabel(warm), "Partner +6%");
+  assert.equal(P.quote(ironjaw, 1200), Math.round((ironjaw.fee * 1.06) / 50) * 50, "the fee carries the relationship");
+  assert.equal(base, ironjaw.fee);
+  assert.ok(P.available(50).some((x) => x.id === "ironjaw"), "a partner works with you below its tier's popularity");
+  assert.equal(P.available(50, []).some((x) => x.id === "ironjaw"), false, "without the history it would not");
+  const sour = P.relationship("big-ottos");
+  assert.equal(sour.level, -5);
+  assert.equal(sour.status, "pulled-out");
+  assert.equal(P.available(90).some((x) => x.id === "big-ottos"), false);
+  assert.match(P.bookingProblems([{ name: "Opener", sponsorId: "big-ottos" }]).join(" "), /pulled out/);
+  assert.throws(() => P.setRing(4, "big-ottos"), /pulled out/);
+  // Settlement records each deal's outcome for next time.
+  const card = [{ name: "Opener", type: "Match", sponsorId: "ironjaw", participants: "A vs. B", finish: "Clean Pinfall" }, { name: "Main", type: "Match", sponsorId: "copperline", participants: "C vs. D", finish: "Clean Pinfall" }];
+  const paid = P.settle(card, [{ index: 0, score: 85 }, { index: 1, score: 50 }], 1200);
+  assert.equal(paid.lines.map((l) => l.outcome).join(","), "delivered,flat");
+  assert.match(paid.lines[0].note, /partner \+6% on the fee/);
+  assert.match(paid.lines[1].note, /scored 50 and they noticed/);
+  // Older saved deals without an outcome are read from their note and scores.
+  assert.equal(P.relationship("x", [{ sponsors: { lines: [{ sponsorId: "x", note: "who paid a quarter more" }, { sponsorId: "x", note: "who paid half" }, { sponsorId: "x", index: 0, note: "" }] }, scores: [40] }]).level, 2 - 3 - 2);
+});

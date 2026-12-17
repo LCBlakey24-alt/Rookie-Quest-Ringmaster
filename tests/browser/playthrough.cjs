@@ -655,6 +655,18 @@ const assert = require("node:assert/strict");
     assert.ok(olderLedger.rows.some((r) => r.id === "other"), "title and story bonuses were not itemised in older reports");
     assert.equal(await page.locator("#segments .score").count(), 0, "an older report has no segment scores to show");
     console.log(`  sponsors: quoted $${quotedSponsors}, paid $${paid.total} (${paid.lines.map((l) => `${l.sponsor} $${l.amount}`).join(", ")})`);
+    // Each deal's outcome is saved, and the sponsors remember it on the finances page and in the next quote.
+    assert.ok(paid.lines.every((l) => ["delivered", "honoured", "flat", "halved"].includes(l.outcome)), "every paid deal records how it went");
+    await go("finances.html");
+    for (const l of paid.lines) {
+      const rel = await page.evaluate((id) => RingmasterSponsors.relationship(id), l.sponsorId);
+      assert.equal(rel.deals, 1);
+      assert.equal(await page.locator(`[data-sponsor-id="${l.sponsorId}"]`).getAttribute("data-relation"), rel.status);
+      const nextQuote = await page.evaluate(([id, crowd]) => RingmasterSponsors.quote(RingmasterSponsors.byId(id), crowd), [l.sponsorId, 1200]),
+        freshQuote = await page.evaluate(([id, crowd]) => RingmasterSponsors.quote(RingmasterSponsors.byId(id), crowd, "segment", []), [l.sponsorId, 1200]);
+      assert.ok(rel.factor > 1 ? nextQuote > freshQuote : rel.factor < 1 ? nextQuote < freshQuote : nextQuote === freshQuote, `${l.sponsor}'s next quote carries the relationship (${freshQuote} → ${nextQuote} at ×${rel.factor})`);
+    }
+    console.log(`  sponsor relationships: ${paid.lines.map((l) => `${l.sponsor} ${l.outcome}`).join(", ")}`);
     // Form: who is booked changes the score, the board says so before the show and the report agrees.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Form Test Wrestling", mode: "booker", starting_cash: 100000 }));
     await go("booking_board_v2.html");

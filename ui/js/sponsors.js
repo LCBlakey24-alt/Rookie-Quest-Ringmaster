@@ -5,7 +5,7 @@
   its name on the ring for the night. Nothing is paid when a deal is chosen:
   the money is worked out once, at settlement, from the crowd that actually
   came and what actually happened in the segment. Every brand here is
-  invented for the game.
+  invented for the game. Sponsors remember how their deals went (see RELATION).
 */
 (function () {
   const State = window.RingmasterState;
@@ -64,8 +64,49 @@
   const dangerous = (segment) => /hardcore|cage|ladder|death|street/i.test(segment?.matchType || "");
   const dirty = (segment) => /dirty|interference|low blow/i.test(segment?.finish || "");
 
-  const available = (popularity = State.getCampaignState().popularity) =>
-    SPONSORS.filter((s) => popularity >= TIER_POPULARITY[s.tier]);
+  /*
+    Relationships. Every deal a sponsor has had with you counts: a segment that
+    delivered (and paid a quarter more) +2, a deal honoured +1, a segment that
+    flopped (under FLOP_BELOW) -2, a family brand paying half -3. The total,
+    from RELATION.min to RELATION.max, moves the fee: +1% a point up to +10%,
+    -5% a point down to -30%. At PARTNER_AT a sponsor stays with you whatever
+    your popularity; at PULLED_OUT_AT it will not work with you. Read from the
+    saved show history, so the board quotes what settlement pays.
+  */
+  const RELATION = Object.freeze({ min: -6, max: 10, upPerPoint: 0.01, downPerPoint: 0.05, PARTNER_AT: 6, PULLED_OUT_AT: -4, FLOP_BELOW: 55 });
+  function outcomeOf(line, show) {
+    if (line.outcome) return line.outcome;
+    // Deals saved before outcomes were recorded: read them from the note.
+    if (/paid half/.test(line.note || "")) return "halved";
+    if (/quarter more/.test(line.note || "")) return "delivered";
+    if (line.placement === "ring") return "honoured";
+    const score = Number(show.scores?.[line.index]);
+    return Number.isFinite(score) && score < RELATION.FLOP_BELOW ? "flat" : "honoured";
+  }
+  const POINTS = Object.freeze({ delivered: 2, honoured: 1, flat: -2, halved: -3 });
+  function relationship(id, history = State.getShowHistory()) {
+    let points = 0,
+      deals = 0;
+    for (const show of Array.isArray(history) ? history : [])
+      for (const line of Array.isArray(show?.sponsors?.lines) ? show.sponsors.lines : [])
+        if (line.sponsorId === id) {
+          points += POINTS[outcomeOf(line, show)] || 0;
+          deals += 1;
+        }
+    const level = Math.max(RELATION.min, Math.min(RELATION.max, points)),
+      factor = level >= 0 ? 1 + level * RELATION.upPerPoint : 1 + level * RELATION.downPerPoint,
+      status = level >= RELATION.PARTNER_AT ? "partner" : level <= RELATION.PULLED_OUT_AT ? "pulled-out" : level > 0 ? "warm" : level < 0 ? "wary" : "new";
+    const label = { partner: "Partner", "pulled-out": "Pulled out", warm: "Warm", wary: "Wary", new: deals ? "Steady" : "New" }[status];
+    return { level, deals, factor: Math.round(factor * 100) / 100, status, label };
+  }
+  const relationLabel = (r) => (r.factor === 1 ? r.label : `${r.label} ${r.factor > 1 ? "+" : "−"}${Math.round(Math.abs(r.factor - 1) * 100)}%`);
+
+  // Who will work with you: their tier's popularity, unless they are a partner; never once they have pulled out.
+  const available = (popularity = State.getCampaignState().popularity, history = State.getShowHistory()) =>
+    SPONSORS.filter((s) => {
+      const r = relationship(s.id, history);
+      return r.status !== "pulled-out" && (r.status === "partner" || popularity >= TIER_POPULARITY[s.tier]);
+    });
 
   function read() {
     const saved = State.readJson(State.STORAGE_KEYS.sponsors, null);
@@ -79,7 +120,8 @@
     if (week < State.getWeek() || State.getShowHistory().some((show) => Number(show.week) === week))
       throw new Error("That date has already been run.");
     if (id && !byId(id)) throw new Error("Choose a sponsor on the list.");
-    if (id && !available().some((s) => s.id === id)) throw new Error(`${byId(id).name} will not work with a promotion your size yet.`);
+    if (id && !available().some((s) => s.id === id))
+      throw new Error(relationship(id).status === "pulled-out" ? `${byId(id).name} has pulled out after deals that went wrong.` : `${byId(id).name} will not work with a promotion your size yet.`);
     const state = read();
     if (id) state.ring[week] = id;
     else delete state.ring[week];
@@ -97,7 +139,8 @@
     for (const segment of deals) {
       const sponsor = byId(segment.sponsorId);
       if (!sponsor) out.push(`${segment.name} names a sponsor that is not on the list.`);
-      else if (!open.includes(sponsor)) out.push(`${sponsor.name} will not sponsor a promotion with popularity under ${TIER_POPULARITY[sponsor.tier]}.`);
+      else if (!open.includes(sponsor))
+        out.push(relationship(sponsor.id).status === "pulled-out" ? `${sponsor.name} has pulled out after deals that went wrong.` : `${sponsor.name} will not sponsor a promotion with popularity under ${TIER_POPULARITY[sponsor.tier]}.`);
       else if (seen.has(sponsor.id)) out.push(`${sponsor.name} is on this show more than once.`);
       if (sponsor) seen.add(sponsor.id);
     }
@@ -110,8 +153,9 @@
   const reach = (attendance) => Math.max(0.5, Math.min(2.5, Number(attendance || 0) / 1200));
 
   // What a deal should pay before the show: the base fee at tonight's projected crowd.
-  const quote = (sponsor, attendance, placement = "segment") =>
-    Math.round((sponsor.fee * (placement === "ring" ? RING_MULTIPLIER : 1) * reach(attendance)) / 50) * 50;
+  // The relationship moves it up or down.
+  const quote = (sponsor, attendance, placement = "segment", history = State.getShowHistory()) =>
+    Math.round((sponsor.fee * (placement === "ring" ? RING_MULTIPLIER : 1) * reach(attendance) * relationship(sponsor.id, history).factor) / 50) * 50;
 
   /*
     What the sponsors pay for a show that has happened. results: one entry per
@@ -127,16 +171,20 @@
       if (!sponsor) return;
       const score = Number(results?.find((r) => r.index === index)?.score ?? results?.[index]?.score ?? 0),
         base = quote(sponsor, attendance);
+      const r = relationship(sponsor.id);
       let amount = base,
-        why = `${segment.name} was presented by ${sponsor.name}`;
+        outcome = score < RELATION.FLOP_BELOW ? "flat" : "honoured",
+        why = `${segment.name} was presented by ${sponsor.name}${r.factor !== 1 ? ` (${relationLabel(r).toLowerCase()} on the fee)` : ""}`;
       if (sponsor.family && (dirty(segment) || dangerous(segment))) {
         amount = Math.round(base / 2);
+        outcome = "halved";
         why += `, who paid half: a family brand does not want its name on ${dangerous(segment) ? "that kind of match" : "a dirty finish"}`;
       } else if (score >= DELIVERED_SCORE) {
         amount = Math.round(base * 1.25);
+        outcome = "delivered";
         why += `, who paid a quarter more for a segment that scored ${score}`;
-      }
-      lines.push({ sponsorId: sponsor.id, sponsor: sponsor.name, placement: "segment", index, amount, note: `${why}. ${money(amount)}.` });
+      } else if (outcome === "flat") why += `; the segment scored ${score} and they noticed`;
+      lines.push({ sponsorId: sponsor.id, sponsor: sponsor.name, placement: "segment", index, amount, outcome, note: `${why}. ${money(amount)}.` });
     });
     const ring = byId(ringId);
     if (ring) {
@@ -148,6 +196,7 @@
         sponsor: ring.name,
         placement: "ring",
         amount,
+        outcome: rough ? "halved" : "honoured",
         note: `${ring.name} had its name on the ring${rough ? " and paid half after a dangerous match was fought on it" : ""}. ${money(amount)}.`,
       });
     }
@@ -171,5 +220,8 @@
     bookingProblems,
     quote,
     settle,
+    RELATION,
+    relationship,
+    relationLabel,
   });
 })();
