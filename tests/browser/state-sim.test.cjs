@@ -253,8 +253,10 @@ test("booking goals are judged on what actually happened, not on what was planne
 
   const protect = { goal: "protect", goalTarget: "J. Strike" };
   assert.equal(M.evaluateGoal(result(protect, 50)).met, false);
-  assert.equal(M.evaluateGoal(result(protect, 50, { dirty: true })).met, true);
-  assert.equal(M.evaluateGoal(result(protect, 50, { protectedLoser: true })).met, true);
+  assert.equal(M.evaluateGoal(result(protect, 60, { dirty: true })).met, true);
+  assert.equal(M.evaluateGoal(result(protect, 60, { protectedLoser: true })).met, true);
+  assert.equal(M.evaluateGoal(result(protect, 50, { dirty: true })).met, false, "a protected finish needs a watchable match");
+  assert.match(M.evaluateGoal(result(protect, 50, { dirty: true })).note, /look like an excuse/);
   assert.equal(M.evaluateGoal(result(protect, 80)).met, true);
   assert.equal(M.evaluateGoal(result({ ...protect, winner: "J. Strike" }, 40)).met, true);
 
@@ -997,4 +999,45 @@ test("cash can go below zero, the overdraft charges interest, and four shows in 
   assert.match(F.bookingProblems()[0], /This career is over/);
   S.startCampaign({ ...profile, starting_cash: 5000 });
   assert.equal(F.read().weeksInRed, 0, "a new career starts with a clean record");
+});
+
+test("harder goals: a build needs a worthy opponent, an ending needs a hot feud, and each goal carries stakes", () => {
+  const { M } = setup();
+  const roster = [
+    { name: "Star", popularity: 80, momentum: 60 },
+    { name: "Peer", popularity: 72 },
+    { name: "Nobody", popularity: 40 },
+  ];
+  const seg = (extra) => ({ type: "Match", name: "M", participants: "Star vs. Peer", winner: "Star", finish: "Clean pin", ...extra });
+  const judge = (segment, score, context, finish = {}) => M.evaluateGoal({ index: 0, score, segment, finishEffect: finish }, context);
+
+  const worthy = judge(seg({ goal: "build", goalTarget: "Star" }), 70, { roster });
+  assert.equal(worthy.met, true);
+  assert.equal(JSON.stringify([worthy.stakes.wrestler, worthy.stakes.momentum, worthy.stakes.popularity]), JSON.stringify(["Star", 4, 2]));
+  const squash = judge(seg({ goal: "build", goalTarget: "Star", participants: "Star vs. Nobody" }), 90, { roster });
+  assert.equal(squash.met, false);
+  assert.match(squash.note, /popularity 40/);
+  assert.equal(squash.stakes.momentum, -3);
+  assert.equal(judge(seg({ goal: "build", goalTarget: "Star", participants: "Star vs. Nobody" }), 90, {}).met, true, "without a roster the old rule applies");
+
+  const lost = judge(seg({ goal: "protect", goalTarget: "Peer" }), 62, { roster });
+  assert.equal(lost.met, false);
+  assert.equal(JSON.stringify([lost.stakes.wrestler, lost.stakes.momentum, lost.stakes.morale]), JSON.stringify(["Peer", -4, -3]));
+
+  const storylines = [{ id: "hot", name: "Hot Feud", heat: 80 }, { id: "cold", name: "Cold Feud", heat: 30 }];
+  const ending = judge(seg({ goal: "end", storylineId: "hot", storylineName: "Hot Feud" }), 75, { storylines });
+  assert.equal(ending.met, true);
+  assert.equal(JSON.stringify([ending.stakes.cash, ending.stakes.companyPopularity, ending.stakes.wrestler]), JSON.stringify([12000, 2, ""]));
+  const flat = judge(seg({ goal: "end", storylineId: "cold", storylineName: "Cold Feud" }), 90, { storylines });
+  assert.equal(flat.met, false);
+  assert.match(flat.note, /heat 30/);
+  assert.equal(flat.stakes.fanTrust, -3);
+
+  const outlook = M.goalOutlook(seg({ goal: "build", goalTarget: "Star", participants: "Star vs. Nobody", winner: "Nobody" }), { roster });
+  assert.equal(outlook.warnings.length, 2);
+  assert.match(outlook.warnings[0], /Book someone at 70 or higher/);
+  assert.match(outlook.warnings[1], /Nobody is booked to win/);
+  assert.equal(M.goalOutlook(seg({ goal: "end", storylineId: "cold" }), { storylines }).warnings.length, 1);
+  assert.equal(M.goalOutlook(seg({ goal: "build", goalTarget: "Star" }), { roster }).warnings.length, 0);
+  assert.equal(M.goalOutlook({ type: "Promo", goal: "build" }, {}), null);
 });

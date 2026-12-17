@@ -471,6 +471,20 @@
         function qualityBonus(q) {
           return Commercial.bonuses[Commercial.grades.indexOf(q)] || 0;
         }
+        // Plain words for what a goal changed, appended to its note.
+        function stakeText(st) {
+          const parts = [];
+          const sign = (n) => (n > 0 ? "+" : "") + n;
+          if (st.momentum) parts.push(`${sign(st.momentum)} momentum`);
+          if (st.popularity) parts.push(`${sign(st.popularity)} popularity`);
+          if (st.morale) parts.push(`${sign(st.morale)} morale`);
+          const who = parts.length ? ` ${st.wrestler}: ${parts.join(", ")}.` : "";
+          const company = [];
+          if (st.cash) company.push(`$${st.cash.toLocaleString()} from the payoff`);
+          if (st.companyPopularity) company.push(`${sign(st.companyPopularity)} company popularity`);
+          if (st.fanTrust) company.push(`${sign(st.fanTrust)} fan trust`);
+          return who + (company.length ? ` ${company.join(", ")}.` : "");
+        }
         function joinNotes(...sets) {
           return e(sets.flat().filter(Boolean).join(" "));
         }
@@ -777,10 +791,15 @@
           fallout.popularity += worldResult.popularity;
           fallout.notes.push(worldResult.clash.note);
         }
-        const goalResults = results.map((r) => Sim.evaluateGoal(r)).filter(Boolean);
+        const goalResults = results
+          .map((r) => Sim.evaluateGoal(r, { roster: RingmasterRoster.load(), storylines: stories }))
+          .filter(Boolean);
         for (const g of goalResults) {
           fallout.storyClarity += g.met ? 1 : -1;
-          fallout.notes.push(`Goal ${g.met ? "achieved" : "missed"} (${g.label}): ${g.note}`);
+          fallout.cash += g.stakes.cash;
+          fallout.fanTrust += g.stakes.fanTrust;
+          fallout.popularity += g.stakes.companyPopularity;
+          fallout.notes.push(`Goal ${g.met ? "achieved" : "missed"} (${g.label}): ${g.note}${stakeText(g.stakes)}`);
         }
         if(card[0]?.eventFormat==="Pay-per-view"){
           const success=overall>=75 && titleResults.length>0;
@@ -1174,6 +1193,16 @@
               if (s.type === "Match") s.winnerId = RingmasterTalent.resolve(s.winner, signedThatNight);
             });
             const rosterChanges = updateRoster();
+            // Goal stakes on the wrestlers they name, applied once with the rest.
+            const staked = State.getRoster();
+            for (const g of goalResults) {
+              const w = staked.find((x) => g.stakes.wrestler && x.name.toLowerCase() === g.stakes.wrestler.toLowerCase());
+              if (!w) continue;
+              w.momentum = State.clamp(Number(w.momentum || 0) + g.stakes.momentum);
+              w.popularity = State.clamp(Number(w.popularity || 0) + g.stakes.popularity);
+              w.morale = State.clamp(Number(w.morale ?? 60) + g.stakes.morale);
+            }
+            State.setRoster(staked);
             RingmasterRoster.tickContracts();
             Promotion.applyOpportunities(card,fallout);
             updateTitles();

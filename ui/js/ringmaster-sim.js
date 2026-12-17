@@ -96,7 +96,74 @@
   });
 
   // result is one scoreCard entry; its segment carries the actual winner.
-  function evaluateGoal(result) {
+  // What each goal needs beyond the result, and what it is worth either way.
+  // Build: the beaten side must be a name the crowd rates (popularity within
+  // GOAL_RULES.buildGap of the challenger). End: the feud must be hot enough
+  // to deserve an ending. Protect: a protected finish still needs a watchable
+  // match. Stakes land on the target wrestler or the company at settlement.
+  const GOAL_RULES = Object.freeze({
+    buildScore: 65,
+    buildGap: 10,
+    protectShieldScore: 60,
+    protectCleanScore: 75,
+    endScore: 70,
+    endHeat: 50,
+  });
+  const GOAL_STAKES = Object.freeze({
+    build: Object.freeze({ met: { momentum: 4, popularity: 2 }, missed: { momentum: -3 } }),
+    protect: Object.freeze({ met: {}, missed: { momentum: -4, morale: -3 } }),
+    end: Object.freeze({ met: { popularity: 2, cashPerHeat: 150 }, missed: { fanTrust: -3 } }),
+  });
+  const findWrestler = (roster, name) =>
+    (Array.isArray(roster) ? roster : []).find(
+      (w) => String(w.name).toLowerCase() === String(name || "").toLowerCase(),
+    );
+  // The strongest wrestler on the other side of the target, by popularity.
+  function opponentStrength(segment, roster) {
+    const target = String(segment.goalTarget || "").toLowerCase();
+    const others = splitParticipants(segment.participants)
+      .filter((name) => name.toLowerCase() !== target)
+      .map((name) => findWrestler(roster, name))
+      .filter(Boolean);
+    return others.length ? Math.max(...others.map((w) => Number(w.popularity || 0))) : null;
+  }
+
+  // Shown on the booking board before the show: what this goal needs, and any
+  // reason it cannot be met as booked. Nothing here blocks the card.
+  function goalOutlook(segment, context = {}) {
+    const goal = BOOKING_GOALS[segment?.goal];
+    if (!goal || segment.type !== "Match") return null;
+    const warnings = [];
+    let needs = "";
+    if (segment.goal === "build") {
+      needs = `${segment.goalTarget || "The challenger"} must win a match rated ${GOAL_RULES.buildScore}+ against someone the crowd rates.`;
+      const target = findWrestler(context.roster, segment.goalTarget),
+        strongest = opponentStrength(segment, context.roster);
+      if (target && strongest !== null && strongest < Number(target.popularity || 0) - GOAL_RULES.buildGap)
+        warnings.push(`Beating an opponent at popularity ${strongest} will not build ${target.name} (${target.popularity}). Book someone at ${Number(target.popularity) - GOAL_RULES.buildGap} or higher.`);
+      if (segment.winner && segment.goalTarget && segment.winner.toLowerCase() !== segment.goalTarget.toLowerCase())
+        warnings.push(`${segment.winner} is booked to win, so the push will stall.`);
+    } else if (segment.goal === "protect") {
+      needs = `${segment.goalTarget || "They"} must win, lose behind a protected finish in a ${GOAL_RULES.protectShieldScore}+ match, or lose clean in a ${GOAL_RULES.protectCleanScore}+ match.`;
+    } else {
+      needs = `A decisive finish in a match rated ${GOAL_RULES.endScore}+, and a feud at heat ${GOAL_RULES.endHeat}+.`;
+      const story = (context.storylines || []).find((x) => x.id === segment.storylineId);
+      if (story && Number(story.heat || 0) < GOAL_RULES.endHeat)
+        warnings.push(`${story.name} is only at heat ${story.heat}. Nobody will care how a cold feud ends.`);
+    }
+    return { label: goal.label, needs, warnings, stakes: describeStakes(segment.goal) };
+  }
+  function describeStakes(goalId) {
+    return {
+      build: "Met: challenger +4 momentum, +2 popularity. Missed: -3 momentum.",
+      protect: "Missed: the wrestler loses 4 momentum and 3 morale.",
+      end: "Met: +2 popularity and $150 per point of heat. Missed: -3 fan trust.",
+    }[goalId] || "";
+  }
+
+  // context may carry { roster, storylines }. Without them the extra checks
+  // are skipped, so older callers keep the earlier rules.
+  function evaluateGoal(result, context = {}) {
     const segment = result?.segment || {};
     const goal = BOOKING_GOALS[segment.goal];
     if (!goal || segment.type !== "Match") return null;
@@ -109,28 +176,42 @@
     let met = false,
       note = "";
     if (segment.goal === "build") {
-      met = won && score >= 65;
+      const targetWrestler = findWrestler(context.roster, target),
+        strongest = opponentStrength(segment, context.roster),
+        tooWeak =
+          targetWrestler && strongest !== null &&
+          strongest < Number(targetWrestler.popularity || 0) - GOAL_RULES.buildGap;
+      met = won && score >= GOAL_RULES.buildScore && !tooWeak;
       note = !won
         ? `${target} did not win, so the push stalled.`
-        : met
-          ? `${target} won a match the crowd rated ${score}. The push is credible.`
-          : `${target} won, but a ${score} match did not convince the crowd.`;
+        : tooWeak
+          ? `${target} beat an opponent at popularity ${strongest}. The crowd has seen that before; the push did not move.`
+          : met
+            ? `${target} won a match the crowd rated ${score}. The push is credible.`
+            : `${target} won, but a ${score} match did not convince the crowd.`;
     } else if (segment.goal === "protect") {
       const shielded = finish.unclear || finish.dirty || finish.protectedLoser;
-      met = won || shielded || score >= 75;
+      met = won || (shielded && score >= GOAL_RULES.protectShieldScore) || score >= GOAL_RULES.protectCleanScore;
       note = won
         ? `${target} won and lost nothing.`
-        : shielded
+        : shielded && score >= GOAL_RULES.protectShieldScore
           ? `${target} lost, but the finish kept them strong.`
-          : score >= 75
+          : shielded && score < GOAL_RULES.protectCleanScore
+            ? `${target} lost behind a protected finish, but a ${score} match made the protection look like an excuse.`
+          : score >= GOAL_RULES.protectCleanScore
             ? `${target} lost clean, but a ${score} match made them look like a star.`
             : `${target} lost clean in a ${score} match and looks weaker for it.`;
     } else {
       const decisive = !finish.unclear && Boolean(segment.winner) && segment.winner !== "—";
-      met = decisive && score >= 70;
+      const storyline = (context.storylines || []).find((x) => x.id === segment.storylineId),
+        heat = storyline ? Number(storyline.heat || 0) : null,
+        cold = heat !== null && heat < GOAL_RULES.endHeat;
+      met = decisive && score >= GOAL_RULES.endScore && !cold;
       const story = segment.storylineName || "The feud";
       note = !decisive
         ? `${story} did not get a decisive finish, so nothing was settled.`
+        : cold
+          ? `${segment.winner} won, but ${story} was only at heat ${heat}. The ending landed on an empty room.`
         : met
           ? `${segment.winner} won decisively in a ${score} match. ${story} has its ending.`
           : `${segment.winner} won decisively, but a ${score} match was a flat ending for ${story}.`;
@@ -143,7 +224,26 @@
       storylineName: goal.needsStoryline ? segment.storylineName || "" : "",
       met,
       note,
+      stakes: goalStakes(segment, met, context),
     };
+  }
+  // What a judged goal changes. Wrestler effects name the target; company
+  // effects go into the night's fallout.
+  function goalStakes(segment, met, context = {}) {
+    const rule = GOAL_STAKES[segment.goal]?.[met ? "met" : "missed"] || {};
+    const out = { wrestler: "", momentum: 0, popularity: 0, morale: 0, fanTrust: 0, cash: 0, companyPopularity: 0 };
+    if (segment.goal === "end") {
+      const storyline = (context.storylines || []).find((x) => x.id === segment.storylineId);
+      out.companyPopularity = rule.popularity || 0;
+      out.cash = rule.cashPerHeat ? Math.round(rule.cashPerHeat * Number(storyline?.heat || 0)) : 0;
+      out.fanTrust = rule.fanTrust || 0;
+    } else {
+      out.wrestler = segment.goalTarget || "";
+      out.momentum = rule.momentum || 0;
+      out.popularity = rule.popularity || 0;
+      out.morale = rule.morale || 0;
+    }
+    return out;
   }
 
   function titleCanChange(segment) {
@@ -1092,6 +1192,10 @@
     validateCard,
     BOOKING_GOALS,
     evaluateGoal,
+    goalOutlook,
+    goalStakes,
+    GOAL_RULES,
+    GOAL_STAKES,
     titleCanChange,
     seededValue,
     clamp,

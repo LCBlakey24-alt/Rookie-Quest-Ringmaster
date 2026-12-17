@@ -667,6 +667,39 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator("#runShow").isDisabled(), true, "an insolvent promotion cannot run another show");
     assert.ok((await page.locator("body").textContent()).includes("This career is over"));
     console.log(`  money: a show run $30,000 overdrawn paid $1,500 interest and ended at $${broke.cash}; four shows in the red closed the career`);
+    // Harder goals: the board warns that a squash will not build anyone, the report agrees, and the stake lands once.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Goal Test Wrestling", mode: "booker", starting_cash: 100000 }));
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    const squash = await page.evaluate(() => {
+      const roster = RingmasterState.getRoster();
+      const star = roster[0], weak = roster[1];
+      RingmasterState.setRoster(roster.map((w) => (w.name === star.name ? { ...w, popularity: 85 } : w.name === weak.name ? { ...w, popularity: 40 } : w)));
+      const card = RingmasterState.getBookingCard();
+      const i = card.findIndex((x) => x.type === "Match");
+      card[i] = { ...card[i], participants: `${star.name} vs. ${weak.name}`, winner: star.name, goal: "build", goalTarget: star.name, titleMatch: false, storylineId: "", storylineName: "" };
+      RingmasterState.setBookingCard(card);
+      return { star: star.name, weak: weak.name, index: i };
+    });
+    await page.reload();
+    const outlook = page.locator('[data-goal-outlook="at-risk"]');
+    assert.equal(await outlook.count(), 1);
+    assert.match(await outlook.textContent(), /Beating an opponent at popularity 40 will not build/);
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.match(await page.locator("#segments [data-goal]").textContent(), /Goal missed: Build a challenger/);
+    const momentumBefore = await page.evaluate((n) => RingmasterState.getRoster().find((w) => w.name === n).momentum, squash.star);
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const goalSaved = await page.evaluate((n) => ({ report: RingmasterState.getLastShowReport(), star: RingmasterState.getRoster().find((w) => w.name === n) }), squash.star);
+    const judged = goalSaved.report.goalResults[0];
+    assert.equal(judged.met, false);
+    assert.match(judged.note, /popularity 40/);
+    assert.equal(judged.stakes.momentum, -3);
+    assert.ok(goalSaved.report.fallout.notes.some((n) => n.includes(`${squash.star}: -3 momentum.`)), "the stake is itemised");
+    const change = goalSaved.report.rosterChanges?.find((c) => c.name === squash.star);
+    if (change) assert.equal(goalSaved.star.momentum, Math.max(0, Math.min(100, change.wAfter - 3)), "the stake is applied once, after the match result");
+    console.log(`  goals: ${squash.star} (85) beating ${squash.weak} (40) was flagged on the board, missed in the report, and cost 3 momentum once (${momentumBefore} → ${goalSaved.star.momentum})`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -729,7 +762,7 @@ const assert = require("node:assert/strict");
     console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
     );
   } finally {
     await browser.close();
