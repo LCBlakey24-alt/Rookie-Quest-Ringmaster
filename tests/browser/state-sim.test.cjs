@@ -35,7 +35,9 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/seasons.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/tv.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/owner.js", "utf8"), context);
   return {
+    O: context.window.RingmasterOwner,
     V: context.window.RingmasterTv,
     Z: context.window.RingmasterSeasons,
     S: context.window.RingmasterState,
@@ -1435,4 +1437,181 @@ test("sponsors remember their deals: delivering raises the fee, flops and halved
   assert.match(paid.lines[1].note, /scored 50 and they noticed/);
   // Older saved deals without an outcome are read from their note and scores.
   assert.equal(P.relationship("x", [{ sponsors: { lines: [{ sponsorId: "x", note: "who paid a quarter more" }, { sponsorId: "x", note: "who paid half" }, { sponsorId: "x", index: 0, note: "" }] }, scores: [40] }]).level, 2 - 3 - 2);
+});
+
+test("rivals court wrestlers whose deals are ending, sign them when the deal runs out, and leave champions alone", () => {
+  const { S, W, R, T } = setup();
+  S.startCampaign(profile);
+  S.setRoster([
+    { name: "Raven Blade", id: "RM001", popularity: 75, morale: 80, contract: { wage: 1500, weeksLeft: 1 } },
+    { name: "J. Strike", id: "RM002", popularity: 50, morale: 40, contract: { wage: 1000, weeksLeft: 2 } },
+    { name: "Kayla Stone", id: "RM003", popularity: 50, morale: 80, contract: { wage: 1000, weeksLeft: 1 } },
+    { name: "L. Cross", id: "RM004", popularity: 85, morale: 50, contract: { wage: 2000, weeksLeft: 1 } },
+  ]);
+  S.writeJson(S.STORAGE_KEYS.titles, [{ id: "world", name: "World", champion: "L. Cross", status: "Active" }]);
+  const top = W.strongest();
+  const courted = W.courted();
+  assert.deepEqual(courted.map((c) => c.name).join(","), "Raven Blade,J. Strike", "a star and an unhappy wrestler; not the happy one, not the champion");
+  assert.ok(courted.every((c) => c.rivalName === top.name));
+  assert.equal(courted.find((c) => c.name === "Raven Blade").leavesTonight, true);
+  assert.equal(courted.find((c) => c.name === "J. Strike").leavesTonight, false);
+  // Settlement: contracts tick, then those courted and now out of contract leave.
+  const leaving = courted.filter((c) => c.leavesTonight);
+  R.tickContracts();
+  const gone = W.poach(leaving, 5);
+  assert.equal(gone.length, 1);
+  assert.equal(S.getRoster().some((w) => w.name === "Raven Blade"), false, "Raven Blade left");
+  assert.ok(S.getRoster().some((w) => w.name === "Kayla Stone"), "an expired but uncourted wrestler stays, unsigned");
+  assert.equal(W.employer("RM001").name, top.name, "and now works for the rival");
+  assert.ok(W.rival(top.name).roster.includes("RM001"));
+  assert.equal(W.poach(leaving, 5).length, 0, "poaching twice does nothing");
+  // Bought back from the rival, they leave its roster again.
+  assert.equal(W.release("RM001"), true);
+  assert.equal(W.employer("RM001"), null);
+});
+
+test("a rival under water folds once, its wrestlers go free, and it runs no more dates", () => {
+  const { S, W, C } = setup();
+  S.startCampaign(profile);
+  const world = W.read(), victim = world.rivals[0];
+  S.writeJson(S.STORAGE_KEYS.world, { rivals: world.rivals.map(({ roster, ...r }) => (r.id === victim.id ? { ...r, popularity: 20 } : r)), results: [], record: world.record, records: {}, departed: [] });
+  const freeAgent = W.rival(victim.name).roster[0];
+  const preview = W.preview(3, 70);
+  assert.equal(preview.folds.length, 1);
+  assert.equal(preview.folds[0].name, victim.name);
+  assert.equal(W.read().folded.length, 0, "preview writes nothing");
+  W.commit(3, 70);
+  assert.equal(W.read().folded.length, 1);
+  assert.equal(W.rival(victim.name), null);
+  assert.equal(W.employer(freeAgent), null, "its wrestlers are free agents");
+  assert.equal(W.standings().some((r) => r.name === victim.name), false);
+  const rivalsAfter = new Set();
+  for (let week = 1; week <= 96; week += 1) if (C.dateFor(week).competing) rivalsAfter.add(C.dateFor(week).rival);
+  assert.equal(rivalsAfter.has(victim.name), false, "the closed rival has no more dates");
+  assert.ok(rivalsAfter.size >= 2, "the others still do");
+  assert.equal(W.commit(3, 70), null, "a settled week is not run again");
+});
+
+test("the strongest rival counter-programs a special event and the head-to-head doubles", () => {
+  const { S, W, C } = setup();
+  S.startCampaign({ ...profile, starting_cash: 200000 });
+  const top = W.strongest();
+  S.setCampaignState({ ...S.getCampaignState(), popularity: top.popularity + 5 });
+  assert.equal(C.counterRival(), top.name, "within 10 points, they answer");
+  S.setCampaignState({ ...S.getCampaignState(), popularity: top.popularity + 11 });
+  assert.equal(C.counterRival(), "", "too far behind to bother");
+  S.setCampaignState({ ...S.getCampaignState(), popularity: top.popularity });
+  const week = [1, 2, 3, 4].find((w) => !C.specialProblem(w));
+  C.confirmSpecial(week);
+  const date = C.dateFor(week);
+  assert.equal(date.special, true);
+  assert.equal(date.competing, true);
+  assert.equal(date.counter, true);
+  assert.equal(date.rival, top.name);
+  const night = W.preview(week, 99);
+  assert.equal(night.clash.counter, true);
+  assert.equal(night.clash.popularity, W.CLASH_SWING * 2);
+  assert.match(night.clash.note, /counter-programmed show/);
+});
+
+test("a Promoter has no owner: nothing is previewed, committed or saved", () => {
+  const { S, O, data } = setup();
+  S.startCampaign({ brand_name: "Own Shop", mode: "booker", starting_cash: 150000 });
+  assert.equal(O.active(), false);
+  assert.equal(O.plan(), null);
+  assert.equal(O.progress(), null);
+  assert.equal(O.preview(1, { overall: 30, net: -9000 }), null);
+  assert.equal(O.commit(1, { overall: 30, net: -9000 }, null), null);
+  assert.equal(O.dismissed(), null);
+  assert.equal(O.bookingProblems().length, 0);
+  assert.equal(data.has(S.STORAGE_KEYS.owner), false);
+});
+
+test("a GM's season objectives are set once, from where the season began, and do not move", () => {
+  const { S, O } = setup();
+  S.startCampaign({ brand_name: "Hired Hand", mode: "gm", starting_cash: 150000 });
+  const pop = S.getCampaignState().popularity;
+  const made = O.plan(1);
+  assert.equal(made.objectives.map((o) => o.id).join(","), "grade,money,fans");
+  assert.equal(made.objectives[0].target, "C");
+  assert.equal(made.objectives[1].target, 0);
+  assert.equal(made.objectives[2].target, pop + 3);
+  S.setCampaignState({ ...S.getCampaignState(), popularity: pop + 10 });
+  assert.equal(O.plan(1).objectives[2].target, pop + 3, "a later rise does not move the target");
+  assert.equal(O.objectivesFor(3, { popularity: 95 })[0].target, "B");
+  assert.equal(O.objectivesFor(3, { popularity: 95 })[1].target, 40000);
+  assert.equal(O.objectivesFor(3, { popularity: 95 })[2].target, 95, "near the top the owner asks only to hold it");
+  assert.equal(O.objectivesFor(2, { popularity: 89 })[2].target, 90);
+});
+
+test("each show moves the owner's confidence once, at settlement only", () => {
+  const { S, O } = setup();
+  S.startCampaign({ brand_name: "Hired Hand", mode: "gm", starting_cash: 150000 });
+  const bad = O.preview(1, { overall: 50, net: -4000 });
+  assert.equal(bad.delta, O.SHOW.loss + O.SHOW.poor);
+  assert.equal(bad.before, O.START);
+  assert.equal(O.read().confidence, O.START, "a preview changes nothing");
+  assert.equal(O.commit(1, { overall: 50, net: -4000 }, null).night.after, O.START - 4);
+  assert.equal(O.commit(1, { overall: 50, net: -4000 }, null), null, "the same week is not applied twice");
+  assert.equal(O.preview(1, { overall: 50, net: -4000 }), null);
+  assert.equal(O.read().confidence, O.START - 4);
+  assert.equal(O.commit(2, { overall: 80, net: 5000 }, null).night.delta, O.SHOW.great);
+  assert.equal(O.preview(3, { overall: 65, net: 100 }).delta, 0);
+  assert.equal(O.read().confidence, O.START - 3);
+});
+
+test("the owner judges the season review: praise, a warning, and dismissal on a final warning", () => {
+  const { S, O } = setup();
+  S.startCampaign({ brand_name: "Hired Hand", mode: "gm", starting_cash: 150000 });
+  const pop = S.getCampaignState().popularity;
+  O.plan(1);
+  const good = O.commit(12, { overall: 80, net: 6000 }, { season: 1, grade: "A", net: 30000, fans: { popularity: [pop, pop + 5] } });
+  assert.equal(good.verdict.met, 3);
+  assert.equal(good.verdict.change, 3 * O.REVIEW.met + O.REVIEW.grade.A);
+  assert.equal(good.verdict.after, O.START + O.SHOW.great + 3 * O.REVIEW.met + O.REVIEW.grade.A);
+  assert.equal(good.dismissed, null);
+  assert.equal(O.verdict(1).met, 3);
+  assert.equal(O.read().plans[2].objectives[1].target, 20000, "season two asks for a profit");
+
+  const { S: S2, O: O2 } = setup();
+  S2.startCampaign({ brand_name: "On Thin Ice", mode: "gm", starting_cash: 150000 });
+  O2.plan(1);
+  S2.writeJson(S2.STORAGE_KEYS.owner, { ...O2.read(), confidence: 50 });
+  const warned = O2.commit(12, { overall: 70, net: 100 }, { season: 1, grade: "C", net: 100, fans: { popularity: [60, 58] } });
+  assert.equal(warned.verdict.met, 2);
+  assert.equal(warned.verdict.after, 50 + 2 * O2.REVIEW.met + O2.REVIEW.missed);
+  assert.equal(warned.verdict.status.code, "satisfied");
+  S2.writeJson(S2.STORAGE_KEYS.owner, { ...O2.read(), confidence: 40 });
+  const fired = O2.commit(24, { overall: 58, net: -500 }, { season: 2, grade: "F", net: -20000, fans: { popularity: [58, 55] } });
+  assert.equal(fired.verdict.met, 0);
+  assert.equal(fired.verdict.fired, true);
+  assert.equal(fired.dismissed.reason, "review");
+  assert.equal(O2.dismissed().season, 2);
+  assert.match(O2.bookingProblems()[0], /dismissed/);
+  assert.equal(O2.commit(25, { overall: 90, net: 9000 }, null), null, "nothing moves after dismissal");
+});
+
+test("a show that leaves the owner's confidence at 10 or less ends the job at once", () => {
+  const { S, O } = setup();
+  S.startCampaign({ brand_name: "Last Chance", mode: "gm", starting_cash: 150000 });
+  S.writeJson(S.STORAGE_KEYS.owner, { confidence: 13, lastWeek: 0 });
+  const night = O.preview(5, { overall: 40, net: -8000 });
+  assert.equal(night.fired, true);
+  assert.equal(night.after, 9);
+  const done = O.commit(5, { overall: 40, net: -8000 }, null);
+  assert.equal(done.dismissed.reason, "show");
+  assert.equal(O.dismissed().week, 5);
+  assert.equal(O.status(9, null).code, "final");
+});
+
+test("the owner is part of the save and cleared by a new career", () => {
+  const { S, O } = setup();
+  S.startCampaign({ brand_name: "Hired Hand", mode: "gm", starting_cash: 150000 });
+  O.commit(1, { overall: 40, net: -1000 }, null);
+  const save = S.exportPrototypeSave();
+  assert.ok(save.keys[S.STORAGE_KEYS.owner]);
+  S.startCampaign({ brand_name: "Fresh Start", mode: "gm", starting_cash: 150000 });
+  assert.equal(O.read().confidence, O.START);
+  S.importPrototypeSave(save);
+  assert.equal(O.read().confidence, O.START - 4);
 });

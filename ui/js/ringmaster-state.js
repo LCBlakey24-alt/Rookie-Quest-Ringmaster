@@ -32,6 +32,7 @@
     finance: "ringmaster_finance",
     seasons: "ringmaster_seasons",
     tv: "ringmaster_tv",
+    owner: "ringmaster_owner",
   });
 
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({

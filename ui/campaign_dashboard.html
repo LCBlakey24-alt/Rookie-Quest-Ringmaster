@@ -71,6 +71,15 @@
           <div id="calendarRows" class="cal-grid"></div>
           <p class="message" id="calendarMessage" role="status" aria-live="polite"></p>
         </section>
+        <section class="panel desk-panel" style="margin: 0 0 20px" id="ownerPanel" hidden>
+          <div class="section-head">
+            <h2>The owner</h2>
+            <span class="eyebrow" id="ownerStatus"></span>
+          </div>
+          <div class="owner-meter" aria-hidden="true"><span id="ownerBar"></span></div>
+          <p class="small" id="ownerLead"></p>
+          <div id="ownerRows"></div>
+        </section>
         <div class="desk-bottom">
           <section class="panel desk-panel">
             <div class="section-head">
@@ -126,6 +135,7 @@
     <script src="js/territory.js"></script>
     <script src="js/tv.js"></script>
     <script src="js/seasons.js"></script>
+    <script src="js/owner.js"></script>
     <script src="js/ringmaster-dashboard.js"></script>
   </body>
 </html>

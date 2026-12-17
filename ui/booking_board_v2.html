@@ -509,7 +509,7 @@
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script>
     <script>
       const e = window.RingmasterState.escapeHtml;
       const State = window.RingmasterState,
@@ -802,6 +802,7 @@
           RingmasterRoster.bookingProblems(card),
           RingmasterSponsors.bookingProblems(card, RingmasterSponsors.ringFor(State.getWeek())?.id || ""),
           RingmasterFinance.bookingProblems(),
+          RingmasterOwner.bookingProblems(),
         );
       }
       function runtimeLabel(total) {
@@ -992,6 +993,7 @@
           alerts=[
             RingmasterCalendar.isFinale(showDate.week)?`<div class="alert info" data-finale="${RingmasterCalendar.seasonOf(showDate.week)}"><b>Season ${RingmasterCalendar.seasonOf(showDate.week)} finale.</b> It draws about a quarter more fans and counts twice toward the season grade. The season review follows this show.</div>`:"",
             showDate.competing?`<div class="alert warn"><b>${e(showDate.rival)} is running the same night.</b> Expect about ${Math.round(p.rivalPull*100)}% fewer fans. <span data-rival-form>They stand at popularity ${e(rival?.popularity)}${rival?.lastShow?`, and their last show scored ${e(rival.lastShow.rating)}`:""}. Outscore them to take ${RingmasterTerritory.CLASH_SWING} popularity; fall short and you lose it.</span></div>`:"",
+            (()=>{const o=RingmasterOwner.progress();if(!o)return "";if(RingmasterOwner.dismissed())return `<div class="alert bad" data-owner="dismissed">The owner has dismissed you. <a href="career_over.html">See how the career ended →</a></div>`;return o.status.code==="warning"||o.status.code==="final"?`<div class="alert ${o.status.tone}" data-owner="${o.status.code}"><b>Owner: ${e(o.status.label.toLowerCase())}.</b> Confidence ${o.confidence}. A loss-making show or one under ${RingmasterOwner.SHOW.poorBelow} costs ${-RingmasterOwner.SHOW.loss} each${o.status.code==="final"?"; end the season on a final warning and you are dismissed":""}. <a href="campaign_dashboard.html#ownerPanel">This season's objectives →</a></div>`:""})(),
             st.code!=="solvent"?`<div class="alert bad" data-finance="${st.code}">${e(st.note)} ${st.code==="insolvent"?`<a href="career_over.html">See how the career ended →</a>`:`<a href="finances.html">Ways out of trouble →</a>`}</div>`:"",
             ...RingmasterInbox.pendingCommitments().map(c=>`<div class="alert warn" data-promise="${e(c.kind)}">Promise due: ${e(c.text)}</div>`),
             (()=>{const idle=stories.filter(st=>(st.status==="Hot"||st.status==="Payoff Ready")&&!card.some(x=>x.storylineId===st.id));return idle.length?`<div class="alert warn" data-idle-stories="${idle.length}">Left off this card, ${idle.map(st=>`${e(st.name)} (${e(st.status)})`).join(" and ")} will lose 3 heat. Stories cool a little every week they are not booked.</div>`:""})(),

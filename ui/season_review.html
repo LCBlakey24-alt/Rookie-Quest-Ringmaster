@@ -30,6 +30,11 @@
       .record b{font-size:20px;font-variant-numeric:tabular-nums}
       .parts .ledger-row b{min-width:60px;text-align:right}
       .past a{margin-right:10px}
+      .verdict{margin-top:16px;padding:22px}
+      .verdict h2{margin-top:0}
+      .verdict .cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+      .verdict[data-owner-status=dismissed]{border-color:var(--crimson)}
+      .verdict .ledger-row.out b{color:var(--crimson)}
       @media (max-width:1000px){.season-head,.season-grid{grid-template-columns:1fr}}
     </style>
   </head>
@@ -65,6 +70,14 @@
           </section>
         </aside>
       </div>
+      <section class="panel verdict" id="ownerVerdict" hidden>
+        <h2>The owner's verdict</h2>
+        <p id="verdictLead"></p>
+        <div class="cols">
+          <div><h3>Season objectives</h3><div id="verdictRows"></div></div>
+          <div><h3 id="nextHead">Next season</h3><div id="nextRows"></div></div>
+        </div>
+      </section>
       <p class="small past" id="past"></p>
     </main>
     <script src="js/ringmaster-state.js"></script>
@@ -73,6 +86,7 @@
     <script src="js/talent-photos.js"></script>
     <script src="js/talent.js"></script>
     <script src="js/seasons.js"></script>
+    <script src="js/owner.js"></script>
     <script>
       (() => {
         // Read-only: this page shows a filed review and never files or changes one.
@@ -97,6 +111,29 @@
         if (params.get("new")) {
           const next = review.season + 1;
           document.getElementById("nextSeason").textContent = `Start season ${next} →`;
+        }
+        // A General Manager's owner judged the season's objectives when it was filed. Read only.
+        const O = window.RingmasterOwner,
+          verdict = O && O.active() ? O.verdict(review.season) : null;
+        if (verdict) {
+          const box = document.getElementById("ownerVerdict"),
+            next = O.read().plans[review.season + 1];
+          box.hidden = false;
+          box.dataset.ownerStatus = verdict.status.code;
+          document.getElementById("verdictLead").textContent = `${verdict.note}${verdict.gradeShift ? ` The grade itself moved confidence ${verdict.gradeShift > 0 ? "+" : ""}${verdict.gradeShift}.` : ""}`;
+          document.getElementById("verdictRows").innerHTML = verdict.objectives
+            .map((o) => `<div class="ledger-row ${o.met ? "in" : "out"}" data-verdict="${e(o.id)}" data-met="${o.met}"><span>${e(o.label)}<small>${e(o.note)}</small></span><b>${o.met ? `Met · +${O.REVIEW.met}` : `Missed · ${O.REVIEW.missed}`}</b></div>`)
+            .join("");
+          if (verdict.fired) {
+            document.getElementById("nextHead").textContent = "What happens now";
+            document.getElementById("nextRows").innerHTML = '<p class="small">The owner has dismissed you. The promotion carries on without you.</p>';
+            const button = document.getElementById("nextSeason");
+            button.textContent = "See how it ended →";
+            button.href = "career_over.html";
+          } else
+            document.getElementById("nextRows").innerHTML = next
+              ? next.objectives.map((o) => `<div class="data-row" data-next-objective="${e(o.id)}"><div><b>${e(o.label)}</b></div></div>`).join("")
+              : '<p class="small">Set when the next season begins.</p>';
         }
         const face = (a) => {
           const id = a.talentId || (window.RingmasterTalent.resolve ? window.RingmasterTalent.resolve(a.name, S.getRoster()) : "");

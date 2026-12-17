@@ -5,6 +5,7 @@
   Usage (from the repository root, with a static server on port 3000):
     python -m http.server 3000 &
     node tools/balance_run.cjs [weeks] [style,style,...]
+    MODE=gm node tools/balance_run.cjs ...   (General Manager careers, with an owner)
 
   Styles:
     default   - the board's default card every week, home arena, standard tickets
@@ -21,6 +22,7 @@ const { chromium } = require("playwright");
 const WEEKS = Number(process.argv[2] || 16);
 const STYLES = (process.argv[3] || "default,sponsored,cheap,premium").split(",");
 const BASE = process.env.RINGMASTER_URL || "http://localhost:3000/ui/";
+const MODE = process.env.MODE === "gm" ? "gm" : "booker";
 const LAUNCH = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
 
 async function play(browser, style) {
@@ -29,7 +31,7 @@ async function play(browser, style) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(BASE + "booking_board_v2.html");
-  await page.evaluate((name) => RingmasterState.startCampaign({ brand_name: name, mode: "booker", starting_cash: 150000 }), `Balance ${style}`);
+  await page.evaluate(([name, mode]) => RingmasterState.startCampaign({ brand_name: name, mode, starting_cash: 150000 }), [`Balance ${style}`, MODE]);
   const weeks = [], renewals = [];
   let ended = "";
   for (let i = 0; i < WEEKS; i++) {
@@ -100,12 +102,23 @@ async function play(browser, style) {
         attendance: h.calendar?.attendance, special: Boolean(h.calendar?.special), sponsors: h.sponsors?.total || 0, tv: h.tv?.fee || 0,
         tired: roster.filter((w) => w.fatigue >= 60).length, unhappy: roster.filter((w) => (w.morale ?? 60) < 50).length,
         expired: roster.filter((w) => w.contract.weeksLeft <= 0).length,
+        poached: (h.poached || []).map((w) => `${w.name} → ${w.rivalName || w.rival}`), rosterSize: roster.length,
+        folded: (RingmasterState.readJson("ringmaster_world", null)?.folded || []).length, counter: Boolean(h.calendar?.counter),
+        owner: RingmasterState.readJson("ringmaster_owner", null)?.confidence ?? null,
       };
     });
     weeks.push(row);
+    const fired = await page.evaluate(() => RingmasterState.readJson("ringmaster_owner", null)?.dismissed || null);
+    if (fired) { ended = `the owner dismissed the GM in Week ${fired.week} (${fired.reason}, confidence ${fired.confidence})`; break; }
     if (page.url().includes("career_over")) { ended = "bank closed the promotion"; break; }
   }
-  const seasons = await page.evaluate(() => (RingmasterState.readJson("ringmaster_seasons", null)?.reviews || []).map((r) => `S${r.season} ${r.grade} (${r.score})`));
+  const seasons = await page.evaluate(() => {
+    const verdicts = RingmasterState.readJson("ringmaster_owner", null)?.verdicts || [];
+    return (RingmasterState.readJson("ringmaster_seasons", null)?.reviews || []).map((r) => {
+      const v = verdicts.find((x) => x.season === r.season);
+      return `S${r.season} ${r.grade} (${r.score})${v ? ` owner ${v.met}/3, ${v.before}→${v.after}` : ""}`;
+    });
+  });
   await page.close();
   return { style, weeks, ended, errors, renewals, seasons };
 }
@@ -130,6 +143,11 @@ function summarise({ style, weeks, ended, errors, renewals, seasons }) {
     renewals: renewals.length,
     refusals: renewals.filter((r) => /refused/.test(r)).length,
     tvShows: weeks.filter((w) => w.tv).length,
+    poached: weeks.flatMap((w) => w.poached).join(", ") || "none",
+    rosterAtEnd: last.rosterSize,
+    rivalsFolded: last.folded,
+    counteredShows: weeks.filter((w) => w.counter).length,
+    ...(MODE === "gm" ? { mode: "gm", ownerConfidence: weeks.map((w) => w.owner).join(" ") } : {}),
     seasons: seasons.join(", ") || "none finished",
     pageErrors: errors.length,
   };
@@ -138,8 +156,11 @@ function summarise({ style, weeks, ended, errors, renewals, seasons }) {
 (async () => {
   const browser = await chromium.launch(LAUNCH);
   const results = [];
-  for (const style of STYLES) results.push(await play(browser, style));
-  await browser.close();
+  try {
+    for (const style of STYLES) results.push(await play(browser, style));
+  } finally {
+    await browser.close();
+  }
   for (const r of results) {
     console.log(JSON.stringify(summarise(r)));
     if (process.env.VERBOSE) {

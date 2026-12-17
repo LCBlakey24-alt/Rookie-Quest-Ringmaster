@@ -973,6 +973,98 @@ const assert = require("node:assert/strict");
     assert.equal(Number(await page.locator('[data-ledger="tv"]').getAttribute("data-amount")), tvFee);
     assert.deepEqual(await page.evaluate(() => RingmasterTv.read().deal.paid), [5], "the archive pays nothing more");
     console.log(`  tv: signed at $${tvFee.toLocaleString()} a show, quoted on the board, paid once in Week 5 (${tvAlert})`);
+    // Living rivals: an unhappy wrestler at the end of their deal is courted and signs for the strongest rival;
+    // a special event is answered with a rival's own big show.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Rival Test Wrestling", mode: "booker", starting_cash: 300000 }));
+    await go("campaign_dashboard.html");
+    const courtedOne = await page.evaluate(() => {
+      const roster = RingmasterRoster.load();
+      const w = roster.find((x) => x.name === "Brick Atlas") || roster[roster.length - 1];
+      w.morale = 45;
+      w.contract = { ...w.contract, weeksLeft: 1 };
+      RingmasterState.setRoster(roster);
+      return { name: w.name, id: w.id, rival: RingmasterTerritory.strongest().name };
+    });
+    await go("campaign_dashboard.html");
+    assert.match(await page.locator("#nextChecklist").textContent(), new RegExp(`${courtedOne.rival} is courting ${courtedOne.name}`));
+    await go("roster_momentum.html");
+    assert.equal(await page.locator(`[data-courted]`).count(), 1);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.match(await page.locator("#consequences").textContent(), new RegExp(`${courtedOne.name} leaves for ${courtedOne.rival}`));
+    assert.ok(await page.evaluate((n) => RingmasterState.getRoster().some((w) => w.name === n), courtedOne.name), "the report alone changes nothing");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/campaign_dashboard.html");
+    const afterPoach = await page.evaluate((t) => ({ onRoster: RingmasterState.getRoster().some((w) => w.name === t.name), employer: RingmasterTerritory.employer(t.id)?.name, saved: RingmasterState.getShowHistory()[0].poached }), courtedOne);
+    assert.equal(afterPoach.onRoster, false);
+    assert.equal(afterPoach.employer, courtedOne.rival);
+    assert.equal(afterPoach.saved[0].name, courtedOne.name);
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(await page.evaluate((t) => RingmasterTerritory.employer(t.id)?.name, courtedOne), courtedOne.rival, "the archive changes nothing");
+    // Counter-programming: confirm a special event with the strongest rival close behind.
+    await page.evaluate(() => RingmasterState.setCampaignState({ ...RingmasterState.getCampaignState(), popularity: RingmasterTerritory.strongest().popularity }));
+    await go("campaign_dashboard.html");
+    const counterName = await page.evaluate(() => RingmasterCalendar.counterRival());
+    assert.ok(counterName);
+    let dialogText = "";
+    page.once("dialog", (d) => { dialogText = d.message(); });
+    await page.locator("#calendarRows [data-special]").first().click();
+    await page.waitForLoadState("load");
+    assert.match(dialogText, new RegExp(`${counterName} will put its own big show against this date`));
+    const special = await page.evaluate(() => { const m = RingmasterCalendar.monthView().find((d) => d.special); return m && RingmasterCalendar.dateFor(m.week); });
+    assert.equal(special.counter, true);
+    assert.equal(special.rival, counterName);
+    console.log(`  rivals: ${courtedOne.rival} signed ${courtedOne.name} when the deal ran out; ${counterName} counter-programmed the Week ${special.week} special`);
+    // The owner: a Promoter has none; a General Manager on a final warning is judged at the finale and let go.
+    await go("campaign_dashboard.html");
+    assert.equal(await page.locator("#ownerPanel").isHidden(), true, "a Promoter has no owner");
+    await page.evaluate(() => {
+      RingmasterState.startCampaign({ brand_name: "Owner Test Wrestling", mode: "gm", starting_cash: 300000 });
+      RingmasterState.setWeek(12);
+    });
+    await go("campaign_dashboard.html");
+    assert.equal(await page.locator("#ownerPanel").isVisible(), true);
+    assert.equal(await page.locator("#ownerRows [data-objective]").count(), 3);
+    assert.match(await page.locator("#ownerStatus").textContent(), /Satisfied · confidence 60/);
+    // A hard owner: the money and fan targets are out of reach, so the verdict is a dismissal whatever the grade.
+    await page.evaluate(() => {
+      const o = RingmasterOwner.read(), plan = o.plans[1];
+      plan.objectives = plan.objectives.map((x) => (x.id === "money" ? { ...x, target: 10000000, label: "Make at least $10,000,000 across the season" } : x.id === "fans" ? { ...x, target: 100, label: "Raise popularity to 100" } : x));
+      RingmasterState.writeJson(RingmasterState.STORAGE_KEYS.owner, { ...o, confidence: 22, plans: { ...o.plans, 1: plan } });
+    });
+    await go("campaign_dashboard.html");
+    assert.equal(await page.locator("#ownerPanel").getAttribute("data-owner-status"), "final");
+    assert.match(await page.locator("#nextChecklist").textContent(), /The owner: final warning/);
+    await go("booking_board_v2.html");
+    assert.equal(await page.locator('#dateBrief [data-owner="final"]').count(), 1);
+    await page.locator("#resetDefault").click();
+    await page.locator("#runShow").click();
+    await page.waitForURL("**/post_show_report_v2.html");
+    assert.equal(await page.evaluate(() => RingmasterOwner.read().confidence), 22, "the report alone changes nothing");
+    await page.locator("#advanceWeek").click();
+    await page.waitForURL("**/season_review.html?season=1&new=1");
+    const ownerVerdict = await page.evaluate(() => ({ owner: RingmasterOwner.read(), saved: RingmasterState.getShowHistory()[0].owner }));
+    assert.equal(ownerVerdict.saved.before, 22);
+    assert.equal(ownerVerdict.owner.verdicts.length, 1);
+    assert.equal(ownerVerdict.owner.dismissed.reason, "review");
+    assert.equal(await page.locator("#ownerVerdict").getAttribute("data-owner-status"), "dismissed");
+    assert.equal(await page.locator("#verdictRows [data-verdict]").count(), 3);
+    assert.equal(await page.locator("#nextSeason").getAttribute("href"), "career_over.html");
+    await page.reload();
+    assert.equal(await page.evaluate(() => RingmasterOwner.read().verdicts.length), 1, "reloading the review files nothing more");
+    await page.locator("#nextSeason").click();
+    await page.waitForURL("**/career_over.html");
+    assert.match(await page.locator("#endReason").textContent(), /owner has let you go/);
+    assert.match(await page.locator("#lead").textContent(), /end of season 1 the owner's confidence stood at/);
+    await go("campaign_dashboard.html");
+    await page.waitForURL("**/career_over.html");
+    await go("booking_board_v2.html");
+    assert.equal(await page.locator("#runShow").isDisabled(), true, "a dismissed GM cannot run another show");
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(await page.evaluate(() => RingmasterOwner.read().verdicts.length), 1, "the archive changes nothing");
+    console.log(`  owner: a GM on 22 confidence ran the finale (${ownerVerdict.saved.delta >= 0 ? "+" : ""}${ownerVerdict.saved.delta}), met ${ownerVerdict.owner.verdicts[0].met} of 3 objectives, ended at ${ownerVerdict.owner.verdicts[0].after} and was dismissed once; a Promoter showed no owner`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -1106,7 +1198,7 @@ const assert = require("node:assert/strict");
     console.log(`  console: gamepad moved focus, turned to the booking board, kept a price change only on A (${priceBefore} → ${priceAfter}) and backed out; TV mode scaled five pages without sideways scrolling`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, idle stories that cool once, chemistry quoted and applied alike, an injury rolled the same on reload and swapped out of the house card, a TV deal signed and paid once, and a gamepad and TV mode that work the pages.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, idle stories that cool once, chemistry quoted and applied alike, an injury rolled the same on reload and swapped out of the house card, a TV deal signed and paid once, a rival signing an unhappy wrestler at the end of their deal and counter-programming a special event, a GM owner who judged the season's objectives and dismissed the GM once, and a gamepad and TV mode that work the pages.",
     );
   } finally {
     await browser.close();

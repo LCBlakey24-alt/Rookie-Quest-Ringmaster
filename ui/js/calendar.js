@@ -89,11 +89,19 @@
   }
 
   // The rival's date is fixed by the career, not by when the page is opened.
+  // A rival that has folded runs no more dates; if every rival has folded, there are none.
+  // A special event confirmed with a counter-programming rival moves that rival's date onto it.
   function rivalDate(month) {
-    const seed = `${State.getBrandProfile()?.brand_name || "promotion"}/rival/${month}`;
+    const seed = `${State.getBrandProfile()?.brand_name || "promotion"}/rival/${month}`,
+      counter = read().specials[month]?.counter;
+    const folded = window.RingmasterTerritory ? window.RingmasterTerritory.folded().map((f) => f.name) : [],
+      open = RIVALS.filter((name) => !folded.includes(name));
+    if (counter && open.includes(counter) && specialWeek(month)) return { week: specialWeek(month), name: counter, counter: true };
+    if (!open.length) return { week: 0, name: "", counter: false };
     return {
       week: weeksIn(month)[Sim.seededValue(seed, 0, WEEKS_PER_MONTH - 1)],
-      name: RIVALS[Sim.seededValue(seed + "/who", 0, RIVALS.length - 1)],
+      name: open[Sim.seededValue(seed + "/who", 0, open.length - 1)],
+      counter: false,
     };
   }
 
@@ -129,6 +137,7 @@
       depositPaid: special ? Number(read().specials[month]?.deposit || 0) : 0,
       competing: rival.week === week,
       rival: rival.week === week ? rival.name : "",
+      counter: rival.week === week && rival.counter,
     };
   }
 
@@ -231,13 +240,21 @@
   }
 
   // Confirms this month's special event and pays the deposit. It cannot be moved.
+  // The strongest rival answers a big night with one of its own if it is within reach of you.
+  function counterRival(campaign = State.getCampaignState()) {
+    const T = window.RingmasterTerritory,
+      top = T ? T.strongest() : null;
+    return top && top.popularity >= Number(campaign.popularity || 0) - T.COUNTER_WITHIN ? top.name : "";
+  }
+
   function confirmSpecial(week) {
     const problem = specialProblem(week);
     if (problem) throw new Error(problem);
     const calendar = read(),
       campaign = State.getCampaignState(),
       deposit = VENUES.special.deposit;
-    calendar.specials[monthOf(week)] = { week: Number(week), deposit, confirmedInWeek: State.getWeek() };
+    const counter = counterRival(campaign);
+    calendar.specials[monthOf(week)] = { week: Number(week), deposit, confirmedInWeek: State.getWeek(), ...(counter ? { counter } : {}) };
     State.writeJson(State.STORAGE_KEYS.calendar, calendar);
     State.setCampaignState({ ...campaign, cash: campaign.cash - deposit });
     return dateFor(week);
@@ -259,6 +276,7 @@
     seasonOf,
     isFinale,
     RIVALS: Object.freeze(RIVALS.slice()),
+    counterRival,
     WEEKLY,
     SPECIAL,
     VENUES,

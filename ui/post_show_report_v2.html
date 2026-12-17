@@ -385,7 +385,7 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/tv.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -514,7 +514,7 @@
             "Archived results. This view does not run the show again.";
           return;
         }
-        const errors = Sim.validateCard(Promotion.resolve(State.getBookingCard())).concat(RingmasterRoster.bookingProblems(State.getBookingCard())).concat(RingmasterSponsors.bookingProblems(State.getBookingCard(), RingmasterSponsors.ringFor(State.getWeek())?.id || ""));
+        const errors = Sim.validateCard(Promotion.resolve(State.getBookingCard())).concat(RingmasterRoster.bookingProblems(State.getBookingCard())).concat(RingmasterSponsors.bookingProblems(State.getBookingCard(), RingmasterSponsors.ringFor(State.getWeek())?.id || "")).concat(RingmasterOwner.bookingProblems());
         if (!State.hasCampaign() || errors.length) {
           document.getElementById("advanceWeek").disabled = true;
           document.getElementById("meta").textContent =
@@ -955,6 +955,10 @@
         }
         const calendarResult = { ...showDate, ...gate, payroll: payroll.total, finance: financeResult };
         const worldResult = RingmasterTerritory.preview(showDate.week, overall);
+        // Rivals act: a courted wrestler whose contract ends tonight signs for them; a rival under water closes.
+        const leaving = RingmasterTerritory.courted(RingmasterRoster.load()).filter((c) => c.leavesTonight);
+        for (const c of leaving) fallout.notes.push(`${c.name}'s contract ran out and ${c.rivalName} signed them.`);
+        for (const fold of worldResult.folds) fallout.notes.push(fold.note);
         if (worldResult.clash) {
           fallout.popularity += worldResult.popularity;
           fallout.notes.push(worldResult.clash.note);
@@ -1011,6 +1015,9 @@
             }
           }
         }
+        // A General Manager's owner reads the night: its rating and what it made or lost.
+        const ownerNight = window.RingmasterOwner ? RingmasterOwner.preview(week, { overall, net: fallout.cash }) : null;
+        if (ownerNight && ownerNight.reasons.length) fallout.notes.push(ownerNight.note);
         const crowd = overall >= 75 ? "Hot" : overall >= 55 ? "Split" : "Cold";
         const titleBonus = titleResults.filter((t) => t.score >= 75).length * 2500,
           storyBonus = storyResults.filter((s) => s.heatDelta > 4).length * 1500,
@@ -1059,6 +1066,13 @@
             "beforeend",
             `<div class="alert ${tvResult.strike ? "bad" : "good"}" data-tv="${tvResult.strike ? "strike" : "aired"}">${e(tvResult.note)}</div>`,
           );
+        if (ownerNight && ownerNight.reasons.length)
+          document.getElementById("nightAlerts").insertAdjacentHTML(
+            "beforeend",
+            `<div class="alert ${ownerNight.status.tone}" data-owner="${e(ownerNight.status.code)}" data-owner-delta="${ownerNight.delta}">${e(ownerNight.note)}</div>`,
+          );
+        for (const fold of worldResult.folds)
+          document.getElementById("nightAlerts").insertAdjacentHTML("beforeend", `<div class="alert info" data-fold="${e(fold.id)}">${e(fold.note)}</div>`);
         if (worldResult.clash)
           document.getElementById("nightAlerts").insertAdjacentHTML(
             "beforeend",
@@ -1189,6 +1203,8 @@
             "Unclear finishes",
             `${unclearFinishes} finish(es) damaged story clarity.`,
           ]);
+        for (const c of leaving)
+          consequenceList.push(["danger", `${c.name} leaves for ${c.rivalName}`, `Their contract ends tonight and ${c.rivalName} has signed them. Renewing before the show would have kept them.`]);
         for (const hurt of injuries)
           consequenceList.push(["danger", `${hurt.name} injured`, `Hurt in ${hurt.segment}; out of the ring for ${hurt.weeksOut} show${hurt.weeksOut === 1 ? "" : "s"}. They can still cut promos.`]);
         if (storyIdle.some((st) => st.statusBefore !== st.statusAfter))
@@ -1448,6 +1464,9 @@
             RingmasterRoster.settleInjuries(injuries, week);
             Promotion.applyOpportunities(card,fallout);
             updateTitles();
+            // Champions stay: a courted wrestler who won a title tonight is not let go.
+            const holders = new Set(load(TITLE_KEY, defaultTitles).filter((t) => t.status !== "Vacant").map((t) => String(t.champion || "").toLowerCase()));
+            const poached = RingmasterTerritory.poach(leaving.filter((c) => !holders.has(c.name.toLowerCase())), week);
             updateStories();
             State.applyFallout(fallout);
             const financeAfter = RingmasterFinance.commit();
@@ -1481,6 +1500,8 @@
               world: worldResult,
               sponsors: sponsorResult,
               tv: tvResult,
+              poached,
+              owner: ownerNight,
               ledger,
               scores: results.map((r) => r.score),
               crowdMood: crowd,
@@ -1523,6 +1544,8 @@
               world: worldResult,
               sponsors: sponsorResult,
               tv: tvResult,
+              poached,
+              owner: ownerNight,
               ledger,
               scores: results.map((r) => r.score),
             });
@@ -1530,6 +1553,8 @@
             // A finale files the season review once; the backup above covers it if anything after fails.
             RingmasterTv.commit(week, overall);
             const seasonReview = RingmasterSeasons.commit(week);
+            // The owner's confidence moves once; a finale also brings the owner's verdict on the season.
+            const ownerResult = RingmasterOwner.commit(week, { overall, net: fallout.cash }, seasonReview);
             RingmasterInbox.afterShow(week);
             try { sessionStorage.setItem("ringmaster_settled", JSON.stringify(fallout)); } catch {}
             State.clearPreShowIntel();
@@ -1540,7 +1565,9 @@
                 ? "career_over.html"
                 : seasonReview
                   ? `season_review.html?season=${seasonReview.season}&new=1`
-                  : "campaign_dashboard.html";
+                  : ownerResult?.dismissed
+                    ? "career_over.html"
+                    : "campaign_dashboard.html";
           } catch (error) {
             State.importPrototypeSave(backup);
             document.getElementById("advanceWeek").disabled = false;

@@ -38,7 +38,10 @@
     state.morale < 45
       ? "Morale is low. Give the locker room a steady week."
       : "Review morale and fatigue before choosing your main event.";
-  if (window.RingmasterFinance && window.RingmasterFinance.status().code === "insolvent") {
+  if (
+    (window.RingmasterFinance && window.RingmasterFinance.status().code === "insolvent") ||
+    (window.RingmasterOwner && window.RingmasterOwner.dismissed())
+  ) {
     location.replace("career_over.html");
     return;
   }
@@ -165,9 +168,11 @@
           `Venue: ${date.venue}, ${date.capacity.toLocaleString()} seats.`,
           `Deposit now: ${money(date.depositPaid)} (not refundable). Balance on the night: ${money(p.hireDue)}.`,
           `Projected crowd ${p.attendance.toLocaleString()}, projected gate ${money(p.gate)}.`,
-          date.competing
-            ? `Conflict: ${date.rival} runs the same night. Expect about a quarter fewer fans.`
-            : "No rival show that night.",
+          Calendar.counterRival()
+            ? `Expect a fight: ${Calendar.counterRival()} will put its own big show against this date. Expect about a quarter fewer fans, and the head-to-head is worth ${window.RingmasterTerritory.CLASH_SWING * 2} popularity either way.`
+            : date.competing
+              ? `Conflict: ${date.rival} runs the same night. Expect about a quarter fewer fans.`
+              : "No rival show that night.",
           tired.length
             ? `Talent at risk: ${tired.map((w) => `${w.name} (fatigue ${w.fatigue})`).join(", ")}.`
             : "No wrestler is projected to be carrying heavy fatigue.",
@@ -216,12 +221,41 @@
       items.push(item(deal.strikes ? "warn" : "good", `On ${e(deal.network)}: ${F ? F.money(deal.fee) : money(deal.fee)} tonight`, `Show ${deal.shows + 1} of ${Tv.TERMS.weeks}. Strikes ${deal.strikes} of ${Tv.TERMS.strikesToCancel}: keep the show at ${Tv.TERMS.floor} or better.`, "finances.html"));
     else if (tvOffer.available)
       items.push(item("good", `${e(tvOffer.network)} wants to carry your show`, `${F ? F.money(tvOffer.fee) : money(tvOffer.fee)} a show for ${tvOffer.weeks} shows, if they rate ${tvOffer.floor} or better. Sign it on the finances page.`, "finances.html"));
-    if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
+    const owner = window.RingmasterOwner ? window.RingmasterOwner.progress() : null;
+    if (owner && (owner.status.code === "warning" || owner.status.code === "final"))
+      items.push(item(owner.status.code === "final" ? "bad" : "warn", `The owner: ${e(owner.status.label.toLowerCase())}`, `Confidence ${owner.confidence}. ${owner.status.code === "final" ? "End the season on a final warning and you are dismissed." : "Keep missing objectives and the job goes."}`, "#ownerPanel"));
+    const courted = window.RingmasterTerritory.courted(S.getRoster());
+    for (const c of courted)
+      items.push(item("bad", `${e(c.rivalName)} is courting ${e(c.name)}`, `Their contract ends ${c.leavesTonight ? "after this show" : `in ${c.weeksLeft} weeks`}. Renew it or they sign for ${e(c.rivalName)}.`, "roster_momentum.html"));
+    if (date.counter) items.push(item("bad", `${e(date.rival)} is counter-programming you`, `They booked a big show against your special event. The head-to-head is worth ${window.RingmasterTerritory.CLASH_SWING * 2} popularity either way.`));
+    else if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
     if (openCount || promises.length) items.push(item("warn", `${openCount} message${openCount === 1 ? "" : "s"} waiting${promises.length ? ` · ${promises.length} promise${promises.length === 1 ? "" : "s"} due` : ""}`, promises.length ? e(promises[0].text) : "Reply before the show, or the sender decides for you.", "inbox.html"));
     items.push(tired.length || unhappy.length
       ? item("warn", "Mind the locker room", `${tired.length ? `Worn down: ${e(tired.join(", "))}. ` : ""}${unhappy.length ? `Unhappy: ${e(unhappy.join(", "))}.` : ""} They cost a match points.`, "roster_momentum.html")
       : item("good", "Locker room is fit", "Nobody is worn down or unhappy enough to hurt a match.", "roster_momentum.html"));
     document.getElementById("nextChecklist").innerHTML = items.join("");
+  })();
+  // A General Manager answers to an owner with three objectives a season. A Promoter has no owner.
+  (function renderOwner() {
+    const O = window.RingmasterOwner;
+    if (!O || !O.active()) return;
+    const made = O.plan(season),
+      p = O.progress(),
+      panel = document.getElementById("ownerPanel");
+    panel.hidden = false;
+    panel.dataset.ownerStatus = p.status.code;
+    document.getElementById("ownerStatus").textContent = `${p.status.label} · confidence ${p.confidence}`;
+    const bar = document.getElementById("ownerBar");
+    bar.style.width = `${p.confidence}%`;
+    bar.dataset.tone = p.status.tone;
+    document.getElementById("ownerLead").textContent =
+      `Season ${season} objectives${made.late ? " (set when this save reached the season)" : ""}. Judged at the Week ${Seasons.weeksOf(season)[1]} finale: each met adds ${O.REVIEW.met} confidence, each missed costs ${-O.REVIEW.missed}. Under ${O.LEVELS.satisfied} is a warning; end a season under ${O.LEVELS.warning} and you are dismissed.`;
+    document.getElementById("ownerRows").innerHTML = p.objectives
+      .map((o) => {
+        const state = o.met == null ? "pending" : o.met ? "on-track" : "behind";
+        return `<div class="data-row" data-objective="${e(o.id)}" data-objective-state="${state}"><div><b>${e(o.label)}</b><small>${o.met == null ? e(o.note) : `So far: ${e(o.note)}`}</small></div><span class="owner-pill" data-tone="${o.met == null ? "info" : o.met ? "good" : "warn"}">${o.met == null ? "Not started" : o.met ? "On track" : "Behind"}</span></div>`;
+      })
+      .join("");
   })();
   const today = Calendar.dateFor(week);
   document.getElementById("eventMeta").textContent =

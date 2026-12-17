@@ -7,6 +7,13 @@
   own results. On the calendar's clash night its show is compared with yours.
   Everything is decided by the career and the week, never by when a page is
   opened, and is saved once, when your own show settles.
+
+  Rivals also act on you. A rival that falls under FOLD_BELOW popularity closes
+  for good and its wrestlers become free agents. The strongest rival courts any
+  of your wrestlers whose contract is about to end if they are unhappy or a big
+  name (champions excepted); a courted wrestler whose contract runs out leaves
+  for that rival at settlement. And when you confirm a special event, the
+  strongest rival may book its own big show against it (see the calendar).
 */
 (function () {
   const State = window.RingmasterState,
@@ -15,7 +22,10 @@
     Talent = window.RingmasterTalent;
   const CLASH_SWING = 2,
     KEEP_RESULTS = 60,
-    ROSTER_SIZE = 24;
+    ROSTER_SIZE = 24,
+    FOLD_BELOW = 30,
+    COURT = Object.freeze({ withinWeeks: 2, unhappyBelow: 60, starFrom: 70 }),
+    COUNTER_WITHIN = 10;
   const slug = (text) => String(text).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const brand = () => State.getBrandProfile()?.brand_name || "promotion";
 
@@ -51,13 +61,23 @@
     const saved = State.readJson(State.STORAGE_KEYS.world, null),
       known = Array.isArray(saved?.rivals) ? saved.rivals : [],
       departed = Array.isArray(saved?.departed) ? saved.departed : [],
+      joined = Array.isArray(saved?.joined) ? saved.joined : [],
+      folded = Array.isArray(saved?.folded) ? saved.folded : [],
       rosters = openingRosters();
     return {
-      rivals: opening().map((fresh) => ({
-        ...fresh,
-        ...(known.find((r) => r.id === fresh.id) || {}),
-        roster: rosters[fresh.id].filter((id) => !departed.includes(id)),
-      })),
+      rivals: opening()
+        .map((fresh) => ({
+          ...fresh,
+          ...(known.find((r) => r.id === fresh.id) || {}),
+          // Who it opened with, less anyone who left, plus anyone it has signed from you since.
+          roster: [
+            ...rosters[fresh.id].filter((id) => !departed.includes(id) && !joined.some((j) => j.id === id)),
+            ...joined.filter((j) => j.rival === fresh.id).map((j) => j.id),
+          ],
+        }))
+        .filter((r) => !folded.some((f) => f.id === r.id)),
+      joined,
+      folded,
       results: Array.isArray(saved?.results) ? saved.results : [],
       record: { wins: 0, losses: 0, draws: 0, ...(saved?.record || {}) },
       records: saved?.records && typeof saved.records === "object" ? { ...saved.records } : {},
@@ -71,6 +91,8 @@
       record: world.record,
       records: world.records,
       departed: world.departed,
+      joined: world.joined,
+      folded: world.folded,
     });
   }
 
@@ -101,9 +123,11 @@
       const them = shows.find((s) => s.name === date.rival),
         yours = Math.round(Number(yourOverall) || 0),
         outcome = yours > them.rating ? "won" : yours < them.rating ? "lost" : "drew",
-        swing = outcome === "won" ? CLASH_SWING : outcome === "lost" ? -CLASH_SWING : 0;
+        stake = date.counter ? CLASH_SWING * 2 : CLASH_SWING,
+        swing = outcome === "won" ? stake : outcome === "lost" ? -stake : 0;
       them.popularity = Sim.clamp(them.popularity - swing, 20, 95);
       clash = {
+        counter: Boolean(date.counter),
         rival: them.name,
         rivalRating: them.rating,
         yourRating: yours,
@@ -112,10 +136,11 @@
         note:
           outcome === "drew"
             ? `Head to head: you and ${them.name} both scored ${yours}. Nobody gained ground.`
-            : `Head to head: your show scored ${yours} against ${them.name}'s ${them.rating}. You ${outcome} the night and ${swing > 0 ? "gained" : "lost"} ${CLASH_SWING} popularity; they ${swing > 0 ? "lost" : "gained"} ${CLASH_SWING}.`,
+            : `Head to head${date.counter ? " against their counter-programmed show" : ""}: your show scored ${yours} against ${them.name}'s ${them.rating}. You ${outcome} the night and ${swing > 0 ? "gained" : "lost"} ${stake} popularity; they ${swing > 0 ? "lost" : "gained"} ${stake}.`,
       };
     }
-    return { week, shows, clash, popularity: clash ? clash.popularity : 0 };
+    const folds = shows.filter((s) => s.popularity < FOLD_BELOW).map((s) => ({ id: s.id, name: s.name, week, note: `${s.name} has closed its doors after its popularity fell to ${s.popularity}. Its wrestlers are free agents now.` }));
+    return { week, shows, clash, folds, popularity: clash ? clash.popularity : 0 };
   }
 
   // Saves the week. Called once, inside settlement. A week already saved is left alone.
@@ -136,9 +161,45 @@
       }
     }
     if (result.clash) world.record[{ won: "wins", lost: "losses", drew: "draws" }[result.clash.outcome]] += 1;
+    for (const fold of result.folds) world.folded = [...world.folded, { id: fold.id, name: fold.name, week: result.week }];
     world.results = [result, ...world.results].slice(0, KEEP_RESULTS);
     write(world);
     return result;
+  }
+
+  // The strongest promotion still open, which courts your wrestlers and counters your big nights.
+  const strongest = (world = read()) => world.rivals.slice().sort((a, b) => b.popularity - a.popularity || a.name.localeCompare(b.name))[0] || null;
+
+  // Who a rival is courting right now: a wrestler of yours whose contract ends within
+  // COURT.withinWeeks, who is unhappy or a big name, and who holds no title. Pure.
+  function courted(roster = State.getRoster(), titles = State.readJson(State.STORAGE_KEYS.titles, []) || []) {
+    const top = strongest();
+    if (!top) return [];
+    const champions = new Set((Array.isArray(titles) ? titles : []).filter((t) => t.status !== "Vacant").map((t) => String(t.champion || "").toLowerCase()));
+    return roster
+      .filter((w) => {
+        const left = Number(w.contract?.weeksLeft);
+        return Number.isInteger(left) && left >= 1 && left <= COURT.withinWeeks && !champions.has(String(w.name).toLowerCase()) && (Number(w.morale ?? 60) < COURT.unhappyBelow || Number(w.popularity || 0) >= COURT.starFrom);
+      })
+      .map((w) => ({ name: w.name, id: Talent.idOf(w) || w.id || "", rival: top.id, rivalName: top.name, weeksLeft: Number(w.contract.weeksLeft), leavesTonight: Number(w.contract.weeksLeft) === 1 }));
+  }
+
+  // At settlement, after contracts tick: courted wrestlers whose contract has just run out sign for the rival.
+  function poach(leaving, week) {
+    const gone = [];
+    if (!Array.isArray(leaving) || !leaving.length) return gone;
+    const roster = State.getRoster(),
+      world = read();
+    for (const p of leaving) {
+      const w = roster.find((x) => x.name === p.name);
+      if (!w || Number(w.contract?.weeksLeft) > 0) continue;
+      roster.splice(roster.indexOf(w), 1);
+      if (p.id) world.joined = [...world.joined.filter((j) => j.id !== p.id), { id: p.id, rival: p.rival, week: Number(week) }];
+      gone.push(p);
+    }
+    State.setRoster(roster);
+    write(world);
+    return gone;
   }
 
   // Every promotion in the territory, yours included, ranked by popularity.
@@ -163,7 +224,8 @@
   function release(id) {
     const world = read();
     if (!world.rivals.some((r) => r.roster.includes(id))) return false;
-    world.departed = [...world.departed, id];
+    world.departed = [...world.departed.filter((x) => x !== id), id];
+    world.joined = world.joined.filter((j) => j.id !== id);
     write(world);
     return true;
   }
@@ -171,7 +233,14 @@
   window.RingmasterTerritory = Object.freeze({
     CLASH_SWING,
     ROSTER_SIZE,
+    FOLD_BELOW,
+    COURT,
+    COUNTER_WITHIN,
     read,
+    strongest: () => strongest(),
+    courted,
+    poach,
+    folded: () => read().folded,
     rival: (name) => read().rivals.find((r) => r.name === name) || null,
     preview,
     commit,
