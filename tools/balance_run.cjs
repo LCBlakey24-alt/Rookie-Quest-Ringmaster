@@ -138,7 +138,10 @@ function summarise({ style, weeks, ended, errors, renewals, seasons }) {
   await browser.close();
   for (const r of results) {
     console.log(JSON.stringify(summarise(r)));
-    if (process.env.VERBOSE) for (const w of r.weeks) console.log("   ", JSON.stringify(w));
+    if (process.env.VERBOSE) {
+      for (const w of r.weeks) console.log("   ", JSON.stringify(w));
+      for (const n of r.renewals) console.log("    renewal", n);
+    }
   }
 })().catch((e) => {
   console.error(e);

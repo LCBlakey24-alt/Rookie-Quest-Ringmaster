@@ -16,6 +16,19 @@
     return min + (hash % (max - min + 1));
   }
 
+  // A well-mixed roll from 0 to 99 for chances that must not repeat a pattern from
+  // week to week (seededValue shifts almost linearly when one character changes).
+  function roll(text) {
+    let h = 2166136261;
+    for (const ch of String(text ?? "")) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    h ^= h >>> 16;
+    h = Math.imul(h, 2246822507);
+    h ^= h >>> 13;
+    h = Math.imul(h, 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) % 100;
+  }
+
   function clamp(value, min = 0, max = 100) {
     const number = Number(value);
     if (Number.isNaN(number)) return min;
@@ -112,7 +125,8 @@
   const GOAL_STAKES = Object.freeze({
     build: Object.freeze({ met: { momentum: 4, popularity: 2 }, missed: { momentum: -3 } }),
     protect: Object.freeze({ met: {}, missed: { momentum: -4, morale: -3 } }),
-    end: Object.freeze({ met: { popularity: 2, cashPerHeat: 150 }, missed: { fanTrust: -3 } }),
+    // A feud ended once it is Payoff Ready pays half as much again: the crowd was waiting for it.
+    end: Object.freeze({ met: { popularity: 2, cashPerHeat: 150, readyBonus: 1.5 }, missed: { fanTrust: -3 } }),
   });
   const findWrestler = (roster, name) =>
     (Array.isArray(roster) ? roster : []).find(
@@ -157,7 +171,7 @@
     return {
       build: "Met: challenger +4 momentum, +2 popularity. Missed: -3 momentum.",
       protect: "Missed: the wrestler loses 4 momentum and 3 morale.",
-      end: "Met: +2 popularity and $150 per point of heat. Missed: -3 fan trust.",
+      end: "Met: the feud is finished, +2 popularity and $150 per point of heat ($225 if it is Payoff Ready). Missed: -3 fan trust.",
     }[goalId] || "";
   }
 
@@ -222,6 +236,7 @@
       label: goal.label,
       target: goal.needsTarget ? target : "",
       storylineName: goal.needsStoryline ? segment.storylineName || "" : "",
+      storylineId: goal.needsStoryline ? segment.storylineId || "" : "",
       met,
       note,
       stakes: goalStakes(segment, met, context),
@@ -235,7 +250,7 @@
     if (segment.goal === "end") {
       const storyline = (context.storylines || []).find((x) => x.id === segment.storylineId);
       out.companyPopularity = rule.popularity || 0;
-      out.cash = rule.cashPerHeat ? Math.round(rule.cashPerHeat * Number(storyline?.heat || 0)) : 0;
+      out.cash = rule.cashPerHeat ? Math.round(rule.cashPerHeat * Number(storyline?.heat || 0) * (storyline?.status === "Payoff Ready" ? rule.readyBonus || 1 : 1)) : 0;
       out.fanTrust = rule.fanTrust || 0;
     } else {
       out.wrestler = segment.goalTarget || "";
@@ -974,6 +989,46 @@
     return { score: star + momentum + condition, star, momentum, condition, notes };
   }
 
+  // Chemistry: the same wrestlers meeting again. Each earlier meeting that scored
+  // CHEMISTRY.goodAt or better adds a point and each that flopped takes one away,
+  // up to CHEMISTRY.max either way. Booking the same match-up in both of the last
+  // two shows wears the crowd out. Read from the saved show history, so the board
+  // quotes exactly what the report will apply.
+  const CHEMISTRY = Object.freeze({ goodAt: 70, poorBelow: 55, max: 3, min: -2, overexposed: -3 });
+  const matchupKey = (segment) =>
+    splitParticipants(segment?.participants)
+      .map((n) => n.toLowerCase())
+      .sort()
+      .join("|");
+  function chemistry(segment, history, week, when = "after") {
+    const none = { score: 0, meetings: 0, good: 0, poor: 0, overexposed: false, notes: [] };
+    if (segment?.type !== "Match" || !Array.isArray(history)) return none;
+    const key = matchupKey(segment);
+    if (!key.includes("|")) return none;
+    const now = Number(week) || Infinity,
+      meetings = [];
+    for (const show of history) {
+      if (!(Number(show?.week) < now)) continue;
+      (Array.isArray(show.card) ? show.card : []).forEach((seg, i) => {
+        if (seg?.type === "Match" && matchupKey(seg) === key)
+          meetings.push({ week: Number(show.week), score: Array.isArray(show.scores) ? Number(show.scores[i]) : NaN });
+      });
+    }
+    if (!meetings.length) return none;
+    const good = meetings.filter((m) => m.score >= CHEMISTRY.goodAt).length,
+      poor = meetings.filter((m) => m.score < CHEMISTRY.poorBelow).length,
+      lastTwo = Number.isFinite(now) && [now - 1, now - 2].every((w) => meetings.some((m) => m.week === w)),
+      feel = clamp(good - poor, CHEMISTRY.min, CHEMISTRY.max),
+      score = feel + (lastTwo ? CHEMISTRY.overexposed : 0),
+      ahead = when === "before",
+      notes = [];
+    const times = `${meetings.length} time${meetings.length === 1 ? "" : "s"}`;
+    if (feel > 0) notes.push(ahead ? `They have met ${times} and click (+${feel}).` : `They have met ${times} and it showed (+${feel}).`);
+    else if (feel < 0) notes.push(ahead ? `Their earlier meetings fell flat (${feel}).` : `Their earlier meetings had fallen flat and this one carried that (${feel}).`);
+    if (lastTwo) notes.push(ahead ? `The fans saw this match-up the last two weeks (${CHEMISTRY.overexposed}).` : `The fans had seen this match-up the last two weeks (${CHEMISTRY.overexposed}).`);
+    return { score, meetings: meetings.length, good, poor, overexposed: lastTwo, notes };
+  }
+
   function scoreCard(card, context = {}) {
     const safeCard = Array.isArray(card) && card.length ? card : [];
     return safeCard.map((segment, index) => {
@@ -996,9 +1051,11 @@
       const matchTypeResult = matchTypeEffect(segment);
       const base = baseSegmentScore(segment, index, safeCard.length);
       const performerResult = performerEffect(segment, context.roster);
+      const chemistryResult = chemistry(segment, context.history, context.week);
       const score = clamp(
         base +
           performerResult.score +
+          chemistryResult.score +
           announcerResult.boost +
           announcerResult.audience +
           refereeResult.score +
@@ -1030,6 +1087,7 @@
         finishEffect: finishResult,
         matchTypeEffect: matchTypeResult,
         performerEffect: performerResult,
+        chemistryEffect: chemistryResult,
       };
     });
   }
@@ -1213,6 +1271,7 @@
     GOAL_STAKES,
     titleCanChange,
     seededValue,
+    roll,
     clamp,
     splitParticipants,
     grade,
@@ -1230,6 +1289,8 @@
     productionShowEffects,
     performerEffect,
     FORM,
+    chemistry,
+    CHEMISTRY,
     scoreCard,
     dampGain,
     averageScore,

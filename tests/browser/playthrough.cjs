@@ -324,7 +324,24 @@ const assert = require("node:assert/strict");
       RingmasterState.setRoster(roster);
     });
     await go("booking_board_v2.html");
+    // The house card swaps out wrestlers who cannot wrestle; an angle still needs its performer signed.
     await page.locator("#resetDefault").click();
+    const subbed = await page.evaluate(() => RingmasterState.getBookingCard().filter((s) => s.substitute));
+    console.log("  substitutes: " + subbed.map((s) => `${s.name}: ${s.participants} (${s.substitute})`).join("; "));
+    const singles = subbed.find((s) => s.name === "Singles Match");
+    assert.ok(singles, "the singles match had its wrestlers replaced");
+    assert.doesNotMatch(singles.participants, /Raven Blade|J\. Strike/);
+    assert.match(await page.locator("[data-substitute]").first().textContent(), /replaces Raven Blade \(exhausted\)/);
+    assert.equal(await page.locator("#runShow").isDisabled(), true);
+    assert.match(await page.locator("#warnings").textContent(), /Kayla Stone's contract has expired/);
+    // Booked by hand, the unavailable wrestlers block the card.
+    await page.evaluate(() => {
+      const card = RingmasterState.getBookingCard();
+      const i = card.findIndex((s) => s.name === "Singles Match");
+      card[i] = { ...card[i], participants: "Raven Blade vs. J. Strike", winner: "Raven Blade", substitute: "" };
+      RingmasterState.setBookingCard(card);
+    });
+    await page.reload();
     assert.equal(await page.locator("#runShow").isDisabled(), true);
     const blocked = await page.locator("#warnings").textContent();
     assert.match(blocked, /Raven Blade is exhausted/);
@@ -842,6 +859,71 @@ const assert = require("node:assert/strict");
     assert.match(await page.locator("#weekBadge").textContent(), /SEASON 2 · WEEK 1 OF 12/);
     assert.match(await page.locator("#nextChecklist").textContent(), new RegExp(`Season 1 graded ${review.grade}`));
     console.log(`  seasons: the Week 12 finale filed one review (grade ${review.grade}, score ${review.score}, ${review.awards.length} awards), opened it, and reloads gave nothing twice`);
+    // Stories, chemistry and injuries across three weeks of the same card.
+    await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Story Test Wrestling", mode: "booker", starting_cash: 400000 }));
+    const runCard = async (edit) => {
+      await go("booking_board_v2.html");
+      await page.locator("#resetDefault").click();
+      if (edit) {
+        await page.evaluate(edit);
+        await page.reload();
+      }
+      const quoted = await page.evaluate(() => ({
+        card: RingmasterState.getBookingCard(),
+        week: RingmasterState.getWeek(),
+        stories: JSON.parse(localStorage.getItem("ringmaster_storylines") || "null"),
+      }));
+      const chemistryOnBoard = await page.locator("[data-chemistry]").evaluateAll((els) => els.map((x) => Number(x.dataset.chemistry)));
+      await page.locator("#runShow").click();
+      await page.waitForURL("**/post_show_report_v2.html");
+      const live = {
+        idle: await page.locator("#storyOutcomes [data-story-idle]").count(),
+        chemistry: await page.locator("#segments [data-chemistry]").evaluateAll((els) => els.map((x) => Number(x.dataset.chemistry))),
+        injured: await page.locator("#segments [data-injury]").evaluateAll((els) => els.map((x) => x.dataset.injury)),
+        expected: await page.evaluate((q) => RingmasterRoster.injuriesFor(q.card, q.week).map((x) => x.name), quoted),
+      };
+      await page.reload();
+      assert.deepEqual(await page.locator("#segments [data-injury]").evaluateAll((els) => els.map((x) => x.dataset.injury)), live.injured, "a reload rolls the same injuries");
+      await page.locator("#advanceWeek").click();
+      await page.waitForURL("**/campaign_dashboard.html");
+      return { quoted, chemistryOnBoard, live, after: await page.evaluate(() => ({ stories: JSON.parse(localStorage.getItem("ringmaster_storylines")), roster: RingmasterRoster.load(), show: RingmasterState.getShowHistory()[0] })) };
+    };
+    // Week 1: the main event is not linked to its story, so the hot feud sits idle and cools once.
+    const w1 = await runCard(() => {
+      const card = RingmasterState.getBookingCard();
+      const main = card.find((s) => s.name === "Main Event");
+      Object.assign(main, { storylineId: "", storylineName: "" });
+      RingmasterState.setBookingCard(card);
+    });
+    assert.equal(w1.live.idle, 1, "the unbooked story is listed as left off the card");
+    const crownAfter1 = w1.after.stories.find((x) => x.id === "crown");
+    assert.equal(crownAfter1.heat, 72 - 3, "a Hot story left off the card loses 3 heat once");
+    assert.equal(w1.after.show.storyIdle[0].heatAfter, crownAfter1.heat);
+    await go("post_show_report_v2.html?view=last");
+    assert.equal(await page.locator("#storyOutcomes [data-story-idle]").count(), 1, "the archive shows the idle story");
+    assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem("ringmaster_storylines")))).find((x) => x.id === "crown").heat, crownAfter1.heat, "the archive changes nothing");
+    assert.deepEqual(w1.chemistryOnBoard, [], "nobody has met before in Week 1");
+    // Week 2 and Week 3: the same singles match again. By Week 3 the crowd has seen it two weeks running.
+    const w2 = await runCard();
+    assert.equal(w2.live.idle, 0);
+    assert.deepEqual(w2.live.injured, w2.live.expected);
+    const w3 = await runCard();
+    const singlesBoard = w3.chemistryOnBoard;
+    assert.ok(singlesBoard.length >= 1, "the board quotes chemistry for a repeated match-up");
+    assert.deepEqual(w3.live.chemistry, singlesBoard, "the report applies what the board quoted");
+    const singlesResult = w3.after.show;
+    assert.ok(singlesResult.card.length > 0);
+    assert.deepEqual(w3.live.injured, w3.live.expected, "the report shows the injuries the roll gives");
+    assert.ok(w3.live.injured.length >= 1, "the Week 3 cage match is known to injure someone (seeded)");
+    const hurtName = w3.live.injured[0], hurt = w3.after.roster.find((w) => w.name === hurtName);
+    assert.ok(hurt.injury && hurt.injury.weeksOut >= 1, `${hurtName} is out after settlement`);
+    assert.deepEqual(w3.after.show.injuries.map((x) => x.name), w3.live.injured);
+    await go("booking_board_v2.html");
+    await page.locator("#resetDefault").click();
+    assert.match(await page.locator("[data-substitute]").first().textContent(), new RegExp(`replaces ${hurtName} \\(injured`));
+    await go("roster_momentum.html");
+    assert.match(await page.locator(`tr[data-talent] [data-status="injured"]`).first().textContent(), /Injured/);
+    console.log(`  stories: an idle Hot feud cooled 72 → ${crownAfter1.heat} once; chemistry by Week 3 ${singlesBoard.join(", ")} on the board and in the report; ${hurtName} hurt in Week 3, out ${hurt.injury.weeksOut} show(s), and the house card swapped them out`);
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
@@ -975,7 +1057,7 @@ const assert = require("node:assert/strict");
     console.log(`  console: gamepad moved focus, turned to the booking board, kept a price change only on A (${priceBefore} → ${priceAfter}) and backed out; TV mode scaled five pages without sideways scrolling`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, and a gamepad and TV mode that work the pages.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, a Week 12 finale that files one season review with awards, idle stories that cool once, chemistry quoted and applied alike, an injury rolled the same on reload and swapped out of the house card, and a gamepad and TV mode that work the pages.",
     );
   } finally {
     await browser.close();

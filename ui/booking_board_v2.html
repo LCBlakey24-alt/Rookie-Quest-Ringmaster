@@ -710,8 +710,30 @@
       let titles = load(TITLE_KEY, defaultTitles),
         stories = load(STORY_KEY, defaultStories),
         card = State.getBookingCard();
+      // The house card, with anyone who cannot wrestle tonight (injured, exhausted, unsigned)
+      // swapped for the most popular wrestler who can and is not already booked.
+      function defaultCard() {
+        const fresh = defaultSegments.map((s) => ({ ...s })),
+          pool = RingmasterRoster.load(),
+          can = (w) => RingmasterRoster.status(w).canWrestle,
+          booked = new Set(fresh.flatMap((s) => window.RingmasterSim.splitParticipants(s.participants).map((n) => n.toLowerCase())));
+        for (const seg of fresh) {
+          if (seg.type !== "Match") continue;
+          for (const name of window.RingmasterSim.splitParticipants(seg.participants)) {
+            const w = pool.find((x) => x.name.toLowerCase() === name.toLowerCase());
+            if (!w || can(w)) continue;
+            const sub = pool.filter((x) => can(x) && !booked.has(x.name.toLowerCase())).sort((a, b) => Number(b.popularity || 0) - Number(a.popularity || 0))[0];
+            if (!sub) continue;
+            booked.add(sub.name.toLowerCase());
+            seg.participants = seg.participants.replace(name, sub.name);
+            if (seg.winner === name) seg.winner = sub.name;
+            seg.substitute = [seg.substitute, `${sub.name} replaces ${name} (${RingmasterRoster.status(w).label.toLowerCase()}).`].filter(Boolean).join(" ");
+          }
+        }
+        return fresh;
+      }
       if (State.readJson(State.STORAGE_KEYS.bookingCard, null) === null)
-        card = defaultSegments.map((s) => ({ ...s }));
+        card = defaultCard();
       const roster = State.getRoster(),
         profile = State.getBrandProfile(),
         staff = State.getStaffSetup();
@@ -862,6 +884,24 @@
         if (!f.score && !f.notes.length) return "";
         return ` · <b data-form="${f.score}" style="color:${f.score < 0 ? "var(--amber,#ffb020)" : "inherit"}">Form ${f.score > 0 ? "+" : ""}${f.score}</b>${f.notes.length ? " — " + e(f.notes.join(" ")) : ""}`;
       }
+      // Chemistry from earlier meetings, and the injury risk of a match: the report applies both exactly as quoted here.
+      function chemistryLine(s) {
+        const c = window.RingmasterSim.chemistry(s, State.getShowHistory(), State.getWeek(), "before");
+        if (!c.score && !c.notes.length) return "";
+        return ` · <b data-chemistry="${c.score}" style="color:${c.score < 0 ? "var(--amber,#ffb020)" : "inherit"}">Chemistry ${c.score > 0 ? "+" : ""}${c.score}</b> — ${e(c.notes.join(" "))}`;
+      }
+      function injuryLine(s) {
+        if (s.type !== "Match") return "";
+        const roster = RingmasterRoster.load(),
+          risks = window.RingmasterSim.splitParticipants(s.participants)
+            .map((n) => roster.find((w) => w.name.toLowerCase() === n.toLowerCase()))
+            .filter(Boolean)
+            .map((w) => ({ name: w.name, ...RingmasterRoster.injuryChance(w, s) }))
+            .filter((x) => x.chance >= 3)
+            .sort((a, b) => b.chance - a.chance);
+        if (!risks.length) return "";
+        return `<div class="small" data-injury-risk="${risks[0].chance}" style="margin-top:6px;color:var(--amber,#ffb020)"><b>Injury risk:</b> ${risks.map((x) => `${e(x.name)} ${x.chance}% (${e(x.reasons.join(", "))})`).join(" · ")}. An injured wrestler misses 1 to 5 shows.</div>`;
+      }
       function render() {
         try { if (document.getElementById("venueChoice")) renderDateBrief(); } catch {}
         if (Promotion.isGM()) {
@@ -904,7 +944,7 @@
         document.getElementById("segments").innerHTML = card
           .map(
             (s, i) =>
-              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${RingmasterSponsors.byId(s.sponsorId) ? `<span class="pill" data-sponsor="${e(s.sponsorId)}" style="border-color:${e(RingmasterSponsors.byId(s.sponsorId).colour)}">Presented by ${e(RingmasterSponsors.byId(s.sponsorId).name)}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes${formLine(s)}</div>${goalOutlookLine(s)}</article>`,
+              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${RingmasterSponsors.byId(s.sponsorId) ? `<span class="pill" data-sponsor="${e(s.sponsorId)}" style="border-color:${e(RingmasterSponsors.byId(s.sponsorId).colour)}">Presented by ${e(RingmasterSponsors.byId(s.sponsorId).name)}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes${formLine(s)}${chemistryLine(s)}</div>${s.substitute ? `<div class="small" data-substitute style="margin-top:6px">↺ ${e(s.substitute)}</div>` : ""}${injuryLine(s)}${goalOutlookLine(s)}</article>`,
           )
           .join("");
         document.querySelectorAll("[data-up]").forEach(
@@ -953,6 +993,7 @@
             showDate.competing?`<div class="alert warn"><b>${e(showDate.rival)} is running the same night.</b> Expect about ${Math.round(p.rivalPull*100)}% fewer fans. <span data-rival-form>They stand at popularity ${e(rival?.popularity)}${rival?.lastShow?`, and their last show scored ${e(rival.lastShow.rating)}`:""}. Outscore them to take ${RingmasterTerritory.CLASH_SWING} popularity; fall short and you lose it.</span></div>`:"",
             st.code!=="solvent"?`<div class="alert bad" data-finance="${st.code}">${e(st.note)} ${st.code==="insolvent"?`<a href="career_over.html">See how the career ended →</a>`:`<a href="finances.html">Ways out of trouble →</a>`}</div>`:"",
             ...RingmasterInbox.pendingCommitments().map(c=>`<div class="alert warn" data-promise="${e(c.kind)}">Promise due: ${e(c.text)}</div>`),
+            (()=>{const idle=stories.filter(st=>(st.status==="Hot"||st.status==="Payoff Ready")&&!card.some(x=>x.storylineId===st.id));return idle.length?`<div class="alert warn" data-idle-stories="${idle.length}">Left off this card, ${idle.map(st=>`${e(st.name)} (${e(st.status)})`).join(" and ")} will lose 3 heat. Stories cool a little every week they are not booked.</div>`:""})(),
             RingmasterInbox.open().length?`<div class="alert info"><a href="inbox.html">${RingmasterInbox.open().length} message(s) need a reply before this show.</a></div>`:"",
           ].join("");
         document.getElementById("runEstimate").innerHTML=`Steady night: <b data-run-estimate="${due+sponsorTotal}" class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b>`;
@@ -1081,7 +1122,7 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
         location.href = "post_show_report_v2.html";
       };
       document.getElementById("resetDefault").onclick = () => {
-        card = defaultSegments.map((s) => ({ ...s }));
+        card = defaultCard();
         State.clearPreShowIntel();
         intel = makeIntel();
         render();

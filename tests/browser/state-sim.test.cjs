@@ -1254,3 +1254,86 @@ test("an older save that reaches a season midway counts it from then, and its re
   assert.equal(other.Z.reviewFor(1).score, review.score);
   assert.equal(other.Z.commit(12), null, "an imported finale is not reviewed again");
 });
+
+test("chemistry grows with good meetings, sours with flops, and wears out when booked two weeks running", () => {
+  const { M } = setup();
+  const match = { type: "Match", name: "Main", participants: "Raven Blade vs. J. Strike" };
+  const show = (week, score, participants = "J. Strike vs. Raven Blade") => ({ week, card: [{ type: "Promo", participants: "—" }, { type: "Match", participants }], scores: [50, score] });
+  assert.equal(M.chemistry(match, [], 5).score, 0, "a first meeting has no chemistry");
+  const good = [show(1, 78), show(2, 74)];
+  const c = M.chemistry(match, good, 6, "before");
+  assert.equal(c.score, 2, "two good meetings in either order");
+  assert.equal(c.meetings, 2);
+  assert.match(c.notes[0], /met 2 times and click \(\+2\)/);
+  assert.equal(M.chemistry(match, [show(1, 50), show(2, 40), show(3, 45)], 9).score, -2, "flops count down to the floor");
+  assert.equal(M.chemistry(match, [show(1, 80), show(2, 80), show(3, 80), show(4, 80)], 9).score, 3, "capped at +3");
+  const running = M.chemistry(match, [show(4, 80), show(5, 80)], 6, "before");
+  assert.equal(running.overexposed, true);
+  assert.equal(running.score, 2 - 3);
+  assert.match(running.notes.join(" "), /last two weeks \(-3\)/);
+  assert.equal(M.chemistry(match, [show(6, 80)], 6).score, 0, "tonight's own show does not count");
+  assert.equal(M.chemistry({ ...match, type: "Promo" }, good, 6).score, 0);
+  const scored = M.scoreCard([match], { history: good, week: 6 })[0],
+    plain = M.scoreCard([match], {})[0];
+  assert.equal(scored.score - plain.score, 2, "scoreCard adds exactly what the board quotes");
+  assert.equal(scored.chemistryEffect.score, 2);
+});
+
+test("injuries are rare, quoted from the same chance the report rolls, and heal one show at a time", () => {
+  const { S, M, R } = setup();
+  const spread = new Array(100).fill(0);
+  for (let i = 0; i < 20000; i += 1) spread[M.roll(`spread-${i}`)] += 1;
+  assert.ok(Math.min(...spread) > 140 && Math.max(...spread) < 260, "the roll is close to uniform");
+  S.startCampaign(profile);
+  S.setRoster([
+    { name: "Raven Blade", id: "RM001", popularity: 70, morale: 70, fatigue: 10 },
+    { name: "J. Strike", id: "RM002", popularity: 60, morale: 70, fatigue: 70 },
+    { name: "Kayla Stone", id: "RM003", popularity: 60, morale: 70, fatigue: 0 },
+  ]);
+  const roster = R.load(),
+    singles = { type: "Match", name: "Opener", matchType: "Singles Match", participants: "Raven Blade vs. J. Strike", mins: 10 },
+    ladder = { type: "Match", name: "Ladder", matchType: "Ladder Match", participants: "Raven Blade vs. J. Strike", mins: 25 };
+  assert.equal(R.injuryChance(roster[0], singles).chance, 1);
+  assert.equal(R.injuryChance(roster[1], singles).chance, 4, "worn down adds 3");
+  const risky = R.injuryChance(roster[1], ladder);
+  assert.equal(risky.chance, 1 + M.matchTypeEffect(ladder).injuryRisk + 3 + 1);
+  assert.match(risky.reasons.join(", "), /Ladder Match \+\d+%, worn down \+3%, over 20 minutes \+1%/);
+  assert.equal(R.injuryChance(roster[0], { type: "Promo", participants: "Raven Blade" }).chance, 0);
+
+  // Find a week where the ladder match hurts someone, as the report would.
+  let week = 1, hurt = [];
+  while (!(hurt = R.injuriesFor([ladder], week, roster)).length) week += 1;
+  assert.deepEqual(R.injuriesFor([ladder], week, roster), hurt, "the same week rolls the same injuries");
+  assert.ok(hurt[0].weeksOut >= 2 && hurt[0].weeksOut <= 5, "a risky match keeps them out longer");
+  const name = hurt[0].name;
+  R.settleInjuries(hurt, week);
+  const injured = () => R.load().find((w) => w.name === name);
+  assert.equal(injured().injury.weeksOut, hurt[0].weeksOut);
+  assert.equal(R.status(injured()).code, "injured");
+  assert.equal(R.status(injured()).canWrestle, false);
+  assert.equal(R.status(injured()).canAppear, true, "they can still talk");
+  assert.match(R.bookingProblems([singles]).join(" "), new RegExp(`${name} is injured`));
+  assert.equal(R.bookingProblems([{ type: "Promo", name: "Words", participants: name }]).length, 0);
+  assert.ok(R.concerns().some((c) => c.includes(`${name} is injured`)));
+  for (let left = hurt[0].weeksOut - 1; left >= 1; left -= 1) {
+    R.settleInjuries([], week + hurt[0].weeksOut - left);
+    assert.equal(injured().injury.weeksOut, left);
+  }
+  const back = R.settleInjuries([], week + 10);
+  assert.deepEqual([...back.healed], [name]);
+  assert.equal(injured().injury, undefined);
+  assert.equal(R.status(injured()).canWrestle, true);
+  assert.match(injured().notes.join(" "), /back from injury/);
+});
+
+test("ending a feud that is Payoff Ready pays half as much again", () => {
+  const { M } = setup();
+  const seg = { type: "Match", goal: "end", storylineId: "s1", storylineName: "Grudge", participants: "A vs. B", winner: "A", finish: "Clean Pinfall" };
+  const hot = M.goalStakes(seg, true, { storylines: [{ id: "s1", heat: 80, status: "Hot" }] }),
+    ready = M.goalStakes(seg, true, { storylines: [{ id: "s1", heat: 80, status: "Payoff Ready" }] });
+  assert.equal(hot.cash, 12000);
+  assert.equal(ready.cash, 18000);
+  const judged = M.evaluateGoal({ segment: seg, score: 80, index: 2, finishEffect: {} }, { storylines: [{ id: "s1", heat: 80, status: "Payoff Ready" }] });
+  assert.equal(judged.met, true);
+  assert.equal(judged.storylineId, "s1", "the report can finish the story it names");
+});

@@ -2,8 +2,8 @@
   Ringmaster roster rules: who is under contract, what they cost each week,
   and who can actually work tonight.
 
-  A wrestler can be booked in a match only while under contract, willing
-  (morale) and fit (fatigue). Wages are paid and contracts tick down once per
+  A wrestler can be booked in a match only while under contract, uninjured,
+  willing (morale) and fit (fatigue). Wages are paid and contracts tick down once per
   settled show, with the night report.
 */
 (function () {
@@ -46,12 +46,74 @@
     return load();
   }
 
+  // Injuries. Every wrestler in a match has a small chance of getting hurt:
+  // INJURY.base percent, plus the match type's own risk, plus more when worn
+  // down or tiring, plus one for a long match. The roll is seeded from the week,
+  // the segment and the name, so the board quotes the chance, the report shows
+  // the same result on every reload, and settlement applies it once.
+  // An injured wrestler can still talk on the mic but cannot wrestle until the
+  // given number of shows has passed; wages are still paid.
+  const INJURY = Object.freeze({ base: 1, worn: 3, tiring: 1, longMatchMins: 20, longMatch: 1, minWeeks: 1, maxWeeks: 4 });
+  const injuredFor = (w) => Math.max(0, Number(w?.injury?.weeksOut || 0));
+  function injuryChance(wrestler, segment) {
+    if (segment?.type !== "Match" || !wrestler) return { chance: 0, reasons: [] };
+    const fatigue = Number(wrestler.fatigue || 0),
+      typeRisk = Number(Sim.matchTypeEffect(segment).injuryRisk || 0),
+      reasons = [];
+    let chance = INJURY.base + typeRisk;
+    if (typeRisk) reasons.push(`${segment.matchType} +${typeRisk}%`);
+    if (fatigue >= TIRED_AT) { chance += INJURY.worn; reasons.push(`worn down +${INJURY.worn}%`); }
+    else if (fatigue >= 40) { chance += INJURY.tiring; reasons.push(`tiring +${INJURY.tiring}%`); }
+    if (Number(segment.mins || 0) > INJURY.longMatchMins) { chance += INJURY.longMatch; reasons.push(`over ${INJURY.longMatchMins} minutes +${INJURY.longMatch}%`); }
+    return { chance, reasons };
+  }
+  // Who gets hurt on a scored card. Pure: nothing is saved here.
+  function injuriesFor(card, week, roster = load()) {
+    const out = [];
+    (Array.isArray(card) ? card : []).forEach((segment, index) => {
+      if (segment?.type !== "Match") return;
+      for (const name of Sim.splitParticipants(segment.participants)) {
+        const w = roster.find((x) => String(x.name).toLowerCase() === name.toLowerCase());
+        if (!w || out.some((o) => o.name === w.name)) continue;
+        const { chance } = injuryChance(w, segment),
+          roll = Sim.roll(`injury|${week}|${index}|${segment.name}|${w.name}`);
+        if (roll >= chance) continue;
+        const weeksOut = INJURY.minWeeks + (Sim.roll(`injury-weeks|${week}|${w.name}`) % (INJURY.maxWeeks - INJURY.minWeeks + 1)) + (Number(Sim.matchTypeEffect(segment).injuryRisk || 0) >= 5 ? 1 : 0);
+        out.push({ name: w.name, id: w.id || "", segment: segment.name, index, weeksOut, chance });
+      }
+    });
+    return out;
+  }
+  // At settlement: one show passes for everyone already hurt, then tonight's injuries land.
+  function settleInjuries(injuries, week) {
+    const healed = [];
+    const roster = load().map((w) => {
+      const out = injuredFor(w);
+      if (!out) return w;
+      if (out > 1) return { ...w, injury: { ...w.injury, weeksOut: out - 1 } };
+      healed.push(w.name);
+      const { injury, ...rest } = w;
+      return { ...rest, notes: [...(Array.isArray(w.notes) ? w.notes : []), `Week ${week}: back from injury.`].slice(-6) };
+    });
+    for (const hurt of Array.isArray(injuries) ? injuries : []) {
+      const w = roster.find((x) => x.name === hurt.name);
+      if (!w) continue;
+      w.injury = { weeksOut: hurt.weeksOut, since: Number(week), segment: hurt.segment };
+      w.notes = [...(Array.isArray(w.notes) ? w.notes : []), `Week ${week}: injured in ${hurt.segment}, out ${hurt.weeksOut} show${hurt.weeksOut === 1 ? "" : "s"}.`].slice(-6);
+    }
+    State.setRoster(roster);
+    return { healed };
+  }
+
   function status(wrestler) {
     const w = withContract(wrestler),
       fatigue = Number(w.fatigue || 0),
       morale = Number(w.morale ?? 60);
     if (w.contract.weeksLeft <= 0)
       return { code: "expired", label: "Contract expired", canAppear: false, canWrestle: false, reason: `${w.name}'s contract has expired. Renew it on the roster page.` };
+    const out = injuredFor(w);
+    if (out)
+      return { code: "injured", label: `Injured · ${out} week${out === 1 ? "" : "s"}`, canAppear: true, canWrestle: false, reason: `${w.name} is injured and out of the ring for ${out} more show${out === 1 ? "" : "s"}.` };
     if (morale < REFUSES_MATCHES_BELOW)
       return { code: "refusing", label: "Refusing to wrestle", canAppear: true, canWrestle: false, reason: `${w.name} refuses to wrestle while morale is ${morale}.` };
     if (fatigue >= EXHAUSTED_AT)
@@ -150,7 +212,7 @@
     const out = [];
     for (const w of roster) {
       const s = status(w);
-      if (s.code === "expired" || s.code === "refusing" || s.code === "exhausted") out.push(s.reason);
+      if (s.code === "expired" || s.code === "injured" || s.code === "refusing" || s.code === "exhausted") out.push(s.reason);
     }
     for (const w of roster)
       if (w.contract.weeksLeft > 0 && w.contract.weeksLeft <= EXPIRING_WITHIN)
@@ -172,5 +234,9 @@
     renewalOffer,
     renew,
     concerns,
+    INJURY,
+    injuryChance,
+    injuriesFor,
+    settleInjuries,
   });
 })();
