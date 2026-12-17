@@ -385,7 +385,7 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -1140,8 +1140,26 @@
             return `<article class="seg${tvCard ? " has-card" : ""}" data-band="${band}">${tvCard}<div class="seg-body"><div class="seg-head"><div><div class="seg-kicker">${r.index + 1} · ${e(s.type)}${s.matchType && s.matchType !== "None" ? ` · ${e(s.matchType)}` : ""} · ${e(s.mins)} min</div><div class="seg-title">${e(s.name)}</div><div class="seg-result">${e([who, s.finish].filter(Boolean).join(" · "))}</div></div><div class="score-badge" data-band="${band}"><div class="score">${r.score}</div><small>${bandLabel.split(" ")[0]}</small></div></div>${tags ? `<div class="seg-tags">${tags}</div>` : ""}<div class="note">${joinNotes(r.performerEffect.notes, r.chemistryEffect?.notes || [], r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${winnerRow}${sponsorLine ? `<div class="alert good" data-sponsor-paid="${sponsorLine.amount}">${e(sponsorLine.note)}</div>` : ""}${goalLine(goalResults.find((g) => g.index === r.index))}</div></article>`;
           })
           .join("");
+        // The main event (the last match between two sides) opens with each wrestler's entrance.
+        const mainIndex = results.map((r) => r.segment).findLastIndex((seg) => seg.type === "Match" && RingmasterBroadcast.sides(seg.participants).length >= 2);
+        const entrance =
+          mainIndex < 0
+            ? null
+            : {
+                index: mainIndex,
+                wrestlers: RingmasterBroadcast.sides(results[mainIndex].segment.participants)
+                  .flat()
+                  .slice(0, 4)
+                  .map((name) => {
+                    const w = reportRoster.find((x) => x.name.toLowerCase() === name.toLowerCase()) || {},
+                      id = RingmasterTalent.resolve(name, reportRoster),
+                      belt = load(TITLE_KEY, defaultTitles).find((t) => t.status !== "Vacant" && String(t.champion || "").toLowerCase() === name.toLowerCase());
+                    return { name, id, style: RingmasterTalent.portraitStyle(id), line: [belt ? `${belt.name} champion` : "", w.role || "", w.popularity != null ? `popularity ${w.popularity}` : ""].filter(Boolean).join(" · ") };
+                  }),
+              };
         // Everything above is already on the page; this only plays it back.
         const stopReveal = RingmasterMotion.revealShow({
+          entrance,
           segments: [...document.querySelectorAll("#segments > .seg")],
           cards: [...document.querySelectorAll("#segments > .seg")].map((seg) => seg.querySelector("[data-tv-card]")),
           scores: [...document.querySelectorAll("#segments > .seg .score")],

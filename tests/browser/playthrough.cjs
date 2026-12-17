@@ -1096,7 +1096,21 @@ const assert = require("node:assert/strict");
     assert.equal(opening.overall, "…");
     await moving.locator("#tvStage [data-tv-card]").waitFor({ timeout: 8000 });
     assert.equal(await moving.locator("#tvStage .tv-wrestler").count(), 2, "the match is announced full screen before its result");
-    await moving.waitForFunction(() => document.getElementById("segments").dataset.reveal === "done", null, { timeout: 15000 });
+    // The main event opens with each of its wrestlers' entrances, each with their own theme.
+    const mainEvent = await moving.evaluate(() => {
+      const card = RingmasterState.getBookingCard(),
+        main = card.filter((s) => s.type === "Match" && RingmasterBroadcast.sides(s.participants).length >= 2).pop();
+      return RingmasterBroadcast.sides(main.participants).flat().slice(0, 4);
+    });
+    await moving.locator("#entranceStage .entrance-name").waitFor({ timeout: 20000 });
+    assert.ok(mainEvent.includes(await moving.locator("#entranceStage .entrance-name").textContent()), "an entrance belongs to the main event");
+    await moving.waitForFunction(() => document.getElementById("segments").dataset.reveal === "done", null, { timeout: 30000 });
+    const cues = await moving.evaluate(() => RingmasterSound.log.map((c) => ({ ...c })));
+    assert.equal(await moving.locator("#entranceStage").count(), 0);
+    assert.equal(cues.filter((c) => c.cue === "stinger").length, mainEvent.length, "one entrance theme for each main-event wrestler");
+    assert.equal(new Set(cues.filter((c) => c.cue === "stinger").map((c) => c.seed)).size, mainEvent.length);
+    assert.ok(cues.some((c) => c.cue === "bell" && c.times === 3) && cues.some((c) => c.cue === "crowd") && cues.some((c) => c.cue === "thud"));
+    assert.ok(cues.every((c) => !c.muted), "sound is on unless switched off");
     const played = await readReport();
     assert.equal(played.waiting, 0);
     assert.equal(played.skip, false);
@@ -1106,6 +1120,14 @@ const assert = require("node:assert/strict");
     await moving.reload();
     await moving.locator("#skipReveal").click();
     assert.deepEqual(await readReport(), played, "skipping shows exactly what playing it through shows");
+    assert.equal(await moving.locator("#entranceStage, #tvStage").count(), 0);
+    await moving.evaluate(() => localStorage.setItem("ringmaster_settings", JSON.stringify({ sound: false })));
+    await moving.reload();
+    await moving.locator("#tvStage [data-tv-card]").waitFor({ timeout: 8000 });
+    const mutedCues = await moving.evaluate(() => RingmasterSound.log.map((c) => ({ ...c })));
+    assert.ok(mutedCues.length >= 1 && mutedCues.every((c) => c.muted), "with sound off every cue is muted");
+    await moving.locator("#skipReveal").click();
+    assert.deepEqual(await readReport(), played, "sound off changes nothing on the page");
     await moving.evaluate(() => localStorage.setItem("ringmaster_settings", JSON.stringify({ reduceMotion: true })));
     await moving.reload();
     await moving.locator("#segments .seg").first().waitFor();
@@ -1124,7 +1146,7 @@ const assert = require("node:assert/strict");
     assert.equal(landed.shown, "$" + landed.cash.toLocaleString("en-US"));
     assert.equal(landed.weeks, 1, "playing, skipping and reloading the report settled the show once");
     await moving.close();
-    console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
+    console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}, with ${mainEvent.length} main-event entrances and ${cues.length} sound cues; skip, sound off and reduced motion matched`);
     // Console: a simulated standard gamepad moves focus, turns pages, changes a dropdown only when A keeps it, and backs out.
     const padContext = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
     await padContext.addInitScript(() => {

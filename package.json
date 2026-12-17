@@ -4,6 +4,7 @@
   "scripts": {
     "test": "node --test tests/browser/state-sim.test.cjs",
     "test:browser": "node tests/browser/playthrough.cjs",
+    "test:visual": "node tests/browser/visual.cjs",
     "assets:render": "node scripts/render_brand_assets.cjs"
   },
   "devDependencies": {

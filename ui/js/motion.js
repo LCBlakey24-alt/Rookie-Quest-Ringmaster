@@ -9,7 +9,11 @@
 (function () {
   const SEGMENT_MS = 750,
     CARD_MS = 2200,
+    ENTRANCE_MS = 1500,
     COUNT_MS = 600;
+  // Sound follows the playback; it is a separate setting and never required.
+  const sound = (cue, options) => window.RingmasterSound && window.RingmasterSound.play(cue, options);
+  const heatOf = (score) => Math.max(0, Math.min(1, (Number(score) - 40) / 50));
 
   function enabled() {
     // The saved setting is read directly: the page shell applies it to the
@@ -67,9 +71,9 @@
     The night report: segments arrive one at a time with their scores counting
     up, then the headline figures land. The page is already fully written;
     this only hides it and plays it back. "Skip" (or reduced motion) shows it
-    all at once.
+    all at once. Before the main event each of its wrestlers makes an entrance.
   */
-  function revealShow({ segments, scores, headline, extras = [], cards = [], skipHost }) {
+  function revealShow({ segments, scores, headline, extras = [], cards = [], entrance = null, skipHost }) {
     const root = segments[0]?.parentElement;
     const finishAll = [];
     const complete = () => {
@@ -78,6 +82,7 @@
       extras.forEach((extra) => extra.classList.remove("rm-waiting"));
       document.getElementById("skipReveal")?.remove();
       document.getElementById("tvStage")?.remove();
+      document.getElementById("entranceStage")?.remove();
       if (root) root.dataset.reveal = "done";
     };
     if (!enabled() || !segments.length) {
@@ -111,8 +116,31 @@
     };
     skip.onclick = stop;
 
+    // The main event's wrestlers come out one at a time: a spotlight, their portrait, name and theme.
+    const enter = (who) => {
+      document.getElementById("entranceStage")?.remove();
+      const stage = document.createElement("div");
+      stage.id = "entranceStage";
+      stage.className = "entrance-stage";
+      stage.setAttribute("role", "presentation");
+      stage.innerHTML = '<div class="entrance-light" aria-hidden="true"></div><figure class="entrance-figure"><div class="entrance-photo" aria-hidden="true"></div><figcaption><span class="entrance-kicker">Making their way to the ring</span><b class="entrance-name"></b><small class="entrance-line"></small></figcaption></figure>';
+      const figure = stage.querySelector(".entrance-figure"),
+        photo = stage.querySelector(".entrance-photo");
+      figure.dataset.entrance = who.id || who.name;
+      if (who.style) photo.setAttribute("style", who.style);
+      else {
+        photo.classList.add("tv-photo-empty");
+        photo.textContent = String(who.name || "?").slice(0, 1);
+      }
+      stage.querySelector(".entrance-name").textContent = who.name;
+      stage.querySelector(".entrance-line").textContent = who.line || "";
+      stage.onclick = stop;
+      document.body.append(stage);
+      sound("stinger", { seed: who.id || who.name });
+    };
     // A match is announced first: its broadcast card fills the screen, then the result arrives.
     const announce = (card) => {
+      document.getElementById("entranceStage")?.remove();
       document.getElementById("tvStage")?.remove();
       const stage = document.createElement("div");
       stage.id = "tvStage";
@@ -121,9 +149,15 @@
       stage.append(card.cloneNode(true));
       stage.onclick = stop;
       document.body.append(stage);
+      sound("bell", { times: 1 });
     };
     let at = 0;
     segments.forEach((segment, i) => {
+      if (entrance && entrance.index === i)
+        for (const who of entrance.wrestlers) {
+          timers.push(setTimeout(() => enter(who), at));
+          at += ENTRANCE_MS;
+        }
       if (cards[i]) {
         timers.push(setTimeout(() => announce(cards[i]), at));
         at += CARD_MS;
@@ -135,6 +169,8 @@
           segment.classList.add("rm-arrive");
           segment.scrollIntoView({ block: "nearest", behavior: "smooth" });
           if (scores[i]) finishAll.push(countUp(scores[i], scoreFinals[i], { duration: SEGMENT_MS * 0.7 }));
+          if (cards[i]) sound("bell", { times: 3 });
+          sound("crowd", { heat: heatOf(scoreFinals[i]) });
         }, at),
       );
       at += SEGMENT_MS;
@@ -150,11 +186,14 @@
           extra.classList.remove("rm-waiting");
           extra.classList.add("rm-arrive");
         });
+        const overall = headline.find(({ value }) => Number.isFinite(value));
+        sound("thud");
+        if (overall) sound("crowd", { heat: heatOf(overall.value) });
         timers.push(setTimeout(stop, COUNT_MS + 100));
       }, at),
     );
     return stop;
   }
 
-  window.RingmasterMotion = Object.freeze({ SEGMENT_MS, CARD_MS, COUNT_MS, enabled, countUp, stagger, revealShow });
+  window.RingmasterMotion = Object.freeze({ SEGMENT_MS, CARD_MS, ENTRANCE_MS, COUNT_MS, enabled, countUp, stagger, revealShow });
 })();
