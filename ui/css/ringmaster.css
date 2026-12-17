@@ -1093,3 +1093,76 @@ button:active:not(:disabled) {
 .ledger b.neg{color:var(--crimson)}
 .ledger-total{border-bottom:0;background:rgba(212,175,55,.08);font-weight:800}
 .ledger-total b{font-size:20px}
+
+/* Controllers and TV: a focus you can see from the sofa, the hint bar, and TV mode. */
+body.input-pad :focus,
+body.tv-mode :focus-visible {
+  outline: 4px solid var(--gold) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 9px rgba(212, 175, 55, 0.22) !important;
+}
+body.input-pad :focus,
+body.tv-mode :focus {
+  scroll-margin: 96px;
+}
+body.input-pad {
+  cursor: none;
+}
+body.input-pad .pad-editing {
+  outline-color: var(--green) !important;
+  box-shadow: 0 0 0 9px rgba(113, 217, 174, 0.25) !important;
+}
+.pad-hints {
+  display: none;
+}
+body.input-pad .pad-hints {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 9px 18px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 999px;
+  background: rgba(8, 12, 20, 0.92);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pad-hints b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #0b1220;
+  font-size: 12px;
+}
+.pad-hints .pad-tip {
+  color: var(--gold);
+}
+body.input-pad .rm-footer {
+  padding-bottom: 70px;
+}
+/* TV mode: the PC layout, scaled for a TV across the room, inside the TV's safe area. */
+body.tv-mode {
+  zoom: 1.15;
+  padding: 1.5vh 2.5vw;
+}
+@media (min-width: 1600px) {
+  body.tv-mode {
+    zoom: 1.3;
+  }
+}
+@media (min-width: 2400px) {
+  body.tv-mode {
+    zoom: 1.75;
+  }
+}

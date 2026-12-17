@@ -847,9 +847,80 @@ const assert = require("node:assert/strict");
     assert.equal(landed.weeks, 1, "playing, skipping and reloading the report settled the show once");
     await moving.close();
     console.log(`  motion: report played back to overall ${played.overall}, net ${played.net}; skip and reduced motion matched`);
+    // Console: a simulated standard gamepad moves focus, turns pages, changes a dropdown only when A keeps it, and backs out.
+    const padContext = await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
+    await padContext.addInitScript(() => {
+      const pad = { id: "Test pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      window.__pad = pad;
+      navigator.getGamepads = () => [pad];
+    });
+    const console_ = await padContext.newPage();
+    console_.on("pageerror", (error) => errors.push(error.message));
+    console_.on("dialog", (dialog) => dialog.accept());
+    const BUTTON = { a: 0, b: 1, lb: 4, rb: 5, menu: 9, up: 12, down: 13, left: 14, right: 15 };
+    const press = async (name) => {
+      await console_.evaluate((i) => { __pad.buttons[i].pressed = true; __pad.buttons[i].value = 1; }, BUTTON[name]);
+      await console_.waitForTimeout(70);
+      await console_.evaluate((i) => { __pad.buttons[i].pressed = false; __pad.buttons[i].value = 0; }, BUTTON[name]).catch(() => {});
+      await console_.waitForTimeout(70);
+    };
+    const focused = () => console_.evaluate(() => { const el = document.activeElement; return el === document.body ? null : { id: el.id, text: el.textContent.trim().slice(0, 40), header: !!el.closest(".rm-header"), y: el.getBoundingClientRect().top + scrollY }; });
+    await console_.goto("http://127.0.0.1:3000/ui/campaign_dashboard.html");
+    await console_.evaluate(() => RingmasterState.startCampaign({ brand_name: "Console Test Wrestling", mode: "booker", starting_cash: 150000 }));
+    await console_.reload();
+    await console_.waitForTimeout(200);
+    await press("down");
+    const landedOn = await focused();
+    assert.ok(landedOn && !landedOn.header, `the first press lands on the page, not the header: ${JSON.stringify(landedOn)}`);
+    assert.ok(await console_.evaluate(() => document.body.classList.contains("input-pad")));
+    assert.ok(await console_.locator(".pad-hints").isVisible(), "the hint bar appears once the controller is used");
+    await press("down");
+    const lower = await focused();
+    assert.ok(lower.y > landedOn.y, "down moves to a control lower on the page");
+    await press("up");
+    assert.ok((await focused()).y < lower.y, "up moves to a control higher on the page");
+    await press("rb");
+    await console_.waitForURL("**/booking_board_v2.html");
+    await console_.waitForTimeout(250);
+    await press("menu");
+    assert.equal((await focused()).id, "runShow", "Menu jumps to the page's main action");
+    await console_.evaluate(() => document.getElementById("priceChoice").focus());
+    const planned = () => console_.evaluate(() => RingmasterCalendar.dateFor(RingmasterState.getWeek()).priceId);
+    const priceBefore = await planned();
+    await press("a");
+    await press("down");
+    assert.ok(await console_.evaluate(() => document.activeElement.classList.contains("pad-editing")));
+    assert.equal(await planned(), priceBefore, "a dropdown being changed is not saved until A keeps it");
+    await press("b");
+    assert.equal(await console_.evaluate(() => document.getElementById("priceChoice").value), priceBefore, "B cancels the change");
+    await press("a");
+    await press("down");
+    await press("a");
+    await console_.waitForTimeout(150);
+    const priceAfter = await planned();
+    assert.notEqual(priceAfter, priceBefore, "A keeps the change and the board saves it");
+    assert.equal((await focused()).id, "priceChoice", "focus returns to the redrawn dropdown");
+    await press("b");
+    await console_.waitForURL("**/campaign_dashboard.html");
+    // TV mode: the PC layout scaled for a TV, no sideways scrolling, and a remote's arrow keys move focus.
+    await console_.evaluate(() => localStorage.setItem("ringmaster_settings", JSON.stringify({ tvMode: true })));
+    for (const [file, width] of [["campaign_dashboard.html", 1920], ["booking_board_v2.html", 1920], ["post_show_report_v2.html?view=last", 1920], ["finances.html", 1280], ["main_menu.html", 1280]]) {
+      await console_.setViewportSize({ width, height: 1080 });
+      await console_.goto("http://127.0.0.1:3000/ui/" + file);
+      const tv = await console_.evaluate(() => ({ on: document.body.classList.contains("tv-mode"), zoom: Number(getComputedStyle(document.body).zoom), overflow: document.documentElement.scrollWidth - innerWidth }));
+      assert.ok(tv.on && tv.zoom > 1, `${file} is in TV mode: ${JSON.stringify(tv)}`);
+      assert.ok(tv.overflow <= 1, `${file} scrolls sideways in TV mode at ${width}: ${JSON.stringify(tv)}`);
+    }
+    await console_.locator("#options").click();
+    await console_.keyboard.press("ArrowDown");
+    assert.ok(await console_.evaluate(() => !!document.activeElement.closest("dialog[open]")), "focus stays inside an open dialog");
+    await press("b");
+    assert.equal(await console_.locator("dialog[open]").count(), 0, "B closes the dialog first");
+    await padContext.close();
+    console.log(`  console: gamepad moved focus, turned to the booking board, kept a price change only on A (${priceBefore} → ${priceAfter}) and backed out; TV mode scaled five pages without sideways scrolling`);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards that plays back, skips and switches off to the same result.",
+      "PASS: campaign creation, empty-card persistence, validation, full show, archived report, title retention, cumulative stories, 21 responsive layouts, a locked GM career mode, and a booking goal reported live and in the archive, and a month calendar with one special event charged once, roster contracts, payroll and availability, a backstage inbox whose promise was judged on a later show, four rival promotions with one head-to-head night settled once, a chosen venue and ticket price charged as quoted, a wrestler bought out of a rival on their main-event record, sponsors quoted on the board and paid once, a worn-down wrestler costing a match the points the board quoted, running costs, merchandise and an overdraft that charges interest and can end the career, a bank loan repaid once per show and a final screen when the bank closes you, an old save that plays a full show, a squash booked to build a star flagged and charged once, and a night report with broadcast match cards and a ledger that adds up, which plays back, skips and switches off to the same result, and a gamepad and TV mode that work the pages.",
     );
   } finally {
     await browser.close();

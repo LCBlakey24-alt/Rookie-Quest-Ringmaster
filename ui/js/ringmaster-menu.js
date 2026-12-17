@@ -56,17 +56,21 @@ document.getElementById("options").onclick = () => {
     document.body.classList.contains("a11y-large");
   document.getElementById("reduceMotion").checked =
     document.body.classList.contains("reduce-motion");
+  document.getElementById("tvMode").checked =
+    document.body.classList.contains("tv-mode");
   settings.showModal();
 };
 document.getElementById("closeSettings").onclick = () => {
   const value = {
     largeText: document.getElementById("largeText").checked,
     reduceMotion: document.getElementById("reduceMotion").checked,
+    tvMode: document.getElementById("tvMode").checked,
   };
   try {
     localStorage.setItem("ringmaster_settings", JSON.stringify(value));
     document.body.classList.toggle("a11y-large", value.largeText);
     document.body.classList.toggle("reduce-motion", value.reduceMotion);
+    document.body.classList.toggle("tv-mode", value.tvMode);
     settings.close();
   } catch {
     log("Settings could not be saved. Browser storage may be full.");

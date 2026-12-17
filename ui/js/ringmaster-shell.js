@@ -29,5 +29,10 @@
     );
     document.body.classList.toggle("reduce-motion", !!settings.reduceMotion);
     document.body.classList.toggle("a11y-large", !!settings.largeText);
+    document.body.classList.toggle("tv-mode", !!settings.tvMode);
   } catch {}
+  // Controller and TV remote support on every page.
+  const pad = document.createElement("script");
+  pad.src = "js/gamepad.js";
+  document.body.append(pad);
 })();
