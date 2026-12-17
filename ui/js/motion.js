@@ -13,6 +13,7 @@
     COUNT_MS = 600;
   // Sound follows the playback; it is a separate setting and never required.
   const sound = (cue, options) => window.RingmasterSound && window.RingmasterSound.play(cue, options);
+  const say = (call) => call && window.RingmasterVoice && window.RingmasterVoice.say(call.id, call.vars);
   const heatOf = (score) => Math.max(0, Math.min(1, (Number(score) - 40) / 50));
 
   function enabled() {
@@ -73,7 +74,7 @@
     this only hides it and plays it back. "Skip" (or reduced motion) shows it
     all at once. Before the main event each of its wrestlers makes an entrance.
   */
-  function revealShow({ segments, scores, headline, extras = [], cards = [], entrance = null, skipHost }) {
+  function revealShow({ segments, scores, headline, extras = [], cards = [], entrance = null, calls = [], closing = null, skipHost }) {
     const root = segments[0]?.parentElement;
     const finishAll = [];
     const complete = () => {
@@ -114,7 +115,12 @@
       scores.forEach((score, i) => (score.textContent = String(scoreFinals[i])));
       complete();
     };
-    skip.onclick = stop;
+    // Skipping also silences the commentary; a playback that ends by itself lets the last line finish.
+    const skipNow = () => {
+      if (!stopped && window.RingmasterVoice) window.RingmasterVoice.hush();
+      stop();
+    };
+    skip.onclick = skipNow;
 
     // The main event's wrestlers come out one at a time: a spotlight, their portrait, name and theme.
     const enter = (who) => {
@@ -134,9 +140,11 @@
       }
       stage.querySelector(".entrance-name").textContent = who.name;
       stage.querySelector(".entrance-line").textContent = who.line || "";
-      stage.onclick = stop;
+      stage.onclick = skipNow;
       document.body.append(stage);
       sound("stinger", { seed: who.id || who.name });
+      if (who.first) say({ id: "announcer.main-event" });
+      say(who.title ? { id: "announcer.entrance-champion", vars: { name: who.name, title: who.title } } : { id: "announcer.entrance", vars: { name: who.name } });
     };
     // A match is announced first: its broadcast card fills the screen, then the result arrives.
     const announce = (card) => {
@@ -147,15 +155,15 @@
       stage.className = "tv-stage";
       stage.setAttribute("role", "presentation");
       stage.append(card.cloneNode(true));
-      stage.onclick = stop;
+      stage.onclick = skipNow;
       document.body.append(stage);
       sound("bell", { times: 1 });
     };
     let at = 0;
     segments.forEach((segment, i) => {
       if (entrance && entrance.index === i)
-        for (const who of entrance.wrestlers) {
-          timers.push(setTimeout(() => enter(who), at));
+        for (const [n, who] of entrance.wrestlers.entries()) {
+          timers.push(setTimeout(() => enter({ ...who, first: n === 0 }), at));
           at += ENTRANCE_MS;
         }
       if (cards[i]) {
@@ -170,6 +178,7 @@
           segment.scrollIntoView({ block: "nearest", behavior: "smooth" });
           if (scores[i]) finishAll.push(countUp(scores[i], scoreFinals[i], { duration: SEGMENT_MS * 0.7 }));
           if (cards[i]) sound("bell", { times: 3 });
+          say(calls[i]);
           sound("crowd", { heat: heatOf(scoreFinals[i]) });
         }, at),
       );
@@ -189,6 +198,7 @@
         const overall = headline.find(({ value }) => Number.isFinite(value));
         sound("thud");
         if (overall) sound("crowd", { heat: heatOf(overall.value) });
+        say(closing);
         timers.push(setTimeout(stop, COUNT_MS + 100));
       }, at),
     );

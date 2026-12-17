@@ -63,6 +63,7 @@ document.getElementById("options").onclick = () => {
     saved = JSON.parse(localStorage.getItem("ringmaster_settings") || "{}");
   } catch {}
   document.getElementById("soundOn").checked = saved.sound !== false;
+  document.getElementById("voiceOn").checked = saved.voice !== false;
   settings.showModal();
 };
 document.getElementById("closeSettings").onclick = () => {
@@ -71,6 +72,7 @@ document.getElementById("closeSettings").onclick = () => {
     reduceMotion: document.getElementById("reduceMotion").checked,
     tvMode: document.getElementById("tvMode").checked,
     sound: document.getElementById("soundOn").checked,
+    voice: document.getElementById("voiceOn").checked,
   };
   try {
     localStorage.setItem("ringmaster_settings", JSON.stringify(value));

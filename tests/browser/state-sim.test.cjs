@@ -36,7 +36,9 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/seasons.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/tv.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/owner.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/voice.js", "utf8"), context);
   return {
+    Y: context.window.RingmasterVoice,
     O: context.window.RingmasterOwner,
     V: context.window.RingmasterTv,
     Z: context.window.RingmasterSeasons,
@@ -1614,4 +1616,23 @@ test("the owner is part of the save and cleared by a new career", () => {
   assert.equal(O.read().confidence, O.START);
   S.importPrototypeSave(save);
   assert.equal(O.read().confidence, O.START - 4);
+});
+
+test("commentary lines come from a fixed catalogue and fit the result", () => {
+  const { Y } = setup();
+  assert.equal(Y.line("announcer.entrance", { name: "Raven Blade" }), "Making their way to the ring: Raven Blade!");
+  assert.equal(Y.line("announcer.entrance-champion", { name: "L. Cross", title: "RQ World Championship" }), "Making their way to the ring, the RQ World Championship champion: L. Cross!");
+  assert.equal(Y.line("no.such.line"), "");
+  assert.equal(Y.callFor(85, "A"), "call.great");
+  assert.equal(Y.callFor(70, "A"), "call.solid");
+  assert.equal(Y.callFor(40, "A"), "call.poor");
+  assert.equal(Y.callFor(90, "—"), "call.draw");
+  assert.equal(Y.closeFor(80), "close.hot");
+  assert.equal(Y.closeFor(60), "close.steady");
+  assert.equal(Y.closeFor(50), "close.cold");
+  for (const text of Object.values(Y.LINES)) assert.ok(text.length < 90, "lines stay short enough to fit the playback");
+  // Without a speech engine nothing is spoken, but the request is still logged.
+  assert.equal(Y.say("call.great", { winner: "Kayla Stone" }), false);
+  assert.equal(Y.log[0].text, "Kayla Stone wins it! What a match!");
+  assert.equal(Y.log[0].muted, true);
 });

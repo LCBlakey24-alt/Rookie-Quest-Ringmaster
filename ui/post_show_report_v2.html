@@ -385,7 +385,7 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/voice.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -1154,12 +1154,20 @@
                     const w = reportRoster.find((x) => x.name.toLowerCase() === name.toLowerCase()) || {},
                       id = RingmasterTalent.resolve(name, reportRoster),
                       belt = load(TITLE_KEY, defaultTitles).find((t) => t.status !== "Vacant" && String(t.champion || "").toLowerCase() === name.toLowerCase());
-                    return { name, id, style: RingmasterTalent.portraitStyle(id), line: [belt ? `${belt.name} champion` : "", w.role || "", w.popularity != null ? `popularity ${w.popularity}` : ""].filter(Boolean).join(" · ") };
+                    return { name, id, title: belt ? belt.name : "", style: RingmasterTalent.portraitStyle(id), line: [belt ? `${belt.name} champion` : "", w.role || "", w.popularity != null ? `popularity ${w.popularity}` : ""].filter(Boolean).join(" · ") };
                   }),
               };
         // Everything above is already on the page; this only plays it back.
+        // The commentator calls each match result and signs off on the night.
+        const calls = results.map((r) =>
+          r.segment.type === "Match" && RingmasterBroadcast.sides(r.segment.participants).length >= 2
+            ? { id: RingmasterVoice.callFor(r.score, r.segment.winner), vars: { winner: r.segment.winner } }
+            : null,
+        );
         const stopReveal = RingmasterMotion.revealShow({
           entrance,
+          calls,
+          closing: { id: RingmasterVoice.closeFor(overall) },
           segments: [...document.querySelectorAll("#segments > .seg")],
           cards: [...document.querySelectorAll("#segments > .seg")].map((seg) => seg.querySelector("[data-tv-card]")),
           scores: [...document.querySelectorAll("#segments > .seg .score")],
