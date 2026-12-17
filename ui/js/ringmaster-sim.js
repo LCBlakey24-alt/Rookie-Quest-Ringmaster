@@ -971,16 +971,13 @@
     if (overall >= 75) {
       fallout.fanTrust += 4;
       fallout.popularity += 3;
-      fallout.cash += 18000;
       fallout.notes.push("Strong show lifted fan trust and ticket demand.");
     } else if (overall < 55) {
       fallout.fanTrust -= 5;
       fallout.popularity -= 2;
-      fallout.cash -= 9000;
       fallout.notes.push("Weak show hurt fan trust.");
     } else {
       fallout.fanTrust += 1;
-      fallout.cash += 4000;
       fallout.notes.push("Steady show kept the company moving.");
     }
     if (commentary < 50) {

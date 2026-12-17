@@ -29,6 +29,7 @@
     inbox: "ringmaster_inbox",
     world: "ringmaster_world",
     sponsors: "ringmaster_sponsors",
+    finance: "ringmaster_finance",
   });
 
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
@@ -37,7 +38,7 @@
     fanTrust: 68,
     morale: 72,
     storyClarity: 65,
-    cash: 500000,
+    cash: 150000,
   });
 
   const DEFAULT_ROSTER = Object.freeze([
@@ -229,7 +230,8 @@
       fanTrust: clamp(state?.fanTrust ?? current.fanTrust),
       morale: clamp(state?.morale ?? current.morale),
       storyClarity: clamp(state?.storyClarity ?? current.storyClarity),
-      cash: Math.max(0, Math.round(Number(state?.cash ?? current.cash ?? 0))),
+      // Cash may go below zero: that is the overdraft (see finance.js).
+      cash: Math.round(Number(state?.cash ?? current.cash ?? 0)),
       week: Math.max(1, Number(state?.week ?? current.week ?? 1)),
     };
     return writeJson(STORAGE_KEYS.campaignState, next);
@@ -248,10 +250,7 @@
       storyClarity: clamp(
         current.storyClarity + Number(safeFallout.storyClarity || 0),
       ),
-      cash: Math.max(
-        0,
-        Math.round(current.cash + Number(safeFallout.cash || 0)),
-      ),
+      cash: Math.round(current.cash + Number(safeFallout.cash || 0)),
     };
     setCampaignState(next);
     setLastFallout(safeFallout);

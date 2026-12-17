@@ -93,7 +93,9 @@
           .join("")
       : '<div class="empty-state">Start a rivalry worth following.<br><a href="storyline_management.html">Meet your opening storylines →</a></div>';
   const notes = [];
-  if (state.cash < 50000)
+  const finance = window.RingmasterFinance ? window.RingmasterFinance.status() : { code: "solvent" };
+  if (finance.code !== "solvent") notes.push(finance.note);
+  if (finance.code === "solvent" && state.cash < 50000)
     notes.push(
       "Funds are tight. Check production costs before booking another expensive show.",
     );

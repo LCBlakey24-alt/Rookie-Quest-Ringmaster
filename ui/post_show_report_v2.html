@@ -298,7 +298,7 @@
       </div>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -755,6 +755,9 @@
         const gate = RingmasterCalendar.projection(showDate, State.getCampaignState());
         fallout.cash += gate.net;
         fallout.notes.push(RingmasterCalendar.describe(showDate, gate));
+        const financeResult = RingmasterFinance.preview(showDate, gate.attendance, overall);
+        fallout.cash += financeResult.net;
+        fallout.notes.push(...financeResult.notes);
         const ringSponsor = RingmasterSponsors.ringFor(showDate.week),
           sponsorResult = RingmasterSponsors.settle(card, results, gate.attendance, ringSponsor?.id || "");
         fallout.cash += sponsorResult.total;
@@ -768,7 +771,7 @@
           fallout.fanTrust += crowdEffect.fanTrust;
           fallout.notes.push(crowdEffect.note);
         }
-        const calendarResult = { ...showDate, ...gate, payroll: payroll.total };
+        const calendarResult = { ...showDate, ...gate, payroll: payroll.total, finance: financeResult };
         const worldResult = RingmasterTerritory.preview(showDate.week, overall);
         if (worldResult.clash) {
           fallout.popularity += worldResult.popularity;
@@ -1176,6 +1179,7 @@
             updateTitles();
             updateStories();
             State.applyFallout(fallout);
+            RingmasterFinance.commit();
             const finishStats = {
               unclearFinishes,
               dirtyFinishes,

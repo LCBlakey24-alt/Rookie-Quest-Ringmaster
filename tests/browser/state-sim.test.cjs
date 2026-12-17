@@ -30,6 +30,7 @@ function setup() {
   vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/inbox.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/sponsors.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("ui/js/finance.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/broadcast.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/territory.js", "utf8"), context);
   return {
@@ -42,6 +43,7 @@ function setup() {
     T: context.window.RingmasterTalent,
     P: context.window.RingmasterSponsors,
     B: context.window.RingmasterBroadcast,
+    F: context.window.RingmasterFinance,
     context,
     data,
     fail: () => {
@@ -952,4 +954,47 @@ test("who is booked changes the score: tired or unhappy wrestlers cost a match, 
   assert.equal(promo.condition, 0, "fitness and mood only count in matches");
   const wreck = M.performerEffect({ type: "Match", participants: "A vs. B vs. C vs. D" }, ["A", "B", "C", "D"].map((n) => person(n, { fatigue: 80, morale: 40 })));
   assert.equal(wreck.condition, -10, "the cost is capped");
+});
+
+test("running costs and merchandise are quoted per show, and a weak show sells less", () => {
+  const { S, F } = setup();
+  S.startCampaign({ ...profile, starting_cash: 100000 });
+  assert.equal(S.getCampaignState().cash, 100000);
+  const steady = F.preview({ special: false }, 1200, 70);
+  assert.equal(steady.runningCosts, 12000);
+  assert.equal(steady.merchandise, 3600);
+  assert.equal(steady.interest, 0);
+  assert.equal(steady.net, -8400);
+  assert.equal(F.preview({ special: false }, 1200, 80).merchandise, 7200);
+  assert.equal(F.preview({ special: false }, 1200, 50).merchandise, 1200);
+  assert.equal(F.preview({ special: true }, 3000, 80).runningCosts, 24000);
+  assert.equal(F.preview({ special: false }, 1200).merchandise, 3600, "the board quotes a steady show");
+  assert.equal(steady.notes.length, 2);
+});
+
+test("cash can go below zero, the overdraft charges interest, and four shows in the red end the career", () => {
+  const { S, F } = setup();
+  S.startCampaign({ ...profile, starting_cash: 5000 });
+  assert.equal(F.status().code, "solvent");
+  S.applyFallout({ cash: -25000 });
+  assert.equal(S.getCampaignState().cash, -20000, "the loss is no longer forgiven at zero");
+  assert.equal(F.commit().code, "overdrawn");
+  assert.equal(F.interest(-20000), 1000);
+  const quoted = F.preview({ special: false }, 1000, 60);
+  assert.equal(quoted.interest, 1000);
+  assert.match(quoted.notes[2], /Overdraft interest: \$1,000 on a balance of -\$20,000/);
+  assert.match(F.status().note, /End 3 more shows in the red/);
+  assert.equal(F.bookingProblems().length, 0);
+  F.commit();
+  F.commit();
+  assert.match(F.status().note, /End 1 more show in the red/);
+  S.applyFallout({ cash: 30000 });
+  assert.equal(F.commit().code, "solvent", "one show back in the black clears the count");
+  assert.equal(F.read().weeksInRed, 0);
+  S.applyFallout({ cash: -40000 });
+  for (let i = 0; i < 4; i++) F.commit();
+  assert.equal(F.status().code, "insolvent");
+  assert.match(F.bookingProblems()[0], /This career is over/);
+  S.startCampaign({ ...profile, starting_cash: 5000 });
+  assert.equal(F.read().weeksInRed, 0, "a new career starts with a clean record");
 });
