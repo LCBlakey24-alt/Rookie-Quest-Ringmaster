@@ -664,7 +664,10 @@ const assert = require("node:assert/strict");
       assert.equal(await page.locator(`[data-sponsor-id="${l.sponsorId}"]`).getAttribute("data-relation"), rel.status);
       const nextQuote = await page.evaluate(([id, crowd]) => RingmasterSponsors.quote(RingmasterSponsors.byId(id), crowd), [l.sponsorId, 1200]),
         freshQuote = await page.evaluate(([id, crowd]) => RingmasterSponsors.quote(RingmasterSponsors.byId(id), crowd, "segment", []), [l.sponsorId, 1200]);
-      assert.ok(rel.factor > 1 ? nextQuote > freshQuote : rel.factor < 1 ? nextQuote < freshQuote : nextQuote === freshQuote, `${l.sponsor}'s next quote carries the relationship (${freshQuote} → ${nextQuote} at ×${rel.factor})`);
+      const fee = await page.evaluate((id) => RingmasterSponsors.byId(id).fee, l.sponsorId);
+      // A full home arena (1,200) is a reach of 1, so the quote is the fee times the relationship, to the nearest $50.
+      assert.equal(freshQuote, Math.round(fee / 50) * 50);
+      assert.equal(nextQuote, Math.round((fee * rel.factor) / 50) * 50, `${l.sponsor}'s next quote carries the relationship (×${rel.factor})`);
     }
     console.log(`  sponsor relationships: ${paid.lines.map((l) => `${l.sponsor} ${l.outcome}`).join(", ")}`);
     // Form: who is booked changes the score, the board says so before the show and the report agrees.
