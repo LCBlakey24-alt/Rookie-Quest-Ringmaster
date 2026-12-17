@@ -197,7 +197,90 @@
       .alert.info {
         border-left: 3px solid var(--gold);
       }
+      /* Night report layout (PC first): headline, the card beside the money, fallout last. */
+      .headline{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(220px,.75fr);gap:20px;align-items:center;margin-bottom:14px;background:linear-gradient(135deg,rgba(23,26,33,.97),rgba(11,19,36,.95))}
+      .hl-score{display:flex;gap:18px;align-items:center}
+      .hl-ring{width:122px;height:122px;border-radius:50%;display:grid;place-content:center;text-align:center;border:6px solid var(--band,var(--gold));box-shadow:0 0 0 4px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.35);flex:none}
+      .hl-ring b{font-size:40px;line-height:1;color:var(--text);font-variant-numeric:tabular-nums}
+      .hl-ring small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+      [data-band=strong]{--band:var(--green)}
+      [data-band=solid]{--band:var(--gold)}
+      [data-band=steady]{--band:#8a95ad}
+      [data-band=weak]{--band:var(--crimson)}
+      .hl-band{font-size:26px;font-weight:950;text-transform:uppercase;letter-spacing:.04em;color:var(--band,var(--gold))}
+      .hl-verdict p{margin:4px 0 8px;line-height:1.4}
+      .hl-crowd{font-size:13px;color:var(--muted)}
+      .hl-crowd b{color:var(--text)}
+      .hl-company{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .moves-head{grid-column:1/-1;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+      .move{border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:rgba(17,21,28,.6)}
+      .move span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+      .move b{font-size:22px;font-variant-numeric:tabular-nums}
+      .move.up b{color:var(--green)}
+      .move.down b{color:#ff6b6b}
+      .move.flat b{color:var(--muted)}
+      .hl-money{text-align:right}
+      .hl-money span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+      .hl-money b{display:block;font-size:40px;font-variant-numeric:tabular-nums;color:var(--gold)}
+      .hl-money b.pos{color:var(--green)}
+      .hl-money b.neg{color:#ff6b6b}
+      .hl-money small{display:block;color:var(--muted)}
+      .hl-stats{grid-column:1/-1;display:flex;gap:22px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px;font-size:13px;color:var(--muted)}
+      .hl-stats b{color:var(--gold);font-size:15px;margin-left:4px}
+      .layout{grid-template-columns:minmax(0,1fr) 390px}
+      .side{position:sticky;top:14px;align-self:start}
+      .side-title,.fallout-grid h3{color:var(--gold);margin-bottom:6px}
+      .col-head{margin-bottom:4px}
+      #nightAlerts .alert{margin:10px 0 0}
+      .seg.has-card{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+      .seg.has-card .tv-card{margin:0}
+      .seg .tv-sides{gap:10px;padding:12px 10px 4px}
+      .seg .tv-wrestler{width:min(112px,100%)}
+      .seg .tv-vs{font-size:22px}
+      .seg .tv-banner{font-size:10px;padding:6px 10px}
+      .seg .tv-name{font-size:11px}
+      .seg .tv-sponsor{font-size:12px;margin:10px 10px 0}
+      .seg-kicker{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px}
+      .seg-result{margin-top:3px}
+      .seg-tags{margin-top:2px}
+      .seg .note{font-size:13.5px}
+      .score-badge{min-width:70px;text-align:center;border:2px solid var(--band,var(--gold));border-radius:12px;padding:4px 8px;flex:none;align-self:flex-start}
+      .score-badge .score{color:var(--band,var(--gold));font-size:28px;line-height:1.1}
+      .score-badge small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+      .fallout{margin-top:18px}
+      .section-title{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin:0 0 10px 4px}
+      .fallout-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+      .fallout-wide{grid-column:span 2}
+      .row-list{display:grid;gap:6px}
+      .out-row{border:1px solid var(--border);border-left:3px solid var(--tone,var(--border));border-radius:10px;padding:8px 10px;background:rgba(17,21,28,.6);font-size:13px;color:var(--muted);line-height:1.45}
+      .out-row b{color:var(--text);font-size:14px}
+      .out-row.good{--tone:var(--green)}
+      .out-row.warn{--tone:var(--amber)}
+      .out-row.bad{--tone:var(--crimson)}
+      .out-row.info{--tone:var(--gold)}
+      .out-row .delta{float:right;font-weight:800;font-variant-numeric:tabular-nums}
+      .out-row.good .delta{color:var(--green)}
+      .out-row.warn .delta,.out-row.bad .delta{color:#ff6b6b}
+      .all-notes summary{cursor:pointer;color:var(--gold);font-size:13px;margin-top:10px}
+      .all-notes ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.55}
+      @media (max-width: 1280px){
+        .layout{grid-template-columns:minmax(0,1fr) 330px}
+        .seg.has-card{grid-template-columns:1fr}
+        .seg.has-card .tv-card{max-width:440px}
+      }
+      @media (max-width: 1180px){
+        .headline{grid-template-columns:1fr 1fr}
+        .hl-money{text-align:left}
+        .fallout-grid{grid-template-columns:1fr 1fr}
+        .fallout-wide{grid-column:auto}
+      }
+      @media (max-width: 760px){
+        .headline,.fallout-grid,.hl-company{grid-template-columns:1fr}
+        .seg.has-card{grid-template-columns:1fr}
+        .hl-score{flex-direction:column;align-items:flex-start}
+      }
       @media (max-width: 1000px) {
+        .side{position:static}
         .top {
           display: block;
         }
@@ -252,50 +335,54 @@
           ><button class="primary" id="advanceWeek">Advance Week</button>
         </div>
       </section>
-      <section class="kpis">
-        <div class="panel kpi"><span>Overall</span><b id="overall">0</b></div>
-        <div class="panel kpi"><span>Crowd</span><b id="crowd">--</b></div>
-        <div class="panel kpi">
-          <span>Wrestlers</span><b id="wrestlers">0</b>
+      <section class="panel headline gold" id="headline" aria-label="Tonight's result">
+        <div class="hl-score">
+          <div class="hl-ring" id="ring"><b id="overall">0</b><small>Overall</small></div>
+          <div class="hl-verdict">
+            <div class="hl-band" id="band"></div>
+            <p id="verdict"></p>
+            <div class="hl-crowd">Crowd <b id="crowd">--</b> <span id="crowdSize"></span></div>
+          </div>
         </div>
-        <div class="panel kpi"><span>Titles</span><b id="titlesKpi">0</b></div>
-        <div class="panel kpi">
-          <span>Stories</span><b id="storiesKpi">0</b>
+        <div class="hl-company" id="companyMoves" aria-label="What changed for the company"></div>
+        <div class="hl-money">
+          <span>Net for the night</span>
+          <b id="net">$0</b>
+          <small id="cashAfter"></small>
         </div>
-        <div class="panel kpi"><span>Net</span><b id="net">$0</b></div>
+        <div class="hl-stats">
+          <span>Match quality<b id="wrestlers">0</b></span>
+          <span>Title matches<b id="titlesKpi">0</b></span>
+          <span>Stories moved<b id="storiesKpi">0</b></span>
+          <span>Segments<b id="segmentCount">0</b></span>
+        </div>
       </section>
       <div class="layout">
         <main class="panel gold">
-          <h2>Segment Breakdown</h2>
-          <div class="small">
-            The decisions, performances, and consequences behind tonight’s
-            rating.
+          <div class="col-head">
+            <h2>The card</h2>
+            <div class="small">Each segment: who was in it, what it scored and why.</div>
           </div>
+          <div id="nightAlerts"></div>
           <div id="segments"></div>
         </main>
-        <aside>
-          <section class="panel">
-            <h2 style="color: var(--gold)">Storyline Outcomes</h2>
-            <div id="storyOutcomes"></div>
-          </section>
-          <section class="panel" style="margin-top: 14px">
-            <h2 style="color: var(--gold)">Title Outcomes</h2>
-            <div id="titleOutcomes"></div>
-          </section>
-          <section class="panel" style="margin-top: 14px">
-            <h2 style="color: var(--gold)">Consequences</h2>
-            <div id="consequences"></div>
-          </section>
-          <section class="panel" style="margin-top: 14px">
-            <h2 style="color: var(--gold)">Roster Movers</h2>
-            <div id="movers"></div>
-          </section>
-          <section class="panel" style="margin-top: 14px">
-            <h2 style="color: var(--gold)">Show Quirks</h2>
-            <div id="quirks"></div>
+        <aside class="side">
+          <section class="panel" aria-labelledby="moneyTitle">
+            <h2 class="side-title" id="moneyTitle">The night's money</h2>
+            <div id="ledger"></div>
           </section>
         </aside>
       </div>
+      <section class="fallout" id="fallout" aria-labelledby="falloutTitle">
+        <h2 class="section-title" id="falloutTitle">Fallout</h2>
+        <div class="fallout-grid">
+          <section class="panel"><h3>Storylines</h3><div id="storyOutcomes"></div></section>
+          <section class="panel"><h3>Titles</h3><div id="titleOutcomes"></div></section>
+          <section class="panel"><h3>Roster movers</h3><div id="movers"></div></section>
+          <section class="panel fallout-wide"><h3>Consequences</h3><div id="consequences"></div></section>
+          <section class="panel"><h3>Show quirks</h3><div id="quirks"></div></section>
+        </div>
+      </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
     <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
@@ -310,6 +397,82 @@
           g
             ? `<div class="alert ${g.met ? "good" : "warn"}" data-goal="${g.met ? "met" : "missed"}"><strong>Goal ${g.met ? "achieved" : "missed"}: ${e(g.label)}${g.target ? ` · ${e(g.target)}` : ""}</strong><br><small>${e(g.note)}</small></div>`
             : "";
+        const BANDS = [
+          [75, "strong", "Strong show", "A 75+ show lifts fan trust and ticket demand."],
+          [65, "solid", "Solid show", "A 65 to 74 show wins over a few more fans."],
+          [55, "steady", "Steady show", "A 55 to 64 show keeps the company moving; the fans neither warm nor cool."],
+          [-Infinity, "weak", "Weak show", "Under 55, the fans notice: fan trust and popularity fall."],
+        ];
+        const bandOf = (n) => BANDS.find(([min]) => Number(n) >= min);
+        const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+        const dollars = (n) => `${n < 0 ? "−" : "+"}$${Math.abs(Math.round(n)).toLocaleString()}`;
+        const $id = (id) => document.getElementById(id);
+        // The headline: rating and verdict, what moved for the company, and the night's money.
+        function paintHeadline({ overall, crowd, attendance, capacity, fallout = {}, wrestler, titles, stories, segments, cashLine }) {
+          const [, band, label, line] = bandOf(overall);
+          $id("ring").dataset.band = band;
+          $id("band").dataset.band = band;
+          $id("band").textContent = label;
+          $id("verdict").textContent = line;
+          $id("overall").textContent = overall;
+          $id("crowd").textContent = crowd || "--";
+          $id("crowdSize").textContent = attendance ? `· ${Number(attendance).toLocaleString()}${capacity ? ` of ${Number(capacity).toLocaleString()} seats` : " fans"}` : "";
+          $id("net").textContent = money(Number(fallout.cash || 0));
+          $id("net").className = Number(fallout.cash || 0) < 0 ? "neg" : "pos";
+          $id("cashAfter").textContent = cashLine || "";
+          $id("wrestlers").textContent = wrestler ?? 0;
+          $id("titlesKpi").textContent = titles;
+          $id("storiesKpi").textContent = stories;
+          $id("segmentCount").textContent = segments;
+          $id("companyMoves").innerHTML = '<div class="moves-head">After everything tonight</div>' + [["popularity", "Popularity"], ["fanTrust", "Fan trust"], ["storyClarity", "Story clarity"], ["morale", "Locker room"]]
+            .map(([key, name]) => {
+              const v = Math.round(Number(fallout[key] || 0));
+              return `<div class="move ${v > 0 ? "up" : v < 0 ? "down" : "flat"}" data-move="${key}" data-value="${v}"><span>${name}</span><b>${v ? signed(v) : "0"}</b></div>`;
+            })
+            .join("");
+        }
+        // The night's money, itemised so the rows add up to the net.
+        function paintLedger(rows, total) {
+          $id("ledger").innerHTML = `<div class="ledger" aria-label="The night's money">${rows
+            .map((r) => `<div class="ledger-row ${r.amount < 0 ? "out" : "in"}" data-ledger="${e(r.id)}" data-amount="${r.amount}"><span>${e(r.label)}${r.sub ? `<small>${e(r.sub)}</small>` : ""}</span><b>${dollars(r.amount)}</b></div>`)
+            .join("")}<div class="ledger-total" data-ledger-total="${total}"><span>Net for the night</span><b class="${total < 0 ? "neg" : "pos"}">${money(total)}</b></div></div>`;
+        }
+        // A completed report saved before the ledger existed: rebuild what it recorded, the rest is "other".
+        function savedLedger(report) {
+          if (Array.isArray(report.ledger)) return report.ledger;
+          const c = report.calendar || {}, f = c.finance || {}, rows = [];
+          if (c.gate != null) rows.push({ id: "gate", label: "Gate", amount: Number(c.gate), sub: c.attendance ? `${Number(c.attendance).toLocaleString()} fans` : "" });
+          if (f.merchandise) rows.push({ id: "merchandise", label: "Merchandise", amount: Number(f.merchandise) });
+          if (report.sponsors?.total) rows.push({ id: "sponsors", label: "Sponsors", amount: Number(report.sponsors.total) });
+          if (c.hireDue) rows.push({ id: "hire", label: "Venue hire", amount: -Number(c.hireDue) });
+          if (c.payroll) rows.push({ id: "payroll", label: "Payroll", amount: -Number(c.payroll) });
+          if (f.runningCosts) rows.push({ id: "running", label: "Running costs", amount: -Number(f.runningCosts) });
+          if (f.interest) rows.push({ id: "interest", label: "Overdraft interest", amount: -Number(f.interest) });
+          if (f.loanPayment) rows.push({ id: "loan", label: "Loan repayment", amount: -Number(f.loanPayment) });
+          const rest = Number(report.fallout?.cash || 0) - rows.reduce((sum, r) => sum + r.amount, 0);
+          if (rest) rows.push({ id: "other", label: "Bonuses, production and other", amount: rest, sub: "this older report did not itemise them" });
+          return rows;
+        }
+        const storyRows = (list) =>
+          list.length
+            ? `<div class="row-list">${list
+                .map((s) => `<div class="out-row ${s.heatDelta >= 5 ? "good" : s.heatDelta < 0 ? "warn" : "info"}"><span class="delta">${signed(s.heatDelta)} heat</span><b>${e(s.storylineName)}</b><br>Heat ${e(s.heatBefore)} → ${e(s.heatAfter)} · clarity ${e(s.clarityBefore)} → ${e(s.clarityAfter)}<br>${e(s.statusBefore)} → ${e(s.statusAfter)}</div>`)
+                .join("")}</div>`
+            : '<p class="small">No storylines advanced tonight.</p>';
+        const titleRows = (list) =>
+          list.length
+            ? `<div class="row-list">${list
+                .map((t) => `<div class="out-row ${t.changed ? "good" : Number(t.delta) < 0 ? "warn" : "info"}"><span class="delta">${signed(Number(t.delta || 0))} prestige</span><b>${e(t.titleName)}</b><br>${t.changed ? `${e(t.afterChampion)} beat ${e(t.beforeChampion)} for the title.` : `${e(t.beforeChampion || t.afterChampion)} retained.`}${t.prestigeBefore != null ? `<br>Prestige ${e(t.prestigeBefore)} → ${e(t.prestigeAfter)}` : ""}</div>`)
+                .join("")}</div>`
+            : '<p class="small">No championships were on the line tonight.</p>';
+        const moverRows = (list) =>
+          list.length
+            ? `<div class="row-list">${list
+                .map((m) => `<div class="out-row ${m.delta >= 4 ? "good" : m.delta < 0 ? "warn" : "info"}"><span class="delta">${signed(m.delta)}</span><b>${e(m.name)}</b><br>${e(m.text)}</div>`)
+                .join("")}</div>`
+            : '<p class="small">No roster movement.</p>';
+        const notesList = (notes, open = false) =>
+          notes.length ? `<details class="all-notes" ${open ? "open" : ""}><summary>Every note from tonight (${notes.length})</summary><ul>${notes.map((n) => `<li>${e(n)}</li>`).join("")}</ul></details>` : "";
         if (new URLSearchParams(location.search).get("view") === "last") {
           const report = State.getLastShowReport();
           document.getElementById("advanceWeek").hidden = true;
@@ -320,48 +483,33 @@
           }
           document.getElementById("meta").textContent =
             `${report.showName||"Completed show"} · Week ${report.week} · Results already applied`;
-          for (const [id, value] of Object.entries({
+          const card = report.card || [], scores = report.scores || [];
+          paintHeadline({
             overall: report.overall,
             crowd: report.crowdMood,
-            wrestlers: report.wrestler,
-            titlesKpi: report.titleResults?.length || 0,
-            storiesKpi: report.storyResults?.length || 0,
-            net: money(report.fallout?.cash || 0),
-          }))
-            document.getElementById(id).textContent = value;
-          document.getElementById("segments").innerHTML = (report.card || [])
-            .map(
-              (s, i) =>
-                `<article class="seg"><h3>${i + 1}. ${e(s.name)}</h3><p>${e(s.participants)} · ${e(s.mins)} minutes</p><span class="pill">${e(s.finish)}</span>${goalLine((report.goalResults || []).find((g) => g && g.index === i))}</article>`,
-            )
+            attendance: report.calendar?.attendance,
+            capacity: report.calendar?.capacity,
+            fallout: report.fallout,
+            wrestler: report.wrestler,
+            titles: report.titleResults?.length || 0,
+            stories: report.storyResults?.length || 0,
+            segments: card.length,
+            cashLine: "Results already applied",
+          });
+          paintLedger(savedLedger(report), Number(report.fallout?.cash || 0));
+          document.getElementById("segments").innerHTML = card
+            .map((s, i) => {
+              const score = scores[i], band = score != null ? bandOf(score) : null;
+              return `<article class="seg" ${band ? `data-band="${band[1]}"` : ""}><div class="seg-head"><div><div class="seg-kicker">${i + 1} · ${e(s.type || "Segment")}${s.matchType && s.matchType !== "None" ? ` · ${e(s.matchType)}` : ""} · ${e(s.mins)} min</div><div class="seg-title">${e(s.name)}</div><div class="seg-result">${e([s.participants !== "—" && s.participants, s.finish].filter(Boolean).join(" · "))}</div></div>${band ? `<div class="score-badge" data-band="${band[1]}"><div class="score">${score}</div><small>${band[2].split(" ")[0]}</small></div>` : ""}</div>${s.type === "Match" && s.winner && s.winner !== "—" ? `<div class="seg-winner">${e(s.winner)} won</div>` : ""}${goalLine((report.goalResults || []).find((g) => g && g.index === i))}</article>`;
+            })
             .join("");
-          document.getElementById("consequences").innerHTML = (
-            report.fallout?.notes || []
-          )
-            .map((n) => `<div class="note">${e(n)}</div>`)
-            .join("");
-          document.getElementById("storyOutcomes").innerHTML =
-            (report.storyResults || [])
-              .map(
-                (s) =>
-                  `<div class="note">${e(s.storylineName)} · Heat ${e(s.heatBefore)} → ${e(s.heatAfter)}</div>`,
-              )
-              .join("") || '<p class="small">No storyline changes.</p>';
-          document.getElementById("titleOutcomes").innerHTML =
-            (report.titleResults || [])
-              .map(
-                (t) =>
-                  `<div class="note">${e(t.titleName)} · ${e(t.afterChampion)} · ${t.changed ? "New champion" : "Retained"}</div>`,
-              )
-              .join("") || '<p class="small">No title changes.</p>';
-          document.getElementById("movers").innerHTML = (
-            report.rosterChanges || []
-          )
-            .map(
-              (w) =>
-                `<div class="note">${e(w.name)} · ${e(w.wBefore)} → ${e(w.wAfter)}</div>`,
-            )
-            .join("");
+          const notes = report.fallout?.notes || [];
+          document.getElementById("consequences").innerHTML = notesList(notes, true) || '<p class="small">No notes were saved with this show.</p>';
+          document.getElementById("storyOutcomes").innerHTML = storyRows(report.storyResults || []);
+          document.getElementById("titleOutcomes").innerHTML = titleRows(report.titleResults || []);
+          document.getElementById("movers").innerHTML = moverRows(
+            (report.rosterChanges || []).map((w) => ({ name: w.name, delta: Number(w.delta ?? w.wAfter - w.wBefore), text: `Momentum ${w.wBefore} → ${w.wAfter}` })),
+          );
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           return;
@@ -375,6 +523,8 @@
             '<p class="note">' +
             e(errors.join(" ") || "Create a promotion first.") +
             '</p><a class="button primary" href="booking_board_v2.html">Back to booking</a>';
+          for (const id of ["headline", "fallout"]) document.getElementById(id).hidden = true;
+          document.querySelector(".side").hidden = true;
           return;
         }
         const defaultTitles = [
@@ -745,6 +895,7 @@
           riskyMatches,
           injuryRiskTotal,
         });
+        const baseCash = fallout.cash;
         const paidAd=Commercial.currentAd(State.getCampaignState(),week);
         if(paidAd){fallout.popularity+=paidAd.buzz;fallout.notes.push(paidAd.name+": $"+paidAd.cost.toLocaleString()+" prepaid advertising, +"+paidAd.buzz+" popularity.");}
         if(touring.rating) fallout.notes.push("Touring equipment added "+touring.rating+" presentation points (overall capped at 99).");
@@ -805,9 +956,11 @@
           fallout.popularity += g.stakes.companyPopularity;
           fallout.notes.push(`Goal ${g.met ? "achieved" : "missed"} (${g.label}): ${g.note}${stakeText(g.stakes)}`);
         }
+        let ppvCash = 0;
         if(card[0]?.eventFormat==="Pay-per-view"){
           const success=overall>=75 && titleResults.length>0;
-          fallout.cash+=success?20000:-8000;
+          ppvCash=success?20000:-8000;
+          fallout.cash+=ppvCash;
           fallout.fanTrust+=success?3:-2;
           fallout.notes.push(success?"The championship attraction sold the pay-per-view.":"The pay-per-view fell short of audience expectations.");
         }
@@ -822,23 +975,52 @@
           }
         }
         const crowd = overall >= 75 ? "Hot" : overall >= 55 ? "Split" : "Cold";
-        document.getElementById("overall").textContent = overall;
+        const titleBonus = titleResults.filter((t) => t.score >= 75).length * 2500,
+          storyBonus = storyResults.filter((s) => s.heatDelta > 4).length * 1500,
+          goalCash = goalResults.reduce((sum, g) => sum + Number(g.stakes.cash || 0), 0),
+          onTheNight = baseCash - productionNet;
+        const ledger = [
+          { id: "gate", label: "Gate", amount: gate.gate, sub: `${gate.attendance.toLocaleString()} fans at $${Number(showDate.ticket || 0).toLocaleString()}` },
+          { id: "merchandise", label: "Merchandise", amount: financeResult.merchandise, sub: `$${financeResult.perHead} a head` },
+          sponsorResult.total && { id: "sponsors", label: "Sponsors", amount: sponsorResult.total, sub: `${sponsorResult.lines.length} deal${sponsorResult.lines.length === 1 ? "" : "s"}` },
+          titleBonus && { id: "titles", label: "Title match bonus", amount: titleBonus, sub: "$2,500 for each title match scoring 75+" },
+          storyBonus && { id: "stories", label: "Storyline bonus", amount: storyBonus, sub: "$1,500 for each story that gained 5+ heat" },
+          goalCash && { id: "goals", label: "Feud payoff", amount: goalCash, sub: "a booking goal met" },
+          ppvCash && { id: "ppv", label: ppvCash > 0 ? "Pay-per-view buys" : "Pay-per-view shortfall", amount: ppvCash },
+          productionNet && { id: "production", label: "Production", amount: productionNet, sub: `${production.crew.name}, ${production.equipment.name}` },
+          onTheNight && { id: "incidents", label: "On the night", amount: onTheNight, sub: "medical bills, repairs and pre-show buzz" },
+          { id: "hire", label: "Venue hire", amount: -gate.hireDue, sub: gate.depositPaid ? `deposit of $${gate.depositPaid.toLocaleString()} paid earlier` : "" },
+          { id: "payroll", label: "Payroll", amount: -payroll.total, sub: `${payroll.count} wrestlers under contract` },
+          { id: "running", label: "Running costs", amount: -financeResult.runningCosts, sub: "crew, production, insurance, office" },
+          financeResult.interest && { id: "interest", label: "Overdraft interest", amount: -financeResult.interest, sub: "5% of the overdraft" },
+          financeResult.loanPayment && { id: "loan", label: "Loan repayment", amount: -financeResult.loanPayment },
+        ].filter(Boolean);
+        const unexplained = fallout.cash - ledger.reduce((sum, r) => sum + r.amount, 0);
+        if (unexplained) ledger.push({ id: "other", label: "Other", amount: unexplained });
+        paintHeadline({
+          overall,
+          crowd,
+          attendance: gate.attendance,
+          capacity: gate.capacity,
+          fallout,
+          wrestler: wrestlerScore,
+          titles: titleResults.length,
+          stories: storyResults.length,
+          segments: results.length,
+          cashLine: `Cash after the show: ${RingmasterFinance.money(Number(State.getCampaignState().cash || 0) + fallout.cash)}`,
+        });
+        paintLedger(ledger, fallout.cash);
         const ringLine = sponsorResult.lines.find((line) => line.placement === "ring");
         if (ringLine)
-          document.getElementById("segments").insertAdjacentHTML(
-            "beforebegin",
+          document.getElementById("nightAlerts").insertAdjacentHTML(
+            "beforeend",
             `<div class="alert good" data-ring-sponsor="${e(ringLine.sponsorId)}" data-sponsor-paid="${ringLine.amount}">${e(ringLine.note)} <i>“${e(ringSponsor.tagline)}”</i></div>`,
           );
         if (worldResult.clash)
-          document.getElementById("segments").insertAdjacentHTML(
-            "beforebegin",
+          document.getElementById("nightAlerts").insertAdjacentHTML(
+            "beforeend",
             `<div class="alert ${worldResult.clash.outcome === "lost" ? "warn" : "good"}" data-clash="${e(worldResult.clash.outcome)}">${e(worldResult.clash.note)}</div>`,
           );
-        document.getElementById("crowd").textContent = crowd;
-        document.getElementById("wrestlers").textContent = wrestlerScore;
-        document.getElementById("titlesKpi").textContent = titleResults.length;
-        document.getElementById("storiesKpi").textContent = storyResults.length;
-        document.getElementById("net").textContent = money(fallout.cash);
         const reportRoster = RingmasterRoster.load();
         document.getElementById("segments").innerHTML = results
           .map((r) => {
@@ -880,7 +1062,21 @@
               ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>`
               : "";
             const sponsorLine = sponsorResult.lines.find((line) => line.placement === "segment" && line.index === r.index);
-            return `<article class="seg">${RingmasterBroadcast.matchCard(s, reportRoster, RingmasterSponsors.byId(s.sponsorId))}<div class="seg-head"><div><div class="seg-title">${r.index + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill risk">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill finish">${e(s.finish || "Finish n/a")}</span>${s.winner ? `<span class="pill finish">Winner: ${e(s.winner)}</span>` : ""}${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}</div><div class="score">${r.score}</div></div>${r.performerEffect.score ? `<span class="pill ${r.performerEffect.score < 0 ? "risk" : "finish"}" data-form="${r.performerEffect.score}">Form ${r.performerEffect.score > 0 ? "+" : ""}${r.performerEffect.score}</span>` : ""}<div class="note">${joinNotes(r.performerEffect.notes, r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${s.type === "Match" && RingmasterTalent.resolve(s.winner, reportRoster) ? `<div class="seg-winner" data-winner="${e(RingmasterTalent.resolve(s.winner, reportRoster))}"><span class="talent-face small" aria-hidden="true" style="${RingmasterTalent.portraitStyle(RingmasterTalent.resolve(s.winner, reportRoster))}"></span>${e(s.winner)} wins</div>` : ""}${sponsorLine ? `<div class="alert good" data-sponsor-paid="${sponsorLine.amount}">${e(sponsorLine.note)}</div>` : ""}${goalLine(goalResults.find((g) => g.index === r.index))}</article>`;
+            const [, band, bandLabel] = bandOf(r.score),
+              tvCard = RingmasterBroadcast.matchCard(s, reportRoster, RingmasterSponsors.byId(s.sponsorId)),
+              winnerId = s.type === "Match" ? RingmasterTalent.resolve(s.winner, reportRoster) : "",
+              who = s.participants && s.participants !== "—" ? s.participants : "",
+              form = r.performerEffect.score
+                ? `<span class="pill ${r.performerEffect.score < 0 ? "risk" : "finish"}" data-form="${r.performerEffect.score}">Form ${r.performerEffect.score > 0 ? "+" : ""}${r.performerEffect.score}</span>`
+                : "",
+              tags = `${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}${form}`,
+              winnerRow =
+                winnerId
+                  ? `<div class="seg-winner" data-winner="${e(winnerId)}"><span class="talent-face small" aria-hidden="true" style="${RingmasterTalent.portraitStyle(winnerId)}"></span>${e(s.winner)} wins</div>`
+                  : s.type === "Match" && s.winner && s.winner !== "—"
+                    ? `<div class="seg-winner">${e(s.winner)} wins</div>`
+                    : "";
+            return `<article class="seg${tvCard ? " has-card" : ""}" data-band="${band}">${tvCard}<div class="seg-body"><div class="seg-head"><div><div class="seg-kicker">${r.index + 1} · ${e(s.type)}${s.matchType && s.matchType !== "None" ? ` · ${e(s.matchType)}` : ""} · ${e(s.mins)} min</div><div class="seg-title">${e(s.name)}</div><div class="seg-result">${e([who, s.finish].filter(Boolean).join(" · "))}</div></div><div class="score-badge" data-band="${band}"><div class="score">${r.score}</div><small>${bandLabel.split(" ")[0]}</small></div></div>${tags ? `<div class="seg-tags">${tags}</div>` : ""}<div class="note">${joinNotes(r.performerEffect.notes, r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${winnerRow}${sponsorLine ? `<div class="alert good" data-sponsor-paid="${sponsorLine.amount}">${e(sponsorLine.note)}</div>` : ""}${goalLine(goalResults.find((g) => g.index === r.index))}</div></article>`;
           })
           .join("");
         // Everything above is already on the page; this only plays it back.
@@ -894,27 +1090,13 @@
             { element: document.getElementById("wrestlers") },
             { element: document.getElementById("net"), value: fallout.cash, format: (n) => money(Math.round(n)) },
           ],
-          extras: [...document.querySelectorAll("[data-clash], [data-ring-sponsor]")],
+          extras: [...document.querySelectorAll("[data-clash], [data-ring-sponsor], #band, #verdict, #companyMoves, #cashAfter, #ledger, #fallout")],
           skipHost: document.getElementById("segments").parentElement,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
 
-        document.getElementById("storyOutcomes").innerHTML = storyResults.length
-          ? storyResults
-              .map(
-                (s) =>
-                  `<div class="alert ${s.heatDelta >= 5 ? "good" : s.heatDelta < 0 ? "warn" : "info"}"><strong>${e(s.storylineName)}</strong><br><small>Heat ${s.heatBefore} → ${s.heatAfter} (${s.heatDelta >= 0 ? "+" : ""}${s.heatDelta})<br>Clarity ${s.clarityBefore} → ${s.clarityAfter} (${s.clarityDelta >= 0 ? "+" : ""}${s.clarityDelta})<br>Status: ${e(s.statusBefore)} → ${e(s.statusAfter)}</small></div>`,
-              )
-              .join("")
-          : '<div class="alert info"><small>No storylines advanced tonight.</small></div>';
-        document.getElementById("titleOutcomes").innerHTML = titleResults.length
-          ? titleResults
-              .map(
-                (t) =>
-                  `<div class="alert ${t.changed ? "good" : "info"}"><strong>${e(t.titleName)}</strong><br><small>${t.changed ? `${e(t.afterChampion)} defeated ${e(t.beforeChampion)} to win the title.` : `${e(t.beforeChampion)} retained the title.`}<br>Prestige ${t.prestigeBefore} → ${t.prestigeAfter} (${t.delta >= 0 ? "+" : ""}${t.delta})</small></div>`,
-              )
-              .join("")
-          : '<div class="alert info"><small>No championships were defended tonight.</small></div>';
+        document.getElementById("storyOutcomes").innerHTML = storyRows(storyResults);
+        document.getElementById("titleOutcomes").innerHTML = titleRows(titleResults);
         const consequenceList = [];
         if (overall >= 75)
           consequenceList.push([
@@ -966,16 +1148,10 @@
             "Production loss",
             `The show lost $${Math.abs(productionNet).toLocaleString()} through production/sponsor setup.`,
           ]);
-        document.getElementById("consequences").innerHTML = (
-          consequenceList.length
-            ? consequenceList
-            : [["info", "Stable night", "No major disaster. Somehow."]]
-        )
-          .map(
-            ([t, a, b]) =>
-              `<div class="alert ${t}"><strong>${e(a)}</strong><br><small>${e(b)}</small></div>`,
-          )
-          .join("");
+        document.getElementById("consequences").innerHTML =
+          `<div class="row-list">${(consequenceList.length ? consequenceList : [["info", "Stable night", "No major disaster. Somehow."]])
+            .map(([t, a, b]) => `<div class="out-row ${t === "danger" ? "bad" : t}"><b>${e(a)}</b><br>${e(b)}</div>`)
+            .join("")}</div>` + notesList(fallout.notes);
         const quirks = [];
         if (storyResults.length)
           quirks.push(
@@ -1011,9 +1187,7 @@
           quirks.push(
             "Nothing caught fire. This is a win in wrestling production.",
           );
-        document.getElementById("quirks").innerHTML = quirks
-          .map((q) => `<div class="alert info"><small>${e(q)}</small></div>`)
-          .join("");
+        document.getElementById("quirks").innerHTML = `<div class="row-list">${quirks.map((q) => `<div class="out-row info">${e(q)}</div>`).join("")}</div>`;
         function updateRoster() {
           const roster = State.getRoster(),
             changes = [];
@@ -1121,15 +1295,13 @@
             preview.push({ name, delta, score: r.score });
           }),
         );
-        document.getElementById("movers").innerHTML =
+        document.getElementById("movers").innerHTML = moverRows(
           preview
+            .slice()
+            .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
             .slice(0, 6)
-            .map(
-              (c) =>
-                `<div class="alert ${c.delta >= 4 ? "good" : c.delta < 0 ? "warn" : "info"}"><strong>${e(c.name)}</strong><br><small>Projected momentum ${c.delta >= 0 ? "+" : ""}${c.delta} from score ${c.score}.</small></div>`,
-            )
-            .join("") ||
-          '<div class="alert info"><small>No roster movement projected.</small></div>';
+            .map((c) => ({ ...c, text: `Projected momentum from a segment scoring ${c.score}` })),
+        );
         function updateTitles() {
           titleResults.forEach((out) => {
             const t = titles.find((x) => x.id === out.titleId);
@@ -1250,6 +1422,8 @@
               calendar: calendarResult,
               world: worldResult,
               sponsors: sponsorResult,
+              ledger,
+              scores: results.map((r) => r.score),
               crowdMood: crowd,
               rosterChanges,
               fallout,
@@ -1287,6 +1461,8 @@
               calendar: calendarResult,
               world: worldResult,
               sponsors: sponsorResult,
+              ledger,
+              scores: results.map((r) => r.score),
             });
             RingmasterTerritory.commit(week, overall);
             RingmasterInbox.afterShow(week);

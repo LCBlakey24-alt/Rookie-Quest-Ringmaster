@@ -593,6 +593,20 @@ const assert = require("node:assert/strict");
     assert.match(await mainCard.locator(".tv-photo").first().getAttribute("style"), /page-0\.webp/);
     assert.equal(await page.locator("[data-sponsor-paid]").count(), 3);
     assert.equal(await page.locator("[data-ring-sponsor='copperline']").count(), 1);
+    // The redesigned report: a verdict that matches the rating and a ledger that adds up to the net.
+    const readLedger = () =>
+      page.evaluate(() => ({
+        rows: [...document.querySelectorAll("#ledger [data-ledger]")].map((r) => ({ id: r.dataset.ledger, amount: Number(r.dataset.amount) })),
+        total: Number(document.querySelector("#ledger [data-ledger-total]").dataset.ledgerTotal),
+        net: document.getElementById("net").textContent,
+        band: document.getElementById("band").textContent,
+        overall: Number(document.getElementById("overall").textContent),
+      }));
+    const liveLedger = await readLedger();
+    assert.equal(liveLedger.rows.reduce((sum, r) => sum + r.amount, 0), liveLedger.total, "the ledger adds up to the net");
+    assert.ok(!liveLedger.rows.some((r) => r.id === "other"), `every dollar is itemised: ${JSON.stringify(liveLedger.rows)}`);
+    assert.ok(["gate", "merchandise", "sponsors", "hire", "payroll", "running"].every((id) => liveLedger.rows.some((r) => r.id === id)));
+    assert.equal(liveLedger.band, liveLedger.overall >= 75 ? "Strong show" : liveLedger.overall >= 65 ? "Solid show" : liveLedger.overall >= 55 ? "Steady show" : "Weak show");
     await page.locator("#advanceWeek").click();
     await page.waitForURL("**/campaign_dashboard.html");
     const sponsored = await page.evaluate(() => ({ show: RingmasterState.getShowHistory()[0], state: RingmasterState.getCampaignState() }));
@@ -610,6 +624,19 @@ const assert = require("node:assert/strict");
     );
     await go("post_show_report_v2.html?view=last");
     assert.ok((await page.locator("#consequences").textContent()).includes(paid.lines[2].note), "the archive itemises the ring deal");
+    assert.deepEqual(sponsored.show.ledger.map((r) => ({ id: r.id, amount: r.amount })), liveLedger.rows, "the saved ledger is what the report showed");
+    assert.equal(sponsored.show.scores.length, sponsored.show.card.length);
+    const archivedLedger = await readLedger();
+    assert.deepEqual(archivedLedger.rows, liveLedger.rows);
+    assert.equal(archivedLedger.total, sponsored.show.fallout.cash);
+    assert.equal(archivedLedger.net, liveLedger.net);
+    // A report saved before the ledger existed still adds up: what it did not record shows as "other".
+    await page.evaluate(() => { const r = RingmasterState.getLastShowReport(); delete r.ledger; delete r.scores; RingmasterState.setLastShowReport(r); });
+    await page.reload();
+    const olderLedger = await readLedger();
+    assert.equal(olderLedger.rows.reduce((sum, r) => sum + r.amount, 0), sponsored.show.fallout.cash);
+    assert.ok(olderLedger.rows.some((r) => r.id === "other"), "title and story bonuses were not itemised in older reports");
+    assert.equal(await page.locator("#segments .score").count(), 0, "an older report has no segment scores to show");
     console.log(`  sponsors: quoted $${quotedSponsors}, paid $${paid.total} (${paid.lines.map((l) => `${l.sponsor} $${l.amount}`).join(", ")})`);
     // Form: who is booked changes the score, the board says so before the show and the report agrees.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Form Test Wrestling", mode: "booker", starting_cash: 100000 }));

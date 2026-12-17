@@ -1082,3 +1082,14 @@ button:active:not(:disabled) {
   .cal-grid .data-row.cal-week { min-height: 0; }
 }
 #calendarMessage:empty { display: none; }
+
+/* A money ledger: the booking board's estimate and the night report's settled figures. */
+.ledger{border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+.ledger-row,.ledger-total{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.06);align-items:baseline}
+.ledger-row span small,.ledger-total span small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.ledger-row b{white-space:nowrap}
+.ledger-row.in b,.ledger b.pos{color:var(--green)}
+.ledger-row.out b{color:var(--text)}
+.ledger b.neg{color:var(--crimson)}
+.ledger-total{border-bottom:0;background:rgba(212,175,55,.08);font-weight:800}
+.ledger-total b{font-size:20px}
