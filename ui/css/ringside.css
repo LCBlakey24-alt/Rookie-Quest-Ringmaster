@@ -1,0 +1,213 @@
+#ringside {
+  padding: 0;
+  background: #08101e;
+  border: 1px solid #425372;
+  border-radius: 12px;
+  color: white;
+  width: min(96vw, 1360px, calc((100dvh - 125px) * 1.7778));
+  max-height: 98dvh;
+  max-width: 96vw;
+  min-width: min(96vw, 490px);
+  container-type: inline-size;
+  margin: auto;
+  box-shadow: 0 30px 90px #000a;
+}
+#ringside::backdrop {
+  background: #02060df7;
+}
+#ringside canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#ringside .playbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 14px 14px;
+}
+#ringside select,
+#ringside button {
+  width: auto;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 9px;
+  font-size: 14px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+#ringside #chapter {
+  width: 143px;
+}
+#ringside #bout {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+#ringside #togglePlay {
+  min-width: 85px;
+}
+#ringside #timecode {
+  display: block;
+  accent-color: var(--gold);
+  width: calc(100% - 24px);
+  margin: 6px 12px 0;
+  min-height: 20px;
+  padding: 0;
+  cursor: pointer;
+}
+#ringside .rm-announcement {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#playMatches[hidden] {
+  display: none;
+}
+@media (max-width: 780px) {
+  #ringside #bout {
+    flex-basis: 100%;
+    order: -1;
+  }
+  #ringside .playbar {
+    gap: 6px;
+    padding: 8px;
+  }
+  #ringside button,
+  #ringside select {
+    font-size: 13px;
+    padding: 6px;
+  }
+  #ringside #togglePlay {
+    min-width: 62px;
+  }
+}
+#ringside canvas[data-angle="orbit"] {
+  touch-action: none;
+  cursor: grab;
+}
+#ringside canvas[data-angle="orbit"]:active {
+  cursor: grabbing;
+}
+
+/* Keep all the replay controls on screen when the 3D bar needs two rows.
+   Use the player's own width, which depends on viewport height as well. */
+#ringside:has(#coverStyle:not([hidden])) {
+  min-width: min(96vw, 700px);
+}
+@container (max-width: 1280px) {
+  #ringside canvas[data-scene="3d"] {
+    max-height: calc(98dvh - 152px);
+    object-fit: contain;
+  }
+  #ringside .playbar:has(#coverStyle:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
+  }
+  #ringside .playbar:has(#coverStyle:not([hidden])) #chapter {
+    width: 100%;
+    min-width: 0;
+  }
+  #ringside .playbar:has(#coverStyle:not([hidden])) #bout {
+    order: 0;
+  }
+}
+@container (max-width: 610px) {
+  #ringside .playbar:has(#coverStyle:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #ringside canvas[data-scene="3d"] {
+    max-height: max(155px, calc(98dvh - 302px));
+  }
+}
+
+#ringside #matchView {
+  color: #f1cb74;
+  border-color: #826636;
+}
+#viewStatus {
+  padding: 0 14px 14px;
+  color: #ffdb8a;
+}
+#viewWarning {
+  width: min(92vw, 476px);
+  max-width: none;
+  margin: auto;
+  padding: clamp(18px, 4vw, 30px);
+  background: linear-gradient(136deg, #1b293f, #0b1324 72%);
+  color: #f2f2f2;
+  border: 1px solid #806b3a;
+  border-top: 4px solid #d4af37;
+  box-shadow: 0 24px 80px #02070ecc;
+}
+#viewWarning::backdrop {
+  background: #030914ba;
+}
+.warning-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #f1cb74;
+  text-transform: uppercase;
+}
+#viewWarning h2 {
+  font-size: clamp(23px, 4vw, 30px);
+  line-height: 1.1;
+  margin: 14px 0;
+  color: #fff;
+}
+#warningCopy {
+  color: #dbe4f2;
+  line-height: 1.46;
+}
+#warningCopy p:last-child {
+  font-style: italic;
+}
+#viewWarning form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+#viewWarning button {
+  margin: 0;
+  flex: 1 0 auto;
+  min-height: 46px;
+}
+
+#ringside[data-practice] :is(.playbar, #timecode) {
+  display: none !important;
+}
+#ringside[data-practice] canvas {
+  cursor: default;
+  max-height: max(140px, calc(98dvh - 166px));
+}
+#practiceBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+#practiceBar [aria-pressed="true"] {
+  border-color: #eab95d;
+  color: #ffd47e;
+}
+#practiceHelp {
+  flex: 1 1 240px;
+  text-align: center;
+  color: #d6e3ef;
+  font-size: 14px;
+  line-height: 1.45;
+}
+@container (max-width: 845px) {
+  #practiceHelp {
+    order: 1;
+    flex-basis: 100%;
+  }
+  #practiceBar button {
+    flex: 1 1 auto;
+  }
+}

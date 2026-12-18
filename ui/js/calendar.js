@@ -1,0 +1,305 @@
+/*
+  Ringmaster calendar: one home arena, one rival date and one special event
+  in each four-week month.
+
+  The calendar decides what kind of show a week holds; the booking board and
+  night report read it rather than letting a card choose its own format. A
+  venue is charged and a gate is banked once, when that week's show settles.
+*/
+(function () {
+  const State = window.RingmasterState,
+    Sim = window.RingmasterSim;
+  const WEEKS_PER_MONTH = 4,
+    // A season is three months; its last week holds the season finale, which draws a quarter more.
+    WEEKS_PER_SEASON = 12,
+    FINALE_DRAW = 1.25;
+  const WEEKLY = "Weekly show",
+    SPECIAL = "Pay-per-view";
+  const VENUES = Object.freeze({
+    hall: Object.freeze({ id: "hall", name: "Community hall", capacity: 600, hire: 2500, ticket: 20, deposit: 0 }),
+    home: Object.freeze({ id: "home", name: "Home arena", capacity: 1200, hire: 6000, ticket: 20, deposit: 0 }),
+    civic: Object.freeze({ id: "civic", name: "Civic centre", capacity: 2500, hire: 9000, ticket: 20, deposit: 0 }),
+    special: Object.freeze({ id: "special", name: "Special event arena", capacity: 5000, hire: 40000, ticket: 35, deposit: 10000 }),
+  });
+  // A weekly show can be put in any of these; the special event has its own arena.
+  const WEEKLY_VENUES = Object.freeze(["hall", "home", "civic"]);
+  // How many people a date could draw at full interest and the standard price.
+  const MARKET = Object.freeze({ weekly: 1600, special: 4500 });
+  // Price moves demand more than it moves the ticket: only a full house rewards a dear seat.
+  const PRICES = Object.freeze({
+    value: Object.freeze({ id: "value", name: "Value", ticket: 0.7, demand: 1.3 }),
+    standard: Object.freeze({ id: "standard", name: "Standard", ticket: 1, demand: 1 }),
+    premium: Object.freeze({ id: "premium", name: "Premium", ticket: 1.4, demand: 0.65 }),
+  });
+  const SELL_OUT = 0.95,
+    HALF_EMPTY = 0.5;
+  const RIVALS = ["Beacon State Championship", "Black Hour Wrestling", "Lucha Obsidiana", "Kodō Strong Pro"];
+  const TIRED = 60,
+    WEEKLY_RECOVERY = 8;
+
+  const seasonOf = (week) => Math.floor((Math.max(1, Number(week) || 1) - 1) / WEEKS_PER_SEASON) + 1;
+  const isFinale = (week) => Number(week) % WEEKS_PER_SEASON === 0;
+  const monthOf = (week) => Math.floor((Math.max(1, Number(week) || 1) - 1) / WEEKS_PER_MONTH) + 1;
+  const weeksIn = (month) =>
+    Array.from({ length: WEEKS_PER_MONTH }, (_, i) => (month - 1) * WEEKS_PER_MONTH + i + 1);
+
+  function read() {
+    const saved = State.readJson(State.STORAGE_KEYS.calendar, null);
+    const specials = saved && typeof saved.specials === "object" && saved.specials ? saved.specials : {};
+    const plans = saved && typeof saved.plans === "object" && saved.plans ? saved.plans : {};
+    return { specials: { ...specials }, plans: { ...plans } };
+  }
+
+  // The venue and price chosen for a date. A special event keeps its own arena.
+  function planFor(week, special) {
+    const saved = read().plans[week] || {};
+    return {
+      venue: special ? "special" : WEEKLY_VENUES.includes(saved.venue) ? saved.venue : "home",
+      price: PRICES[saved.price] ? saved.price : "standard",
+    };
+  }
+
+  function planProblem(week, plan) {
+    week = Number(week);
+    if (!Number.isInteger(week) || week < State.getWeek()) return "That date has passed.";
+    if (State.getShowHistory().some((show) => Number(show.week) === week)) return "That date has already been run.";
+    if (plan.price !== undefined && !PRICES[plan.price]) return "Choose a ticket price on the list.";
+    if (plan.venue !== undefined) {
+      if (specialWeek(monthOf(week)) === week) return "The special event arena is already booked for this date.";
+      if (!WEEKLY_VENUES.includes(plan.venue)) return "Choose a venue on the list.";
+    }
+    return "";
+  }
+
+  // Sets the venue, the price or both for a date that has not run. Nothing is charged until the show settles.
+  function setPlan(week, plan) {
+    const problem = planProblem(week, plan || {});
+    if (problem) throw new Error(problem);
+    const calendar = read();
+    calendar.plans[week] = { ...planFor(week, false), ...calendar.plans[week], ...plan };
+    State.writeJson(State.STORAGE_KEYS.calendar, calendar);
+    return dateFor(week);
+  }
+
+  // How much of your crowd a rival takes: a quarter between equals, more if they are the bigger name.
+  function rivalPull(rivalName, campaign) {
+    const rival = rivalName && window.RingmasterTerritory ? window.RingmasterTerritory.rival(rivalName) : null;
+    if (!rival) return 0.25;
+    return Math.max(0.1, Math.min(0.4, 0.25 + (rival.popularity - Number(campaign.popularity || 0)) * 0.005));
+  }
+
+  // The rival's date is fixed by the career, not by when the page is opened.
+  // A rival that has folded runs no more dates; if every rival has folded, there are none.
+  // A special event confirmed with a counter-programming rival moves that rival's date onto it.
+  function rivalDate(month) {
+    const seed = `${State.getBrandProfile()?.brand_name || "promotion"}/rival/${month}`,
+      counter = read().specials[month]?.counter;
+    const folded = window.RingmasterTerritory ? window.RingmasterTerritory.folded().map((f) => f.name) : [],
+      open = RIVALS.filter((name) => !folded.includes(name));
+    if (counter && open.includes(counter) && specialWeek(month)) return { week: specialWeek(month), name: counter, counter: true };
+    if (!open.length) return { week: 0, name: "", counter: false };
+    return {
+      week: weeksIn(month)[Sim.seededValue(seed, 0, WEEKS_PER_MONTH - 1)],
+      name: open[Sim.seededValue(seed + "/who", 0, open.length - 1)],
+      counter: false,
+    };
+  }
+
+  function specialWeek(month) {
+    const week = Number(read().specials[month]?.week);
+    return weeksIn(month).includes(week) ? week : null;
+  }
+
+  function dateFor(week) {
+    return buildDate(week, false);
+  }
+
+  function buildDate(week, previewSpecial) {
+    week = Math.max(1, Number(week) || 1);
+    const month = monthOf(week),
+      counter = previewSpecial && counterRival(),
+      rival = counter ? { week, name: counter, counter: true } : rivalDate(month),
+      special = previewSpecial || specialWeek(month) === week,
+      plan = planFor(week, special),
+      venue = VENUES[plan.venue],
+      price = PRICES[plan.price];
+    return {
+      week,
+      month,
+      type: special ? SPECIAL : WEEKLY,
+      special,
+      venue: venue.name,
+      venueId: venue.id,
+      capacity: venue.capacity,
+      ticket: Math.round(venue.ticket * price.ticket),
+      priceId: price.id,
+      price: price.name,
+      priceDemand: price.demand,
+      market: Math.round((special ? MARKET.special : MARKET.weekly) * (isFinale(week) ? FINALE_DRAW : 1)),
+      season: seasonOf(week),
+      finale: isFinale(week),
+      hire: venue.hire,
+      depositPaid: previewSpecial ? venue.deposit : special ? Number(read().specials[month]?.deposit || 0) : 0,
+      competing: rival.week === week,
+      rival: rival.week === week ? rival.name : "",
+      counter: rival.week === week && rival.counter,
+    };
+  }
+
+  // What the date costs and should draw, from the campaign as it stands.
+  function projection(date, campaign) {
+    let interest = 0.35 + Number(campaign.popularity || 0) * 0.004 + Number(campaign.fanTrust || 0) * 0.003;
+    // A date with no stated market draws on its own building, as dates did before venues could be chosen.
+    const market = date.market ?? date.capacity * (date.special ? 0.9 : 1),
+      pull = date.competing ? rivalPull(date.rival, campaign) : 0;
+    interest = Math.max(0.2, Math.min(1, interest * (1 - pull)));
+    const demand = Math.round(market * interest * (date.priceDemand ?? 1)),
+      attendance = Math.min(date.capacity, demand),
+      gate = attendance * date.ticket,
+      hireDue = Math.max(0, date.hire - date.depositPaid);
+    return {
+      demand,
+      attendance,
+      capacity: date.capacity,
+      fill: attendance / date.capacity,
+      turnedAway: Math.max(0, demand - date.capacity),
+      rivalPull: pull,
+      gate,
+      hire: date.hire,
+      depositPaid: date.depositPaid,
+      hireDue,
+      net: gate - hireDue,
+    };
+  }
+
+  // What the look of the room does to fan trust.
+  function crowdEffect(date, ledger) {
+    if (ledger.fill >= SELL_OUT)
+      return {
+        fanTrust: 1,
+        note: `The ${date.venue.toLowerCase()} was full${ledger.turnedAway ? ` and about ${ledger.turnedAway.toLocaleString()} more wanted tickets` : ""}. Fan trust +1.`,
+      };
+    if (ledger.fill < HALF_EMPTY)
+      return { fanTrust: -1, note: `The ${date.venue.toLowerCase()} was less than half full, and it showed. Fan trust -1.` };
+    return { fanTrust: 0, note: "" };
+  }
+
+  // Every venue and price open to a date, with what each would bring in.
+  function options(week, campaign = State.getCampaignState()) {
+    const date = dateFor(week),
+      venues = date.special ? ["special"] : WEEKLY_VENUES;
+    return venues.flatMap((venueId) =>
+      Object.values(PRICES).map((price) => {
+        const venue = VENUES[venueId],
+          option = { ...date, venue: venue.name, venueId, capacity: venue.capacity, hire: venue.hire, ticket: Math.round(venue.ticket * price.ticket), priceId: price.id, price: price.name, priceDemand: price.demand };
+        return { ...option, ...projection(option, campaign), chosen: venueId === date.venueId && price.id === date.priceId };
+      }),
+    );
+  }
+
+  function describe(date, ledger) {
+    return (
+      `${date.venue}: ${ledger.attendance.toLocaleString()} of ${ledger.capacity.toLocaleString()} seats, ` +
+      `gate $${ledger.gate.toLocaleString()}, venue hire $${ledger.hireDue.toLocaleString()}` +
+      (ledger.depositPaid ? ` after the $${ledger.depositPaid.toLocaleString()} deposit` : "") +
+      (date.competing ? `. ${date.rival} ran the same night and took ${Math.round((ledger.rivalPull ?? 0.25) * 100)}% of the crowd.` : ".")
+    );
+  }
+
+  // Wrestlers who are a risk for a date: carrying fatigue now, or (for a
+  // booked card) wrestling more than one match on the night.
+  function fatigueOutlook(roster, weeksAway = 0) {
+    return (Array.isArray(roster) ? roster : [])
+      .map((w) => ({ name: w.name, fatigue: Math.max(0, Math.round(Number(w.fatigue || 0) - WEEKLY_RECOVERY * weeksAway)) }))
+      .filter((w) => w.fatigue >= TIRED)
+      .sort((a, b) => b.fatigue - a.fatigue);
+  }
+
+  function talentConflicts(card, roster) {
+    const matches = new Map();
+    for (const segment of Array.isArray(card) ? card : []) {
+      if (segment.type !== "Match") continue;
+      for (const name of Sim.splitParticipants(segment.participants))
+        matches.set(name.toLowerCase(), { name, count: (matches.get(name.toLowerCase())?.count || 0) + 1 });
+    }
+    const out = [];
+    for (const { name, count } of matches.values())
+      if (count > 1) out.push(`${name} is booked in ${count} matches tonight.`);
+    for (const tired of fatigueOutlook(roster))
+      if (matches.has(String(tired.name).toLowerCase()))
+        out.push(`${tired.name} is wrestling on fatigue ${tired.fatigue}.`);
+    return out;
+  }
+
+  function specialProblem(week) {
+    week = Number(week);
+    const now = State.getWeek(),
+      month = monthOf(now);
+    if (!Number.isInteger(week) || !weeksIn(month).includes(week)) return "Choose a week in the current month.";
+    if (week < now || State.getShowHistory().some((show) => Number(show.week) === week))
+      return "That date has already been run.";
+    if (specialWeek(month)) return "This month's special event is already confirmed.";
+    if (State.getCampaignState().cash < VENUES.special.deposit)
+      return `The venue needs a $${VENUES.special.deposit.toLocaleString()} deposit you cannot cover.`;
+    return "";
+  }
+
+  // Confirms this month's special event and pays the deposit. It cannot be moved.
+  // The strongest rival answers a big night with one of its own if it is within reach of you.
+  function counterRival(campaign = State.getCampaignState()) {
+    const T = window.RingmasterTerritory,
+      top = T ? T.strongest() : null;
+    return top && top.popularity >= Number(campaign.popularity || 0) - T.COUNTER_WITHIN ? top.name : "";
+  }
+
+  function confirmSpecial(week) {
+    const problem = specialProblem(week);
+    if (problem) throw new Error(problem);
+    const calendar = read(),
+      campaign = State.getCampaignState(),
+      deposit = VENUES.special.deposit;
+    const counter = counterRival(campaign);
+    calendar.specials[monthOf(week)] = { week: Number(week), deposit, confirmedInWeek: State.getWeek(), ...(counter ? { counter } : {}) };
+    State.writeJson(State.STORAGE_KEYS.calendar, calendar);
+    State.setCampaignState({ ...campaign, cash: campaign.cash - deposit });
+    return dateFor(week);
+  }
+
+  function monthView() {
+    const now = State.getWeek(),
+      history = State.getShowHistory();
+    return weeksIn(monthOf(now)).map((week) => {
+      const show = history.find((entry) => Number(entry.week) === week);
+      return { ...dateFor(week), status: show ? "done" : week === now ? "next" : week < now ? "missed" : "upcoming", show: show || null };
+    });
+  }
+
+  window.RingmasterCalendar = Object.freeze({
+    WEEKS_PER_MONTH,
+    WEEKS_PER_SEASON,
+    FINALE_DRAW,
+    seasonOf,
+    isFinale,
+    RIVALS: Object.freeze(RIVALS.slice()),
+    counterRival,
+    WEEKLY,
+    SPECIAL,
+    VENUES,
+    WEEKLY_VENUES,
+    PRICES,
+    setPlan,
+    options,
+    crowdEffect,
+    monthOf,
+    weeksIn,
+    dateFor,
+    projection,
+    describe,
+    fatigueOutlook,
+    talentConflicts,
+    specialProblem,
+    previewSpecial: (week) => buildDate(week, true),
+    confirmSpecial: (week) => State.transaction(() => confirmSpecial(week)),
+    monthView,
+  });
+})();

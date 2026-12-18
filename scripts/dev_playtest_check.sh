@@ -11,11 +11,10 @@ fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 
-python -m pip install -U pip
-python -m pip install -e .
+python -m pip install -e ".[dev]"
 
 python -m pytest -q
 PYTHONPATH=src python -m ringmaster.cli
 python tools/validate_wrestlers.py
 
-echo "\n✅ Dev playtest check completed."
+printf '\nDev playtest check completed.\n'

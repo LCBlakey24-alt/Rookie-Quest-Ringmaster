@@ -1,0 +1,494 @@
+// Disposable careers. Serve the browser build first, see README.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+    args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
+  });
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const errors = [];
+    page.setDefaultTimeout(30000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("dialog", (d) => {
+      errors.push(d.message());
+      return d.dismiss();
+    });
+    const go = (path) => page.goto(base + path);
+    const fetchSave = () => page.evaluate(() => RingmasterState.exportPrototypeSave().keys);
+    const start = async (mode) => {
+      await go("main_menu.html");
+      await page.evaluate(
+        (mode) =>
+          RingmasterState.startCampaign({ brand_name: "Aurora Wrestling", mode, starting_cash: 150000 }),
+        mode,
+      );
+      await go("creation_studio.html");
+    };
+    await start("booker");
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 960 });
+      for (const tab of ["shows", "wrestler"]) {
+        await page.click('a[href="#' + tab + '"]');
+        await page.waitForSelector("#" + tab);
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          tab + " overflow at " + width,
+        );
+      }
+    }
+    await page.click('#photoSets button[value="rush"]');
+    assert.equal(await page.inputValue("#style"), "Technician");
+    await page.locator("#pressPhoto").evaluate((el) => el.decode());
+    assert.match(await page.getAttribute("#pressPhoto", "src"), /figures\/rush.webp$/);
+    await page.click("#swapView");
+    assert.equal(await page.isVisible("#model"), true);
+    assert.equal(await page.inputValue("#frame"), "female");
+    await page.waitForSelector('#model[data-scene="3d"]', { timeout: 20000 });
+    await page.click("#swapView");
+    assert.equal(await page.isVisible("#pressPhoto"), true);
+    await page.selectOption("#attire", "Fringe");
+    assert.equal(await page.isVisible("#model"), true);
+    const before = await fetchSave();
+    await page.setInputFiles("#portrait", {
+      name: "fake.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("not image data"),
+    });
+    await page.getByText(/could not be decoded/).waitFor();
+    await page.fill("#ringName", "Lux Warden");
+    await page.click("#sign");
+    await page.getByText(/belongs to a wrestler/).waitFor();
+    assert.deepEqual(await fetchSave(), before);
+    await page.fill("#ringName", "Aurora vs. Atlas");
+    await page.click("#sign");
+    await page.getByText(/match separators/).waitFor();
+    assert.deepEqual(await fetchSave(), before);
+    await page.fill("#ringName", "Ember Atlas");
+    await page.selectOption("#style", "Striker");
+    await page.selectOption("#rating", "50");
+    await page.setInputFiles("#portrait", "assets/marketing/ringmaster-square-1080.png");
+    await page.waitForSelector("#resetPortrait");
+    // The performer's immutable ID seeds the move list. Use a repeatable
+    // fixture with a standing dropkick and a vertical suplex in this test.
+    await page.evaluate(() => {
+      const original = crypto.getRandomValues;
+      crypto.getRandomValues = function (bytes) {
+        if (bytes.length !== 12) return original.call(this, bytes);
+        crypto.getRandomValues = original;
+        return bytes.fill(0x42);
+      };
+    });
+    await page.click("#sign");
+    await page.waitForSelector("#status a");
+    const keys = await fetchSave();
+    const actor = keys.ringmaster_studio.wrestlers[0];
+    assert.equal(actor.frame, "female");
+    assert.equal(actor.attire, "Fringe");
+    assert.equal(actor.photo, undefined, "local upload supersedes the selected set");
+    assert.equal(actor.id, "CAW-" + "42".repeat(12));
+    assert.match(actor.image, /^data:image\/webp;base64,/);
+    assert.equal(keys.ringmaster_roster_state.at(-1).id, actor.id);
+    assert.equal(keys.ringmaster_campaign_state.cash, 125000);
+    await page.click("#sign");
+    await page.getByText(/already in use/).waitFor();
+    assert.deepEqual(await fetchSave(), keys);
+    await page.click('a[href="#shows"]');
+    await page.fill("#showName", "Frost Line");
+    await page.selectOption("#slot", "weekly");
+    await page.click("#saveShow");
+    await page.fill("#showName", "Fire & Ice");
+    await page.selectOption("#slot", "week-1");
+    await page.setInputFiles("#banner", "assets/world/arenas/stadium.webp");
+    await page.waitForSelector("#resetBanner");
+    await page.click("#saveShow");
+    const saved = await fetchSave();
+    assert.match(saved.ringmaster_studio.shows[1].image, /^data:image\/webp;base64,/);
+    assert.equal(saved.ringmaster_calendar, before.ringmaster_calendar);
+    await assert.rejects(
+      page.evaluate(() => {
+        const S = RingmasterState,
+          save = S.exportPrototypeSave();
+        save.keys[S.STORAGE_KEYS.studio].wrestlers[0].image = "data:image/svg+xml,<svg/>";
+        S.importPrototypeSave(save);
+      }),
+      /Invalid Creation Studio/,
+    );
+    assert.deepEqual(await fetchSave(), saved);
+    await page.evaluate(() => {
+      const S = RingmasterState,
+        payload = S.exportPrototypeSave();
+      S.startCampaign({ brand_name: "Fresh", mode: "gm" });
+      if (S.studio().shows.length || S.studio().wrestlers.length) throw Error("Studio data leaked");
+      S.importPrototypeSave(payload);
+    });
+    assert.deepEqual(await fetchSave(), saved);
+    await go("campaign_dashboard.html");
+    assert.equal(await page.innerText("#nextShowName"), "Fire & Ice");
+    await go("roster_momentum.html");
+    await page.evaluate(async () => {
+      const T = RingmasterTalent;
+      const imgs = [
+        ...RingmasterTalentPhotos.flatMap((id) => [T.portrait(id).sheet, T.fullBody(id)]),
+        ...RingmasterState.studioPhotos.flatMap((key) =>
+          ["studio", "figures"].map((dir) => "../assets/portraits/" + dir + "/" + key + ".webp"),
+        ),
+      ];
+      await Promise.all(
+        imgs.filter(Boolean).map(async (src) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          if (img.naturalWidth < 300 || img.naturalHeight < 300) throw Error("Undersized photo " + src);
+        }),
+      );
+    });
+    assert.ok(
+      await page
+        .locator('[data-talent="' + actor.id + '"] .talent-face')
+        .evaluate((el) => el.style.backgroundImage.includes("data:image/webp")),
+    );
+    await go("booking_board_v2.html");
+    await page.click("#clearCard");
+    await page.fill("#participants", "Ember Atlas vs. Nova Vale");
+    await page.fill("#winner", "Ember Atlas");
+    await page.click("#addSegment");
+    await page.getByText("Venue and event artwork", { exact: true }).click();
+    await page.selectOption("#venueTier", "fieldhouse");
+    await page.click("#watchShow");
+    await page.waitForSelector("#ringside[open]");
+    assert.equal(await page.textContent("#togglePlay"), "Play");
+    assert.equal(await page.inputValue("#length"), "tv");
+    // The short reel retains its original fixed timestamps and animations.
+    await page.selectOption("#length", "short");
+    const seek = (t) =>
+      page.locator("#timecode").evaluate((el, t) => {
+        el.value = t;
+        el.dispatchEvent(new Event("input"));
+      }, t);
+    const picture = () => page.locator("#ringside canvas").evaluate((c) => c.toDataURL().slice(-1100));
+    const waitScene = (scene) =>
+      page.waitForFunction(
+        (scene) => document.querySelector("#ringside canvas")?.dataset.scene === scene,
+        scene,
+        { timeout: 20000 },
+      );
+    const requestedArena = () => page.evaluate(() =>
+      performance.getEntriesByType("resource").some(e => e.name.endsWith("/ringside-arena.mjs")));
+    const optIn = async () => {
+      await page.click("#matchView");
+      await page.click("#risk3D");
+    };
+    await waitScene("cards");
+    const decidingPin = page.locator("#chapter option").filter({ hasText: "Deciding pin" });
+    const coverStyle = () => page.getAttribute("#ringside canvas", "data-cover-style");
+    assert.equal(await decidingPin.count(), 0);
+    assert.ok(await page.isHidden("#coverStyle"));
+    await seek(5.1);
+    assert.equal(await requestedArena(), false);
+    assert.equal(await page.isVisible("#angle"), false);
+    const beforeChoice = await fetchSave();
+    await page.click("#matchView");
+    assert.match(await page.innerText("#viewWarning"), /at your own risk/);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#viewWarning", {state:"hidden"});
+    assert.equal(await requestedArena(), false);
+    assert.equal(await page.inputValue("#timecode"), "5.1");
+    await optIn();
+    await waitScene("3d");
+    assert.ok(await page.isVisible("#coverStyle"));
+    assert.equal(await page.inputValue("#coverStyle"), "auto");
+    for (const [width, height] of [[390, 844], [640, 360], [1280, 720], [1440, 960]]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(
+        await page.locator("#ringside").evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+        ),
+        "3D controls overflow at " + width,
+      );
+    }
+    await page.selectOption("#coverStyle", "press");
+    await page.click("#matchView");
+    await waitScene("cards");
+    assert.ok(await page.isHidden("#coverStyle"));
+    assert.equal(await coverStyle(), null);
+    assert.equal(await page.inputValue("#coverStyle"), "auto");
+    assert.equal(await decidingPin.count(), 0);
+    assert.equal(await page.inputValue("#timecode"), "5.1");
+    await page.click("#matchView");
+    await page.click('#viewWarning button[value="cards"]');
+    assert.equal(await page.textContent("#matchView"), "Try 3D");
+    assert.deepEqual(await fetchSave(), beforeChoice);
+    await seek(0);
+    await optIn();
+    await waitScene("3d");
+    const first = await picture();
+    await page.click("#togglePlay");
+    await page.waitForFunction(() => Number(document.querySelector("#timecode").value) > 0.15);
+    await page.click("#togglePlay");
+    await seek(5.1);
+    assert.notEqual(await picture(), first);
+    const camera = () => page.getAttribute("#ringside canvas", "data-camera");
+    assert.equal(await camera(), "ring");
+    // Compare only the centre of the ring, excluding portraits and the score strip.
+    const action = () =>
+      page.locator("#ringside canvas").evaluate((c) => {
+        const pixels = c.getContext("2d").getImageData(400, 160, 480, 360).data;
+        let light = 0;
+        for (let i = 0; i < pixels.length; i += 64) light += pixels[i];
+        return light;
+      });
+    const strike = await action();
+    await seek(7.2);
+    assert.equal(await camera(), "ring");
+    assert.notEqual(await action(), strike);
+    await seek(5.1);
+    assert.equal(await action(), strike);
+    assert.equal(await page.getAttribute("#ringside canvas", "data-venue-tier"), "fieldhouse");
+    assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "634");
+    assert.ok(Number(await page.getAttribute("#ringside canvas", "data-detailed")) >= 2);
+    assert.ok(await page.isDisabled('#chapter option[value="replay"]'));
+    assert.equal(await page.getAttribute("#ringside canvas", "data-shot"), "lock");
+    const beforeDrill = await fetchSave();
+    await page.selectOption("#chapter", "practice");
+    await page.waitForSelector('#ringside canvas[data-action="practice"]');
+    const solo = await page.locator("#ringside canvas").evaluate((c) => ({ ...c.dataset }));
+    assert.equal(solo.detailed, solo.quality === "half" ? "0" : "1");
+    assert.ok(await page.isHidden("#timecode"));
+    assert.ok(await page.isHidden("#chapter"));
+    const actorName = async () => (await page.getAttribute("#ringside canvas", "aria-label")).split(" · ")[0];
+    const firstName = await actorName();
+    await page.click("#switchActor");
+    await page.click("#practiceFatigue");
+    await page.click("#drill");
+    await page.waitForSelector('#ringside canvas[data-gait="Tired walk"]', { timeout: 60000 });
+    assert.notEqual(await actorName(), firstName);
+    await page.keyboard.down("KeyQ");
+    await page.waitForSelector('#ringside canvas[data-gait="Turning"]');
+    await page.keyboard.up("KeyQ");
+    assert.equal(await page.textContent("#drill"), "Run drill");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#chapter");
+    assert.equal(await page.inputValue("#timecode"), "5.1");
+    assert.equal(await action(), strike);
+    // A simulated standard controller owns navigation only during practice.
+    await page.evaluate(() => {
+      const pad = (window.testPad = { axes: [0, 0, 0, 0], buttons: [], connected: true });
+      Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => [pad] });
+      dispatchEvent(new Event("gamepadconnected"));
+    });
+    await page.selectOption("#chapter", "practice");
+    await page.waitForSelector('#ringside canvas[data-action="practice"]');
+    await page.evaluate(() => {
+      window.testPad.axes[1] = 1;
+      window.testPad.buttons[7] = { pressed: true, value: 1 };
+    });
+    await page.waitForSelector('#ringside canvas[data-gait="Running"]', { timeout: 60000 });
+    await page.evaluate(() => {
+      window.testPad.axes[1] = 0;
+      window.testPad.buttons[7] = null;
+      window.testPad.buttons[1] = { pressed: true };
+    });
+    await page.waitForSelector("#chapter");
+    await page.evaluate(() => {
+      delete navigator.getGamepads;
+      delete window.testPad;
+    });
+    assert.equal(await page.inputValue("#timecode"), "5.1");
+    assert.deepEqual(await fetchSave(), beforeDrill);
+    await page.selectOption("#angle", "arena");
+    assert.equal(await page.getAttribute("#ringside canvas", "data-detailed"), "0");
+    assert.notEqual(await action(), strike);
+    await page.selectOption("#angle", "overhead");
+    const above = await action();
+    await page.selectOption("#angle", "orbit");
+    assert.notEqual(await action(), above);
+    const rotated = await action();
+    await page.press("#ringside canvas", "ArrowLeft");
+    assert.notEqual(await action(), rotated);
+    assert.equal(await page.inputValue("#timecode"), "5.1");
+    await page.selectOption("#angle", "mat");
+    await page.selectOption("#chapter", "10.05");
+    assert.equal(await page.inputValue("#timecode"), "10.05");
+    await page.press("#timecode", "ArrowRight");
+    assert.equal(await page.inputValue("#timecode"), "10.08");
+    await page.selectOption("#angle", "hard");
+    await page.selectOption("#speed", ".25");
+    assert.equal(await decidingPin.count(), 1);
+    await page.selectOption("#chapter", await decidingPin.getAttribute("value"));
+    assert.equal(await page.inputValue("#timecode"), "19.95");
+    await page.selectOption("#chapter", "20.62");
+    assert.equal(await page.inputValue("#timecode"), "20.62");
+    await seek(22.04);
+    assert.match(await page.textContent(".rm-announcement"), /TWO/);
+    const auto = await coverStyle();
+    assert.ok(["press", "hook"].includes(auto));
+    const automaticCover = await action();
+    // Inspect the first frame and leave in the same task, before autoplay
+    // can advance the half-speed clock even on a fast GPU.
+    const replay = await page.evaluate(() => {
+      const select = document.querySelector("#chapter");
+      select.value = "replay";
+      select.dispatchEvent(new Event("change"));
+      const state = [
+        document.querySelector("#angle").value,
+        document.querySelector("#speed").value,
+        document.querySelector("#togglePlay").textContent,
+        document.querySelector("#timecode").disabled,
+        document.querySelector("#ringside canvas").dataset.shot,
+      ];
+      document.querySelector("#togglePlay").click();
+      return state;
+    });
+    assert.deepEqual(replay, ["impact", ".5", "Back", true, "landing"]);
+    assert.equal(await page.inputValue("#timecode"), "22.04");
+    assert.equal(await page.inputValue("#angle"), "hard");
+    assert.equal(await page.inputValue("#speed"), ".25");
+    assert.equal(await page.textContent("#togglePlay"), "Play");
+    assert.equal(await action(), automaticCover);
+    assert.deepEqual(await fetchSave(), beforeChoice);
+    const alternate = auto === "press" ? "hook" : "press";
+    await page.selectOption("#coverStyle", alternate);
+    assert.equal(await coverStyle(), alternate);
+    assert.notEqual(await action(), automaticCover);
+    assert.equal(await page.inputValue("#timecode"), "22.04");
+    assert.match(await page.textContent(".rm-announcement"), /TWO/);
+    await page.selectOption("#coverStyle", "auto");
+    assert.equal(await action(), automaticCover);
+    assert.deepEqual(await fetchSave(), beforeChoice);
+    await page.selectOption("#angle", "broadcast");
+    const beforeFull = await fetchSave();
+    await page.selectOption("#length", "full");
+    assert.ok(Number(await page.getAttribute("#timecode", "max")) > 60);
+    await seek(3);
+    assert.equal(await page.getAttribute("#ringside canvas", "data-action"), "entrance");
+    const moments = page.locator('#chapter optgroup[label="Key moments"] option');
+    assert.equal(await decidingPin.count(), 1);
+    const pin = await moments.filter({ hasText: "Deciding pin" }).getAttribute("value");
+    await page.selectOption("#chapter", pin);
+    assert.ok(Math.abs(Number(await page.inputValue("#timecode")) - Number(pin)) < 0.01);
+    await seek(Number(pin) + 2.09);
+    assert.match(await page.textContent(".rm-announcement"), /TWO/);
+    const drop = await moments.filter({ hasText: "Standing dropkick" }).first().getAttribute("value");
+    await page.selectOption("#chapter", drop);
+    await seek(Number(drop) + 3.5);
+    assert.equal(await page.getAttribute("#ringside canvas", "data-action"), "dropkick");
+    const attempt = await moments.filter({ hasText: "Pin attempt" }).getAttribute("value");
+    await page.selectOption("#chapter", attempt);
+    await seek(Number(attempt) + 4.81);
+    assert.equal(await page.getAttribute("#ringside canvas", "data-action"), "cover");
+    assert.match(await page.textContent(".rm-announcement"), /Two/);
+    await page.selectOption("#coverStyle", "press");
+    assert.equal(await coverStyle(), "press");
+    await seek(Number(attempt) + 5.86);
+    assert.match(await page.textContent(".rm-announcement"), /Kickout/);
+    const chapter = await page
+      .locator("#chapter option")
+      .filter({ hasText: "Vertical suplex" })
+      .first()
+      .getAttribute("value");
+    await page.selectOption("#chapter", chapter);
+    await seek(Number(chapter) + 2);
+    assert.equal(await page.getAttribute("#ringside canvas", "data-action"), "suplex");
+    const lift = await action();
+    await seek(Number(chapter) + 4);
+    assert.notEqual(await action(), lift);
+    await seek(Number(chapter) + 2);
+    assert.equal(await action(), lift);
+    await page.click("#finish");
+    assert.match(await page.textContent(".rm-announcement"), /Ember Atlas wins/);
+    assert.deepEqual(await fetchSave(), beforeFull);
+    await page.selectOption("#length", "short");
+    assert.equal(await decidingPin.count(), 1);
+    assert.equal(await page.getAttribute("#timecode", "max"), "27");
+    await page.click("#finish");
+    assert.match(await page.textContent(".rm-announcement"), /Ember Atlas wins/);
+    await page.click("#returnReport");
+    await page.click("#advanceWeek");
+    await page.waitForURL("**/campaign_dashboard.html");
+    assert.equal(await page.innerText("#nextShowName"), "Frost Line");
+    const after = await fetchSave(),
+      record = after.ringmaster_show_history[0];
+    assert.equal(record.showDesign, saved.ringmaster_studio.shows[1].id);
+    assert.equal(record.card[0].winnerId, actor.id);
+    assert.equal(record.card[0].startFatigue.length, 2);
+    assert.equal(after.ringmaster_locker.records[actor.id].wins, 1);
+    assert.ok(!JSON.stringify(record).includes("data:image"));
+    await go("show_history.html");
+    await page.click("a[href*='view=last']");
+    await page.click("#playMatches");
+    await waitScene("cards");
+    assert.equal(await requestedArena(), false);
+    await page.click("#finish");
+    assert.match(await page.textContent(".rm-announcement"), /Ember Atlas wins/);
+    assert.match(await page.locator("#ringside").getAttribute("aria-label"), /Fire & Ice/);
+    assert.deepEqual(await fetchSave(), after);
+    await page.click("#returnReport");
+    await start("gm");
+    await page.fill("#ringName", "Sol Tormenta");
+    assert.equal(await page.getAttribute('button[value="tempest"]', "aria-pressed"), "true");
+    await page.click("#sign");
+    await page.waitForSelector("#status a");
+    await go("booking_board_v2.html");
+    await page.click("#clearCard");
+    await page.fill("#participants", "Sol Tormenta vs. L. Cross");
+    await page.click("#addSegment");
+    await page.click("#watchShow");
+    await page.waitForSelector("#ringside[open]");
+    const frozen = await fetchSave();
+    assert.equal(frozen.ringmaster_studio.wrestlers[0].photo, "tempest");
+    await page.waitForFunction(() =>
+      performance.getEntriesByType("resource").some((e) => e.name.endsWith("/figures/tempest.webp")),
+    );
+    assert.equal(frozen.ringmaster_broadcast_lock.week, 1);
+    assert.equal(frozen.ringmaster_booking_card[0].winner, "—");
+    await page.click("#finish");
+    const outcome = await page.textContent(".rm-announcement");
+    // On a machine with no WebGL2 the same GM broadcast must still be watchable.
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+        return kind === "webgl2" ? null : original.call(this, kind, ...options);
+      };
+    });
+    await page.reload();
+    await waitScene("cards");
+    assert.equal(await requestedArena(), false);
+    await optIn();
+    await page.waitForSelector("#viewStatus:not([hidden])");
+    await waitScene("cards");
+    assert.equal(await page.isDisabled("#angle"), true);
+    assert.equal(await page.isDisabled("#coverStyle"), true);
+    assert.equal(await decidingPin.count(), 0);
+    await page.selectOption("#length", "full");
+    await seek(9.2);
+    assert.equal(await camera(), "cards");
+    await seek(6.2);
+    assert.equal(await camera(), "cards");
+    await page.click("#finish");
+    assert.equal(await page.textContent(".rm-announcement"), outcome);
+    assert.deepEqual(await fetchSave(), frozen);
+    await page.click("#returnReport");
+    await page.click("#advanceWeek");
+    await page.waitForURL("**/campaign_dashboard.html");
+    const history = (await fetchSave()).ringmaster_show_history;
+    assert.equal(history.length, 1);
+    assert.ok(outcome.includes(history[0].card[0].winner + " wins"));
+    await go("creation_studio.html");
+    assert.equal(await page.isDisabled('button[value="tempest"]'), true);
+    await go("locker_room.html#backstage/" + frozen.ringmaster_studio.wrestlers[0].id);
+    await page.locator(".profile-head img").evaluate((el) => el.decode());
+    assert.match(await page.getAttribute(".profile-head img", "src"), /figures\/tempest.webp$/);
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS: both studio tabs at three widths, upload handling, signings, show slots, save isolation, camera, orbit, motion chapters, 3D, fallback, replay and locked GM results.",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

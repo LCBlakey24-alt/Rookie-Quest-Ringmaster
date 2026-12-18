@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ringmaster · Season review</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script src="js/ringmaster-shell.js" defer></script>
+    <style>
+      .season-head,.season-grid .panel{padding:22px}
+      .season-grid h2{margin-top:0}
+      .season-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:24px;align-items:center}
+      .grade{width:140px;height:140px;border-radius:24px;display:grid;place-content:center;text-align:center;border:6px solid var(--grade,var(--gold));box-shadow:0 12px 34px rgba(0,0,0,.4)}
+      .grade b{font-size:76px;line-height:1;color:var(--grade,var(--gold))}
+      .grade small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+      [data-grade=A]{--grade:var(--green)}[data-grade=B]{--grade:var(--gold)}[data-grade=C]{--grade:#c9b37a}[data-grade=D]{--grade:var(--amber)}[data-grade=F]{--grade:var(--crimson)}
+      .season-head h1{margin:4px 0}
+      .season-head p{margin:0;color:var(--muted)}
+      .season-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+      .awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+      .award{border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:14px;background:linear-gradient(160deg,rgba(212,175,55,.1),rgba(17,21,28,.7));display:flex;gap:12px;align-items:center}
+      .award .talent-face{width:56px;height:56px;flex:none}
+      .award span{display:block;font-size:11px;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
+      .award b{display:block;font-size:17px;margin:2px 0}
+      .award small{color:var(--muted)}
+      .record{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .record div{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:rgba(17,21,28,.6)}
+      .record span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+      .record b{font-size:20px;font-variant-numeric:tabular-nums}
+      .parts .ledger-row b{min-width:60px;text-align:right}
+      .past a{margin-right:10px}
+      .verdict{margin-top:16px;padding:22px}
+      .verdict h2{margin-top:0}
+      .verdict .cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+      .verdict[data-owner-status=dismissed]{border-color:var(--crimson)}
+      .verdict .ledger-row.out b{color:var(--crimson)}
+      @media (max-width:1000px){.season-head,.season-grid{grid-template-columns:1fr}}
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="panel season-head" id="seasonHead">
+        <div class="grade" id="grade"><b id="gradeLetter">–</b><small>Season grade</small></div>
+        <div>
+          <div class="eyebrow" id="seasonWeeks"></div>
+          <h1 id="seasonTitle">Season review</h1>
+          <p id="seasonLead"></p>
+        </div>
+        <div class="actions">
+          <a class="button primary" id="nextSeason" href="campaign_dashboard.html" data-pad-primary>Back to HQ</a>
+          <a class="button secondary" href="show_history.html">Every show</a>
+        </div>
+      </section>
+      <div class="season-grid" id="seasonBody">
+        <section class="panel">
+          <h2>Awards</h2>
+          <p class="small">Picked from what happened on the cards. The wrestler of the season and the breakout star each gained 5 morale.</p>
+          <div class="awards" id="awards"></div>
+        </section>
+        <aside>
+          <section class="panel">
+            <h2>How the grade was worked out</h2>
+            <div class="ledger parts" id="parts"></div>
+            <p class="small" id="gradeScale"></p>
+          </section>
+          <section class="panel" style="margin-top: 14px">
+            <h2>The season in numbers</h2>
+            <div class="record" id="record"></div>
+          </section>
+        </aside>
+      </div>
+      <section class="panel verdict" id="ownerVerdict" hidden>
+        <h2>The owner's verdict</h2>
+        <p id="verdictLead"></p>
+        <div class="cols">
+          <div><h3>Season objectives</h3><div id="verdictRows"></div></div>
+          <div><h3 id="nextHead">Next season</h3><div id="nextRows"></div></div>
+        </div>
+      </section>
+      <p class="small past" id="past"></p>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/calendar.js"></script>
+    <script src="js/talent-photos.js"></script>
+    <script src="js/talent.js"></script>
+    <script src="js/seasons.js"></script>
+    <script src="js/owner.js"></script>
+    <script>
+      (() => {
+        // Read-only: this page shows a filed review and never files or changes one.
+        const S = window.RingmasterState,
+          Seasons = window.RingmasterSeasons,
+          e = S.escapeHtml,
+          params = new URLSearchParams(location.search),
+          all = Seasons.reviews(),
+          review = params.get("season") ? Seasons.reviewFor(params.get("season")) : all[all.length - 1];
+        const money = (n) => `${n < 0 ? "-" : "+"}$${Math.abs(Math.round(n)).toLocaleString()}`;
+        if (!review) {
+          document.getElementById("seasonTitle").textContent = "No season has finished yet";
+          document.getElementById("seasonLead").textContent = `A season is ${Seasons.WEEKS} weeks and ends with its finale in Week ${Seasons.weeksOf(Seasons.seasonOf(S.getWeek()))[1]}. Its review appears here once the finale has run.`;
+          document.getElementById("seasonBody").hidden = true;
+          return;
+        }
+        document.getElementById("grade").dataset.grade = review.grade;
+        document.getElementById("gradeLetter").textContent = review.grade;
+        document.getElementById("seasonWeeks").textContent = `Weeks ${review.weeks[0]} to ${review.weeks[1]}${review.late ? " · counted from when this save first reached the season" : ""}`;
+        document.getElementById("seasonTitle").textContent = `Season ${review.season} review`;
+        document.getElementById("seasonLead").textContent = `${review.shows} show${review.shows === 1 ? "" : "s"}, averaging ${review.average}. ${review.finale ? `The finale scored ${review.finale.overall}.` : "No finale was run."} Score ${review.score}.`;
+        if (params.get("new")) {
+          const next = review.season + 1;
+          document.getElementById("nextSeason").textContent = `Start season ${next} →`;
+        }
+        // A General Manager's owner judged the season's objectives when it was filed. Read only.
+        const O = window.RingmasterOwner,
+          verdict = O && O.active() ? O.verdict(review.season) : null;
+        if (verdict) {
+          const box = document.getElementById("ownerVerdict"),
+            next = O.read().plans[review.season + 1];
+          box.hidden = false;
+          box.dataset.ownerStatus = verdict.status.code;
+          document.getElementById("verdictLead").textContent = `${verdict.note}${verdict.gradeShift ? ` The grade itself moved confidence ${verdict.gradeShift > 0 ? "+" : ""}${verdict.gradeShift}.` : ""}`;
+          document.getElementById("verdictRows").innerHTML = verdict.objectives
+            .map((o) => `<div class="ledger-row ${o.met ? "in" : "out"}" data-verdict="${e(o.id)}" data-met="${o.met}"><span>${e(o.label)}<small>${e(o.note)}</small></span><b>${o.met ? `Met · +${O.REVIEW.met}` : `Missed · ${O.REVIEW.missed}`}</b></div>`)
+            .join("");
+          if (verdict.fired) {
+            document.getElementById("nextHead").textContent = "What happens now";
+            document.getElementById("nextRows").innerHTML = '<p class="small">The owner has dismissed you. The promotion carries on without you.</p>';
+            const button = document.getElementById("nextSeason");
+            button.textContent = "See how it ended →";
+            button.href = "career_over.html";
+          } else
+            document.getElementById("nextRows").innerHTML = next
+              ? next.objectives.map((o) => `<div class="data-row" data-next-objective="${e(o.id)}"><div><b>${e(o.label)}</b></div></div>`).join("")
+              : '<p class="small">Set when the next season begins.</p>';
+        }
+        const face = (a) => {
+          const id = a.talentId || (window.RingmasterTalent.resolve ? window.RingmasterTalent.resolve(a.name, S.getRoster()) : "");
+          return id ? `<div class="talent-face" aria-hidden="true" style="${window.RingmasterTalent.portraitStyle(id)}"></div>` : "";
+        };
+        document.getElementById("awards").innerHTML = review.awards.length
+          ? review.awards.map((a) => `<div class="award" data-award="${e(a.id)}">${a.morale ? face(a) : ""}<div><span>${e(a.title)}</span><b>${e(a.name)}</b><small>${e(a.detail)}</small></div></div>`).join("")
+          : '<p class="small">No awards: no show was run this season.</p>';
+        document.getElementById("parts").innerHTML =
+          review.parts.map((p) => `<div class="ledger-row ${p.value < 0 ? "out" : "in"}" data-part="${e(p.id)}"><span>${e(p.label)}<small>${e(p.note)}</small></span><b>${p.value > 0 && p.id !== "rating" ? "+" : ""}${e(p.value)}</b></div>`).join("") +
+          `<div class="ledger-total"><span>Season score</span><b>${e(review.score)} · ${e(review.grade)}</b></div>`;
+        document.getElementById("gradeScale").textContent =
+          Seasons.GRADES.filter(([min]) => Number.isFinite(min)).map(([min, g]) => `${g} ${min}+`).join(" · ") + " · F below. The finale counts twice in show quality; fans count up to " + Seasons.FANS_CAP + ".";
+        const tile = (label, value) => `<div><span>${e(label)}</span><b>${e(value)}</b></div>`;
+        document.getElementById("record").innerHTML = [
+          tile("Shows run", review.shows),
+          tile("Average rating", review.average),
+          tile("Best show", review.best ? `${review.best.overall} (Week ${review.best.week})` : "—"),
+          tile("Finale", review.finale ? review.finale.overall : "Not run"),
+          tile("Money", money(review.net)),
+          tile("Popularity", `${review.fans.popularity[0]} → ${review.fans.popularity[1]}`),
+          tile("Fan trust", `${review.fans.fanTrust[0]} → ${review.fans.fanTrust[1]}`),
+          tile("Head to head", `${review.record.won}–${review.record.lost}${review.record.drew ? `–${review.record.drew}` : ""}`),
+          tile("Title changes", review.titleChanges),
+        ].join("");
+        if (all.length > 1)
+          document.getElementById("past").innerHTML = "Other seasons: " + all.filter((r) => r.season !== review.season).map((r) => `<a href="season_review.html?season=${r.season}">Season ${r.season} (${e(r.grade)})</a>`).join("");
+      })();
+    </script>
+  </body>
+</html>

@@ -1,54 +1,1132 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Rookie Quest: Ringmaster — Booking Board v2</title>
-<style>
-:root{--deep:#0B1324;--panel:#171A21;--card:#232734;--border:#2C3140;--gold:#D4AF37;--gold-dark:#9B7A20;--text:#F2F2F2;--muted:#A7B0C0;--green:#37D67A;--amber:#FFB020;--crimson:#C62828;--teal:#19A7A5}*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#060A12,var(--deep));color:var(--text);font-family:Inter,Arial,sans-serif}.wrap{max-width:1440px;margin:0 auto;padding:22px}.panel{background:rgba(23,26,33,.94);border:1px solid var(--border);border-radius:16px;padding:16px;box-shadow:0 16px 48px rgba(0,0,0,.28)}.gold{border-color:rgba(212,175,55,.38)}.top{display:flex;justify-content:space-between;gap:14px;align-items:center;background:linear-gradient(135deg,rgba(23,26,33,.97),rgba(11,19,36,.95));margin-bottom:14px}h1,h2,h3{margin:0}.title{text-transform:uppercase;letter-spacing:.05em}.title span{color:var(--gold)}.small,.muted{color:var(--muted);font-size:13px}.actions{display:flex;gap:10px;flex-wrap:wrap}button{cursor:pointer;border-radius:10px;padding:10px 12px;font-weight:850;text-transform:uppercase;letter-spacing:.04em;border:1px solid rgba(212,175,55,.35)}.primary{background:linear-gradient(135deg,var(--gold),var(--gold-dark));color:#091018}.secondary{background:var(--card);color:var(--text);border-color:var(--border)}.danger{background:rgba(198,40,40,.18);color:var(--text);border-color:rgba(198,40,40,.6)}.layout{display:grid;grid-template-columns:1fr 390px;gap:14px}.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}.kpi{background:rgba(35,39,52,.7);border:1px solid var(--border);border-radius:12px;padding:10px}.kpi span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em}.kpi b{font-size:22px;color:var(--gold)}.card{background:rgba(35,39,52,.72);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:10px}.seg-head{display:flex;justify-content:space-between;gap:10px}.seg-title{font-size:18px;font-weight:950}.pill{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:4px 9px;color:var(--muted);font-size:12px;margin:6px 5px 0 0}.goldpill{border-color:rgba(212,175,55,.42);color:var(--gold);background:rgba(212,175,55,.07)}.riskpill{border-color:rgba(255,176,32,.42);color:var(--amber);background:rgba(255,176,32,.07)}.titlepill{border-color:rgba(212,175,55,.55);color:var(--gold);background:rgba(212,175,55,.12)}.storypill{border-color:rgba(25,167,165,.55);color:var(--teal);background:rgba(25,167,165,.12)}.warn{border:1px solid rgba(255,176,32,.32);background:rgba(255,176,32,.08);color:var(--amber);border-radius:12px;padding:10px;margin-top:10px}.notice{border:1px solid rgba(25,167,165,.32);background:rgba(25,167,165,.08);color:var(--muted);border-radius:12px;padding:10px;margin-top:10px}.intel{border:1px solid rgba(212,175,55,.35);background:rgba(212,175,55,.07);border-radius:14px;padding:12px;margin-bottom:12px}.intel h3{color:var(--gold);font-size:14px;text-transform:uppercase;letter-spacing:.06em}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;margin-top:10px;color:var(--muted);font-size:13px}input,select{width:100%;margin-top:7px;padding:10px;border-radius:10px;border:1px solid var(--border);background:#0f131c;color:var(--text)}.roster-pick{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.meter{height:11px;border-radius:99px;border:1px solid var(--border);background:#101620;overflow:hidden;margin-top:10px}.meter span{display:block;height:100%;background:linear-gradient(90deg,var(--crimson),var(--amber),var(--gold),var(--teal));width:50%}@media(max-width:1050px){.layout{grid-template-columns:1fr}.top{display:block}.actions{margin-top:12px}.kpis,.formgrid{grid-template-columns:1fr}}
-</style>
-</head>
-<body>
-<div class="wrap">
-<section class="panel top gold"><div><h1 class="title">Booking Board <span>v2</span></h1><div class="small" id="meta">Roster, title, and storyline-driven booking prototype</div></div><div class="actions"><button class="secondary" onclick="location.href='campaign_dashboard.html'">Dashboard</button><button class="secondary" onclick="location.href='storyline_management.html'">Storylines</button><button class="secondary" onclick="location.href='title_management.html'">Titles</button><button class="secondary" onclick="location.href='roster_momentum.html'">Roster</button><button class="secondary" onclick="location.href='broadcast_team.html'">Broadcast Team</button><button class="secondary" onclick="location.href='referee_team.html'">Referee Crew</button><button class="secondary" onclick="location.href='production_team.html'">Production</button><button class="primary" id="saveCard">Save Card</button><button class="primary" id="runShow">Run Show</button></div></section>
-<div class="layout"><main class="panel gold"><div class="kpis"><div class="kpi"><span>Runtime</span><b id="runtime">0m</b></div><div class="kpi"><span>Segments</span><b id="segCount">0</b></div><div class="kpi"><span>Story Segs</span><b id="storyCount">0</b></div><div class="kpi"><span>Title Matches</span><b id="titleCount">0</b></div><div class="kpi"><span>Risky</span><b id="riskCount">0</b></div><div class="kpi"><span>Unclear</span><b id="unclearCount">0</b></div></div><div class="intel"><h3>Pre-Show Intel</h3><div class="small" id="intelText">Checking tonight's chatter...</div><div class="actions" style="margin-top:10px"><button class="secondary" id="reactIntel">React</button><button class="secondary" id="ignoreIntel">Ignore</button></div></div><div id="warnings"></div><div id="segments"></div></main>
-<aside class="panel"><h2 style="color:var(--gold)">Add Segment</h2><label>Segment name <input id="name" value="Main Event"></label><div class="formgrid"><label>Type <select id="type"><option>Match</option><option>Promo</option><option>Angle</option><option>Video</option><option>Contract Signing</option><option>Sponsor Segment</option></select></label><label>Minutes <input id="mins" type="number" min="1" value="18"></label></div><label>Match type <select id="matchType"><option>Singles Match</option><option>Tag Team Match</option><option>Triple Threat</option><option>Fatal Four Way</option><option>Ladder Match</option><option>Cage Match</option><option>Hardcore Match</option><option>Iron Match</option><option>Battle Royal</option><option>Squash Match</option></select></label><label>Participants</label><div class="roster-pick"><input id="participantPick" list="rosterList" placeholder="Pick from roster"><button class="secondary" id="addParticipant">Add</button></div><input id="participants" placeholder="Participants will appear here" value="L. Cross vs. Victor Kane"><label>Winner / Featured talent <input id="winner" list="rosterList" value="L. Cross"></label><div class="formgrid"><label>Finish <select id="finish"><option>Clean Pinfall</option><option>Clean Submission</option><option>Dirty Pinfall</option><option>Interference</option><option>DQ</option><option>Count-Out</option><option>Ref Mistake</option><option>Time Limit Draw</option><option>No Contest</option><option>Promo Win</option><option>Story Beat</option></select></label><label>Title match? <select id="titleMatch"><option value="false">No</option><option value="true">Yes</option></select></label></div><label>Championship <select id="titleSelect"><option value="">No title selected</option></select></label><label>Storyline <select id="storylineSelect"><option value="">No storyline selected</option></select></label><label>Protect loser? <select id="protectLoser"><option value="false">No</option><option value="true">Yes</option></select></label><button class="primary" id="addSegment" style="width:100%;margin-top:14px">Add Segment</button><div class="actions" style="margin-top:10px"><button class="secondary" id="resetDefault">Reset Default</button><button class="danger" id="clearCard">Clear</button></div><div class="notice" id="staffNote">Staff setup will appear here.</div><div class="warn">Tip: storylines now attach to segments. Night Report v2 can raise or lower story heat and clarity.</div></aside></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Rookie Quest: Ringmaster — Booking Board v2</title>
+    <style>
+      :root {
+        --deep: #0b1324;
+        --panel: #171a21;
+        --card: #232734;
+        --border: #2c3140;
+        --gold: #d4af37;
+        --gold-dark: #9b7a20;
+        --text: #f2f2f2;
+        --muted: #a7b0c0;
+        --green: #37d67a;
+        --amber: #ffb020;
+        --crimson: #c62828;
+        --teal: #19a7a5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(180deg, #060a12, var(--deep));
+        color: var(--text);
+        font-family: Inter, Arial, sans-serif;
+      }
+      .wrap {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 22px;
+      }
+      .panel {
+        background: rgba(23, 26, 33, 0.94);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+      }
+      .gold {
+        border-color: rgba(212, 175, 55, 0.38);
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: center;
+        background: linear-gradient(
+          135deg,
+          rgba(23, 26, 33, 0.97),
+          rgba(11, 19, 36, 0.95)
+        );
+        margin-bottom: 14px;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+      }
+      .title {
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .title span {
+        color: var(--gold);
+      }
+      .small,
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      button {
+        cursor: pointer;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-weight: 850;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border: 1px solid rgba(212, 175, 55, 0.35);
+      }
+      .primary {
+        background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+        color: #091018;
+      }
+      .secondary {
+        background: var(--card);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      .danger {
+        background: rgba(198, 40, 40, 0.18);
+        color: var(--text);
+        border-color: rgba(198, 40, 40, 0.6);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 390px;
+        gap: 14px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .kpi {
+        background: rgba(35, 39, 52, 0.7);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px;
+      }
+      .kpi span {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+      .kpi b {
+        font-size: 22px;
+        color: var(--gold);
+      }
+      .card {
+        background: rgba(35, 39, 52, 0.72);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-top: 10px;
+      }
+      .seg-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .seg-title {
+        font-size: 18px;
+        font-weight: 950;
+      }
+      .pill {
+        display: inline-block;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 9px;
+        color: var(--muted);
+        font-size: 12px;
+        margin: 6px 5px 0 0;
+      }
+      .goldpill {
+        border-color: rgba(212, 175, 55, 0.42);
+        color: var(--gold);
+        background: rgba(212, 175, 55, 0.07);
+      }
+      .riskpill {
+        border-color: rgba(255, 176, 32, 0.42);
+        color: var(--amber);
+        background: rgba(255, 176, 32, 0.07);
+      }
+      .titlepill {
+        border-color: rgba(212, 175, 55, 0.55);
+        color: var(--gold);
+        background: rgba(212, 175, 55, 0.12);
+      }
+      .storypill {
+        border-color: rgba(25, 167, 165, 0.55);
+        color: var(--teal);
+        background: rgba(25, 167, 165, 0.12);
+      }
+      .warn {
+        border: 1px solid rgba(255, 176, 32, 0.32);
+        background: rgba(255, 176, 32, 0.08);
+        color: var(--amber);
+        border-radius: 12px;
+        padding: 10px;
+        margin-top: 10px;
+      }
+      .notice {
+        border: 1px solid rgba(25, 167, 165, 0.32);
+        background: rgba(25, 167, 165, 0.08);
+        color: var(--muted);
+        border-radius: 12px;
+        padding: 10px;
+        margin-top: 10px;
+      }
+      .intel {
+        border: 1px solid rgba(212, 175, 55, 0.35);
+        background: rgba(212, 175, 55, 0.07);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .intel h3 {
+        color: var(--gold);
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .formgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      label {
+        display: block;
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      input,
+      select {
+        width: 100%;
+        margin-top: 7px;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #0f131c;
+        color: var(--text);
+      }
+      .roster-pick {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        align-items: end;
+      }
+      .meter {
+        height: 11px;
+        border-radius: 99px;
+        border: 1px solid var(--border);
+        background: #101620;
+        overflow: hidden;
+        margin-top: 10px;
+      }
+      .meter span {
+        display: block;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          var(--crimson),
+          var(--amber),
+          var(--gold),
+          var(--teal)
+        );
+        width: 50%;
+      }
+      @media (max-width: 1050px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .top {
+          display: block;
+        }
+        .actions {
+          margin-top: 12px;
+        }
+        .kpis,
+        .formgrid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Booking board layout: the card comes first; money is a ledger. */
+      .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+      .board-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+      .pagemenu{position:relative}
+      .pagemenu summary{list-style:none;cursor:pointer;border:1px solid var(--border,#2a3548);border-radius:10px;padding:10px 14px;font-weight:700;font-size:13px}
+      .pagemenu summary::-webkit-details-marker{display:none}
+      .pagemenu summary::after{content:" ▾";opacity:.7}
+      .pagemenu nav{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;min-width:200px;background:#101a28;border:1px solid var(--border,#2a3548);border-radius:12px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+      .pagemenu nav a{padding:9px 12px;border-radius:8px;color:var(--text);text-decoration:none;font-size:14px}
+      .pagemenu nav a:hover,.pagemenu nav a:focus{background:rgba(212,175,55,.12);color:var(--gold)}
+      .run-actions{display:flex;gap:10px;align-items:center}
+      .run-estimate{font-size:13px;color:var(--muted);white-space:nowrap}
+      .run-estimate b.pos{color:var(--green)}
+      .run-estimate b.neg{color:var(--crimson)}
+      .brief-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+      .brief-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+      .brief-choices label{font-size:12px;color:var(--muted)}
+      #dateBrief .alert{margin:6px 0}
+      .venue-compare summary{cursor:pointer;font-size:13px;color:var(--gold);margin:8px 0}
+      .table-scroll{overflow-x:auto}
+      #venueOptions{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+      #venueOptions th,#venueOptions td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.05);white-space:nowrap}
+      #venueOptions tr[data-chosen="true"]{color:var(--gold,#f5c542);font-weight:700}
+      .muted-note{opacity:.75;margin:8px 0 0}
+      @media (max-width: 1050px){
+        .kpis{grid-template-columns:repeat(3,minmax(0,1fr)) !important}
+        .brief-choices{grid-template-columns:1fr}
+      }
+      @media (max-width: 700px){
+        .run-actions{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(8,14,24,.96);border-top:1px solid rgba(212,175,55,.35);padding:10px 14px calc(10px + env(safe-area-inset-bottom));justify-content:space-between;backdrop-filter:blur(6px)}
+        .run-estimate{flex:1}
+        .run-actions button{white-space:nowrap;padding:12px 14px;font-size:13px}
+        .run-estimate{font-size:12px;white-space:normal}
+        body{padding-bottom:76px}
+        .pagemenu nav{left:0;right:auto}
+        .board-actions{justify-content:flex-start}
+      }
+    </style>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/booking.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script src="js/ringmaster-shell.js" defer></script>
+  <style>
+    #pickContender,#confirmDefence{margin-top:12px}.contender-table{overflow:auto;max-height:40vh}
+    .contender-table table{min-width:675px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .contender-table th,.contender-table td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}
+    .contender-table th{color:var(--muted);font-size:12px;background:#142132;position:sticky;top:0}
+    .contender-table .unavailable{display:block;color:var(--amber,#ffb020);margin-top:4px}
+    .contender-table button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+    </style></head>
+  <body>
+    <div class="wrap">
+      <section class="panel top gold">
+        <div>
+          <select id="eventFormat" aria-label="Event format set by calendar" hidden disabled><option>Weekly show</option><option>Pay-per-view</option></select>
+          <div id="showDate"></div>
+          <h1 class="title">Booking <span>Board</span></h1>
+          <div class="small" id="meta">Set the stakes. Build the card.</div>
+          <a href="creation_studio.html#shows" id="showStudio">Create a show →</a>
+        </div>
+        <div class="board-actions">
+          <button class="secondary" id="watchShow" title="Watch the TV cut or full matches with optional experimental 3D">Watch live</button>
+          <details class="pagemenu"><summary>Staff &amp; pages</summary><nav aria-label="Booking pages"><a href="campaign_dashboard.html">Dashboard</a><a href="storyline_management.html">Storylines</a><a href="title_management.html">Titles</a><a href="roster_momentum.html">Roster</a><a href="broadcast_team.html">Broadcast team</a><a href="referee_team.html">Referee crew</a><a href="production_team.html">Production</a><a href="touring.html">Touring shop</a><a href="sponsors.html">Sponsors</a><a href="finances.html">Finances</a></nav></details>
+          <div class="run-actions" id="runBar"><span class="run-estimate" id="runEstimate"></span><button class="secondary" id="saveCard">Save card</button><button class="primary" id="runShow" data-pad-primary>Run show</button></div>
+        </div>
+      </section>
+      <div class="layout">
+        <main class="panel gold">
+          <div class="kpis">
+            <div class="kpi"><span>Runtime</span><b id="runtime">0m</b></div>
+            <div class="kpi"><span>Segments</span><b id="segCount">0</b></div>
+            <div class="kpi">
+              <span>Story Segs</span><b id="storyCount">0</b>
+            </div>
+            <div class="kpi">
+              <span>Title Matches</span><b id="titleCount">0</b>
+            </div>
+            <div class="kpi"><span>Risky</span><b id="riskCount">0</b></div>
+            <div class="kpi">
+              <span>Unclear</span><b id="unclearCount">0</b>
+            </div>
+          </div>
+          <div id="warnings"></div>
+          <div id="pledges" aria-live="polite"></div>
+          <div class="running-head"><h2>Running order</h2><span id="workload"></span></div>
+          <div id="segments"></div>
+          <div class="intel" id="dateBrief"></div>
+          <div class="intel">
+            <h3>Pre-Show Intel</h3>
+            <div class="small" id="intelText">
+              Checking tonight's chatter...
+            </div>
+            <div class="actions" style="margin-top: 10px">
+              <button class="secondary" id="reactIntel">React</button
+              ><button class="secondary" id="ignoreIntel">Ignore</button>
+            </div>
+          </div>
+          <details class="intel"><summary style="cursor:pointer">Venue and event artwork</summary>
+          <div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:2 1 250px"><label>Arena tier<select id="venueTier"></select></label><img id="arenaArt" style="width:100%;border-radius:8px;margin-top:8px" alt=""></div>
+          <div id="ppvOptions" style="flex:1 1 190px"><label>Flagship PPV<select id="ppvEdition"></select></label><img id="ppvArt" style="width:min(100%,240px);border-radius:8px;margin-top:8px" alt=""></div></div></details>
+        </main>
+        <aside class="panel">
+          <h2 style="color: var(--gold)">Add segment</h2>
+          <button class="secondary" id="pickContender">Compare title contenders</button>
+          <p><a href="locker_room.html" style="color:var(--gold)">Rankings, tournaments &amp; locker room →</a></p>
+          <div id="formHome">
+          <div id="segmentFields">
+          <label>Segment name <input id="name" value="Main Event" /></label>
+          <div class="formgrid">
+            <label
+              >Type
+              <select id="type">
+                <option>Match</option>
+                <option>Promo</option>
+                <option>Angle</option>
+                <option>Video</option>
+                <option>Contract Signing</option>
+                <option>Sponsor Segment</option>
+              </select></label
+            ><label
+              >Minutes <input id="mins" type="number" min="1" max="180" value="18"
+            /></label>
+          </div>
+          <label
+            >Match type
+            <select id="matchType">
+              <option>Singles Match</option>
+              <option>Tag Team Match</option>
+              <option>Triple Threat</option>
+              <option>Fatal Four Way</option>
+              <option>Ladder Match</option>
+              <option>Cage Match</option>
+              <option>Hardcore Match</option>
+              <option>Iron Match</option>
+              <option>Battle Royal</option>
+              <option>Squash Match</option>
+            </select></label
+          >
+          <label>Match effort<select id="effort"></select></label>
+          <div class="small" id="effortNote"></div>
+          <div class="field-head">
+            <label for="participants">Participants</label>
+            <button class="secondary" id="openLineup">Choose wrestlers</button>
+          </div>
+          <input
+            aria-label="Participants"
+            id="participants"
+            placeholder="Choose wrestlers or type names"
+          />
+          <div class="small" id="fieldNote" role="status"></div>
+          <label><span id="resultLabel">Winner</span>
+            <input id="winner" list="rosterList"
+          /></label>
+          <div class="formgrid">
+            <label
+              >Finish
+              <select id="finish">
+                <option>Clean Pinfall</option>
+                <option>Clean Submission</option>
+                <option>Dirty Pinfall</option>
+                <option>Interference</option>
+                <option>DQ</option>
+                <option>Count-Out</option>
+                <option>Ref Mistake</option>
+                <option>Time Limit Draw</option>
+                <option>No Contest</option>
+                <option>Promo Win</option>
+                <option>Story Beat</option>
+              </select></label
+            ><label
+              >Title match?
+              <select id="titleMatch">
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </select></label
+            >
+          </div>
+          <label
+            >Championship
+            <select id="titleSelect">
+              <option value="">No title selected</option>
+            </select></label
+          ><label
+            >Storyline
+            <select id="storylineSelect">
+              <option value="">No storyline selected</option>
+            </select></label
+          >
+          <section id="chapterPlan" hidden aria-label="Story chapter">
+            <div class="chapter-cast">
+              <div id="chapterFaces" aria-hidden="true"></div>
+              <strong id="chapterNames"></strong>
+              <button class="secondary" type="button" id="useStoryCast">Use cast</button>
+            </div>
+            <label>Story chapter · optional
+              <select id="storyBeat" aria-describedby="chapterContext chapterHint chapterProblem"></select>
+            </label>
+            <p id="chapterContext"></p>
+            <p id="chapterHint"></p>
+            <p id="chapterProblem" role="status"></p>
+          </section>
+          <label
+            >Protect loser?
+            <select id="protectLoser">
+              <option value="false">No</option>
+              <option value="true">Yes</option>
+            </select></label
+          ><label
+            >Why is this match on the card?
+            <select id="goal">
+              <option value="">No specific goal</option>
+              <option value="build">Build a challenger</option>
+              <option value="protect">Protect a wrestler</option>
+              <option value="end">End a feud (needs a storyline)</option>
+            </select></label
+          ><label id="goalTargetLabel" hidden
+            >Who is the goal about?
+            <input id="goalTarget" list="rosterList" placeholder="A wrestler in this match"
+          /></label
+          ><label
+            >Presented by
+            <select id="sponsor">
+              <option value="">No sponsor</option>
+            </select></label
+          ><p class="small" id="goalHelp" style="margin: 6px 0 0">
+            Goals apply to matches. The night report checks each one against what actually happened.
+          </p
+          ><button
+            class="primary"
+            id="addSegment"
+            style="width: 100%; margin-top: 14px"
+          >
+            Add Segment
+          </button>
+          </div>
+          </div>
+          <div class="actions" style="margin-top: 10px">
+            <button class="secondary" id="resetDefault">Reset Default</button
+            ><button class="danger" id="clearCard">Clear</button>
+          </div>
+          <div class="notice" id="staffNote" role="status" aria-live="polite">
+            Staff setup will appear here.
+          </div>
+          <div class="warn">
+            Tip: give your stories room to breathe. A clear finish can matter as
+            much as a big stipulation.
+          </div>
+        </aside>
+      </div>
+    </div>
+    <dialog id="contenders" aria-labelledby="deskTitle" style="width:min(850px,95vw);max-width:95vw">
+      <form method="dialog" style="float:right"><button class="secondary">Close</button></form>
+      <h2 id="deskTitle">Championship contenders</h2>
+      <p id="deskEmpty">A defence needs an active singles title with a champion on your roster.</p>
+      <section id="contenderField">
+        <label>Championship<select id="contenderBelt"></select></label>
+        <p>Defending champion · <b id="championName"></b></p>
+        <p class="small">Ranked by form, wins and recent opportunities. Earned title shots come first.</p>
+        <div class="contender-table"><table><thead><tr><th>Rank</th><th>Challenger</th><th>W–L–D</th><th>Streak</th><th>Momentum</th><th>Popularity</th><th>Energy</th><th>Last title appearance</th></tr></thead><tbody id="contenderRows"></tbody></table></div>
+        <p id="defencePreview" role="status"></p>
+        <label>Card position<select id="defenceSlot"></select></label>
+        <label id="bookerWinner">Planned winner · clean pinfall<select id="plannedWinner"></select></label>
+        <p id="gmOutcome">The competitors decide the outcome in the ring.</p>
+        <button class="primary" id="confirmDefence">Book 18-minute defence</button>
+      </section>
+    </dialog>
+    <dialog id="editSlot" aria-labelledby="editTitle">
+      <div class="dialog-head">
+        <h2 id="editTitle">Edit segment</h2>
+        <button class="secondary" id="cancelEdit">Cancel</button>
+      </div>
+      <div id="editFields"></div>
+    </dialog>
+    <dialog id="lineup" aria-labelledby="lineupTitle">
+      <div class="dialog-head">
+        <div><small id="lineupFormat"></small><h2 id="lineupTitle">Choose wrestlers</h2></div>
+        <button class="secondary" id="cancelLineup">Cancel</button>
+      </div>
+      <div class="filters">
+        <input id="findTalent" type="search" aria-label="Find a wrestler" placeholder="Name or style" autofocus />
+        <select id="filterAvailability" aria-label="Availability">
+          <option value="all">All talent</option>
+          <option value="ready">Available</option>
+          <option value="free">Available and unbooked</option>
+        </select>
+      </div>
+      <div id="talentRows"></div>
+      <div class="lineup-foot">
+        <div id="fieldSummary" role="status"></div>
+        <button class="secondary" id="clearLineup">Clear</button>
+        <button class="primary" id="useLineup">Use lineup</button>
+      </div>
+    </dialog>
+    <script src="js/ringside-art.js"></script>
+    <script src="js/booking-editor.js"></script>
+    <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
+    <datalist id="rosterList"></datalist>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script>
+    <script src="js/ringside-context.js"></script>
+    <script src="js/stories.js"></script><script src="js/promotion.js"></script>
+    <script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script>
+    <script>
+      const e = window.RingmasterState.escapeHtml;
+      const State = window.RingmasterState;
+      const defaultSegments = [
+        {
+          name: "Opening Video",
+          type: "Video",
+          matchType: "None",
+          participants: "—",
+          mins: 3,
+          winner: "—",
+          finish: "Story Beat",
+          titleMatch: false,
+          titleId: "",
+          titleName: "",
+          storylineId: "",
+          storylineName: "",
+          protectLoser: false,
+        },
+        {
+          name: "Singles Match",
+          type: "Match",
+          matchType: "Singles Match",
+          participants: "Raven Blade vs. J. Strike",
+          mins: 12,
+          winner: "Raven Blade",
+          finish: "Clean Pinfall",
+          titleMatch: false,
+          titleId: "",
+          titleName: "",
+          storylineId: "breakout-rise",
+          storylineName: "Breakout Division Pressure",
+          protectLoser: false,
+        },
+        {
+          name: "Backstage Segment",
+          type: "Angle",
+          matchType: "None",
+          participants: "Kayla Stone",
+          mins: 4,
+          winner: "Kayla Stone",
+          finish: "Story Beat",
+          titleMatch: false,
+          titleId: "",
+          titleName: "",
+          storylineId: "",
+          storylineName: "",
+          protectLoser: false,
+        },
+        {
+          name: "Main Event",
+          type: "Match",
+          matchType: "Cage Match",
+          participants: "L. Cross vs. Victor Kane",
+          mins: 18,
+          winner: "L. Cross",
+          finish: "Dirty Pinfall",
+          titleMatch: true,
+          titleId: "world",
+          titleName: "RQ World Championship",
+          storylineId: "crown",
+          storylineName: "Crown and Consequences",
+          protectLoser: true,
+        },
+      ];
+      const intelTypes = [
+        {
+          type: "fan_chant",
+          source: "Fan Chatter",
+          headline: "Crowd outside is chanting for {name}.",
+          segment: "Crowd Demand Promo",
+          fan: 14,
+          moraleRisk: 5,
+        },
+        {
+          type: "merch",
+          source: "Merch Table",
+          headline: "A {name} shirt has nearly sold out before bell time.",
+          segment: "Merch Buzz Appearance",
+          fan: 12,
+          moraleRisk: 4,
+        },
+        {
+          type: "sponsor",
+          source: "Sponsor Note",
+          headline: "A sponsor wants {name} visible on tonight's broadcast.",
+          segment: "Sponsor Spotlight Interview",
+          fan: 8,
+          moraleRisk: 7,
+        },
+        {
+          type: "social",
+          source: "Social Buzz",
+          headline: "Clips of {name} are trending before the show.",
+          segment: "Trending Talent Angle",
+          fan: 13,
+          moraleRisk: 5,
+        },
+      ];
+      const titles = State.getTitles(), stories = State.getStories();
+      let card = State.getBookingCard();
+      // Reserve two eligible wrestlers for the main event before filling
+      // the undercard. An interview can use someone resting from competition.
+      function defaultCard() {
+        const pool = RingmasterRoster.load();
+        const available = pool.filter((w) => RingmasterRoster.status(w).canWrestle)
+          .sort((a, b) => b.popularity - a.popularity);
+        if (available.length < 2) return [];
+        const fresh = defaultSegments
+          .filter((s) => available.length >= 4 || s.name !== "Singles Match")
+          .map((s) => ({ ...s }));
+        const namesOf = (s) => window.RingmasterSim.splitParticipants(s.participants);
+        const booked = new Set(fresh.filter((s) => s.type === "Match").flatMap(namesOf));
+        for (const seg of fresh) {
+          if (seg.type !== "Match") continue;
+          for (const name of namesOf(seg)) {
+            const w = pool.find((x) => x.name === name);
+            if (w && available.includes(w)) continue;
+            const spares = available.filter((x) => !booked.has(x.name));
+            const sub = spares.find((x) => x.name !== "Kayla Stone") || spares[0];
+            booked.add(sub.name);
+            seg.participants = seg.participants.replace(name, () => sub.name);
+            if (seg.winner === name) seg.winner = sub.name;
+            seg.substitute = [seg.substitute, `${sub.name} replaces ${name} (${w ? RingmasterRoster.status(w).label.toLowerCase() : "off roster"}).`].filter(Boolean).join(" ");
+          }
+          const belt = titles.find((t) => t.id === seg.titleId && !["Inactive", "Retired"].includes(t.status));
+          const lineup = window.RingmasterSim.splitParticipants(seg.participants).map((n) => n.toLowerCase());
+          const claim = belt && RingmasterLocker.standings(belt,pool).find(r => r.eligible && r.claim);
+          if (seg.titleMatch && (!belt || belt.interim || RingmasterLocker.read().brackets[RingmasterLocker.beltKey(belt)] || (claim && !lineup.includes(claim.name.toLowerCase())) || (belt.status !== "Vacant" && belt.champion && belt.champion !== "Vacant" && !lineup.includes(belt.champion.toLowerCase())))) {
+            Object.assign(seg, { titleMatch: false, titleId: "", titleName: "" });
+          } else if (belt) seg.titleName = belt.name;
+          const story = stories.find((s) => s.id === seg.storylineId && s.status !== "Finished");
+          if (!story || seg.substitute) Object.assign(seg, { storylineId: "", storylineName: "" });
+          else seg.storylineName = story.name;
+        }
+        const angle = fresh.find((s) => s.type === "Angle");
+        const speakers = pool.filter((w) => RingmasterRoster.status(w).canAppear && !booked.has(w.name));
+        const speaker = speakers.find((w) => w.name === angle.participants) || speakers[0];
+        if (speaker) angle.participants = angle.winner = speaker.name;
+        if (available.length < 4) {
+          const main = fresh.at(-1);
+          main.substitute = [main.substitute, "Short card. Fewer than four wrestlers are available, so the opener was dropped."].filter(Boolean).join(" ");
+        }
+        return fresh.filter((s) => s !== angle || speaker);
+      }
+      if (State.readJson(State.STORAGE_KEYS.bookingCard, null) === null)
+        card = defaultCard();
+      const roster = State.getRoster(),
+        profile = State.getBrandProfile(),
+        staff = State.getStaffSetup();
+      if (profile)
+        document.getElementById("meta").textContent =
+          `${profile.show_name || "Tonight"} • Week ${State.getWeek()}`;
+      document.getElementById("rosterList").innerHTML = roster
+        .map((w) => `<option value="${e(w.name)}">${e(w.ringName || w.role || "")}</option>`)
+        .join("");
+      document.getElementById("titleSelect").innerHTML =
+        '<option value="">No title selected</option>' +
+        titles
+          .filter((t) => !["Inactive", "Retired"].includes(t.status))
+          .map(
+            (t) =>
+              `<option value="${e(t.id)}">${e(t.name)} — ${e(t.champion || "Vacant")} (${t.prestige})</option>`,
+          )
+          .join("");
+      document.getElementById("storylineSelect").innerHTML =
+        '<option value="">No storyline selected</option>' +
+        stories
+          .filter((s) => s.status !== "Finished")
+          .map(
+            (s) =>
+              `<option value="${e(s.id)}">${e(s.name)} — ${e(s.status)} (${s.heat})</option>`,
+          )
+          .join("");
+      function seededValue(text, min, max) {
+        let hash = 0;
+        for (let i = 0; i < String(text).length; i++)
+          hash = (hash * 31 + String(text).charCodeAt(i)) % 100000;
+        return min + (hash % (max - min + 1));
+      }
+      function isBooked(name) {
+        return card.some((s) => RingmasterSim.splitParticipants(s.participants)
+          .some(n => n.toLowerCase() === name.toLowerCase()));
+      }
+      function makeIntel() {
+        const intelNames = RingmasterRoster.load().filter((w) => RingmasterRoster.status(w).canAppear).map((w) => w.name);
+        if (!intelNames.length) return { name: "", status: "unavailable" };
+        const seed = `${profile?.brand_name || "default"}-${State.getWeek()}-intel`;
+        const item = intelTypes[seededValue(seed, 0, intelTypes.length - 1)];
+        let name =
+          intelNames[seededValue(seed + "name", 0, intelNames.length - 1)];
+        let guard = 0;
+        while (isBooked(name) && guard < intelNames.length) {
+          name = intelNames[(intelNames.indexOf(name) + 1) % intelNames.length];
+          guard++;
+        }
+        return {
+          ...item,
+          name,
+          headline: item.headline.replace("{name}", name),
+          status: "pending",
+          reacted: false,
+          ignored: false,
+          fanBonus: item.fan,
+          changeRisk: item.moraleRisk,
+        };
+      }
+      let intel = State.getPreShowIntel() || makeIntel();
+
+      function validationErrors() {
+        return Promotion.bookingProblems(card);
+      }
+      function runtimeLabel(total) {
+        return total >= 60
+          ? `${Math.floor(total / 60)}h ${total % 60}m`
+          : `${total}m`;
+      }
+      function warnings() {
+        const total = card.reduce((s, x) => s + Number(x.mins || 0), 0),
+          risky = card.filter((s) =>
+            [
+              "Ladder Match",
+              "Cage Match",
+              "Hardcore Match",
+              "Battle Royal",
+            ].includes(s.matchType),
+          ).length,
+          unclear = card.filter((s) =>
+            [
+              "Interference",
+              "DQ",
+              "Count-Out",
+              "Ref Mistake",
+              "No Contest",
+              "Time Limit Draw",
+            ].includes(s.finish),
+          ).length,
+          titleNoBelt = card.filter((s) => s.titleMatch && !s.titleId).length;
+        const out = validationErrors();
+        out.push(...RingmasterLocker.reactions(card).map(c => c.text));
+        if (!card.length && RingmasterRoster.load().filter((w) => RingmasterRoster.status(w).canWrestle).length < 2)
+          out.push("The house card needs two fit, signed wrestlers. Renew contracts or sign talent in Scouting.");
+        out.push(...RingmasterCalendar.talentConflicts(card, State.getRoster()));
+        if (total > 150)
+          out.push(
+            "Runtime is over 150 minutes. Broadcast overrun risk is live.",
+          );
+        if (risky >= 3)
+          out.push(
+            "Risky match-heavy card: fatigue and medical pressure likely.",
+          );
+        if (unclear >= 3)
+          out.push("Too many unclear finishes may hurt fan trust.");
+        if (titleNoBelt)
+          out.push(
+            `${titleNoBelt} title match(es) have no championship selected.`,
+          );
+        if (intel.status === "pending" && !isBooked(intel.name))
+          out.push(
+            `${intel.source}: ${intel.name} is hot tonight but not booked.`,
+          );
+        return out;
+      }
+      function renderIntel() {
+        if (!intel.name) {
+          document.getElementById("intelText").textContent = "Sign or renew a wrestler to receive backstage tips.";
+          document.getElementById("reactIntel").disabled = true;
+          return;
+        }
+        const booked = isBooked(intel.name);
+        if (booked && intel.status === "pending")
+          intel.status = "already_booked";
+        document.getElementById("intelText").innerHTML =
+          `<strong>${e(intel.source)}:</strong> ${e(intel.headline)}<br>${e(intel.name)} is ${booked ? '<span style="color:var(--green);font-weight:900">already booked</span>' : '<span style="color:var(--amber);font-weight:900">not currently booked</span>'}. Fan excitement if used: +${intel.fanBonus}. Late-change risk: -${intel.changeRisk}.`;
+        document.getElementById("reactIntel").disabled = booked;
+      }
+      function renderStaff() {
+        const bits = [];
+        if (staff.broadcastTeam?.announcer)
+          bits.push(`Announcer: ${staff.broadcastTeam.announcer.name}`);
+        if (staff.refereeAssignment?.referee)
+          bits.push(`Referee: ${staff.refereeAssignment.referee.name}`);
+        if (staff.productionSetup?.crew)
+          bits.push(`Production: ${staff.productionSetup.crew.name}`);
+        document.getElementById("staffNote").textContent = bits.length
+          ? bits.join(" • ")
+          : "Staff setup not selected yet.";
+      }
+      // What the people booked in a segment will add or cost on the night.
+      function goalOutlookLine(s) {
+        const o = window.RingmasterSim.goalOutlook(s, { roster: RingmasterRoster.load(), storylines: stories });
+        if (!o) return "";
+        return `<div class="small" data-goal-outlook="${o.warnings.length ? "at-risk" : "ok"}" style="margin-top:6px"><b>Goal needs:</b> ${e(o.needs)} <span style="opacity:.8">${e(o.stakes)}</span>${o.warnings.map((w) => `<br><b style="color:var(--amber,#ffb020)">⚠ ${e(w)}</b>`).join("")}</div>`;
+      }
+      function formLine(s) {
+        const f = window.RingmasterSim.performerEffect(s, RingmasterRoster.load(), "before");
+        if (!f.score && !f.notes.length) return "";
+        return ` · <b data-form="${f.score}" style="color:${f.score < 0 ? "var(--amber,#ffb020)" : "inherit"}">Form ${f.score > 0 ? "+" : ""}${f.score}</b>${f.notes.length ? " — " + e(f.notes.join(" ")) : ""}`;
+      }
+      // Chemistry from earlier meetings, and the injury risk of a match: the report applies both exactly as quoted here.
+      function chemistryLine(s) {
+        const c = window.RingmasterSim.chemistry(s, State.getShowHistory(), State.getWeek(), "before");
+        if (!c.score && !c.notes.length) return "";
+        return ` · <b data-chemistry="${c.score}" style="color:${c.score < 0 ? "var(--amber,#ffb020)" : "inherit"}">Chemistry ${c.score > 0 ? "+" : ""}${c.score}</b> — ${e(c.notes.join(" "))}`;
+      }
+      function injuryLine(s) {
+        if (s.type !== "Match") return "";
+        const roster = RingmasterRoster.load(),
+          risks = window.RingmasterSim.splitParticipants(s.participants)
+            .map((n) => roster.find((w) => w.name.toLowerCase() === n.toLowerCase()))
+            .filter(Boolean)
+            .map((w) => ({ name: w.name, ...RingmasterRoster.injuryChance(w, s) }))
+            .filter((x) => x.chance >= 3)
+            .sort((a, b) => b.chance - a.chance);
+        if (!risks.length) return "";
+        return `<div class="small" data-injury-risk="${risks[0].chance}" style="margin-top:6px;color:var(--amber,#ffb020)"><b>Injury risk:</b> ${risks.map((x) => `${e(x.name)} ${x.chance}% (${e(x.reasons.join(", "))})`).join(" · ")}. An injured wrestler misses 1 to 5 shows.</div>`;
+      }
+      function render() {
+        if (intel.reacted && !card.some((s) => s.intelReaction))
+          Object.assign(intel, { reacted: false, status: "pending" });
+        if (intel.status === "already_booked" && !isBooked(intel.name))
+          intel.status = "pending";
+        if (!Promotion.isGM()) {
+          for (const s of card) {
+            if (s.type === "Match" && /time limit|no contest/i.test(s.finish))
+              Object.assign(s, { winner: "—", winnerId: "" });
+          }
+        }
+        if (document.getElementById("venueChoice")) renderDateBrief();
+        if (Promotion.isGM()) {
+          card=card.map(s=>s.type==="Match"?{...s,winner:"—",winnerId:"",finish:"Competitive result",protectLoser:false}:s);
+          document.getElementById("meta").textContent="General Manager · Starting the show locks the card until next week.";
+        }
+        document.getElementById("runShow").disabled =
+          validationErrors().length > 0 || !State.hasCampaign();
+        document.getElementById("watchShow").disabled = document.getElementById("runShow").disabled ||
+          !card.some(s=>s.type==="Match" && (RingmasterSim.splitParticipants(s.participants).length===2 || RingmasterSim.tagSides(s) || s.teamIds?.length===2));
+        const total = card.reduce((s, x) => s + Number(x.mins || 0), 0),
+          risky = card.filter((s) =>
+            [
+              "Ladder Match",
+              "Cage Match",
+              "Hardcore Match",
+              "Battle Royal",
+            ].includes(s.matchType),
+          ).length,
+          unclear = card.filter((s) =>
+            [
+              "Interference",
+              "DQ",
+              "Count-Out",
+              "Ref Mistake",
+              "No Contest",
+              "Time Limit Draw",
+            ].includes(s.finish),
+          ).length,
+          titleMatches = card.filter((s) => s.titleMatch).length,
+          storySegs = card.filter((s) => s.storylineId).length;
+        document.getElementById("runtime").textContent = runtimeLabel(total);
+        document.getElementById("segCount").textContent = card.length;
+        document.getElementById("storyCount").textContent = storySegs;
+        document.getElementById("titleCount").textContent = titleMatches;
+        document.getElementById("riskCount").textContent = risky;
+        document.getElementById("unclearCount").textContent = unclear;
+        document.getElementById("warnings").innerHTML = warnings()
+          .map((w) => `<div class="warn">⚠ ${e(w)}</div>`)
+          .join("");
+        editor.updateWorkload();
+        let offset = 0;
+        document.getElementById("segments").innerHTML = card
+          .map((s, i) => {
+            const intro = editor.intro(s, i, offset);
+            offset += Number(s.mins) || 0;
+            return `<article class="card"><div class="seg-head"><div>${intro}<span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">${s.type === "Match" ? "Winner" : "Featured"}: ${e(RingmasterSim.matchSide(s, s.winner).join(" & "))}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${editor.storyBadge(s)}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${RingmasterSponsors.byId(s.sponsorId) ? `<span class="pill" data-sponsor="${e(s.sponsorId)}" style="border-color:${e(RingmasterSponsors.byId(s.sponsorId).colour)}">Presented by ${e(RingmasterSponsors.byId(s.sponsorId).name)}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions">${editor.editButton(s, i)}<button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${e(s.mins)} minutes${formLine(s)}${chemistryLine(s)}</div>${s.substitute ? `<div class="small" data-substitute style="margin-top:6px">↺ ${e(s.substitute)}</div>` : ""}${injuryLine(s)}${goalOutlookLine(s)}</article>`;
+          })
+          .join("");
+        document.querySelectorAll("[data-edit]").forEach(button => {
+          button.onclick = () => editor.edit(Number(button.dataset.edit));
+        });
+        document.querySelectorAll("[data-up]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const i = Number(b.dataset.up);
+              if (i > 0) {
+                [card[i - 1], card[i]] = [card[i], card[i - 1]];
+                render();
+              }
+            }),
+        );
+        document.querySelectorAll("[data-down]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const i = Number(b.dataset.down);
+              if (i < card.length - 1) {
+                [card[i + 1], card[i]] = [card[i], card[i + 1]];
+                render();
+              }
+            }),
+        );
+        document.querySelectorAll("[data-del]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              card.splice(Number(b.dataset.del), 1);
+              render();
+            }),
+        );
+        renderIntel();
+        renderStaff();
+        save();
+      }
+      RingmasterRoster.ensureContracts();
+      let showDate=RingmasterCalendar.dateFor(State.getWeek());
+      document.getElementById("eventFormat").value=showDate.type;
+      const customShow=State.scheduledShow(showDate);
+      if(customShow) document.getElementById("showStudio").textContent="Change show →";
+      document.getElementById("meta").textContent=customShow?.name || profile?.show_name || profile?.brand_name || "Build the card";
+      const art = customShow ? State.showArtwork(customShow) : "../assets/world/arenas/stadium.webp";
+      document.querySelector(".top").style.backgroundImage=`linear-gradient(90deg,#040b18fa,#040b1877 60%,#040b18be),url(${art})`;
+      function showPromises(estimate) {
+        const box = document.getElementById("pledges");
+        // Booker and GM see the same booking checks. GM results remain hidden.
+        const outlook = RingmasterInbox.outlook(Promotion.isGM() ? card : Promotion.resolve(card));
+        const roster = RingmasterRoster.load();
+        box.innerHTML = outlook.map(c => {
+          const label = c.status === "estimate" ? (estimate > 0 ? "Profit forecast" : "Profit at risk")
+            : c.status === "kept" ? (c.segment ? "Covered in #" + c.segment : "Rest scheduled")
+            : c.status === "broken" ? "Last chance" : "Still to book";
+          const w = roster.find(w => c.uid ? RingmasterLocker.id(w) === c.uid : w.name === c.about);
+          const slot = card.findIndex(s => s.type === "Match" && w &&
+            RingmasterSim.splitParticipants(s.participants).some(n => n.toLowerCase() === w.name.toLowerCase()));
+          const move = c.kind === "spotlight" && c.status !== "kept" && slot >= 0;
+          return `<div class="check-pledge" data-outlook="${e(c.status)}">
+            <b>${e(label)}</b><a href="inbox.html#${e(encodeURIComponent(c.id))}">${e(c.text)}</a>
+            ${move ? '<button class="secondary" data-headline="' + slot + '">Make main event</button>' : ""}
+          </div>`;
+        }).join("");
+        box.querySelectorAll("[data-headline]").forEach(button => button.onclick = () => {
+          const at = Number(button.dataset.headline);
+          const last = card.map(s => s.type).lastIndexOf("Match");
+          if (at >= last) return;
+          card.splice(last, 0, card.splice(at, 1)[0]);
+          render();
+          document.querySelector("#pledges a")?.focus({preventScroll:true});
+        });
+      }
+      const renderDateBrief=()=>{
+        showDate = RingmasterCalendar.dateFor(State.getWeek());
+        document.getElementById("showDate").textContent = `Week ${showDate.week}  /  ${showDate.type}  /  ${showDate.venue}`;
+        const { gate: p, payroll, finance: fin, productionCost, tv, deals, ring, sponsorTotal, due } =
+          RingmasterFinance.forecast(showDate, card);
+        showPromises(due + sponsorTotal);
+        const money=n=>"$"+Math.round(n).toLocaleString(),
+          st=RingmasterFinance.status(),
+          row=(label,amount,attrs="",sub="")=>`<div class="ledger-row ${amount<0?"out":"in"}" ${attrs}><span>${label}${sub?`<small>${sub}</small>`:""}</span><b>${amount<0?"−":"+"}${money(Math.abs(amount))}</b></div>`,
+          rival=RingmasterTerritory.rival(showDate.rival),
+          alerts=[
+            RingmasterCalendar.isFinale(showDate.week)?`<div class="alert info" data-finale="${RingmasterCalendar.seasonOf(showDate.week)}"><b>Season ${RingmasterCalendar.seasonOf(showDate.week)} finale.</b> It draws about a quarter more fans and counts twice toward the season grade. The season review follows this show.</div>`:"",
+            showDate.competing?`<div class="alert warn"><b>${e(showDate.rival)} is running the same night.</b> Expect about ${Math.round(p.rivalPull*100)}% fewer fans. <span data-rival-form>They stand at popularity ${e(rival?.popularity)}${rival?.lastShow?`, and their last show scored ${e(rival.lastShow.rating)}`:""}. Outscore them to take ${RingmasterTerritory.CLASH_SWING} popularity; fall short and you lose it.</span></div>`:"",
+            (()=>{const o=RingmasterOwner.progress();if(!o)return "";if(RingmasterOwner.dismissed())return `<div class="alert bad" data-owner="dismissed">The owner has dismissed you. <a href="career_over.html">See how the career ended →</a></div>`;return o.status.code==="warning"||o.status.code==="final"?`<div class="alert ${o.status.tone}" data-owner="${o.status.code}"><b>Owner: ${e(o.status.label.toLowerCase())}.</b> Confidence ${o.confidence}. A loss-making show or one under ${RingmasterOwner.SHOW.poorBelow} costs ${-RingmasterOwner.SHOW.loss} each${o.status.code==="final"?"; end the season on a final warning and you are dismissed":""}. <a href="campaign_dashboard.html#ownerPanel">This season's objectives →</a></div>`:""})(),
+            st.code!=="solvent"?`<div class="alert bad" data-finance="${st.code}">${e(st.note)} ${st.code==="insolvent"?`<a href="career_over.html">See how the career ended →</a>`:`<a href="finances.html">Ways out of trouble →</a>`}</div>`:"",
+            (()=>{const idle=stories.filter(st=>(st.status==="Hot"||st.status==="Payoff Ready")&&!card.some(x=>x.storylineId===st.id));return idle.length?`<div class="alert warn" data-idle-stories="${idle.length}">Left off this card, ${idle.map(st=>`${e(st.name)} (${e(st.status)})`).join(" and ")} will lose 3 heat. Stories cool a little every week they are not booked.</div>`:""})(),
+            RingmasterInbox.open().length?`<div class="alert info"><a href="inbox.html">${RingmasterInbox.open().length} message(s) need a reply before this show.</a></div>`:"",
+          ].join("");
+        document.getElementById("runEstimate").innerHTML=`Steady night: <b data-run-estimate="${due+sponsorTotal}" class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b>`;
+        document.getElementById("dateBrief").innerHTML=`<div class="brief-head"><h3>Tonight's money · Week ${showDate.week}</h3><div class="small">${e(showDate.special?"Special event":"Weekly show")} at the ${e(showDate.venue.toLowerCase())} · ${p.capacity.toLocaleString()} seats at ${money(showDate.ticket)} · projected crowd <b>${p.attendance.toLocaleString()}</b></div></div>
+${alerts}
+<div class="brief-choices"><label>Venue <select id="venueChoice" ${showDate.special?"disabled":""}>${(showDate.special?["special"]:RingmasterCalendar.WEEKLY_VENUES).map(id=>{const v=RingmasterCalendar.VENUES[id];return `<option value="${id}" ${id===showDate.venueId?"selected":""}>${e(v.name)} · ${v.capacity.toLocaleString()} seats · hire ${money(v.hire)}</option>`}).join("")}</select></label><label>Tickets <select id="priceChoice">${Object.values(RingmasterCalendar.PRICES).map(x=>`<option value="${x.id}" ${x.id===showDate.priceId?"selected":""}>${e(x.name)}</option>`).join("")}</select></label><label>Name on the ring <select id="ringSponsor"><option value="">No ring sponsor</option>${RingmasterSponsors.available().map(x=>`<option value="${x.id}" ${ring?.id===x.id?"selected":""}>${e(x.name)} · about ${money(RingmasterSponsors.quote(x,p.attendance,"ring"))}${x.family?" · family brand":""}${(r=>r.deals?` · ${e(RingmasterSponsors.relationLabel(r))}`:"")(RingmasterSponsors.relationship(x.id))}</option>`).join("")}</select></label></div>
+<div class="ledger" aria-label="Tonight's money">
+${row("Gate",p.gate,"",`${p.attendance.toLocaleString()} fans`)}${row("Merchandise",fin.merchandise,"",`at a steady show, ${money(fin.perHead)} a head`)}${tv?row("TV rights",tv.fee,'data-tv-fee',`${e(tv.network)} · a show under ${RingmasterTv.TERMS.floor} is a strike (${RingmasterTv.read().deal.strikes} of ${RingmasterTv.TERMS.strikesToCancel} so far)`):""}${sponsorTotal?row("Sponsors",sponsorTotal,"",`${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}`):""}
+${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid)} already paid`:"")}${row("Payroll",-payroll.total,"",`${payroll.count} wrestlers under contract`)}${row("Running costs",-fin.runningCosts,"","crew, production, insurance, office")}${productionCost?row("Production",-productionCost,"data-production-cost","crew, equipment and any overtime"):""}${fin.interest?row("Overdraft interest",-fin.interest,"",`5% of ${RingmasterFinance.money(State.getCampaignState().cash)}`):""}${fin.loanPayment?row("Loan repayment",-fin.loanPayment,"",`${money(RingmasterFinance.read().loan.balance)} still owed`):""}
+<div class="ledger-total" data-night-estimate="${due+sponsorTotal}"><span>A steady night leaves about<small>includes booked sponsors · performance bonuses may vary</small></span><b class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b></div>
 </div>
-<datalist id="rosterList"></datalist>
-<script src="js/ringmaster-state.js"></script>
-<script>
-const State=window.RingmasterState,TITLE_KEY='ringmaster_titles',STORY_KEY='ringmaster_storylines';
-const defaultSegments=[{name:'Opening Video',type:'Video',matchType:'None',participants:'—',mins:3,winner:'—',finish:'Story Beat',titleMatch:false,titleId:'',titleName:'',storylineId:'',storylineName:'',protectLoser:false},{name:'Singles Match',type:'Match',matchType:'Singles Match',participants:'Raven Blade vs. J. Strike',mins:12,winner:'Raven Blade',finish:'Clean Pinfall',titleMatch:false,titleId:'',titleName:'',storylineId:'breakout-rise',storylineName:'Breakout Division Pressure',protectLoser:false},{name:'Backstage Segment',type:'Angle',matchType:'None',participants:'Kayla Stone',mins:4,winner:'Kayla Stone',finish:'Story Beat',titleMatch:false,titleId:'',titleName:'',storylineId:'',storylineName:'',protectLoser:false},{name:'Main Event',type:'Match',matchType:'Cage Match',participants:'L. Cross vs. Victor Kane',mins:18,winner:'L. Cross',finish:'Dirty Pinfall',titleMatch:true,titleId:'world',titleName:'RQ World Championship',storylineId:'crown',storylineName:'Crown and Consequences',protectLoser:true}];
-const defaultTitles=[{id:'world',name:'RQ World Championship',division:'Main Event',type:'Singles',champion:'L. Cross',prestige:68,quality:'TV Ready',defences:2,weeksSinceDefended:1,status:'Active',notes:['The top prize of the company.']},{id:'breakout',name:'RQ Breakout Championship',division:'Midcard',type:'Singles',champion:'Raven Blade',prestige:48,quality:'Indie Belt',defences:1,weeksSinceDefended:2,status:'Active',notes:['Built around rising stars.']},{id:'tag',name:'RQ Tag Team Championship',division:'Tag Team',type:'Tag Team',champion:'Iron Wolves',prestige:44,quality:'Indie Belt',defences:0,weeksSinceDefended:3,status:'Active',notes:['Needs stronger division support.']}];
-const defaultStories=[{id:'crown',name:'Crown and Consequences',status:'Hot',type:'Title Feud',participants:'L. Cross vs. Victor Kane',linkedTitleId:'world',linkedTitleName:'RQ World Championship',heat:72,clarity:68,weeksActive:3,payoffWeek:6,payoff:'Title Match',notes:['The challenger keeps finding dirty ways to embarrass the champion.']},{id:'breakout-rise',name:'Breakout Division Pressure',status:'Building',type:'Underdog Rise',participants:'Raven Blade vs. J. Strike',linkedTitleId:'breakout',linkedTitleName:'RQ Breakout Championship',heat:46,clarity:58,weeksActive:2,payoffWeek:5,payoff:'Tournament Final',notes:['The division needs a breakout match to make the title feel important.']}];
-const intelNames=['Raven Blade','Kayla Stone','L. Cross','Victor Kane','J. Strike','Nova Vale','Brick Atlas','Mara Voltage'];
-const intelTypes=[{type:'fan_chant',source:'Fan Chatter',headline:'Crowd outside is chanting for {name}.',segment:'Crowd Demand Promo',fan:14,moraleRisk:5},{type:'merch',source:'Merch Table',headline:'A {name} shirt has nearly sold out before bell time.',segment:'Merch Buzz Appearance',fan:12,moraleRisk:4},{type:'sponsor',source:'Sponsor Note',headline:'A sponsor wants {name} visible on tonight\'s broadcast.',segment:'Sponsor Spotlight Interview',fan:8,moraleRisk:7},{type:'social',source:'Social Buzz',headline:'Clips of {name} are trending before the show.',segment:'Trending Talent Angle',fan:13,moraleRisk:5}];
-function load(key,def){try{const raw=localStorage.getItem(key);const parsed=raw?JSON.parse(raw):null;return Array.isArray(parsed)&&parsed.length?parsed:def}catch{return def}}
-let titles=load(TITLE_KEY,defaultTitles),stories=load(STORY_KEY,defaultStories),card=State.getBookingCard();if(!Array.isArray(card)||!card.length)card=defaultSegments.map(s=>({...s}));
-const roster=State.getRoster(),profile=State.getBrandProfile(),staff=State.getStaffSetup();if(profile)document.getElementById('meta').textContent=`${profile.show_name||'Tonight'} • Week ${State.getWeek()}`;
-document.getElementById('rosterList').innerHTML=roster.map(w=>`<option value="${w.name}">${w.role||''}</option>`).join('');
-document.getElementById('titleSelect').innerHTML='<option value="">No title selected</option>'+titles.filter(t=>t.status!=='Retired').map(t=>`<option value="${t.id}">${t.name} — ${t.champion||'Vacant'} (${t.prestige})</option>`).join('');
-document.getElementById('storylineSelect').innerHTML='<option value="">No storyline selected</option>'+stories.filter(s=>s.status!=='Finished').map(s=>`<option value="${s.id}">${s.name} — ${s.status} (${s.heat})</option>`).join('');
-function seededValue(text,min,max){let hash=0;for(let i=0;i<String(text).length;i++)hash=(hash*31+String(text).charCodeAt(i))%100000;return min+(hash%(max-min+1))}
-function isBooked(name){return card.some(s=>String(s.participants||'').toLowerCase().includes(String(name).toLowerCase()))}
-function makeIntel(){const seed=`${profile?.brand_name||'default'}-${State.getWeek()}-intel`;const item=intelTypes[seededValue(seed,0,intelTypes.length-1)];let name=intelNames[seededValue(seed+'name',0,intelNames.length-1)];let guard=0;while(isBooked(name)&&guard<intelNames.length){name=intelNames[(intelNames.indexOf(name)+1)%intelNames.length];guard++}return{...item,name,headline:item.headline.replace('{name}',name),status:'pending',reacted:false,ignored:false,fanBonus:item.fan,changeRisk:item.moraleRisk}}
-let intel=State.getPreShowIntel()||makeIntel();
-function runtimeLabel(total){return total>=60?`${Math.floor(total/60)}h ${total%60}m`:`${total}m`}
-function warnings(){const total=card.reduce((s,x)=>s+Number(x.mins||0),0),risky=card.filter(s=>['Ladder Match','Cage Match','Hardcore Match','Battle Royal'].includes(s.matchType)).length,unclear=card.filter(s=>['Interference','DQ','Count-Out','Ref Mistake','No Contest','Time Limit Draw'].includes(s.finish)).length,titleNoBelt=card.filter(s=>s.titleMatch&&!s.titleId).length;const out=[];if(total>150)out.push('Runtime is over 150 minutes. Broadcast overrun risk is live.');if(risky>=3)out.push('Risky match-heavy card: fatigue and medical pressure likely.');if(unclear>=3)out.push('Too many unclear finishes may hurt fan trust.');if(titleNoBelt)out.push(`${titleNoBelt} title match(es) have no championship selected.`);if(intel.status==='pending'&&!isBooked(intel.name))out.push(`${intel.source}: ${intel.name} is hot tonight but not booked.`);return out}
-function renderIntel(){const booked=isBooked(intel.name);if(booked&&intel.status==='pending')intel.status='already_booked';document.getElementById('intelText').innerHTML=`<strong>${intel.source}:</strong> ${intel.headline}<br>${intel.name} is ${booked?'<span style="color:var(--green);font-weight:900">already booked</span>':'<span style="color:var(--amber);font-weight:900">not currently booked</span>'}. Fan excitement if used: +${intel.fanBonus}. Late-change risk: -${intel.changeRisk}.`;document.getElementById('reactIntel').disabled=booked;State.setPreShowIntel(intel)}
-function renderStaff(){const bits=[];if(staff.broadcastTeam?.announcer)bits.push(`Announcer: ${staff.broadcastTeam.announcer.name}`);if(staff.refereeAssignment?.referee)bits.push(`Referee: ${staff.refereeAssignment.referee.name}`);if(staff.productionSetup?.crew)bits.push(`Production: ${staff.productionSetup.crew.name}`);document.getElementById('staffNote').textContent=bits.length?bits.join(' • '):'Staff setup not selected yet.'}
-function render(){const total=card.reduce((s,x)=>s+Number(x.mins||0),0),risky=card.filter(s=>['Ladder Match','Cage Match','Hardcore Match','Battle Royal'].includes(s.matchType)).length,unclear=card.filter(s=>['Interference','DQ','Count-Out','Ref Mistake','No Contest','Time Limit Draw'].includes(s.finish)).length,titleMatches=card.filter(s=>s.titleMatch).length,storySegs=card.filter(s=>s.storylineId).length;document.getElementById('runtime').textContent=runtimeLabel(total);document.getElementById('segCount').textContent=card.length;document.getElementById('storyCount').textContent=storySegs;document.getElementById('titleCount').textContent=titleMatches;document.getElementById('riskCount').textContent=risky;document.getElementById('unclearCount').textContent=unclear;document.getElementById('warnings').innerHTML=warnings().map(w=>`<div class="warn">⚠ ${w}</div>`).join('');document.getElementById('segments').innerHTML=card.map((s,i)=>`<article class="card"><div class="seg-head"><div><div class="seg-title">${i+1}. ${s.name}</div><span class="pill">${s.type}</span>${s.matchType&&s.matchType!=='None'?`<span class="pill riskpill">${s.matchType}</span>`:''}<span class="pill">${s.participants}</span><span class="pill goldpill">${s.finish||'Finish n/a'}</span>${s.winner&&s.winner!=='—'?`<span class="pill goldpill">Winner: ${s.winner}</span>`:''}${s.titleMatch?`<span class="pill titlepill">${s.titleName||'Title Match'}</span>`:''}${s.storylineId?`<span class="pill storypill">${s.storylineName||'Storyline'}</span>`:''}${s.protectLoser?'<span class="pill">Protected loser</span>':''}${s.lateChange?'<span class="pill riskpill">Late change</span>':''}</div><div class="actions"><button class="secondary" data-up="${i}">↑</button><button class="secondary" data-down="${i}">↓</button><button class="danger" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100,Math.max(10,Number(s.mins||1)/30*100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes</div></article>`).join('');document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.up);if(i>0){[card[i-1],card[i]]=[card[i],card[i-1]];render()}});document.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.down);if(i<card.length-1){[card[i+1],card[i]]=[card[i],card[i+1]];render()}});document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{card.splice(Number(b.dataset.del),1);render()});renderIntel();renderStaff()}
-function save(){State.setBookingCard(card);State.setPreShowIntel(intel)}
-document.getElementById('addParticipant').onclick=()=>{const pick=document.getElementById('participantPick').value.trim();if(!pick)return;const cur=document.getElementById('participants').value.trim();document.getElementById('participants').value=!cur||cur==='—'?pick:`${cur} vs. ${pick}`;document.getElementById('participantPick').value=''};
-document.getElementById('addSegment').onclick=()=>{const type=document.getElementById('type').value,titleId=document.getElementById('titleSelect').value,title=titles.find(t=>t.id===titleId),isTitle=document.getElementById('titleMatch').value==='true',storyId=document.getElementById('storylineSelect').value,story=stories.find(s=>s.id===storyId);card.push({name:document.getElementById('name').value.trim()||'Unnamed Segment',type,matchType:type==='Match'?document.getElementById('matchType').value:'None',participants:document.getElementById('participants').value.trim()||'—',mins:Math.max(1,Number(document.getElementById('mins').value||10)),winner:document.getElementById('winner').value.trim()||'—',finish:document.getElementById('finish').value,titleMatch:isTitle,titleId:isTitle?titleId:'',titleName:isTitle&&title?title.name:'',titleChampionBefore:isTitle&&title?title.champion:'',titlePrestigeBefore:isTitle&&title?title.prestige:0,storylineId:storyId,storylineName:story?story.name:'',storylineHeatBefore:story?story.heat:0,storylineClarityBefore:story?story.clarity:0,protectLoser:document.getElementById('protectLoser').value==='true'});render()};
-document.getElementById('reactIntel').onclick=()=>{card.push({name:intel.segment,type:'Promo',matchType:'None',participants:intel.name,mins:6,winner:intel.name,finish:'Promo Win',titleMatch:false,titleId:'',titleName:'',storylineId:'',storylineName:'',protectLoser:false,lateChange:true,intelReaction:true,intelType:intel.type});intel.status='reacted';intel.reacted=true;intel.ignored=false;render()};
-document.getElementById('ignoreIntel').onclick=()=>{intel.status='ignored';intel.ignored=true;intel.reacted=false;render()};
-document.getElementById('saveCard').onclick=()=>{save();document.getElementById('staffNote').textContent='Booking card saved.'};
-document.getElementById('runShow').onclick=()=>{save();location.href='post_show_report_v2.html'};
-document.getElementById('resetDefault').onclick=()=>{card=defaultSegments.map(s=>({...s}));State.clearPreShowIntel();intel=makeIntel();render()};
-document.getElementById('clearCard').onclick=()=>{card=[];render()};
-document.getElementById('titleMatch').addEventListener('change',()=>{if(document.getElementById('titleMatch').value==='false')document.getElementById('titleSelect').value=''});
-render();
-</script>
-</body>
+<div class="small" id="sponsorBrief">${sponsorTotal?`Sponsors should pay about <b data-sponsor-total="${sponsorTotal}">${money(sponsorTotal)}</b> tonight (${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}). Family brands pay half for dirty finishes and dangerous matches.${deals.length+(ring?1:0)>RingmasterSponsors.MAX_SEGMENT_DEALS?" Selling every slot costs 1 fan trust.":""}`:"No sponsors on this show yet."} <a href="sponsors.html">See every sponsor →</a></div>
+<details class="venue-compare"><summary>Compare every venue and ticket price</summary><div class="table-scroll"><table class="small" id="venueOptions"><thead><tr><th align="left">Venue</th><th align="left">Tickets</th><th align="right">Want in</th><th align="right">Crowd</th><th align="right">Gate</th><th align="right">After hire</th></tr></thead><tbody>${RingmasterCalendar.options(showDate.week).map(o=>`<tr data-option="${o.venueId}/${o.priceId}" ${o.chosen?'data-chosen="true"':""}><td>${e(o.venue)}</td><td>${e(o.price)} ${money(o.ticket)}</td><td align="right">${o.demand.toLocaleString()}</td><td align="right">${o.attendance.toLocaleString()} / ${o.capacity.toLocaleString()}</td><td align="right">${money(o.gate)}</td><td align="right" data-net="${o.net}">${o.net<0?"−":""}${money(Math.abs(o.net))}</td></tr>`).join("")}</tbody></table></div></details>
+<p class="small muted-note">Running the show confirms this date. Venue and gate are settled once, with the night report.</p>`;
+        document.getElementById("venueChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{venue:ev.target.value});renderDateBrief();};
+        document.getElementById("priceChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{price:ev.target.value});renderDateBrief();};
+        document.getElementById("ringSponsor").onchange=ev=>{RingmasterSponsors.setRing(showDate.week,ev.target.value);renderDateBrief();render();};
+      };
+      document.getElementById("sponsor").insertAdjacentHTML("beforeend",RingmasterSponsors.available().map(x=>`<option value="${x.id}">${e(x.name)} · ${e(x.category)} · from $${x.fee.toLocaleString()}${x.family?" · family brand":""}${(r=>r.deals?` · ${e(RingmasterSponsors.relationLabel(r))}`:"")(RingmasterSponsors.relationship(x.id))}</option>`).join(""));
+      renderDateBrief();
+      const readEventArt = configureEventArt(card[0],profile,save);
+      function save() {
+        const presentation=readEventArt();
+        card.forEach(segment=>Object.assign(segment,presentation,{eventFormat:document.getElementById("eventFormat").value}));
+        State.transaction(() => {
+          State.setBookingCard(card);
+          State.setPreShowIntel(intel);
+        });
+      }
+      const editor = bookingEditor({ getCard: () => card, titles, stories, render });
+      document.getElementById("reactIntel").onclick = () => {
+        card.push({
+          name: intel.segment,
+          type: "Promo",
+          matchType: "None",
+          participants: intel.name,
+          mins: 6,
+          winner: intel.name,
+          finish: "Promo Win",
+          titleMatch: false,
+          titleId: "",
+          titleName: "",
+          storylineId: "",
+          storylineName: "",
+          protectLoser: false,
+          lateChange: true,
+          intelReaction: true,
+          intelType: intel.type,
+        });
+        intel.status = "reacted";
+        intel.reacted = true;
+        intel.ignored = false;
+        render();
+      };
+      document.getElementById("ignoreIntel").onclick = () => {
+        intel.status = "ignored";
+        intel.ignored = true;
+        intel.reacted = false;
+        render();
+      };
+      document.getElementById("saveCard").onclick = () => {
+        save();
+        document.getElementById("staffNote").textContent =
+          "Booking card saved.";
+      };
+      document.getElementById("runShow").onclick = () => runBroadcast(false);
+      document.getElementById("watchShow").onclick = () => runBroadcast(true);
+      function runBroadcast(live) {
+        if (!State.hasCampaign()) {
+          location.href = "brand_creator.html?new=1";
+          return;
+        }
+        if (validationErrors().length) return;
+        save();
+        location.href = "post_show_report_v2.html" + (live ? "?live=1" : "");
+      };
+      document.getElementById("resetDefault").onclick = () => {
+        card = defaultCard();
+        intel = makeIntel();
+        render();
+      };
+      document.getElementById("clearCard").onclick = () => {
+        card = [];
+        render();
+      };
+      document.getElementById("titleMatch").addEventListener("change", () => {
+        if (document.getElementById("titleMatch").value === "false")
+          document.getElementById("titleSelect").value = "";
+      });
+      document.getElementById("pickContender").disabled=!State.hasCampaign();
+      document.getElementById("pickContender").onclick=()=>openContenderDesk({
+        titles,roster,card,isGM:Promotion.isGM(),
+        onBook(segment,slot){
+          if(slot==="new")card.push(segment);else card[Number(slot)]=segment;
+          render();
+        }
+      });
+      render();
+      editor.openStoryLink();
+    </script>
+  </body>
 </html>

@@ -1,0 +1,294 @@
+.workshop {
+  width: min(1120px, 94%);
+  margin: auto;
+  padding: 30px 0 42px;
+}
+.workshop header,
+.workshop nav,
+.caption,
+.saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.workshop header,
+.workshop nav {
+  flex-wrap: wrap;
+}
+.workshop h1 {
+  font-size: clamp(30px, 4vw, 46px);
+  margin: 4px 0;
+  letter-spacing: -0.035em;
+}
+.workshop h1 span,
+.workshop .eyebrow,
+.workshop a {
+  color: var(--gold);
+}
+.workshop nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 9px 0;
+  border-bottom: 2px solid transparent;
+}
+.workshop nav a[aria-current] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.workshop .layout:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  margin-top: 21px;
+}
+.workshop .panel {
+  padding: clamp(16px, 2.3vw, 29px);
+  min-width: 0;
+}
+.workshop aside.panel {
+  padding: 0;
+  overflow: hidden;
+}
+.workshop .info {
+  padding: 20px 24px;
+}
+.workshop .info h2 {
+  margin-top: 0;
+}
+.workshop #fee {
+  font-size: 20px;
+  color: var(--gold);
+}
+.workshop .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.workshop label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  margin-top: 12px;
+  color: #cedaea;
+}
+.workshop input,
+.workshop select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: var(--text);
+  background: #091322;
+  border: 1px solid #32465d;
+  border-radius: 6px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.workshop input[type="color"] {
+  padding: 4px;
+  cursor: pointer;
+}
+.workshop .part {
+  border-top: 1px solid #32465d;
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.workshop .primary {
+  border-radius: 8px;
+  font-weight: 700;
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px;
+}
+.workshop .plain,
+.workshop .saved button {
+  background: none;
+  color: var(--gold);
+  border: 0;
+  text-decoration: underline;
+  padding: 0;
+}
+.workshop small,
+.workshop .foot {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.workshop #status:not(:empty),
+.workshop #scheduled {
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  margin-top: 16px;
+  background: #091322;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.workshop #status.error {
+  color: #ffa492;
+}
+.workshop .saved {
+  padding: 8px 0;
+  border-top: 1px solid #344154;
+  overflow-wrap: anywhere;
+}
+.workshop .saved button {
+  white-space: nowrap;
+}
+.workshop #poster,
+.workshop #preview {
+  isolation: isolate;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+}
+.workshop #poster {
+  display: flex;
+  aspect-ratio: 1.65;
+  padding: 6%;
+  flex-direction: column;
+  justify-content: end;
+  box-shadow: inset 0 -6px var(--accent);
+  text-shadow: 0 2px 8px #000;
+}
+.workshop #poster h2 {
+  font-size: clamp(26px, 4vw, 54px);
+  margin: 7px 0;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 1000;
+}
+.workshop #preview {
+  background-image:
+    linear-gradient(0deg, #050e19 0%, #06112655 40%, #04091670), url(../../assets/world/arenas/arena.webp);
+}
+.workshop #preview .eyebrow {
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  color: white;
+}
+.workshop canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.workshop .caption {
+  padding: 7px 20px 20px;
+  justify-content: start;
+  background: linear-gradient(0deg, #070d19, transparent);
+}
+.workshop .caption b {
+  font-size: clamp(21px, 2.45vw, 32px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.workshop .caption img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+}
+.workshop .caption small {
+  margin-top: 2px;
+}
+@media (max-width: 780px) {
+  .workshop .layout:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workshop #model {
+    max-height: 330px;
+    object-fit: contain;
+  }
+  .workshop nav {
+    font-size: 13px;
+  }
+  .workshop .caption img {
+    width: 54px;
+    height: 54px;
+  }
+}
+@media (max-width: 430px) {
+  .workshop .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.workshop .figure {
+  position: relative;
+}
+.workshop #pressPhoto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 15px #03070faa);
+}
+.workshop #viewLabel,
+.workshop #swapView {
+  z-index: 1;
+  text-shadow: 0 2px 4px #000;
+}
+.workshop #swapView {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  color: var(--text);
+  background: #080e19df;
+  border: 1px solid #ffffff40;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.workshop .photoShelf {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.workshop #photoSets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 8px;
+  gap: 8px;
+}
+.workshop #photoSets button {
+  padding: 0;
+  border: 2px solid #334567;
+  background: #081323;
+  color: var(--text);
+  font-size: clamp(10px, 1vw, 14px);
+  border-radius: 6px;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+.workshop #photoSets button[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px #d4af3744;
+}
+.workshop #photoSets img {
+  display: block;
+  width: 100%;
+}
+.workshop #photoSets button:disabled {
+  opacity: .4;
+  filter: grayscale(1);
+}
+@media (max-width: 480px) {
+  .workshop .photoShelf {
+    padding-inline: 12px;
+  }
+  .workshop #preview .eyebrow {
+    left: 10px;
+    font-size: 10px;
+  }
+  .workshop #swapView {
+    right: 8px;
+    padding: 6px;
+  }
+}

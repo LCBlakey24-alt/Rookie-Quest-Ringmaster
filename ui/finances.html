@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Finances · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script defer src="js/ringmaster-shell.js"></script>
+    <style>
+      .office { max-width: 1100px; margin: 0 auto; padding: 32px 24px 60px; }
+      .office h1 { margin: 0 0 6px; }
+      .office .lead { color: var(--muted); margin: 0 0 24px; max-width: 70ch; }
+      .money-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+      .money-strip .panel { padding: 16px 18px; }
+      .money-strip b { display: block; font-size: 26px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+      .money-strip .neg { color: var(--crimson); }
+      .rescue { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+      .rescue .panel { padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+      .rescue h2 { margin: 0; font-size: 20px; }
+      .rescue p { margin: 0; color: var(--muted); line-height: 1.5; }
+      .rescue .cost { color: var(--amber); font-weight: 700; }
+      .rescue .why { font-size: 13px; color: var(--muted); }
+      .rescue button { margin-top: auto; }
+      .release-list { display: grid; gap: 8px; margin-top: 6px; }
+      .tv-panel { padding: 20px; margin-bottom: 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+      .tv-panel h2 { margin: 0; font-size: 20px; }
+      .tv-panel p { margin: 0; color: var(--muted); line-height: 1.5; }
+      .tv-panel .button { grid-row: 1 / span 3; grid-column: 2; }
+      .sponsor-panel { padding: 20px; margin-bottom: 18px; }
+      .sponsor-panel h2 { margin: 0 0 6px; font-size: 20px; }
+      .sponsor-panel p { margin: 0 0 10px; color: var(--muted); }
+      .sponsor-panel .rel { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+      .sponsor-panel .rel div { border: 1px solid var(--border); border-left: 4px solid var(--c, var(--gold)); border-radius: 10px; padding: 8px 12px; }
+      .sponsor-panel .rel small { display: block; color: var(--muted); }
+      .sponsor-panel [data-relation="partner"] b, .sponsor-panel [data-relation="warm"] b { color: var(--green); }
+      .sponsor-panel [data-relation="wary"] b, .sponsor-panel [data-relation="pulled-out"] b { color: var(--crimson); }
+      .release-list .data-row { padding: 8px 0; }
+      @media (max-width: 900px) { .money-strip, .rescue { grid-template-columns: 1fr 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main class="office">
+      <h1>The bank, the books and TV</h1>
+      <p class="lead">
+        Every way out of trouble costs something. These options open once you
+        have less than <span id="troubleLine">$25,000</span> in the bank.
+      </p>
+      <div class="money-strip" id="strip"></div>
+      <div id="financeStatus"></div>
+      <p class="message" id="financeMessage" role="status" aria-live="polite"></p>
+      <section class="panel tv-panel" id="tvPanel"></section>
+      <section class="panel sponsor-panel" id="sponsorPanel"></section>
+      <div class="rescue">
+        <section class="panel" id="loanPanel"></section>
+        <section class="panel" id="wagePanel"></section>
+        <section class="panel" id="releasePanel"></section>
+      </div>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/calendar.js"></script>
+    <script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script>
+    <script src="js/finance.js"></script>
+    <script src="js/tv.js"></script>
+    <script src="js/sponsors.js"></script>
+    <script>
+      (function () {
+        const S = window.RingmasterState, F = window.RingmasterFinance, R = window.RingmasterRoster, e = S.escapeHtml, m = F.money;
+        if (!S.hasCampaign()) { location.replace("main_menu.html"); return; }
+        if (F.status().code === "insolvent") { location.replace("career_over.html"); return; }
+        R.ensureContracts();
+        const say = (text) => (document.getElementById("financeMessage").textContent = text);
+        const act = (fn) => { try { const out = fn(); render(); say(out); } catch (error) { say(error.message); } };
+        function render() {
+          const cash = S.getCampaignState().cash, f = F.read(), st = F.status(), pay = R.payroll();
+          document.getElementById("troubleLine").textContent = m(F.TROUBLE_BELOW);
+          document.getElementById("strip").innerHTML = [
+            ["Balance", m(cash), cash < 0 ? "neg" : ""],
+            ["Payroll a show", m(pay.total), ""],
+            ["Loan owed", f.loan ? m(f.loan.balance) : "None", ""],
+            ["Shows ended in the red", `${f.weeksInRed} of ${F.FORECLOSURE_WEEKS}`, f.weeksInRed ? "neg" : ""],
+          ].map(([label, value, cls]) => `<div class="panel"><div class="metric-label">${label}</div><b class="${cls}">${value}</b></div>`).join("");
+          document.getElementById("financeStatus").innerHTML = st.code === "overdrawn"
+            ? `<div class="alert bad" data-finance="overdrawn">${e(st.note)}</div>`
+            : F.inTrouble() ? `<div class="alert warn">Funds are low. A bad night could put you in the red.</div>` : `<div class="alert good">The books are healthy. The bank will not lend and the locker room will not accept a pay cut while you can pay your way.</div>`;
+          const T = window.RingmasterTv, deal = T.read().deal, tvOffer = T.offer();
+          document.getElementById("tvPanel").innerHTML = deal
+            ? `<h2>On ${e(deal.network)}</h2><p data-tv-deal="${deal.fee}">${m(deal.fee)} for every show until Week ${deal.endWeek} (${deal.shows} of ${T.TERMS.weeks} aired). Each show rated ${T.TERMS.floor}+ adds ${T.TERMS.exposure} popularity.</p><p class="${deal.strikes ? "cost" : ""}">Strikes: ${deal.strikes} of ${T.TERMS.strikesToCancel}. A show under ${T.TERMS.floor} is a strike; the third ends the deal.</p>`
+            : tvOffer.available
+              ? `<h2>${e(tvOffer.network)} wants your show</h2><p data-tv-offer="${tvOffer.fee}"><b>${m(tvOffer.fee)}</b> for every show for the next ${tvOffer.weeks} shows, starting with Week ${S.getWeek()}. Each show rated ${tvOffer.floor}+ adds ${T.TERMS.exposure} popularity from the exposure.</p><p class="cost">A show under ${tvOffer.floor} is a strike; ${tvOffer.strikes} strikes and the network walks away and will not call for ${T.TERMS.cooldown} weeks.</p><button class="button primary" id="acceptTv">Sign the TV deal</button>`
+              : `<h2>TV deal</h2><p>${e(tvOffer.reason)}</p>${T.read().past.length ? `<p>Past deals: ${T.read().past.map((d) => `Weeks ${d.startWeek}–${d.ended}${d.cancelled ? " (cancelled after 3 strikes)" : ""}`).join(", ")}.</p>` : ""}`;
+          const Sp = window.RingmasterSponsors,
+            worked = Sp.SPONSORS.map((x) => ({ x, r: Sp.relationship(x.id) })).filter(({ r }) => r.deals).sort((a, b) => b.r.level - a.r.level);
+          document.getElementById("sponsorPanel").innerHTML = `<h2>Sponsors</h2><p>Sponsors remember: a segment that delivers raises the fee next time, a flop or a family brand's name on a dirty finish lowers it. Partners stay whatever your popularity; a sponsor that has pulled out will not come back.</p>${worked.length ? `<div class="rel">${worked.map(({ x, r }) => `<div data-relation="${r.status}" data-sponsor-id="${e(x.id)}" style="--c:${e(x.colour)}"><b>${e(x.name)}</b> · ${e(Sp.relationLabel(r))}<small>${r.deals} deal${r.deals === 1 ? "" : "s"} · relationship ${r.level > 0 ? "+" : ""}${r.level}</small></div>`).join("")}</div>` : '<div class="empty-state">No sponsor has worked with you yet. Add one to a segment or the ring on the booking board.</div>'}`;
+          const acceptTv = document.getElementById("acceptTv");
+          if (acceptTv) acceptTv.onclick = () => act(() => T.accept());
+          const loan = F.loanOffer();
+          document.getElementById("loanPanel").innerHTML = `<h2>Bank loan</h2><p>Borrow <b>${m(F.LOAN.amount)}</b> now. Repay <b>${m(F.LOAN.repay)}</b> at <b>${m(F.LOAN.payment)}</b> out of every show until it is cleared.</p><p class="cost">Costs ${m(F.LOAN.repay - F.LOAN.amount)} in interest. One loan at a time.</p>${f.loan ? `<p class="why" data-loan-owed="${f.loan.balance}">Owed: ${m(f.loan.balance)}, ${Math.ceil(f.loan.balance / f.loan.payment)} more show${Math.ceil(f.loan.balance / f.loan.payment) === 1 ? "" : "s"}.</p>` : ""}${loan.available ? "" : `<p class="why">${e(loan.reason)}</p>`}<button class="button primary" id="takeLoan" ${loan.available ? "" : "disabled"}>Take the loan</button>`;
+          const cut = F.wageCutOffer();
+          document.getElementById("wagePanel").innerHTML = `<h2>Cut wages</h2><p>Every contract pays <b>${Math.round(F.WAGE_CUT.share * 100)}%</b> less from the next show, saving about <b data-wage-saving="${cut.saving}">${m(cut.saving)}</b> a show.</p><p class="cost">Every wrestler loses ${F.WAGE_CUT.morale} morale and the company ${F.WAGE_CUT.companyMorale}. Unhappy wrestlers drag matches down and may refuse to re-sign. Once every ${F.WAGE_CUT.cooldownWeeks} weeks.</p>${cut.available ? "" : `<p class="why">${e(cut.reason)}</p>`}<button class="button primary" id="cutWages" ${cut.available ? "" : "disabled"}>Cut wages</button>`;
+          const roster = R.load().filter((w) => w.contract.weeksLeft > 0).sort((a, b) => b.contract.wage - a.contract.wage);
+          document.getElementById("releasePanel").innerHTML = `<h2>Release a wrestler</h2><p>Pay ${F.SEVERANCE_WEEKS} weeks' wages as severance and their wage leaves the payroll. Everyone else loses 2 morale. Champions and anyone on the current card cannot be released.</p><div class="release-list">${roster.map((w) => { const o = F.releaseOffer(w.name); return `<div class="data-row" data-release-row="${e(w.name)}"><div><b>${e(w.name)}</b><small>${m(w.contract.wage)} a show · popularity ${e(w.popularity)}${o.available ? ` · severance ${m(o.severance)}` : ` · ${e(o.reason)}`}</small></div><button class="button secondary" data-release="${e(w.name)}" ${o.available ? "" : "disabled"}>Release</button></div>`; }).join("") || '<div class="empty-state">Nobody is under contract.</div>'}</div>`;
+          document.getElementById("takeLoan").onclick = () => act(() => { F.takeLoan(); return `The bank lent you ${m(F.LOAN.amount)}. ${m(F.LOAN.payment)} comes out of every show from now on.`; });
+          document.getElementById("cutWages").onclick = () => act(() => { if (!confirm("Cut every wage by 20%? Every wrestler loses morale.")) return ""; return `Wages cut. Payroll falls by about ${m(F.cutWages())} a show.`; });
+          document.querySelectorAll("[data-release]").forEach((button) => (button.onclick = () => act(() => {
+            const name = button.dataset.release;
+            if (!confirm(`Release ${name}? This cannot be undone.`)) return "";
+            const done = F.release(name);
+            return `${name} has been released. Severance paid: ${m(done.severance)}.`;
+          })));
+        }
+        render();
+      })();
+    </script>
+  </body>
+</html>

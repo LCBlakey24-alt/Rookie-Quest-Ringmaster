@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Backstage inbox · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/inbox.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script defer src="js/ringmaster-shell.js"></script>
+  </head>
+  <body>
+    <main class="inbox">
+      <div class="mail-heading">
+        <div><div id="company" class="eyebrow"></div><h1>Backstage inbox</h1></div>
+        <a class="button secondary" href="booking_board_v2.html">Booking board →</a>
+      </div>
+      <p id="inboxStatus" role="status" aria-live="polite"></p>
+      <div class="mail-panes">
+        <aside class="panel threads" aria-label="Messages">
+          <div class="mail-search">
+            <input type="search" id="find" placeholder="Search names or messages" aria-label="Search messages" />
+            <div id="filters" role="group" aria-label="Show messages"></div>
+          </div>
+          <div id="messages"></div>
+        </aside>
+        <div id="detail" tabindex="-1"></div>
+      </div>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/talent-photos.js"></script>
+    <script src="js/talent.js"></script>
+    <script src="js/roster.js"></script>
+    <script src="js/inbox.js"></script>
+    <script src="js/inbox-view.js"></script>
+  </body>
+</html>

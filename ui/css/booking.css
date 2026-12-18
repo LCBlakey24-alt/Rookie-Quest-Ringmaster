@@ -1,0 +1,390 @@
+/* Show running order and the shared segment editor. */
+.top {
+  background-size: cover;
+  background-position: center 48%;
+}
+#showDate {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.top h1 {
+  margin: 6px 0;
+}
+#meta {
+  color: #e1e9f5;
+  max-width: 430px;
+}
+#showStudio {
+  font-size: 14px;
+  color: var(--gold);
+}
+.board-actions {
+  background: #091320de;
+  padding: 8px;
+  border-radius: 13px;
+}
+@media (max-width: 700px) {
+  .board-actions {
+    padding: 0;
+    background: transparent;
+  }
+}
+.running-head,
+.slot-heading,
+.dialog-head,
+.lineup-foot,
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.running-head {
+  margin: 20px 0 12px;
+  flex-wrap: wrap;
+}
+.running-head span,
+#fieldNote,
+#effortNote {
+  font-size: 13px;
+  color: var(--muted);
+}
+.slot-heading {
+  justify-content: flex-start;
+  margin-bottom: 4px;
+}
+.slot-heading small,
+.dialog-head small {
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.slot-cast {
+  display: flex;
+  order: -1;
+}
+.slot-cast:empty {
+  display: none;
+}
+.book-face {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  border: 2px solid #314967;
+  background: #0b1324 center / 1000% 1000% no-repeat;
+}
+.book-face + .book-face {
+  margin-left: -12px;
+}
+.edit-slot,
+.ranking-link {
+  color: var(--gold);
+}
+.ranking-link {
+  align-self: center;
+}
+#segments .actions {
+  align-self: flex-start;
+}
+#segments .actions button {
+  min-width: 42px;
+  padding: 6px 10px;
+}
+#segments .pill,
+#fieldSummary,
+.talent-detail,
+.slot-heading {
+  overflow-wrap: anywhere;
+}
+#segments .meter {
+  height: 6px;
+}
+#segments .meter span {
+  background: linear-gradient(90deg, #617c94, #d4af37);
+}
+#segments .card {
+  margin: 0 0 12px;
+}
+#segments .seg-head > div:first-child {
+  flex: 1;
+}
+#segmentFields {
+  font-size: 15px;
+}
+#effortNote,
+#fieldNote {
+  margin-top: 6px;
+}
+.field-head {
+  margin-top: 14px;
+}
+.field-head label {
+  margin: 0;
+}
+#openLineup {
+  color: var(--gold);
+  font-size: 13px;
+  min-height: 40px;
+}
+#editSlot,
+#lineup {
+  width: min(94vw, 580px);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0 clamp(12px, 3vw, 24px) 20px;
+  background: #0e192a;
+  border: 1px solid #536078;
+  border-top: 3px solid var(--gold);
+  box-shadow: 0 26px 84px #020711;
+  overscroll-behavior: contain;
+}
+#editSlot::backdrop,
+#lineup::backdrop {
+  background: #020813cd;
+}
+.dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 16px 0;
+  border-bottom: 1px solid #364359;
+  background: #0e192a;
+}
+#editSlot #segmentFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+#editSlot #segmentFields > :not(label),
+#editSlot #segmentFields label:has(#name) {
+  grid-column: 1 / -1;
+}
+#editSlot #segmentFields > label:has(#winner),
+#editSlot #segmentFields > label:has(#titleSelect) {
+  grid-column: 1 / -1;
+}
+#editSlot[open] {
+  display: flex;
+  flex-direction: column;
+}
+#editFields {
+  overflow: auto;
+  padding: 0 6px 8px;
+  scroll-padding-block: 24px;
+}
+#lineup[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 780px);
+  min-height: min(75dvh, 650px);
+}
+#lineup .filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 6px 0 14px;
+}
+#talentRows {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 90px;
+  padding: 6px;
+}
+.talent-choice {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  grid-template-columns: auto 1fr auto 32px;
+  background: #17263b;
+  border: 1px solid #2b3b51;
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  text-align: left;
+  text-transform: none;
+  font-size: 15px;
+  font-weight: 500;
+  color: #f2f2f2;
+  letter-spacing: 0;
+}
+.talent-choice[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #2a2c31;
+}
+.talent-choice:disabled {
+  opacity: 0.65;
+}
+.talent-choice small {
+  display: block;
+  font-size: 13px;
+  color: #bfcadc;
+}
+.talent-choice .hazard {
+  color: var(--amber);
+}
+.talent-vitals {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.pick-mark {
+  display: grid;
+  place-items: center;
+  background: #0d1725;
+  color: var(--gold);
+  font-weight: bold;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+}
+[aria-pressed="true"] .pick-mark {
+  background: var(--gold);
+  color: #101829;
+}
+.lineup-foot {
+  padding-top: 14px;
+  border-top: 1px solid #364359;
+}
+#fieldSummary {
+  flex: 1;
+  font-weight: bold;
+  max-height: 16dvh;
+  overflow: auto;
+}
+@media (max-width: 650px) {
+  .talent-choice {
+    grid-template-columns: auto 1fr 32px;
+    gap: 4px 10px;
+    padding: 9px;
+  }
+  .talent-vitals {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: left;
+    font-size: 12px;
+  }
+  .talent-vitals small {
+    display: inline;
+    margin-left: 8px;
+    font-size: 12px;
+  }
+  .lineup-foot {
+    flex-wrap: wrap;
+  }
+  #fieldSummary {
+    flex-basis: 100%;
+    font-size: 14px;
+  }
+  #editSlot #segmentFields {
+    display: block;
+  }
+  .slot-cast .book-face {
+    width: 34px;
+    height: 34px;
+  }
+  .slot-cast .book-face + .book-face {
+    margin-left: -14px;
+  }
+  #segments .seg-head {
+    flex-direction: column;
+  }
+  #lineup .filters {
+    font-size: 13px;
+  }
+}
+
+.check-pledge {
+  margin: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items:center;
+  padding: 12px 16px;
+  background: #15253a;
+  border-left: 3px solid currentColor;
+  color: #ffcb68;
+  font-size: 14px;
+}
+.check-pledge b {
+  min-width: 8.5em;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-size: 12px;
+}
+.check-pledge a { flex: 1 1 240px; color: var(--text); text-decoration:none; overflow-wrap:anywhere; }
+.check-pledge a:hover { text-decoration:underline; }
+.check-pledge[data-outlook="kept"] { color:#71d9ae; }
+.check-pledge[data-outlook="broken"] { color:#ff9595; }
+
+/* A chapter belongs to one story. Keep the cast and the booking rule together
+   in the side panel and the shared edit dialog. */
+#editSlot #segmentFields > label:has(#storylineSelect) {
+  grid-column: 1 / -1;
+}
+#chapterPlan {
+  padding: 14px;
+  margin-top: 10px;
+  background: linear-gradient(110deg, #142e36, #132338);
+  border: 1px solid #315862;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.chapter-cast, #chapterFaces {
+  display: flex;
+  align-items: center;
+}
+.chapter-cast { gap: 10px; }
+.chapter-cast strong {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#chapterFaces:empty { display: none; }
+#chapterFaces .book-face {
+  width: 36px;
+  height: 36px;
+  border-color: #496277;
+}
+#chapterFaces .book-face + .book-face { margin-left: -9px; }
+#useStoryCast {
+  flex: none;
+  padding: 6px 10px;
+  min-height: 38px;
+  color: var(--teal);
+  border-color: #45717b;
+  font-size: 12px;
+}
+#chapterPlan label {
+  font-weight: bold;
+  color: var(--teal);
+}
+#storyBeat { font-weight: normal; }
+#storyBeat[aria-invalid=true] { border-color: var(--amber); }
+#chapterPlan p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#chapterPlan #chapterContext {
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: bold;
+}
+#chapterProblem {
+  color: #ffd18a;
+  font-weight: bold;
+}
+#chapterProblem:empty { display: none; }
+#segments .chapter-pill {
+  color: #051923;
+  font-weight: bold;
+  background: var(--teal);
+  border-color: var(--teal);
+}
