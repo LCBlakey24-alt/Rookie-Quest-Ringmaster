@@ -90,10 +90,16 @@
     const wins = new Map();
     for (const m of matches) {
       if (!realName(m.seg.winner) || noContest(m.seg)) continue;
-      const w = wins.get(m.seg.winner) || { name: m.seg.winner, id: m.seg.winnerId || "", wins: 0, scores: [] };
-      w.wins += 1;
-      if (Number.isFinite(m.score)) w.scores.push(m.score);
-      wins.set(m.seg.winner, w);
+      const segment = m.seg;
+      const winners = segment.winnerIds?.length ? segment.winnerIds.map(uid => ({
+        id: uid, name: window.RingmasterSim.splitParticipants(segment.participants)[segment.participantIds.indexOf(uid)],
+      })) : [{name:segment.winner, id:segment.winnerId || ""}];
+      for (const winner of winners) {
+        const w = wins.get(winner.name) || { ...winner, wins: 0, scores: [] };
+        w.wins += 1;
+        if (Number.isFinite(m.score)) w.scores.push(m.score);
+        wins.set(winner.name, w);
+      }
     }
     const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
     const star = [...wins.values()].sort((a, b) => b.wins - a.wins || avg(b.scores) - avg(a.scores) || a.name.localeCompare(b.name))[0];
@@ -116,7 +122,7 @@
     if (risers[0])
       awards.push({ id: "breakout", title: "Breakout star", name: risers[0].name, talentId: risers[0].id, detail: `popularity ${risers[0].from} → ${risers[0].to}`, morale: AWARD_MORALE });
     if (scored)
-      awards.push({ id: "match", title: "Match of the season", name: scored.seg.participants, detail: `${scored.seg.name}, Week ${scored.week}, scored ${scored.score}${realName(scored.seg.winner) ? `; ${scored.seg.winner} won` : ""}` });
+      awards.push({ id: "match", title: "Match of the season", name: scored.seg.participants, detail: `${scored.seg.name}, Week ${scored.week}, scored ${scored.score}${realName(scored.seg.winner) ? `; ${scored.seg.winningTeam || scored.seg.winner} won` : ""}` });
     if (feud) awards.push({ id: "feud", title: "Feud of the season", name: feud.storylineName, detail: `heat reached ${feud.heatAfter}` });
     if (best) awards.push({ id: "show", title: "Show of the season", name: best.showName || `Week ${best.week}`, detail: `Week ${best.week}, rated ${best.overall}` });
 

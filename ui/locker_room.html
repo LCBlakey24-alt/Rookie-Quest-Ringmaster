@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Championship rankings · Ringmaster</title>
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/locker.css" />
+    <script src="js/ringmaster-shell.js" defer></script>
+  </head>
+  <body>
+    <main class="office">
+      <header class="office-top">
+        <div>
+          <div class="kicker" id="meta"></div>
+          <h1 id="officeTitle">Championship <span>rankings</span></h1>
+        </div>
+        <nav aria-label="Championship office">
+          <a href="#rankings">Standings</a><a href="#backstage">Locker room</a
+          ><a href="#history">Title history</a>
+        </nav>
+      </header>
+      <section class="belt-strip" id="strip">
+        <img id="belt" alt="" />
+        <div>
+          <label for="division" class="kicker">Championship</label
+          ><select id="division"></select>
+          <div id="beltMeta"></div>
+        </div>
+        <div class="champ" id="champ"></div>
+      </section>
+      <p id="notice" role="status" tabindex="-1"></p>
+      <div id="content"></div>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/talent-photos.js"></script>
+    <script src="js/talent.js"></script>
+    <script src="js/roster.js"></script>
+    <script src="js/calendar.js"></script>
+    <script src="js/territory.js"></script>
+    <script src="js/finance.js"></script>
+    <script src="js/commercial.js"></script>
+    <script src="js/inbox.js"></script>
+    <script src="js/locker.js"></script>
+    <script src="js/locker-office.js"></script>
+  </body>
+</html>

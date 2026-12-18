@@ -33,6 +33,9 @@
     seasons: "ringmaster_seasons",
     tv: "ringmaster_tv",
     owner: "ringmaster_owner",
+    studio: "ringmaster_studio",
+    locker: "ringmaster_locker",
+    broadcast: "ringmaster_broadcast_lock",
   });
 
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
@@ -119,13 +122,223 @@
     },
   ]);
 
+  const defaultTitles = [
+    {
+      id: "world",
+      name: "RQ World Championship",
+      division: "Main Event",
+      type: "Singles",
+      champion: "L. Cross",
+      prestige: 68,
+      quality: "TV Ready",
+      defences: 2,
+      weeksSinceDefended: 1,
+      status: "Active",
+      notes: ["The top prize of the company."],
+    },
+    {
+      id: "breakout",
+      name: "RQ Breakout Championship",
+      division: "Midcard",
+      type: "Singles",
+      champion: "Raven Blade",
+      prestige: 48,
+      quality: "Indie Belt",
+      defences: 1,
+      weeksSinceDefended: 2,
+      status: "Active",
+      notes: ["Built around rising stars."],
+    },
+    {
+      id: "tag",
+      name: "RQ Tag Team Championship",
+      division: "Tag Team",
+      type: "Tag Team",
+      champion: "Iron Wolves",
+      prestige: 44,
+      quality: "Indie Belt",
+      defences: 0,
+      weeksSinceDefended: 3,
+      status: "Active",
+      notes: ["Needs stronger division support."],
+    },
+  ];
+  const defaultStories = [
+    {
+      id: "crown",
+      name: "Crown and Consequences",
+      status: "Hot",
+      type: "Title Feud",
+      participants: "L. Cross vs. Victor Kane",
+      linkedTitleId: "world",
+      linkedTitleName: "RQ World Championship",
+      heat: 72,
+      clarity: 68,
+      weeksActive: 3,
+      payoffWeek: 6,
+      payoff: "Title Match",
+      notes: [
+        "The challenger keeps finding dirty ways to embarrass the champion.",
+      ],
+    },
+    {
+      id: "breakout-rise",
+      name: "Breakout Division Pressure",
+      status: "Building",
+      type: "Underdog Rise",
+      participants: "Raven Blade vs. J. Strike",
+      linkedTitleId: "breakout",
+      linkedTitleName: "RQ Breakout Championship",
+      heat: 46,
+      clarity: 58,
+      weeksActive: 2,
+      payoffWeek: 5,
+      payoff: "Tournament Final",
+      notes: [
+        "The division needs a breakout match to make the title feel important.",
+      ],
+    },
+  ];
+
+  function openingTeams() {
+    return [
+      {id:"team:wolves",name:"Iron Wolves",members:["RM004","RM008"]},
+      {id:"team:weather",name:"Heavy Weather",members:["RM005","RM007"]},
+      {id:"team:second",name:"Second Wind",members:["RM002","RM006"]},
+    ];
+  }
+
+  function holders(t, roster = getRoster()) {
+    if (t.status === "Vacant" || t.status === "Retired") return [];
+    if (t.type !== "Tag Team") return [t.champion, t.interim].filter(Boolean);
+    const teams = readJson(STORAGE_KEYS.locker)?.teams || openingTeams();
+    const team = teams.find(x => x.name === t.champion);
+    return team ? roster.filter(w => team.members.includes(window.RingmasterTalent?.idOf(w) || w.id || "legacy:" + w.name.toLowerCase()))
+      .map(w => w.name) : [t.champion].filter(Boolean);
+  }
+
+  // Older reports persisted singles titles without division or type.
+  function getTitles() {
+    const saved = readJson(STORAGE_KEYS.titles, defaultTitles);
+    return saved.map((title) => {
+      const original = defaultTitles.find((t) => t.id === title.id);
+      return {
+        division: original?.division || "Main Event",
+        type: original?.type || "Singles",
+        ...title,
+      };
+    });
+  }
+
+  function getStories() {
+    return readJson(STORAGE_KEYS.storylines, defaultStories);
+  }
+
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
 
+  // The revision belongs to this browser slot, never to an exported file.
+  // Replacing a career, even with an identical save, invalidates every old tab.
+  const REVISION = "ringmaster_slot_revision";
+  // Reading storage can be blocked by the browser. Keep the menu usable
+  // and surface an explicit save error instead of starting an unsaved game.
+  let storage;
+  try {
+    storage = window.localStorage;
+    storage.getItem(REVISION);
+  } catch {
+    const unavailable = () => { throw new Error("Allow local storage to save a career."); };
+    storage = { getItem: () => null, setItem: unavailable, removeItem: unavailable };
+  }
+  const newId = () => window.crypto?.randomUUID?.() ||
+    Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  let revision = storage.getItem(REVISION);
+  let pending = null;
+  const isCurrent = () => storage.getItem(REVISION) === revision;
+
+  function assertCurrent() {
+    if (!isCurrent())
+      throw new Error("This career changed in another tab. Reload before continuing.");
+  }
+
+  // Synchronous domain operations see their own staged writes. Only the outer
+  // transaction touches storage. Undo completed writes in reverse on failure.
+  const liveShow = () => readJson(STORAGE_KEYS.broadcast);
+  const settlement = Symbol("settle broadcast");
+
+  // A live GM show is a frozen career snapshot. A reload replays the same
+  // deterministic results. Only settlement or replacing the slot can write.
+  function beginBroadcast() {
+    if (getCareerMode() === "gm" && !liveShow())
+      writeJson(STORAGE_KEYS.broadcast, { week: getWeek() });
+  }
+  function settleBroadcast(change) {
+    return transaction(() => {
+      if (getCareerMode() === "gm" && liveShow()?.week !== getWeek())
+        throw new Error("This career changed or the broadcast has already ended. Resume from the main menu.");
+      remove(STORAGE_KEYS.broadcast);
+      return change();
+    }, false, settlement);
+  }
+  function transaction(change, replace = false, purpose) {
+    if (pending) return change();
+    assertCurrent();
+    pending = new Map();
+    const undo = [];
+    try {
+      const result = change();
+      if (result?.then) throw new Error("A career transaction must be synchronous.");
+      const changes = [];
+      for (const [key, value] of pending) {
+        const before = storage.getItem(key);
+        if (value !== before) changes.push({ key, before, value });
+      }
+      if (!changes.length && !replace) return result;
+      if (!replace && purpose !== settlement && storage.getItem(STORAGE_KEYS.broadcast))
+        throw new Error("Finish the live GM broadcast before making changes.");
+      assertCurrent();
+      // Free space before growing other sections, especially during imports.
+      const growth = ({ value, before }) => (value?.length || 0) - (before?.length || 0);
+      changes.sort((a, b) => growth(a) - growth(b));
+      for (const { key, before, value } of changes) {
+        if (value === null) storage.removeItem(key);
+        else storage.setItem(key, value);
+        undo.push({ key, before });
+      }
+      const next = newId();
+      storage.setItem(REVISION, next);
+      revision = next;
+      return result;
+    } catch (error) {
+      for (const { key, before } of undo.reverse()) {
+        if (before === null) storage.removeItem(key);
+        else storage.setItem(key, before);
+      }
+      throw error;
+    } finally {
+      pending = null;
+    }
+  }
+
+  function stage(key, value) {
+    if (pending) pending.set(key, value);
+    else transaction(() => { pending.set(key, value); });
+  }
+
+  // Catch stale page actions before the editor changes its local view. The
+  // transaction guard still applies to deferred actions and programmatic calls.
+  window.addEventListener?.("click", (event) => {
+    if (isCurrent() || !event.target.closest("button, input, select, textarea")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (window.confirm("The career changed in another tab. Reload the latest career?"))
+      window.location.replace("campaign_dashboard.html");
+  }, true);
+
   function readJson(key, fallback = null) {
     try {
-      const raw = window.localStorage.getItem(key);
+      const raw = pending?.has(key) ? pending.get(key) : storage.getItem(key);
       if (raw === null || raw === undefined || raw === "")
         return clone(fallback);
       return JSON.parse(raw);
@@ -136,12 +349,12 @@
   }
 
   function writeJson(key, value) {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    stage(key, JSON.stringify(value));
     return value;
   }
 
   function remove(key) {
-    window.localStorage.removeItem(key);
+    stage(key, null);
   }
 
   function clamp(value, min = 0, max = 100) {
@@ -159,10 +372,10 @@
     const safeWeek = Number.isFinite(Number(week))
       ? Math.max(1, Math.floor(Number(week)))
       : 1;
-    window.localStorage.setItem(STORAGE_KEYS.week, String(safeWeek));
-    const campaign = getCampaignState();
-    campaign.week = safeWeek;
-    setCampaignState(campaign);
+    transaction(() => {
+      writeJson(STORAGE_KEYS.week, safeWeek);
+      setCampaignState({ week: safeWeek });
+    });
     return safeWeek;
   }
 
@@ -202,6 +415,7 @@
         segment.type === "Match" &&
         (!["", "—"].includes(String(segment.winner ?? "")) ||
           !["", "Competitive result"].includes(String(segment.finish ?? "")) ||
+          Boolean(segment.winnerId || segment.winnerIds?.length || segment.winningTeam || segment.winningTeamId) ||
           Boolean(segment.protectLoser)),
     );
   }
@@ -275,7 +489,7 @@
 
   function getRoster() {
     const roster = readJson(STORAGE_KEYS.rosterState, null);
-    return Array.isArray(roster) && roster.length
+    return Array.isArray(roster)
       ? roster
       : clone(DEFAULT_ROSTER);
   }
@@ -373,6 +587,137 @@
     return payload;
   }
 
+  // Uploaded pixels are stored once per career, never copied to each card.
+  const studioLimit = 1500000;
+  const customId = (id) => typeof id === "string" && /^CAW-[0-9a-f]{24}$/.test(id);
+  const studio = () => readJson(STORAGE_KEYS.studio) || { shows: [], wrestlers: [], assignments: {} };
+  // Only these bundled photo sets may be attached to a created identity.
+  const studioPhotos = Object.freeze(["tempest", "rush", "summit", "frost"]);
+  const studioAttire = Object.freeze(["Classic", "Sash", "Fringe"]);
+  const studioStyles = Object.freeze([
+    "High flyer",
+    "Luchador",
+    "Powerhouse",
+    "Submission expert",
+    "Technician",
+    "Striker",
+    "Brawler",
+    "Showboat",
+    "Tag specialist",
+    "All-rounder",
+  ]);
+  const studioName = (text, talent = false) =>
+    typeof text === "string" &&
+    text.trim() === text &&
+    text.length >= 2 &&
+    text.length <= (talent ? 32 : 42) &&
+    !/[<>\x00-\x1f]/.test(text) &&
+    (!talent || !/(?:[,&]|\b(?:vs|versus|and)\b|^vacant$)/i.test(text));
+  const designImage = (src) =>
+    typeof src === "string" &&
+    src.length <= 145000 &&
+    /^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(src);
+  function validateStudio(data) {
+    if (JSON.stringify(data).length > studioLimit)
+      throw Error("Creation storage is full. Try a smaller image or use the built-in art.");
+    const colour = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    const unique = (list) => Array.isArray(list) && new Set(list.map((x) => x?.id)).size === list.length;
+    const photos = new Set();
+    function available(key) {
+      if (key === undefined) return true; // Uploaded or generated headshot, including older saves.
+      if (!studioPhotos.includes(key) || photos.has(key)) return false;
+      photos.add(key);
+      return true;
+    }
+    if (
+      !unique(data.wrestlers) ||
+      !unique(data.shows) ||
+      data.wrestlers.some(
+        (w) =>
+          !w ||
+          !customId(w.id) ||
+          !studioName(w.name, true) ||
+          !studioStyles.includes(w.style) ||
+          !designImage(w.image) ||
+          !available(w.photo) ||
+          !colour(w.gear) ||
+          (w.attire !== undefined && !studioAttire.includes(w.attire)) ||
+          (w.accent !== undefined && !colour(w.accent)) ||
+          !colour(w.skin) ||
+          !["Mask", "Crest", "Long", "Shaved", "Crop"].includes(w.hair) ||
+          (w.frame !== undefined && !["male", "female"].includes(w.frame)) ||
+          !["Lean", "Athletic", "Heavy"].includes(w.build) ||
+          !["Professional", "Ambitious", "Loyal", "Arrogant"].includes(w.personality) ||
+          !["Face", "Heel", "Tweener"].includes(w.alignment) ||
+          ![35, 50, 65].includes(w.rating),
+      ) ||
+      data.shows.some(
+        (s) =>
+          !s ||
+          typeof s.id !== "string" ||
+          !/^SHOW-[0-9a-f]{24}$/.test(s.id) ||
+          !studioName(s.name) ||
+          !colour(s.colour) ||
+          !(
+            designImage(s.image) ||
+            ["arena", "stadium", "hall", "fieldhouse", "theatre", "school"].includes(s.image)
+          ),
+      ) ||
+      !data.assignments ||
+      typeof data.assignments !== "object" ||
+      Array.isArray(data.assignments) ||
+      Object.entries(data.assignments).some(
+        ([slot, id]) =>
+          !/^(weekly|special|week-[1-9]\d*)$/.test(slot) || !data.shows.some((s) => s.id === id),
+      )
+    )
+      throw Error("Invalid Creation Studio design or image.");
+    return data;
+  }
+  function scheduledShow(date) {
+    const { shows, assignments } = studio();
+    const id = assignments["week-" + date.week] || assignments[date.special ? "special" : "weekly"];
+    return shows.find((show) => show.id === id);
+  }
+  const showArtwork = (show) =>
+    designImage(show.image) ? show.image : "../assets/world/arenas/" + show.image + ".webp";
+
+  // Import can run on the main menu without inbox.js. Validate the keys used
+  // by the booking board and settlement before replacing a working career.
+  function validateInbox(inbox, mode) {
+    const promises = {
+      plan: "profit", dates: "appearance", title: "title",
+      streak: mode === "gm" ? "match" : "win",
+      rest: "rest", rematch: "rematch", spotlight: "spotlight",
+    };
+    const text = (s) => typeof s === "string" && !!s.trim();
+    const week = (n) => Number.isSafeInteger(n) && n > 0;
+    const datedNotes = (rows) => rows == null || (Array.isArray(rows) &&
+      rows.every(row => week(row?.week) && typeof row.text === "string"));
+    if (!Array.isArray(inbox.messages)) throw Error("Invalid backstage inbox in save.");
+    for (const m of inbox.messages) {
+      // Older messages used names as keys. A slug collision or the wrestler
+      // having left the company does not invalidate that historical record.
+      if (!text(m?.id) || !week(m.week) || !text(m.type) || !Object.hasOwn(promises, m.type) ||
+          !["open", "answered", "ignored"].includes(m.status) ||
+          ["from", "subject", "body", "about"].some(k => m[k] != null && typeof m[k] !== "string") ||
+          (m.type !== "plan" && !text(m.about)) || (m.uid != null && !text(m.uid)) ||
+          (["rest", "spotlight", "rematch"].includes(m.type) && !text(m.uid)) ||
+          (m.type === "rematch" && (!text(m.opponentId) || m.opponentId === m.uid || !text(m.opponentName))) ||
+          (m.type === "title" && (!text(m.belt) || !text(m.title))) ||
+          !datedNotes(m.evidence) || !datedNotes(m.record))
+        throw Error("Invalid backstage inbox message in save.");
+      if (m.decision != null && (m.status !== "answered" || !week(m.decision.week) ||
+          !text(m.decision.optionId) || !text(m.decision.label)))
+        throw Error("Invalid backstage inbox reply in save.");
+      const c = m.commitment;
+      if (c != null && (m.status !== "answered" || c.kind !== promises[m.type] ||
+          !week(c.byWeek) || !["pending", "kept", "broken"].includes(c.status) ||
+          (c.status === "pending" ? c.resolvedWeek != null : !week(c.resolvedWeek))))
+        throw Error("Invalid backstage inbox promise in save.");
+    }
+  }
+
   function validateSave(payload) {
     if (
       !payload ||
@@ -445,35 +790,114 @@
         if (!Number.isFinite(campaign[field]) || (field !== "cash" && campaign[field] < 0))
           throw new Error("Invalid campaign value: " + field);
       }
+    if (campaign && (!Number.isSafeInteger(campaign.week) || campaign.week < 1 ||
+        (keys[STORAGE_KEYS.week] != null && keys[STORAGE_KEYS.week] !== campaign.week)))
+      throw new Error("The two saved weeks disagree or the campaign week is invalid.");
+
+    const live = keys[STORAGE_KEYS.broadcast];
+    if (live && (careerModeOf(profile) !== "gm" || live.week !== (campaign?.week ?? keys[STORAGE_KEYS.week] ?? 1)
+        || !keys[STORAGE_KEYS.bookingCard]?.length || keys[STORAGE_KEYS.showHistory]?.some((show) => show.week === live.week)))
+      throw new Error("The saved broadcast does not match the GM career.");
+    const designs = keys[STORAGE_KEYS.studio];
+    if (designs) validateStudio(designs);
+    const inbox = keys[STORAGE_KEYS.inbox];
+    if (inbox) validateInbox(inbox, careerModeOf(profile));
+    const locker = keys[STORAGE_KEYS.locker];
+    const stringId = (s) => typeof s === "string" && !!s.trim() &&
+      !Object.hasOwn(Object.prototype,s) && s !== "prototype";
+    const pair = (members) => Array.isArray(members) && members.length === 2 &&
+      members.every(stringId) && members[0] !== members[1];
+    const count = (n) => Number.isSafeInteger(n) && n >= 0;
+    const mapOf = (obj, check) => obj && typeof obj === "object" && !Array.isArray(obj) &&
+      Object.entries(obj).every(([key,value]) => stringId(key) && check(value));
+    if (locker && (locker.version !== 1 || !Array.isArray(locker.history) ||
+        !Array.isArray(locker.teams) || !Array.isArray(locker.news) ||
+        !count(locker.lastWeek) || locker.lastWeek >= (keys[STORAGE_KEYS.week] ?? campaign?.week ?? 1) ||
+        locker.teams.some((team) => !stringId(team?.id) || !stringId(team.name) || !pair(team.members)) ||
+        new Set(locker.teams.map(t=>t.id)).size !== locker.teams.length ||
+        locker.news.some(n=>!count(n?.week) || typeof n.text !== "string") ||
+        locker.history.some(r=>!count(r?.week) || !stringId(r.titleId)) ||
+        !mapOf(locker.records, r => count(r?.wins) && count(r.losses) && count(r.draws) && count(r.streak) &&
+          mapOf(r.shots,shot=>count(shot?.matches) && count(shot.latest))) ||
+        !mapOf(locker.rights, c => stringId(c?.uid) && stringId(c.reason) && count(c.week)) ||
+        !mapOf(locker.brackets, pair) || !mapOf(locker.relations, Number.isFinite) ||
+        !mapOf(locker.skips,count) || !mapOf(locker.meetings,count)))
+      throw new Error("Invalid championship or locker room data.");
+    const names = new Set(), ids = new Set();
+    for (const w of keys[STORAGE_KEYS.rosterState] || []) {
+      const name = typeof w.name === "string" && w.name.trim().toLowerCase();
+      const id = w.id || w.castingId;
+      if (customId(id) && !designs?.wrestlers.some(x=>x.id===id && x.name===w.name))
+        throw Error("Missing custom wrestler design.");
+      if (w.id && w.castingId && w.id !== w.castingId)
+        throw new Error("A wrestler has conflicting IDs.");
+      if (!name || names.has(name) || (id && (!stringId(id) || ids.has(id))))
+        throw new Error("A wrestler is missing a name or has a duplicate name or ID.");
+      names.add(name);
+      if (id) ids.add(id);
+      for (const stat of ["popularity", "momentum", "morale", "fatigue", "technique"]) {
+        if (w[stat] != null && (!Number.isFinite(w[stat]) || w[stat] < 0 || w[stat] > 100))
+          throw new Error("Invalid wrestler stat: " + stat);
+      }
+      if (w.contract != null && (!Number.isSafeInteger(w.contract.weeksLeft) ||
+          w.contract.weeksLeft < 0 || !Number.isFinite(w.contract.wage) || w.contract.wage < 0))
+        throw new Error("Invalid wrestler contract.");
+    }
+    for (const key of [STORAGE_KEYS.titles, STORAGE_KEYS.storylines]) {
+      const ids = new Set();
+      for (const item of keys[key] || []) {
+        if (typeof item.id !== "string" || !item.id.trim() || ids.has(item.id) ||
+            ["name", "champion", "interim", "status", "participants"].some((field) =>
+              item[field] != null && typeof item[field] !== "string"))
+          throw new Error("Invalid championship or storyline in save.");
+        ids.add(item.id);
+      }
+    }
+    for (const story of keys[STORAGE_KEYS.storylines] || []) {
+      if ((story.participantIds != null && !pair(story.participantIds)) ||
+          (story.chapters != null && (!Array.isArray(story.chapters) ||
+            story.chapters.some((c) => !count(c?.week) || !c.week || !stringId(c.kind) ||
+              typeof c.label !== "string" || typeof c.text !== "string" ||
+              !Number.isFinite(c.heatDelta)))))
+        throw Error("Invalid rivalry cast or chapter history.");
+    }
+    for (const segment of keys[STORAGE_KEYS.bookingCard] || []) {
+      if (typeof segment.type !== "string" || !segment.type.trim() ||
+          (segment.teamIds != null && !pair(segment.teamIds)) ||
+          (segment.storyBeat != null && (!stringId(segment.storylineId) ||
+            !["challenge", "betrayal", "split", "return", "pursuit", "payoff"].includes(segment.storyBeat))) ||
+          (segment.qualifier != null && (!stringId(segment.qualifier.belt) ||
+            !["eliminator","semi","final"].includes(segment.qualifier.kind))) ||
+          (segment.participants != null && typeof segment.participants !== "string"))
+        throw new Error("Invalid booking segment.");
+    }
+    for (const show of keys[STORAGE_KEYS.showHistory] || []) {
+      if (!Number.isSafeInteger(show.week) || show.week < 1 ||
+          (show.card != null && (!Array.isArray(show.card) || show.card.some((s) => !s || typeof s.type !== "string"))))
+        throw new Error("Invalid completed show.");
+    }
     return payload;
   }
 
   // Replace the whole campaign, so missing sections cannot leak from another save.
   // Restore the previous values if a write fails (for example, storage is full).
   function replaceKeys(keys) {
-    const previous = Object.fromEntries(
-      Object.values(STORAGE_KEYS).map((key) => [
-        key,
-        window.localStorage.getItem(key),
-      ]),
-    );
-    try {
+    transaction(() => {
       for (const key of Object.values(STORAGE_KEYS)) {
         if (keys[key] == null) remove(key);
         else writeJson(key, keys[key]);
       }
-    } catch (error) {
-      for (const [key, value] of Object.entries(previous)) {
-        if (value === null) remove(key);
-        else window.localStorage.setItem(key, value);
-      }
-      throw error;
-    }
+    }, true);
   }
 
   function importPrototypeSave(payload) {
     validateSave(payload);
-    replaceKeys(payload.keys);
+    const keys = { ...payload.keys };
+    const campaign = keys[STORAGE_KEYS.campaignState];
+    const week = keys[STORAGE_KEYS.week] ?? campaign?.week ?? 1;
+    keys[STORAGE_KEYS.week] = week;
+    if (campaign) keys[STORAGE_KEYS.campaignState] = { ...campaign, week };
+    replaceKeys(keys);
     return true;
   }
 
@@ -511,8 +935,19 @@
   }
 
   window.RingmasterState = Object.freeze({
+    transaction,
+    liveShow,
+    beginBroadcast,
+    settleBroadcast,
+    isCurrent,
+    getRevision: () => storage.getItem(REVISION),
+    getTitles,
+    getStories,
+    openingTeams,
+    holders,
     startCampaign,
     validateSave,
+    studio, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,
     DEFAULT_CAMPAIGN_STATE,
@@ -552,4 +987,14 @@
     exportPrototypeSave,
     importPrototypeSave,
   });
+
+  // Resume the ongoing broadcast even on Back or a bookmarked editor.
+  function resumeLive() {
+    if (!liveShow() || !window.location) return;
+    const page = window.location.pathname.split("/").pop();
+    if (!["main_menu.html", "post_show_report_v2.html", "brand_creator.html", "select_brand.html", "intro_screen.html"].includes(page))
+      window.location.replace("post_show_report_v2.html");
+  }
+  resumeLive();
+  window.addEventListener?.("pageshow", (event) => { if (event.persisted) resumeLive(); });
 })();

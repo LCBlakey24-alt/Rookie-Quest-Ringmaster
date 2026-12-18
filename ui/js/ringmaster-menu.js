@@ -5,6 +5,10 @@ const profile = State.getBrandProfile();
 if (State.hasCampaign()) {
   const resume = document.getElementById("continueCareer");
   resume.hidden = false;
+  if (State.liveShow()) {
+    resume.href = "post_show_report_v2.html";
+    resume.textContent = "Resume live broadcast →";
+  }
   resume.className = "button primary";
   document.querySelector(".menu-actions").prepend(resume);
   document.getElementById("newCareer").className = "button secondary";

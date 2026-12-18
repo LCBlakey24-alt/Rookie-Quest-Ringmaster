@@ -1,0 +1,471 @@
+import * as T from "../vendor/three/three.module.min.js";
+
+// Steps and seats share this layout. Every ninth row starts a new tier
+// with a concourse and fascia below it.
+export function standRow(row) {
+  const tier = Math.floor(row / 9);
+  return { radius: 7.05 + row * 0.795 + tier * 1.18, y: -1.03 + row * 0.473 + tier * 1.03 };
+}
+
+export function inSection(x, z) {
+  return z >= 0 || Math.abs(x) >= (z < -10 ? 10.2 : 2.06);
+}
+
+// A spectator is one mesh. Tag each vertex by material and moving body part,
+// then instance it by seating section so whole off-camera blocks can be culled.
+function fan(distant) {
+  const vertices = [],
+    normals = [],
+    tags = [],
+    indices = [];
+  function form(part, material, profiles, sides = 6) {
+    // Distant figures share one trouser silhouette and a single tapered
+    // shape per arm. Keep their feet grounded even at the edge of an aisle.
+    if (distant) {
+      if (part && material === 0) return;
+      profiles = [profiles[0], profiles.at(-1)];
+      if (material === 0 && !part) profiles[1] = [0, 1.397, 0, 0.228, 0.124];
+      if (material === 1 && !part) profiles[0] = [0, 1.426, 0.027, 0.086, 0.074];
+      if (material === 1 && part) {
+        profiles[0] = [part * 0.246, 0.84, 0.32, 0.055, 0.055];
+        profiles[1] = [part * 0.195, 1.347, 0.01, 0.081, 0.077];
+      }
+      sides = Math.abs(part) === 1 ? 3 : 4;
+    }
+    const start = vertices.length / 3;
+    for (const [r, [cx, cy, cz, w, d]] of profiles.entries())
+      for (let j = 0; j < sides; j++) {
+        const a = ((j + 0.5) * 2 * Math.PI) / sides,
+          x = Math.sin(a),
+          z = Math.cos(a);
+        vertices.push(cx + w * x, cy, cz + d * z);
+        normals.push(x, r === 0 ? -0.45 : r === profiles.length - 1 ? 0.65 : 0, z);
+        tags.push(part, material);
+        if (!r) continue;
+        const i = start + (r - 1) * sides + j,
+          next = start + (r - 1) * sides + ((j + 1) % sides);
+        indices.push(i, next, i + sides);
+        if (w || d) indices.push(next, next + sides, i + sides);
+      }
+  }
+  form(
+    0,
+    0,
+    [
+      [0, 0.75, 0, 0.164, 0.14],
+      [0, 1.219, 0, 0.213, 0.144],
+      [0, 1.235, 0, 0.217, 0.144],
+      [0, 1.271, 0, 0.223, 0.143],
+      [0, 1.287, 0, 0.227, 0.143],
+      [0, 1.35, 0, 0.242, 0.14],
+      [0, 1.43, 0, 0.078, 0.066],
+    ],
+    8,
+  );
+  form(
+    0,
+    1,
+    [
+      [0, 1.36, 0, 0.075, 0.069],
+      [0, 1.47, 0.036, 0.072, 0.086],
+      [0, 1.56, 0.034, 0.104, 0.109],
+      [0, 1.68, 0.02, 0.09, 0.104],
+    ],
+    8,
+  );
+  form(
+    0,
+    2,
+    [
+      [0, 1.56, -0.048, 0.1, 0.08],
+      [0, 1.66, 0.021, 0.113, 0.134],
+      [0, 1.725, 0, 0.079, 0.086],
+      [0, 1.744, 0, 0, 0],
+    ],
+    8,
+  );
+  if (distant) {
+    form(3, 3, [
+      [0, 0.004, 0.032, 0.182, 0.106],
+      [0, 0.773, 0, 0.223, 0.134],
+    ]);
+  } else {
+    // Cap bill (folded into the hair when absent), brows and mouth.
+    for (const d of [-1, 1])
+      form(
+        0,
+        4,
+        [
+          [0.036 * d, 1.59, 0.135, 0.026, 0.009],
+          [0.036 * d, 1.608, 0.13, 0.023, 0.012],
+        ],
+        4,
+      );
+    form(
+      0,
+      4,
+      [
+        [0, 1.498, 0.131, 0.028, 0.012],
+        [0, 1.518, 0.134, 0.03, 0.012],
+      ],
+      4,
+    );
+    form(
+      0,
+      5,
+      [
+        [0, 1.654, 0.126, 0.111, 0.109],
+        [0, 1.667, 0.127, 0.11, 0.106],
+        [0, 1.68, 0.124, 0, 0],
+      ],
+      6,
+    );
+  }
+  for (const d of [-1, 1]) {
+    form(
+      d,
+      0,
+      [
+        [d * 0.22, 1.18, 0.048, 0.068, 0.07],
+        [d * 0.2, 1.345, 0, 0.079, 0.075],
+        [d * 0.169, 1.38, 0, 0.041, 0.05],
+      ],
+      5,
+    );
+    form(
+      d,
+      1,
+      [
+        [d * 0.249, 0.805, 0.344, 0.013, 0.02],
+        [d * 0.246, 0.852, 0.308, 0.048, 0.06],
+        [d * 0.246, 0.89, 0.265, 0.035, 0.045],
+        [d * 0.26, 0.96, 0.229, 0.049, 0.048],
+        [d * 0.24, 1.092, 0.074, 0.051, 0.055],
+        [d * 0.22, 1.22, 0.021, 0.055, 0.053],
+      ],
+      5,
+    );
+    if (!distant)
+      form(
+        3,
+        3,
+        [
+          [d * 0.099, 0.004, 0.042, 0.075, 0.133],
+          [d * 0.104, 0.46, 0.064, 0.076, 0.075],
+          [d * 0.088, 0.766, 0.0, 0.095, 0.11],
+        ],
+        5,
+      );
+  }
+  const g = new T.InstancedBufferGeometry();
+  for (const [name, data, n] of [
+    ["position", vertices, 3],
+    ["normal", normals, 3],
+    ["part", tags, 2],
+  ])
+    g.setAttribute(name, new T.Float32BufferAttribute(data, n));
+  g.setIndex(indices);
+  return g;
+}
+
+// One clock per seat drives both hands and its optional paper sign. The
+// depth and height of the lower edge come from the rotated wrist.
+const vertexShader = `
+attribute vec4 seat;
+attribute vec4 tint;
+uniform float time, roar, motion;
+#ifdef POSTER
+varying vec2 cardUV;
+#else
+attribute vec2 part;
+#endif
+varying vec3 col;
+mat2 turn(float a){
+  float c=cos(a),s=sin(a);
+  return mat2(c,-s,s,c);
+}
+void main(){
+ vec3 p=position;
+ float wave=fract(tint.w);
+ float seed=wave*72.;
+ float mood=fract(seed*5.385);
+ float energy=smoothstep(.13,1.04,.22+.33*sin(seed)+roar*(.56+.66*mood));
+ float beat=time*(3.8+wave*2.9)+seed;
+ float jump=max(0.,sin(beat))*.097*energy*motion;
+ float stand=smoothstep(.04,.59,energy+.27*mood);
+ float nod=.056*sin(time*2.3+seed)*motion;
+ float sit=(1.-stand)*.366;
+ float boardAngle=2.157+.138*energy+.076*sin(beat*.73)*motion;
+ float build=.9+.19*fract(24.7*seed);
+ float scale=.9+fract(seed*11.4)*.154;
+ float a=seat.w;
+ float sweep=pow(max(0.,cos(a*5.+time*.67+length(seat.xz)*.42)),8.);
+#ifdef POSTER
+  // Atlas rows run from top to bottom in the canvas.
+  float tile=floor(tint.w)-1.;
+  cardUV=(uv+vec2(mod(tile,4.),1.-floor(tile/4.)))*vec2(.25,.5);
+  vec2 hand=turn(boardAngle)*vec2(-.47,.32);
+  p.xy=turn(.046*sin(beat*.75)*motion)*p.xy;
+  p.yz+=vec2(1.31,0.)+hand+vec2(.165,-.014);
+  col=vec3(.71+.22*sweep);
+#else
+ vec3 n=normal;
+ float style=fract(seed*19.35);
+ bool cap=style<.24;
+ if(part.y==4. && p.y<1.53) p.y=1.508+(p.y-1.508)*(.3+1.07*energy);
+ if(part.y==5. && !cap) p=vec3(0.,1.68,0.);
+ if(part.y==2.){
+   if(style>.71) {
+     p.x*=1.18;
+     if(p.y<1.60) p.y-=.22;
+   } else if(style>.48) p.y-=(p.y-1.56)*.237;
+ }
+ if(abs(part.x)==1.){
+   // Elbows flex before a fist pump. On a clap, keep the shoulders
+   // wide while the hands come together in front of the chest.
+   float hand=part.x;
+   float gesture=fract(seed*2.84);
+   float swing=.18+energy*(1.73+.48*sin(beat+hand)*motion);
+   float bend=.12*energy;
+   if(tint.w>1.) {
+     swing=boardAngle;
+     bend=0.;
+   } else if(gesture<.3){
+     float clap=.5+.5*sin(2.*beat)*motion;
+     swing=.16+.76*energy;
+     bend=.19+.49*energy;
+     p.x-=hand*smoothstep(.135,.496,1.31-p.y)*(.128+.076*clap)*smoothstep(.1,.72,energy);
+   } else if(gesture<.7){
+     float side=mood>.5 ? -1. : 1.;
+     swing*=side==hand ? 1.13 : .23;
+     bend+=energy*(.3+.26*sin(beat-.42)*motion);
+   }
+   if(p.y<1.092){
+     p.yz=turn(bend)*(p.yz-vec2(1.092,.074))+vec2(1.092,.074);
+     n.yz=turn(bend)*n.yz;
+   }
+   p.yz=turn(swing)*(p.yz-vec2(1.31,0.))+vec2(1.31,0.);
+   n.yz=turn(swing)*n.yz;
+ }
+ if(part.x==3.){
+    p.z+=sit*smoothstep(.01,.44,p.y)*(1.-smoothstep(.46,.81,p.y));
+    p.y-=sit*smoothstep(.4,.76,p.y);
+ } else
+#endif
+ {
+    p.x+=nod*(p.y-.7);
+    p.y-=sit;
+    p.z+=sit*.29;
+ }
+ p.y+=jump;
+ p.x*=build;
+ p*=scale;
+ p.xz=turn(a)*p.xz;
+ p+=seat.xyz;
+#ifndef POSTER
+ n.xz=turn(a)*n.xz;
+ vec3 skin=mix(vec3(.34,.173,.123),vec3(.968,.731,.541),fract(seed*7.63));
+ vec3 hair=mix(vec3(.062,.053,.064),vec3(.57,.398,.251),pow(fract(seed*16.),3.));
+ vec3 cloth=vec3(.066,.084,.128);
+ if(part.y==0.){
+   cloth=tint.rgb;
+   if(position.y>=1.23 && position.y<1.28 && mood<.44) cloth=mix(cloth,vec3(.96,.88,.73),.68);
+ } else if(part.y==1.) cloth=skin;
+ else if(part.y==2.||part.y==5.) cloth=cap ? tint.rgb : hair;
+ else if(part.y==4.) cloth=skin*.19;
+ float key=max(0.,dot(normalize(n),normalize(vec3(-seat.x,8.,-seat.z))));
+ float rim=max(0.,dot(normalize(n),normalize(vec3(1.,.65,-.7))));
+ col=cloth*(.29+.68*key)*vec3(.87,.88,1.)+rim*rim*vec3(.066,.1,.181)+cloth*sweep*.27;
+ col=mix(col,vec3(.031,.053,.101),smoothstep(5.,25.,length(seat.xz))*.81);
+ col*=.44+.56*smoothstep(.02,1.31,position.y);
+ col*=vec3(.478,.523,.653)+.205*sweep;
+ col+=vec3(.069,.085,.133)*pow(rim,4.)*max(n.y,.0);
+#endif
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+}`;
+const fragmentShader = `varying vec3 col;void main(){gl_FragColor=vec4(col,1.);}`;
+
+// These are handmade supporter cards, separate from promotion banners.
+// An atlas and one instanced draw serve every section of the house.
+function placards() {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 256;
+  const g = c.getContext("2d");
+  const messages = [
+    ["1 2 3", "#f8c444"],
+    ["FIGHT!", "#d0f8ed"],
+    ["OH!", "#fbb9c4"],
+    ["LET’S GO", "#f3f0df"],
+    ["ONE MORE", "#f3ef85"],
+    ["BOO!", "#f2f2f2"],
+    ["TWO!", "#fbd198"],
+    ["YEAH!", "#afecff"],
+  ];
+  messages.forEach(([text, paper], i) => {
+    g.save();
+    g.translate((i % 4) * 256 + 128, Math.floor(i / 4) * 128 + 64);
+    g.fillStyle = paper;
+    g.fillRect(-128, -64, 256, 128);
+    g.rotate(i % 2 === 0 ? -0.043 : 0.035);
+    g.fillStyle = i % 3 === 2 ? "#792838" : "#0b1324";
+    g.font = "italic 900 69px Inter, Arial, sans-serif";
+    g.textAlign = "center";
+    g.fillText(text, 0, 19, 218);
+    g.fillRect(-100, 29, 194, 5);
+    g.fillRect(-67, 37, 167, 3);
+    g.restore();
+  });
+  return new T.CanvasTexture(c);
+}
+
+function signs(scene, uniforms, cards) {
+  if (!cards.length) return;
+  const g = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(0.69, 0.346));
+  g.setAttribute("seat", new T.InstancedBufferAttribute(new Float32Array(cards.flatMap((x) => x.seat)), 4));
+  g.setAttribute("tint", new T.InstancedBufferAttribute(new Float32Array(cards.flatMap((x) => x.tint)), 4));
+  g.instanceCount = cards.length;
+  const mesh = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      uniforms: { ...uniforms, atlas: { value: placards() } },
+      defines: { POSTER: 1 },
+      side: T.DoubleSide,
+      vertexShader,
+      fragmentShader: `uniform sampler2D atlas; varying vec2 cardUV; varying vec3 col;
+        void main(){
+          vec3 paper=texture2D(atlas,cardUV).rgb;
+          if(!gl_FrontFacing) paper=vec3(.39,.35,.3);
+          gl_FragColor=vec4(col*paper,1.);
+        }`,
+    }),
+  );
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+}
+
+// Sample the same contact clock as the wrestlers. Build the cheer from
+// the impact itself so a pause, rewind or camera cut gives the same pose.
+function response(heat, sample) {
+  const beat = sample?.beat;
+  if (!beat?.key) return heat;
+  const rise = (t) => Math.min(1, Math.max(0, t));
+  function pop(at, strength) {
+    const dt = (sample.u - at) * beat.length;
+    const w = rise((dt - 0.064) / 0.315) * rise((1.51 - dt) / 1.06);
+    return strength * w * w * (3 - 2 * w);
+  }
+  for (const [at, , , miss] of beat.hits ?? []) if (!miss) heat = Math.max(heat, pop(at, 0.54));
+  if (beat.landing != null) heat = Math.max(heat, pop(beat.landing, 0.86));
+  if (beat.attempt) heat = Math.max(heat, pop(beat.attempt.escape, beat.attempt.counts ? 1 : 0.8));
+  return heat;
+}
+
+export function spectators(scene, { rows = 18, colour = "#d4af37" } = {}) {
+  let seed = 19;
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const front = fan(false),
+    rear = fan(true);
+  const motion = globalThis.window?.RingmasterMotion?.enabled() ?? false;
+  const uniforms = { time: { value: 0 }, roar: { value: 0 }, motion: { value: +motion } };
+  const mat = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: T.DoubleSide });
+  const shirts = [
+    0x293c69,
+    0x172135,
+    0x131524,
+    0x555869,
+    0xb8bbbe,
+    0xc3372c,
+    0x253248,
+    0xe7b744,
+    0x1a6862,
+    0x20489d,
+    0x393542,
+    0x874896,
+    0xd66e23,
+    0x0f121b,
+    colour,
+  ].map((c) => new T.Color(c).convertLinearToSRGB());
+  const flashes = [],
+    times = [],
+    cards = [];
+  let count = 0;
+  for (const geo of [front, rear])
+    for (let sector = 0; sector < 24; sector++) {
+      const seats = [],
+        colors = [],
+        bounds = new T.Box3();
+      for (let r = geo === front ? 0 : 4; r < (geo === front ? Math.min(rows, 4) : rows); r++) {
+        const { radius, y } = standRow(r);
+        const total = Math.floor(((radius * Math.PI) / 12 - 0.39) / 0.577);
+        for (let k = 0; k < total; k++) {
+          const angle = ((sector + ((k + 0.5) / total) * 0.86 + 0.07) * Math.PI) / 12;
+          const x = Math.sin(angle) * radius,
+            z = Math.cos(angle) * radius;
+          if (!inSection(x, z)) continue;
+          const shirt = shirts[Math.floor(random() * shirts.length)];
+          const seat = [x, y, z, angle + 0.2 * (random() - 0.5) + Math.PI];
+          // One board to a group, avoiding the aisles and front barrier.
+          const board = sector % 3 !== 1 && k === Math.floor(total / 2) && r % 9 === 1 + (sector % 3);
+          const tile = board ? 1 + ((sector * 5 + Math.floor(r / 9) * 3) % 8) : 0;
+          const tint = [shirt.r, shirt.g, shirt.b, tile + random() * 0.9999];
+          if (board) cards.push({ seat, tint });
+          seats.push(...seat);
+          colors.push(...tint);
+          bounds.expandByPoint(new T.Vector3(x, y + 0.8, z));
+          if (random() < 0.12) {
+            flashes.push(x * 0.979, y + 1.58, z * 0.979);
+            times.push(random() * 71);
+          }
+        }
+      }
+      if (!seats.length) continue;
+      const g = new T.InstancedBufferGeometry();
+      g.setIndex(geo.index);
+      for (const key of Object.keys(geo.attributes)) g.setAttribute(key, geo.attributes[key]);
+      g.setAttribute("seat", new T.InstancedBufferAttribute(new Float32Array(seats), 4));
+      g.setAttribute("tint", new T.InstancedBufferAttribute(new Float32Array(colors), 4));
+      g.instanceCount = seats.length / 4;
+      count += g.instanceCount;
+      g.boundingSphere = bounds.expandByScalar(1.52).getBoundingSphere(new T.Sphere());
+      scene.add(new T.Mesh(g, mat));
+    }
+  signs(scene, uniforms, cards);
+  if (motion) {
+    // A soft local pulse with both attack and decay, never a full-screen flash.
+    const flash = new T.BufferGeometry();
+    flash.setAttribute("position", new T.Float32BufferAttribute(flashes, 3));
+    flash.setAttribute("seed", new T.Float32BufferAttribute(times, 1));
+    scene.add(
+      new T.Points(
+        flash,
+        new T.ShaderMaterial({
+          uniforms,
+          transparent: true,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+          vertexShader: `uniform float time,roar; attribute float seed; varying float light;
+      void main(){
+        float cycle=fract(seed+time*(.135+fract(seed*2.)*.11));
+        float shutter=1.-smoothstep(.0,.043,abs(cycle-.5));
+        light=.18+shutter*(.7+.58*roar);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=clamp((13.+light*149.)/max(.1,gl_Position.w),1.,24.);
+      }`,
+          fragmentShader: `varying float light;void main(){
+        float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
+        gl_FragColor=vec4(.62,.89,1.,glow*glow*light);
+      }`,
+        }),
+      ),
+    );
+  }
+  return {
+    count,
+    animate(t, heat, sample) {
+      if (!motion) return;
+      uniforms.time.value = t;
+      uniforms.roar.value = response(heat, sample);
+    },
+  };
+}

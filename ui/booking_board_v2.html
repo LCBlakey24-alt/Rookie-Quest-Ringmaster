@@ -304,23 +304,29 @@
       }
     </style>
     <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/booking.css" />
     <link rel="icon" href="../assets/branding/favicon.svg" />
     <script src="js/ringmaster-shell.js" defer></script>
   <style>
     #pickContender,#confirmDefence{margin-top:12px}.contender-table{overflow:auto;max-height:40vh}
-    .contender-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .contender-table table{min-width:675px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
     .contender-table th,.contender-table td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}
     .contender-table th{color:var(--muted);font-size:12px;background:#142132;position:sticky;top:0}
+    .contender-table .unavailable{display:block;color:var(--amber,#ffb020);margin-top:4px}
     .contender-table button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
     </style></head>
   <body>
     <div class="wrap">
       <section class="panel top gold">
         <div>
-          <label>Event format (set by the calendar) <select id="eventFormat" disabled><option>Weekly show</option><option>Pay-per-view</option></select></label><h1 class="title">Booking <span>Board</span></h1>
+          <select id="eventFormat" aria-label="Event format set by calendar" hidden disabled><option>Weekly show</option><option>Pay-per-view</option></select>
+          <div id="showDate"></div>
+          <h1 class="title">Booking <span>Board</span></h1>
           <div class="small" id="meta">Set the stakes. Build the card.</div>
+          <a href="creation_studio.html#shows" id="showStudio">Create a show →</a>
         </div>
         <div class="board-actions">
+          <button class="secondary" id="watchShow" title="Watch the TV cut or full matches with optional experimental 3D">Watch live</button>
           <details class="pagemenu"><summary>Staff &amp; pages</summary><nav aria-label="Booking pages"><a href="campaign_dashboard.html">Dashboard</a><a href="storyline_management.html">Storylines</a><a href="title_management.html">Titles</a><a href="roster_momentum.html">Roster</a><a href="broadcast_team.html">Broadcast team</a><a href="referee_team.html">Referee crew</a><a href="production_team.html">Production</a><a href="touring.html">Touring shop</a><a href="sponsors.html">Sponsors</a><a href="finances.html">Finances</a></nav></details>
           <div class="run-actions" id="runBar"><span class="run-estimate" id="runEstimate"></span><button class="secondary" id="saveCard">Save card</button><button class="primary" id="runShow" data-pad-primary>Run show</button></div>
         </div>
@@ -342,6 +348,8 @@
             </div>
           </div>
           <div id="warnings"></div>
+          <div id="pledges" aria-live="polite"></div>
+          <div class="running-head"><h2>Running order</h2><span id="workload"></span></div>
           <div id="segments"></div>
           <div class="intel" id="dateBrief"></div>
           <div class="intel">
@@ -359,8 +367,11 @@
           <div id="ppvOptions" style="flex:1 1 190px"><label>Flagship PPV<select id="ppvEdition"></select></label><img id="ppvArt" style="width:min(100%,240px);border-radius:8px;margin-top:8px" alt=""></div></div></details>
         </main>
         <aside class="panel">
-          <h2 style="color: var(--gold)">Add Segment</h2>
+          <h2 style="color: var(--gold)">Add segment</h2>
           <button class="secondary" id="pickContender">Compare title contenders</button>
+          <p><a href="locker_room.html" style="color:var(--gold)">Rankings, tournaments &amp; locker room →</a></p>
+          <div id="formHome">
+          <div id="segmentFields">
           <label>Segment name <input id="name" value="Main Event" /></label>
           <div class="formgrid">
             <label
@@ -374,7 +385,7 @@
                 <option>Sponsor Segment</option>
               </select></label
             ><label
-              >Minutes <input id="mins" type="number" min="1" value="18"
+              >Minutes <input id="mins" type="number" min="1" max="180" value="18"
             /></label>
           </div>
           <label
@@ -391,23 +402,21 @@
               <option>Battle Royal</option>
               <option>Squash Match</option>
             </select></label
-          ><label>Participants</label>
-          <div class="roster-pick">
-            <input
-              aria-label="Pick a wrestler"
-              id="participantPick"
-              list="rosterList"
-              placeholder="Pick from roster"
-            /><button class="secondary" id="addParticipant">Add</button>
+          >
+          <label>Match effort<select id="effort"></select></label>
+          <div class="small" id="effortNote"></div>
+          <div class="field-head">
+            <label for="participants">Participants</label>
+            <button class="secondary" id="openLineup">Choose wrestlers</button>
           </div>
           <input
             aria-label="Participants"
             id="participants"
-            placeholder="Participants will appear here"
-            value="L. Cross vs. Victor Kane"
-          /><label
-            >Winner / Featured talent
-            <input id="winner" list="rosterList" value="L. Cross"
+            placeholder="Choose wrestlers or type names"
+          />
+          <div class="small" id="fieldNote" role="status"></div>
+          <label><span id="resultLabel">Winner</span>
+            <input id="winner" list="rosterList"
           /></label>
           <div class="formgrid">
             <label
@@ -443,7 +452,21 @@
             <select id="storylineSelect">
               <option value="">No storyline selected</option>
             </select></label
-          ><label
+          >
+          <section id="chapterPlan" hidden aria-label="Story chapter">
+            <div class="chapter-cast">
+              <div id="chapterFaces" aria-hidden="true"></div>
+              <strong id="chapterNames"></strong>
+              <button class="secondary" type="button" id="useStoryCast">Use cast</button>
+            </div>
+            <label>Story chapter · optional
+              <select id="storyBeat" aria-describedby="chapterContext chapterHint chapterProblem"></select>
+            </label>
+            <p id="chapterContext"></p>
+            <p id="chapterHint"></p>
+            <p id="chapterProblem" role="status"></p>
+          </section>
+          <label
             >Protect loser?
             <select id="protectLoser">
               <option value="false">No</option>
@@ -476,6 +499,8 @@
           >
             Add Segment
           </button>
+          </div>
+          </div>
           <div class="actions" style="margin-top: 10px">
             <button class="secondary" id="resetDefault">Reset Default</button
             ><button class="danger" id="clearCard">Clear</button>
@@ -497,8 +522,8 @@
       <section id="contenderField">
         <label>Championship<select id="contenderBelt"></select></label>
         <p>Defending champion · <b id="championName"></b></p>
-        <p class="small">Ranked by momentum, with crowd popularity breaking ties. Title appearances come from saved show history.</p>
-        <div class="contender-table"><table><thead><tr><th>Challenger</th><th>Momentum</th><th>Popularity</th><th>Energy</th><th>Last title appearance</th></tr></thead><tbody id="contenderRows"></tbody></table></div>
+        <p class="small">Ranked by form, wins and recent opportunities. Earned title shots come first.</p>
+        <div class="contender-table"><table><thead><tr><th>Rank</th><th>Challenger</th><th>W–L–D</th><th>Streak</th><th>Momentum</th><th>Popularity</th><th>Energy</th><th>Last title appearance</th></tr></thead><tbody id="contenderRows"></tbody></table></div>
         <p id="defencePreview" role="status"></p>
         <label>Card position<select id="defenceSlot"></select></label>
         <label id="bookerWinner">Planned winner · clean pinfall<select id="plannedWinner"></select></label>
@@ -506,15 +531,45 @@
         <button class="primary" id="confirmDefence">Book 18-minute defence</button>
       </section>
     </dialog>
+    <dialog id="editSlot" aria-labelledby="editTitle">
+      <div class="dialog-head">
+        <h2 id="editTitle">Edit segment</h2>
+        <button class="secondary" id="cancelEdit">Cancel</button>
+      </div>
+      <div id="editFields"></div>
+    </dialog>
+    <dialog id="lineup" aria-labelledby="lineupTitle">
+      <div class="dialog-head">
+        <div><small id="lineupFormat"></small><h2 id="lineupTitle">Choose wrestlers</h2></div>
+        <button class="secondary" id="cancelLineup">Cancel</button>
+      </div>
+      <div class="filters">
+        <input id="findTalent" type="search" aria-label="Find a wrestler" placeholder="Name or style" autofocus />
+        <select id="filterAvailability" aria-label="Availability">
+          <option value="all">All talent</option>
+          <option value="ready">Available</option>
+          <option value="free">Available and unbooked</option>
+        </select>
+      </div>
+      <div id="talentRows"></div>
+      <div class="lineup-foot">
+        <div id="fieldSummary" role="status"></div>
+        <button class="secondary" id="clearLineup">Clear</button>
+        <button class="primary" id="useLineup">Use lineup</button>
+      </div>
+    </dialog>
+    <script src="js/ringside-art.js"></script>
+    <script src="js/booking-editor.js"></script>
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/promotion.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script>
+    <script src="js/ringside-context.js"></script>
+    <script src="js/stories.js"></script><script src="js/promotion.js"></script>
+    <script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script>
     <script>
       const e = window.RingmasterState.escapeHtml;
-      const State = window.RingmasterState,
-        TITLE_KEY = "ringmaster_titles",
-        STORY_KEY = "ringmaster_storylines";
+      const State = window.RingmasterState;
       const defaultSegments = [
         {
           name: "Opening Video",
@@ -577,93 +632,6 @@
           protectLoser: true,
         },
       ];
-      const defaultTitles = [
-        {
-          id: "world",
-          name: "RQ World Championship",
-          division: "Main Event",
-          type: "Singles",
-          champion: "L. Cross",
-          prestige: 68,
-          quality: "TV Ready",
-          defences: 2,
-          weeksSinceDefended: 1,
-          status: "Active",
-          notes: ["The top prize of the company."],
-        },
-        {
-          id: "breakout",
-          name: "RQ Breakout Championship",
-          division: "Midcard",
-          type: "Singles",
-          champion: "Raven Blade",
-          prestige: 48,
-          quality: "Indie Belt",
-          defences: 1,
-          weeksSinceDefended: 2,
-          status: "Active",
-          notes: ["Built around rising stars."],
-        },
-        {
-          id: "tag",
-          name: "RQ Tag Team Championship",
-          division: "Tag Team",
-          type: "Tag Team",
-          champion: "Iron Wolves",
-          prestige: 44,
-          quality: "Indie Belt",
-          defences: 0,
-          weeksSinceDefended: 3,
-          status: "Active",
-          notes: ["Needs stronger division support."],
-        },
-      ];
-      const defaultStories = [
-        {
-          id: "crown",
-          name: "Crown and Consequences",
-          status: "Hot",
-          type: "Title Feud",
-          participants: "L. Cross vs. Victor Kane",
-          linkedTitleId: "world",
-          linkedTitleName: "RQ World Championship",
-          heat: 72,
-          clarity: 68,
-          weeksActive: 3,
-          payoffWeek: 6,
-          payoff: "Title Match",
-          notes: [
-            "The challenger keeps finding dirty ways to embarrass the champion.",
-          ],
-        },
-        {
-          id: "breakout-rise",
-          name: "Breakout Division Pressure",
-          status: "Building",
-          type: "Underdog Rise",
-          participants: "Raven Blade vs. J. Strike",
-          linkedTitleId: "breakout",
-          linkedTitleName: "RQ Breakout Championship",
-          heat: 46,
-          clarity: 58,
-          weeksActive: 2,
-          payoffWeek: 5,
-          payoff: "Tournament Final",
-          notes: [
-            "The division needs a breakout match to make the title feel important.",
-          ],
-        },
-      ];
-      const intelNames = [
-        "Raven Blade",
-        "Kayla Stone",
-        "L. Cross",
-        "Victor Kane",
-        "J. Strike",
-        "Nova Vale",
-        "Brick Atlas",
-        "Mara Voltage",
-      ];
       const intelTypes = [
         {
           type: "fan_chant",
@@ -698,39 +666,51 @@
           moraleRisk: 5,
         },
       ];
-      function load(key, def) {
-        try {
-          const raw = localStorage.getItem(key);
-          const parsed = raw ? JSON.parse(raw) : null;
-          return Array.isArray(parsed) ? parsed : def;
-        } catch {
-          return def;
-        }
-      }
-      let titles = load(TITLE_KEY, defaultTitles),
-        stories = load(STORY_KEY, defaultStories),
-        card = State.getBookingCard();
-      // The house card, with anyone who cannot wrestle tonight (injured, exhausted, unsigned)
-      // swapped for the most popular wrestler who can and is not already booked.
+      const titles = State.getTitles(), stories = State.getStories();
+      let card = State.getBookingCard();
+      // Reserve two eligible wrestlers for the main event before filling
+      // the undercard. An interview can use someone resting from competition.
       function defaultCard() {
-        const fresh = defaultSegments.map((s) => ({ ...s })),
-          pool = RingmasterRoster.load(),
-          can = (w) => RingmasterRoster.status(w).canWrestle,
-          booked = new Set(fresh.flatMap((s) => window.RingmasterSim.splitParticipants(s.participants).map((n) => n.toLowerCase())));
+        const pool = RingmasterRoster.load();
+        const available = pool.filter((w) => RingmasterRoster.status(w).canWrestle)
+          .sort((a, b) => b.popularity - a.popularity);
+        if (available.length < 2) return [];
+        const fresh = defaultSegments
+          .filter((s) => available.length >= 4 || s.name !== "Singles Match")
+          .map((s) => ({ ...s }));
+        const namesOf = (s) => window.RingmasterSim.splitParticipants(s.participants);
+        const booked = new Set(fresh.filter((s) => s.type === "Match").flatMap(namesOf));
         for (const seg of fresh) {
           if (seg.type !== "Match") continue;
-          for (const name of window.RingmasterSim.splitParticipants(seg.participants)) {
-            const w = pool.find((x) => x.name.toLowerCase() === name.toLowerCase());
-            if (!w || can(w)) continue;
-            const sub = pool.filter((x) => can(x) && !booked.has(x.name.toLowerCase())).sort((a, b) => Number(b.popularity || 0) - Number(a.popularity || 0))[0];
-            if (!sub) continue;
-            booked.add(sub.name.toLowerCase());
-            seg.participants = seg.participants.replace(name, sub.name);
+          for (const name of namesOf(seg)) {
+            const w = pool.find((x) => x.name === name);
+            if (w && available.includes(w)) continue;
+            const spares = available.filter((x) => !booked.has(x.name));
+            const sub = spares.find((x) => x.name !== "Kayla Stone") || spares[0];
+            booked.add(sub.name);
+            seg.participants = seg.participants.replace(name, () => sub.name);
             if (seg.winner === name) seg.winner = sub.name;
-            seg.substitute = [seg.substitute, `${sub.name} replaces ${name} (${RingmasterRoster.status(w).label.toLowerCase()}).`].filter(Boolean).join(" ");
+            seg.substitute = [seg.substitute, `${sub.name} replaces ${name} (${w ? RingmasterRoster.status(w).label.toLowerCase() : "off roster"}).`].filter(Boolean).join(" ");
           }
+          const belt = titles.find((t) => t.id === seg.titleId && !["Inactive", "Retired"].includes(t.status));
+          const lineup = window.RingmasterSim.splitParticipants(seg.participants).map((n) => n.toLowerCase());
+          const claim = belt && RingmasterLocker.standings(belt,pool).find(r => r.eligible && r.claim);
+          if (seg.titleMatch && (!belt || belt.interim || RingmasterLocker.read().brackets[RingmasterLocker.beltKey(belt)] || (claim && !lineup.includes(claim.name.toLowerCase())) || (belt.status !== "Vacant" && belt.champion && belt.champion !== "Vacant" && !lineup.includes(belt.champion.toLowerCase())))) {
+            Object.assign(seg, { titleMatch: false, titleId: "", titleName: "" });
+          } else if (belt) seg.titleName = belt.name;
+          const story = stories.find((s) => s.id === seg.storylineId && s.status !== "Finished");
+          if (!story || seg.substitute) Object.assign(seg, { storylineId: "", storylineName: "" });
+          else seg.storylineName = story.name;
         }
-        return fresh;
+        const angle = fresh.find((s) => s.type === "Angle");
+        const speakers = pool.filter((w) => RingmasterRoster.status(w).canAppear && !booked.has(w.name));
+        const speaker = speakers.find((w) => w.name === angle.participants) || speakers[0];
+        if (speaker) angle.participants = angle.winner = speaker.name;
+        if (available.length < 4) {
+          const main = fresh.at(-1);
+          main.substitute = [main.substitute, "Short card. Fewer than four wrestlers are available, so the opener was dropped."].filter(Boolean).join(" ");
+        }
+        return fresh.filter((s) => s !== angle || speaker);
       }
       if (State.readJson(State.STORAGE_KEYS.bookingCard, null) === null)
         card = defaultCard();
@@ -746,7 +726,7 @@
       document.getElementById("titleSelect").innerHTML =
         '<option value="">No title selected</option>' +
         titles
-          .filter((t) => t.status !== "Retired")
+          .filter((t) => !["Inactive", "Retired"].includes(t.status))
           .map(
             (t) =>
               `<option value="${e(t.id)}">${e(t.name)} — ${e(t.champion || "Vacant")} (${t.prestige})</option>`,
@@ -768,13 +748,12 @@
         return min + (hash % (max - min + 1));
       }
       function isBooked(name) {
-        return card.some((s) =>
-          String(s.participants || "")
-            .toLowerCase()
-            .includes(String(name).toLowerCase()),
-        );
+        return card.some((s) => RingmasterSim.splitParticipants(s.participants)
+          .some(n => n.toLowerCase() === name.toLowerCase()));
       }
       function makeIntel() {
+        const intelNames = RingmasterRoster.load().filter((w) => RingmasterRoster.status(w).canAppear).map((w) => w.name);
+        if (!intelNames.length) return { name: "", status: "unavailable" };
         const seed = `${profile?.brand_name || "default"}-${State.getWeek()}-intel`;
         const item = intelTypes[seededValue(seed, 0, intelTypes.length - 1)];
         let name =
@@ -798,12 +777,7 @@
       let intel = State.getPreShowIntel() || makeIntel();
 
       function validationErrors() {
-        return window.RingmasterSim.validateCard(Promotion.resolve(card)).concat(
-          RingmasterRoster.bookingProblems(card),
-          RingmasterSponsors.bookingProblems(card, RingmasterSponsors.ringFor(State.getWeek())?.id || ""),
-          RingmasterFinance.bookingProblems(),
-          RingmasterOwner.bookingProblems(),
-        );
+        return Promotion.bookingProblems(card);
       }
       function runtimeLabel(total) {
         return total >= 60
@@ -832,6 +806,9 @@
           ).length,
           titleNoBelt = card.filter((s) => s.titleMatch && !s.titleId).length;
         const out = validationErrors();
+        out.push(...RingmasterLocker.reactions(card).map(c => c.text));
+        if (!card.length && RingmasterRoster.load().filter((w) => RingmasterRoster.status(w).canWrestle).length < 2)
+          out.push("The house card needs two fit, signed wrestlers. Renew contracts or sign talent in Scouting.");
         out.push(...RingmasterCalendar.talentConflicts(card, State.getRoster()));
         if (total > 150)
           out.push(
@@ -849,18 +826,22 @@
           );
         if (intel.status === "pending" && !isBooked(intel.name))
           out.push(
-            `${e(intel.source)}: ${e(intel.name)} is hot tonight but not booked.`,
+            `${intel.source}: ${intel.name} is hot tonight but not booked.`,
           );
         return out;
       }
       function renderIntel() {
+        if (!intel.name) {
+          document.getElementById("intelText").textContent = "Sign or renew a wrestler to receive backstage tips.";
+          document.getElementById("reactIntel").disabled = true;
+          return;
+        }
         const booked = isBooked(intel.name);
         if (booked && intel.status === "pending")
           intel.status = "already_booked";
         document.getElementById("intelText").innerHTML =
           `<strong>${e(intel.source)}:</strong> ${e(intel.headline)}<br>${e(intel.name)} is ${booked ? '<span style="color:var(--green);font-weight:900">already booked</span>' : '<span style="color:var(--amber);font-weight:900">not currently booked</span>'}. Fan excitement if used: +${intel.fanBonus}. Late-change risk: -${intel.changeRisk}.`;
         document.getElementById("reactIntel").disabled = booked;
-        State.setPreShowIntel(intel);
       }
       function renderStaff() {
         const bits = [];
@@ -904,14 +885,25 @@
         return `<div class="small" data-injury-risk="${risks[0].chance}" style="margin-top:6px;color:var(--amber,#ffb020)"><b>Injury risk:</b> ${risks.map((x) => `${e(x.name)} ${x.chance}% (${e(x.reasons.join(", "))})`).join(" · ")}. An injured wrestler misses 1 to 5 shows.</div>`;
       }
       function render() {
-        try { if (document.getElementById("venueChoice")) renderDateBrief(); } catch {}
+        if (intel.reacted && !card.some((s) => s.intelReaction))
+          Object.assign(intel, { reacted: false, status: "pending" });
+        if (intel.status === "already_booked" && !isBooked(intel.name))
+          intel.status = "pending";
+        if (!Promotion.isGM()) {
+          for (const s of card) {
+            if (s.type === "Match" && /time limit|no contest/i.test(s.finish))
+              Object.assign(s, { winner: "—", winnerId: "" });
+          }
+        }
+        if (document.getElementById("venueChoice")) renderDateBrief();
         if (Promotion.isGM()) {
-          for (const id of ["winner","finish","protectLoser"]) document.getElementById(id).closest("label").hidden=true;
-          card=card.map(s=>s.type==="Match"?{...s,winner:"—",finish:"Competitive result",protectLoser:false}:s);
-          document.getElementById("meta").textContent="General Manager · Results decided in the ring";
+          card=card.map(s=>s.type==="Match"?{...s,winner:"—",winnerId:"",finish:"Competitive result",protectLoser:false}:s);
+          document.getElementById("meta").textContent="General Manager · Starting the show locks the card until next week.";
         }
         document.getElementById("runShow").disabled =
           validationErrors().length > 0 || !State.hasCampaign();
+        document.getElementById("watchShow").disabled = document.getElementById("runShow").disabled ||
+          !card.some(s=>s.type==="Match" && (RingmasterSim.splitParticipants(s.participants).length===2 || RingmasterSim.tagSides(s) || s.teamIds?.length===2));
         const total = card.reduce((s, x) => s + Number(x.mins || 0), 0),
           risky = card.filter((s) =>
             [
@@ -942,12 +934,18 @@
         document.getElementById("warnings").innerHTML = warnings()
           .map((w) => `<div class="warn">⚠ ${e(w)}</div>`)
           .join("");
+        editor.updateWorkload();
+        let offset = 0;
         document.getElementById("segments").innerHTML = card
-          .map(
-            (s, i) =>
-              `<article class="card"><div class="seg-head"><div><div class="seg-title">${i + 1}. ${e(s.name)}</div><span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">Winner: ${e(s.winner)}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${s.storylineId ? `<span class="pill storypill">${e(s.storylineName || "Storyline")}</span>` : ""}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${RingmasterSponsors.byId(s.sponsorId) ? `<span class="pill" data-sponsor="${e(s.sponsorId)}" style="border-color:${e(RingmasterSponsors.byId(s.sponsorId).colour)}">Presented by ${e(RingmasterSponsors.byId(s.sponsorId).name)}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions"><button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${s.mins} minutes${formLine(s)}${chemistryLine(s)}</div>${s.substitute ? `<div class="small" data-substitute style="margin-top:6px">↺ ${e(s.substitute)}</div>` : ""}${injuryLine(s)}${goalOutlookLine(s)}</article>`,
-          )
+          .map((s, i) => {
+            const intro = editor.intro(s, i, offset);
+            offset += Number(s.mins) || 0;
+            return `<article class="card"><div class="seg-head"><div>${intro}<span class="pill">${e(s.type)}</span>${s.matchType && s.matchType !== "None" ? `<span class="pill riskpill">${e(s.matchType)}</span>` : ""}<span class="pill">${e(s.participants)}</span><span class="pill goldpill">${e(s.finish || "Finish n/a")}</span>${s.winner && s.winner !== "—" ? `<span class="pill goldpill">${s.type === "Match" ? "Winner" : "Featured"}: ${e(RingmasterSim.matchSide(s, s.winner).join(" & "))}</span>` : ""}${s.titleMatch ? `<span class="pill titlepill">${e(s.titleName || "Title Match")}</span>` : ""}${editor.storyBadge(s)}${s.protectLoser ? '<span class="pill">Protected loser</span>' : ""}${window.RingmasterSim.BOOKING_GOALS[s.goal] ? `<span class="pill goldpill">Goal: ${e(window.RingmasterSim.BOOKING_GOALS[s.goal].label)}${s.goalTarget ? ` · ${e(s.goalTarget)}` : ""}</span>` : ""}${RingmasterSponsors.byId(s.sponsorId) ? `<span class="pill" data-sponsor="${e(s.sponsorId)}" style="border-color:${e(RingmasterSponsors.byId(s.sponsorId).colour)}">Presented by ${e(RingmasterSponsors.byId(s.sponsorId).name)}</span>` : ""}${s.lateChange ? '<span class="pill riskpill">Late change</span>' : ""}</div><div class="actions">${editor.editButton(s, i)}<button class="secondary" aria-label="Move segment ${i + 1} up" data-up="${i}">↑</button><button class="secondary" aria-label="Move segment ${i + 1} down" data-down="${i}">↓</button><button class="danger" aria-label="Remove segment ${i + 1}" data-del="${i}">×</button></div></div><div class="meter"><span style="width:${Math.min(100, Math.max(10, (Number(s.mins || 1) / 30) * 100))}%"></span></div><div class="small" style="margin-top:8px">${e(s.mins)} minutes${formLine(s)}${chemistryLine(s)}</div>${s.substitute ? `<div class="small" data-substitute style="margin-top:6px">↺ ${e(s.substitute)}</div>` : ""}${injuryLine(s)}${goalOutlookLine(s)}</article>`;
+          })
           .join("");
+        document.querySelectorAll("[data-edit]").forEach(button => {
+          button.onclick = () => editor.edit(Number(button.dataset.edit));
+        });
         document.querySelectorAll("[data-up]").forEach(
           (b) =>
             (b.onclick = () => {
@@ -982,12 +980,46 @@
       RingmasterRoster.ensureContracts();
       let showDate=RingmasterCalendar.dateFor(State.getWeek());
       document.getElementById("eventFormat").value=showDate.type;
-      const renderDateBrief=()=>{showDate=RingmasterCalendar.dateFor(State.getWeek());const p=RingmasterCalendar.projection(showDate,State.getCampaignState()),money=n=>"$"+Math.round(n).toLocaleString();
-        const payroll=RingmasterRoster.payroll(),fin=RingmasterFinance.preview(showDate,p.attendance),st=RingmasterFinance.status(),
-          deals=card.filter(s=>RingmasterSponsors.byId(s.sponsorId)).map(s=>RingmasterSponsors.quote(RingmasterSponsors.byId(s.sponsorId),p.attendance)),
-          ring=RingmasterSponsors.ringFor(showDate.week),sponsorTotal=deals.reduce((a,b)=>a+b,0)+(ring?RingmasterSponsors.quote(ring,p.attendance,"ring"):0),
-          tv=RingmasterTv.preview(showDate.week),
-          due=p.gate-p.hireDue-payroll.total+fin.net+(tv?tv.fee:0),
+      const customShow=State.scheduledShow(showDate);
+      if(customShow) document.getElementById("showStudio").textContent="Change show →";
+      document.getElementById("meta").textContent=customShow?.name || profile?.show_name || profile?.brand_name || "Build the card";
+      const art = customShow ? State.showArtwork(customShow) : "../assets/world/arenas/stadium.webp";
+      document.querySelector(".top").style.backgroundImage=`linear-gradient(90deg,#040b18fa,#040b1877 60%,#040b18be),url(${art})`;
+      function showPromises(estimate) {
+        const box = document.getElementById("pledges");
+        // Booker and GM see the same booking checks. GM results remain hidden.
+        const outlook = RingmasterInbox.outlook(Promotion.isGM() ? card : Promotion.resolve(card));
+        const roster = RingmasterRoster.load();
+        box.innerHTML = outlook.map(c => {
+          const label = c.status === "estimate" ? (estimate > 0 ? "Profit forecast" : "Profit at risk")
+            : c.status === "kept" ? (c.segment ? "Covered in #" + c.segment : "Rest scheduled")
+            : c.status === "broken" ? "Last chance" : "Still to book";
+          const w = roster.find(w => c.uid ? RingmasterLocker.id(w) === c.uid : w.name === c.about);
+          const slot = card.findIndex(s => s.type === "Match" && w &&
+            RingmasterSim.splitParticipants(s.participants).some(n => n.toLowerCase() === w.name.toLowerCase()));
+          const move = c.kind === "spotlight" && c.status !== "kept" && slot >= 0;
+          return `<div class="check-pledge" data-outlook="${e(c.status)}">
+            <b>${e(label)}</b><a href="inbox.html#${e(encodeURIComponent(c.id))}">${e(c.text)}</a>
+            ${move ? '<button class="secondary" data-headline="' + slot + '">Make main event</button>' : ""}
+          </div>`;
+        }).join("");
+        box.querySelectorAll("[data-headline]").forEach(button => button.onclick = () => {
+          const at = Number(button.dataset.headline);
+          const last = card.map(s => s.type).lastIndexOf("Match");
+          if (at >= last) return;
+          card.splice(last, 0, card.splice(at, 1)[0]);
+          render();
+          document.querySelector("#pledges a")?.focus({preventScroll:true});
+        });
+      }
+      const renderDateBrief=()=>{
+        showDate = RingmasterCalendar.dateFor(State.getWeek());
+        document.getElementById("showDate").textContent = `Week ${showDate.week}  /  ${showDate.type}  /  ${showDate.venue}`;
+        const { gate: p, payroll, finance: fin, productionCost, tv, deals, ring, sponsorTotal, due } =
+          RingmasterFinance.forecast(showDate, card);
+        showPromises(due + sponsorTotal);
+        const money=n=>"$"+Math.round(n).toLocaleString(),
+          st=RingmasterFinance.status(),
           row=(label,amount,attrs="",sub="")=>`<div class="ledger-row ${amount<0?"out":"in"}" ${attrs}><span>${label}${sub?`<small>${sub}</small>`:""}</span><b>${amount<0?"−":"+"}${money(Math.abs(amount))}</b></div>`,
           rival=RingmasterTerritory.rival(showDate.rival),
           alerts=[
@@ -995,7 +1027,6 @@
             showDate.competing?`<div class="alert warn"><b>${e(showDate.rival)} is running the same night.</b> Expect about ${Math.round(p.rivalPull*100)}% fewer fans. <span data-rival-form>They stand at popularity ${e(rival?.popularity)}${rival?.lastShow?`, and their last show scored ${e(rival.lastShow.rating)}`:""}. Outscore them to take ${RingmasterTerritory.CLASH_SWING} popularity; fall short and you lose it.</span></div>`:"",
             (()=>{const o=RingmasterOwner.progress();if(!o)return "";if(RingmasterOwner.dismissed())return `<div class="alert bad" data-owner="dismissed">The owner has dismissed you. <a href="career_over.html">See how the career ended →</a></div>`;return o.status.code==="warning"||o.status.code==="final"?`<div class="alert ${o.status.tone}" data-owner="${o.status.code}"><b>Owner: ${e(o.status.label.toLowerCase())}.</b> Confidence ${o.confidence}. A loss-making show or one under ${RingmasterOwner.SHOW.poorBelow} costs ${-RingmasterOwner.SHOW.loss} each${o.status.code==="final"?"; end the season on a final warning and you are dismissed":""}. <a href="campaign_dashboard.html#ownerPanel">This season's objectives →</a></div>`:""})(),
             st.code!=="solvent"?`<div class="alert bad" data-finance="${st.code}">${e(st.note)} ${st.code==="insolvent"?`<a href="career_over.html">See how the career ended →</a>`:`<a href="finances.html">Ways out of trouble →</a>`}</div>`:"",
-            ...RingmasterInbox.pendingCommitments().map(c=>`<div class="alert warn" data-promise="${e(c.kind)}">Promise due: ${e(c.text)}</div>`),
             (()=>{const idle=stories.filter(st=>(st.status==="Hot"||st.status==="Payoff Ready")&&!card.some(x=>x.storylineId===st.id));return idle.length?`<div class="alert warn" data-idle-stories="${idle.length}">Left off this card, ${idle.map(st=>`${e(st.name)} (${e(st.status)})`).join(" and ")} will lose 3 heat. Stories cool a little every week they are not booked.</div>`:""})(),
             RingmasterInbox.open().length?`<div class="alert info"><a href="inbox.html">${RingmasterInbox.open().length} message(s) need a reply before this show.</a></div>`:"",
           ].join("");
@@ -1005,8 +1036,8 @@ ${alerts}
 <div class="brief-choices"><label>Venue <select id="venueChoice" ${showDate.special?"disabled":""}>${(showDate.special?["special"]:RingmasterCalendar.WEEKLY_VENUES).map(id=>{const v=RingmasterCalendar.VENUES[id];return `<option value="${id}" ${id===showDate.venueId?"selected":""}>${e(v.name)} · ${v.capacity.toLocaleString()} seats · hire ${money(v.hire)}</option>`}).join("")}</select></label><label>Tickets <select id="priceChoice">${Object.values(RingmasterCalendar.PRICES).map(x=>`<option value="${x.id}" ${x.id===showDate.priceId?"selected":""}>${e(x.name)}</option>`).join("")}</select></label><label>Name on the ring <select id="ringSponsor"><option value="">No ring sponsor</option>${RingmasterSponsors.available().map(x=>`<option value="${x.id}" ${ring?.id===x.id?"selected":""}>${e(x.name)} · about ${money(RingmasterSponsors.quote(x,p.attendance,"ring"))}${x.family?" · family brand":""}${(r=>r.deals?` · ${e(RingmasterSponsors.relationLabel(r))}`:"")(RingmasterSponsors.relationship(x.id))}</option>`).join("")}</select></label></div>
 <div class="ledger" aria-label="Tonight's money">
 ${row("Gate",p.gate,"",`${p.attendance.toLocaleString()} fans`)}${row("Merchandise",fin.merchandise,"",`at a steady show, ${money(fin.perHead)} a head`)}${tv?row("TV rights",tv.fee,'data-tv-fee',`${e(tv.network)} · a show under ${RingmasterTv.TERMS.floor} is a strike (${RingmasterTv.read().deal.strikes} of ${RingmasterTv.TERMS.strikesToCancel} so far)`):""}${sponsorTotal?row("Sponsors",sponsorTotal,"",`${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}`):""}
-${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid)} already paid`:"")}${row("Payroll",-payroll.total,"",`${payroll.count} wrestlers under contract`)}${row("Running costs",-fin.runningCosts,"","crew, production, insurance, office")}${fin.interest?row("Overdraft interest",-fin.interest,"",`5% of ${RingmasterFinance.money(State.getCampaignState().cash)}`):""}${fin.loanPayment?row("Loan repayment",-fin.loanPayment,"",`${money(RingmasterFinance.read().loan.balance)} still owed`):""}
-<div class="ledger-total" data-night-estimate="${due}"><span>A steady night leaves about<small>before sponsors, goals and title bonuses; a strong show sells more merchandise</small></span><b class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b></div>
+${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid)} already paid`:"")}${row("Payroll",-payroll.total,"",`${payroll.count} wrestlers under contract`)}${row("Running costs",-fin.runningCosts,"","crew, production, insurance, office")}${productionCost?row("Production",-productionCost,"data-production-cost","crew, equipment and any overtime"):""}${fin.interest?row("Overdraft interest",-fin.interest,"",`5% of ${RingmasterFinance.money(State.getCampaignState().cash)}`):""}${fin.loanPayment?row("Loan repayment",-fin.loanPayment,"",`${money(RingmasterFinance.read().loan.balance)} still owed`):""}
+<div class="ledger-total" data-night-estimate="${due+sponsorTotal}"><span>A steady night leaves about<small>includes booked sponsors · performance bonuses may vary</small></span><b class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b></div>
 </div>
 <div class="small" id="sponsorBrief">${sponsorTotal?`Sponsors should pay about <b data-sponsor-total="${sponsorTotal}">${money(sponsorTotal)}</b> tonight (${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}). Family brands pay half for dirty finishes and dangerous matches.${deals.length+(ring?1:0)>RingmasterSponsors.MAX_SEGMENT_DEALS?" Selling every slot costs 1 fan trust.":""}`:"No sponsors on this show yet."} <a href="sponsors.html">See every sponsor →</a></div>
 <details class="venue-compare"><summary>Compare every venue and ticket price</summary><div class="table-scroll"><table class="small" id="venueOptions"><thead><tr><th align="left">Venue</th><th align="left">Tickets</th><th align="right">Want in</th><th align="right">Crowd</th><th align="right">Gate</th><th align="right">After hire</th></tr></thead><tbody>${RingmasterCalendar.options(showDate.week).map(o=>`<tr data-option="${o.venueId}/${o.priceId}" ${o.chosen?'data-chosen="true"':""}><td>${e(o.venue)}</td><td>${e(o.price)} ${money(o.ticket)}</td><td align="right">${o.demand.toLocaleString()}</td><td align="right">${o.attendance.toLocaleString()} / ${o.capacity.toLocaleString()}</td><td align="right">${money(o.gate)}</td><td align="right" data-net="${o.net}">${o.net<0?"−":""}${money(Math.abs(o.net))}</td></tr>`).join("")}</tbody></table></div></details>
@@ -1021,65 +1052,12 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
       function save() {
         const presentation=readEventArt();
         card.forEach(segment=>Object.assign(segment,presentation,{eventFormat:document.getElementById("eventFormat").value}));
-        State.setBookingCard(card);
-        State.setPreShowIntel(intel);
-      }
-      document.getElementById("addParticipant").onclick = () => {
-        const pick = document.getElementById("participantPick").value.trim();
-        if (!pick) return;
-        const cur = document.getElementById("participants").value.trim();
-        document.getElementById("participants").value =
-          !cur || cur === "—" ? pick : `${cur} vs. ${pick}`;
-        document.getElementById("participantPick").value = "";
-      };
-      document.getElementById("goal").onchange = () => {
-        document.getElementById("goalTargetLabel").hidden =
-          !window.RingmasterSim.BOOKING_GOALS[document.getElementById("goal").value]?.needsTarget;
-      };
-      document.getElementById("addSegment").onclick = () => {
-        const type = document.getElementById("type").value,
-          titleId = document.getElementById("titleSelect").value,
-          title = titles.find((t) => t.id === titleId),
-          isTitle = document.getElementById("titleMatch").value === "true",
-          storyId = document.getElementById("storylineSelect").value,
-          story = stories.find((s) => s.id === storyId);
-        card.push({
-          name:
-            document.getElementById("name").value.trim() || "Unnamed Segment",
-          type,
-          matchType:
-            type === "Match"
-              ? document.getElementById("matchType").value
-              : "None",
-          participants:
-            document.getElementById("participants").value.trim() || "—",
-          mins: Math.max(
-            1,
-            Number(document.getElementById("mins").value || 10),
-          ),
-          winner: document.getElementById("winner").value.trim() || "—",
-          finish: document.getElementById("finish").value,
-          titleMatch: isTitle,
-          titleId: isTitle ? titleId : "",
-          titleName: isTitle && title ? title.name : "",
-          titleChampionBefore: isTitle && title ? title.champion : "",
-          titlePrestigeBefore: isTitle && title ? title.prestige : 0,
-          storylineId: storyId,
-          storylineName: story ? story.name : "",
-          storylineHeatBefore: story ? story.heat : 0,
-          storylineClarityBefore: story ? story.clarity : 0,
-          protectLoser:
-            document.getElementById("protectLoser").value === "true",
-          sponsorId: document.getElementById("sponsor").value,
-          goal: type === "Match" ? document.getElementById("goal").value : "",
-          goalTarget:
-            type === "Match" &&
-            window.RingmasterSim.BOOKING_GOALS[document.getElementById("goal").value]?.needsTarget
-              ? document.getElementById("goalTarget").value.trim()
-              : "",
+        State.transaction(() => {
+          State.setBookingCard(card);
+          State.setPreShowIntel(intel);
         });
-        render();
-      };
+      }
+      const editor = bookingEditor({ getCard: () => card, titles, stories, render });
       document.getElementById("reactIntel").onclick = () => {
         card.push({
           name: intel.segment,
@@ -1115,18 +1093,19 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
         document.getElementById("staffNote").textContent =
           "Booking card saved.";
       };
-      document.getElementById("runShow").onclick = () => {
+      document.getElementById("runShow").onclick = () => runBroadcast(false);
+      document.getElementById("watchShow").onclick = () => runBroadcast(true);
+      function runBroadcast(live) {
         if (!State.hasCampaign()) {
           location.href = "brand_creator.html?new=1";
           return;
         }
         if (validationErrors().length) return;
         save();
-        location.href = "post_show_report_v2.html";
+        location.href = "post_show_report_v2.html" + (live ? "?live=1" : "");
       };
       document.getElementById("resetDefault").onclick = () => {
         card = defaultCard();
-        State.clearPreShowIntel();
         intel = makeIntel();
         render();
       };
@@ -1140,13 +1119,14 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
       });
       document.getElementById("pickContender").disabled=!State.hasCampaign();
       document.getElementById("pickContender").onclick=()=>openContenderDesk({
-        titles,roster,card,history:State.getShowHistory(),isGM:Promotion.isGM(),
+        titles,roster,card,isGM:Promotion.isGM(),
         onBook(segment,slot){
           if(slot==="new")card.push(segment);else card[Number(slot)]=segment;
           render();
         }
       });
       render();
+      editor.openStoryLink();
     </script>
   </body>
 </html>

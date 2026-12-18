@@ -42,7 +42,40 @@
       .filter((entry) => entry && entry !== "—");
   }
 
-  function validateCard(card) {
+  // A tag has two explicit pairs. A four-way has four separate sides. Do not
+  // infer partners from billing order on malformed or older locked cards.
+  function tagSides(segment) {
+    if (segment.matchType !== "Tag Team Match") return null;
+    const sides = String(segment.participants || "")
+      .split(/\s+vs\.?\s+/i)
+      .map((side) => side.split(/[,&]/).map((name) => name.trim()));
+    if (sides.length !== 2 || !sides.every((side) => side.length === 2 && side.every((n) => n && n !== "—")))
+      return null;
+    return new Set(sides.flat().map((n) => n.toLowerCase())).size === 4 ? sides : null;
+  }
+
+  const nameKey = (name) => String(name || "").trim().toLowerCase();
+  function matchSide(segment, name) {
+    return tagSides(segment)?.find((side) => side.some((n) => nameKey(n) === nameKey(name))) || [name];
+  }
+
+  function targetWins(segment) {
+    return matchSide(segment, segment.winner).some((n) => nameKey(n) === nameKey(segment.goalTarget));
+  }
+
+  // Other stipulations and older cards without a named format allow a field
+  // of two or more. Ranked team membership is checked by the locker room.
+  function entrantCount(matchType) {
+    switch (matchType) {
+      case "Singles Match": return 2;
+      case "Triple Threat": return 3;
+      case "Fatal Four Way":
+      case "Tag Team Match": return 4;
+      default: return null;
+    }
+  }
+
+  function validateCard(card, { checkFormats = true } = {}) {
     if (!Array.isArray(card) || !card.length)
       return ["Add at least one segment before running the show."];
     const errors = [];
@@ -55,13 +88,18 @@
       )
         errors.push(`${label}: use a duration between 1 and 180 minutes.`);
       const participants = splitParticipants(segment.participants);
-      if (
-        new Set(participants.map((name) => name.toLowerCase())).size !==
-        participants.length
-      )
+      const distinct = new Set(participants.map((name) => name.toLowerCase())).size;
+      if (distinct !== participants.length)
         errors.push(`${label}: list each wrestler only once.`);
       if (segment.type === "Match") {
-        if (new Set(participants.map((name) => name.toLowerCase())).size < 2)
+        const required = checkFormats && entrantCount(segment.matchType);
+        if (required && distinct !== required)
+          errors.push(
+            `${label}: ${segment.matchType} needs exactly ${required} different wrestlers. You have ${distinct}.`,
+          );
+        else if (checkFormats && segment.matchType === "Tag Team Match" && !tagSides(segment))
+          errors.push(`${label}: list two teams of two as A & B vs. C & D.`);
+        else if (distinct < 2)
           errors.push(
             `${label}: a match needs at least two different wrestlers.`,
           );
@@ -134,9 +172,9 @@
     );
   // The strongest wrestler on the other side of the target, by popularity.
   function opponentStrength(segment, roster) {
-    const target = String(segment.goalTarget || "").toLowerCase();
+    const partners = matchSide(segment, segment.goalTarget).map(nameKey);
     const others = splitParticipants(segment.participants)
-      .filter((name) => name.toLowerCase() !== target)
+      .filter((name) => !partners.includes(nameKey(name)))
       .map((name) => findWrestler(roster, name))
       .filter(Boolean);
     return others.length ? Math.max(...others.map((w) => Number(w.popularity || 0))) : null;
@@ -155,7 +193,9 @@
         strongest = opponentStrength(segment, context.roster);
       if (target && strongest !== null && strongest < Number(target.popularity || 0) - GOAL_RULES.buildGap)
         warnings.push(`Beating an opponent at popularity ${strongest} will not build ${target.name} (${target.popularity}). Book someone at ${Number(target.popularity) - GOAL_RULES.buildGap} or higher.`);
-      if (segment.winner && segment.goalTarget && segment.winner.toLowerCase() !== segment.goalTarget.toLowerCase())
+      if (/no contest|time limit/i.test(segment.finish))
+        warnings.push("This finish awards no win, so the push will stall.");
+      else if (segment.winner && segment.winner !== "—" && segment.goalTarget && !targetWins(segment))
         warnings.push(`${segment.winner} is booked to win, so the push will stall.`);
     } else if (segment.goal === "protect") {
       needs = `${segment.goalTarget || "They"} must win, lose behind a protected finish in a ${GOAL_RULES.protectShieldScore}+ match, or lose clean in a ${GOAL_RULES.protectCleanScore}+ match.`;
@@ -181,12 +221,11 @@
     const segment = result?.segment || {};
     const goal = BOOKING_GOALS[segment.goal];
     if (!goal || segment.type !== "Match") return null;
-    const same = (a, b) =>
-      String(a || "").toLowerCase() === String(b || "").toLowerCase();
     const target = segment.goalTarget || "";
     const score = Number(result.score || 0);
     const finish = result.finishEffect || {};
-    const won = Boolean(target) && same(segment.winner, target);
+    const won = !/no contest|time limit/i.test(segment.finish || "") &&
+      Boolean(target) && targetWins(segment);
     let met = false,
       note = "";
     if (segment.goal === "build") {
@@ -342,6 +381,20 @@
     return base + lengthBonus + nameBonus + cardPositionBonus + latePenalty;
   }
 
+  // Effort changes performance and workload in both modes. The injury
+  // adjustment is personal, separate from the stipulation's show-wide risk.
+  const EFFORT = Object.freeze({
+    standard: Object.freeze({ label: "Standard", score: 0, fatigue: 0, risk: 0 }),
+    conserve: Object.freeze({ label: "Conserve energy", score: -3, fatigue: -4, risk: 0 }),
+    push: Object.freeze({ label: "Push the pace", score: 3, fatigue: 6, risk: 2 }),
+  });
+  function effortFor(segment) {
+    const key = segment?.effort;
+    return segment?.type === "Match" && typeof key === "string" && Object.hasOwn(EFFORT, key)
+      ? EFFORT[key]
+      : EFFORT.standard;
+  }
+
   function matchTypeEffect(segment) {
     const type = String(segment.matchType || "Singles Match");
     const notes = [];
@@ -459,6 +512,15 @@
         "The squash match clearly highlighted the winner, but offered limited in-ring drama.",
       );
     }
+    const effort = effortFor(segment);
+    score += effort.score;
+    // Settlement always adds at least three points for time in the ring.
+    // Never let an unknown format with no workload restore stamina.
+    fatigue = Math.max(-3, fatigue + effort.fatigue);
+    if (effort === EFFORT.conserve)
+      notes.push(`They conserved energy. Performance ${effort.score}, up to ${-effort.fatigue} less fatigue per wrestler.`);
+    else if (effort === EFFORT.push)
+      notes.push(`They pushed the pace. Performance +${effort.score}, fatigue +${effort.fatigue} and injury risk +${effort.risk} percentage points per wrestler.`);
     return {
       score,
       audience,
@@ -470,6 +532,14 @@
       spectacle,
       notes,
     };
+  }
+
+  // The booking board quotes the same workload that the report applies.
+  // Weekly recovery is separate and happens once, before the show.
+  function workload(segment, effect = matchTypeEffect(segment)) {
+    return segment.type === "Match"
+      ? Math.max(3, Math.round(Number(segment.mins || 6) / 3)) + effect.fatigue
+      : 1;
   }
 
   function finishEffect(segment) {
@@ -518,7 +588,7 @@
       winnerMomentum += 3;
       loserMomentum -= protectedLoser ? 0 : 2;
       notes.push(
-        `${segment.winner || "The winner"} got a clean finish, improving credibility and giving the crowd a clear result.`,
+        `${segment.winningTeam || segment.winner || "The winner"} got a clean finish, improving credibility and giving the crowd a clear result.`,
       );
     } else if (finish.includes("dirty")) {
       score += 1;
@@ -528,7 +598,7 @@
       loserMomentum += protectedLoser ? 1 : -1;
       dirty = true;
       notes.push(
-        `${segment.winner || "The winner"} stole the result with a dirty finish. Heat increased, but clarity took a small hit.`,
+        `${segment.winningTeam || segment.winner || "The winner"} stole the result with a dirty finish. Heat increased, but clarity took a small hit.`,
       );
     } else if (finish.includes("interference")) {
       score += 2;
@@ -1263,6 +1333,7 @@
 
   window.RingmasterSim = Object.freeze({
     validateCard,
+    entrantCount,
     BOOKING_GOALS,
     evaluateGoal,
     goalOutlook,
@@ -1274,13 +1345,18 @@
     roll,
     clamp,
     splitParticipants,
+    tagSides,
+    matchSide,
     grade,
     momentumState,
     styleBucket,
     wrestlerPreference,
     preferenceLabel,
     baseSegmentScore,
+    EFFORT,
+    effortFor,
     matchTypeEffect,
+    workload,
     finishEffect,
     announcerEffect,
     refereeEffect,

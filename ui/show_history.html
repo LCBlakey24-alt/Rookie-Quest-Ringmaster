@@ -78,11 +78,12 @@
       const notes = (show.notes || fallout.notes || []).slice(0,4);
       const roster = show.rosterChanges || [];
       return `<article class="show">
-        <div class="show-head"><div><div class="show-title">Week ${show.week || '?'} — ${show.showName || 'Untitled Show'}</div><span class="pill">${show.crowdMood || 'Unknown crowd'}</span><span class="pill">${show.announcerName || 'Announcer n/a'}</span><span class="pill">${show.commentatorName || 'Commentary n/a'}</span><span class="pill">${show.refereeName || 'Referee n/a'}</span></div><div class="score">${show.overall || 0}</div></div>
+        <div class="show-head"><div><div class="show-title">Week ${show.week || '?'} — ${RingmasterState.escapeHtml(show.showName || 'Untitled Show')}</div><span class="pill">${show.crowdMood || 'Unknown crowd'}</span><span class="pill">${show.announcerName || 'Announcer n/a'}</span><span class="pill">${show.commentatorName || 'Commentary n/a'}</span><span class="pill">${show.refereeName || 'Referee n/a'}</span></div><div class="score">${show.overall || 0}</div></div>
         <div class="grid"><div class="stat"><span>Wrestlers</span><b>${show.wrestler || 0}</b></div><div class="stat"><span>Commentary</span><b>${show.commentary || 0}</b></div><div class="stat"><span>Referee</span><b>${show.referee || 0}</b></div><div class="stat"><span>Fan Trust</span><b>${signed(fallout.fanTrust)}</b></div><div class="stat"><span>Cash</span><b>${Number(fallout.cash||0)>=0?'+':'-'}$${Math.abs(Number(fallout.cash||0)).toLocaleString()}</b></div></div>
-        <div class="note">${notes.length?notes.join('<br>'):'No fallout notes saved.'}</div>
-        ${roster.length?`<div class="note"><strong>Roster movers:</strong><br>${roster.slice(0,3).map(r=>`${r.name}: ${r.wBefore} → ${r.wAfter} (${r.delta>=0?'+':''}${r.delta})`).join('<br>')}</div>`:''}
+        <div class="note">${notes.length?notes.map(n=>RingmasterState.escapeHtml(n)).join('<br>'):'No fallout notes saved.'}</div>
+        ${roster.length?`<div class="note"><strong>Roster movers:</strong><br>${roster.slice(0,3).map(r=>`${RingmasterState.escapeHtml(r.name)}: ${r.wBefore} → ${r.wAfter} (${r.delta>=0?'+':''}${r.delta})`).join('<br>')}</div>`:''}
         ${incidents.badCalls||incidents.refBumps||incidents.refInjuries?`<div class="note"><strong>Referee incidents:</strong> Bad calls ${incidents.badCalls||0}, ref bumps ${incidents.refBumps||0}, injuries ${incidents.refInjuries||0}</div>`:''}
+        <a href="post_show_report_v2.html?view=last&amp;week=${Number(show.week)}" style="color:var(--gold)">Review show and replay matches →</a>
       </article>`;
     }).join('');
   }

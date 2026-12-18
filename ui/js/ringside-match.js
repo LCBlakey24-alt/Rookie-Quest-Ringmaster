@@ -1,0 +1,728 @@
+// Playback is a pure projection of a resolved match. Never roll a winner here.
+(() => {
+  const S = window.RingmasterState,
+    T = window.RingmasterTalent,
+    A = window.RingsideArt;
+  const duration = 27;
+  // Shared by the entrance pose and the audio track. Each step spends
+  // its final fraction in double support before the opposite foot lifts.
+  const gait = Object.freeze({ start: 1.74, step: 0.293, swing: 0.89 });
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const smooth = (x) => x * x * (3 - 2 * x);
+  // Keep the names used for presentation separate from the canonical
+  // names on the card. Only registered teams have their own billing.
+  function billing(s, aliases = s.aliases) {
+    const sim = window.RingmasterSim;
+    const names = sim.splitParticipants(s.participants);
+    const display = (name) => {
+      const i = names.findIndex((n) => n.toLowerCase() === String(name).toLowerCase());
+      return aliases?.[i] || name;
+    };
+    const pair = !s.winningTeamId && sim.tagSides?.(s)?.find((side) =>
+      side.some((name) => name.toLowerCase() === String(s.winner).toLowerCase()),
+    );
+    const name = pair ? pair.map(display).join(" & ") : s.winningTeam || display(s.winner);
+    const participants = String(s.participants || "")
+      .split(/(\s+vs\.?\s+|\s*[,&]\s*)/i)
+      .map((part, i) => (i % 2 ? part : display(part.trim())))
+      .join("");
+    return { name, participants, verdict: name + (pair ? " win" : " wins") };
+  }
+
+  function bouts(card, roster, studio = S.studio()) {
+    return card.flatMap((s, index) => {
+      if (s.type !== "Match") return [];
+      const names = window.RingmasterSim.splitParticipants(s.participants);
+      const sides = window.RingmasterBroadcast.sides(s.participants);
+      const tags =
+        names.length === 4 &&
+        (s.teamIds?.length === 2 || window.RingmasterSim.tagSides?.(s)) &&
+        sides.length === 2 &&
+        sides.every((a) => a.length === 2);
+      if (names.length !== 2 && !tags) return [];
+      const context = window.RingsideAI?.context(s.matchContext, names.length);
+      const actors = names.map((name, i) => {
+        const w = roster.find((w) => w.name.toLowerCase() === name.toLowerCase());
+        const uid = s.participantIds?.[i] || T.idOf(w);
+        const design = studio.wrestlers.find((x) => x.id === uid);
+        const original = design || A.appearance(uid || name, s.roles?.[i] || w?.role);
+        const report = context?.workers[i];
+        const look = report ? { ...original, style: report.style } : original;
+        const fatigue = report?.fatigue ?? (Number(s.startFatigue?.[i] ?? w?.fatigue ?? 20) || 0);
+        return { fatigue, name: s.aliases?.[i] || w?.ringName || name, uid, look };
+      });
+      const draw = /no contest|time limit/i.test(s.finish) || !s.winner || s.winner === "—";
+      const win = names.findIndex(
+        (name, i) =>
+          (s.winnerId && actors[i].uid === s.winnerId) ||
+          name.toLowerCase() === String(s.winner || "").toLowerCase(),
+      );
+      if (!draw && win === -1) return [];
+      const teams = tags ? [actors.slice(0, 2), actors.slice(2)] : [[actors[0]], [actors[1]]];
+      const winner = draw ? -1 : Number(win >= names.length / 2);
+      const style = teams[winner === 1 ? 1 : 0].at(-1).look.style;
+      const move = /fly|lucha/i.test(style) ? "aerial" : /strik|brawl/i.test(style) ? "kick" : "power";
+      const result = draw
+        ? s.finish
+        : billing({ ...s, winner: names[win] }, actors.map((a) => a.name)).verdict + " · " + s.finish;
+      return [
+        {
+          teams,
+          winner,
+          tags,
+          context,
+          effort: s.effort === "push" || s.effort === "conserve" ? s.effort : "standard",
+          stakes: Boolean(s.titleMatch || s.qualifier || s.storyBeat || s.eventFormat === "Pay-per-view"),
+          cage: /cage/i.test(s.matchType || ""),
+          format: s.matchType || "Singles Match",
+          index,
+          result,
+          minutes: Math.max(1, Math.min(180, Number(s.mins) || 10)),
+          move,
+          finish: s.finish || "Decision",
+          label: s.titleMatch ? s.titleName : s.qualifier ? s.name : s.matchType || s.name,
+        },
+      ];
+    });
+  }
+
+  // All positions in metres, relative to each wrestler's own corner. The same
+  // beats drive contact, recoil, camera shake, sound and the official's count.
+  const decision = (m) => m.winner < 0 || /dq|count.out|interference|ref mistake/i.test(m.finish);
+  const tagAt = 13.4,
+    count = [21.25, 22.03, 22.81],
+    bell = 23.18,
+    closing = 25.55;
+  const pin = (m) => !decision(m) && !/submission/i.test(m.finish);
+  // An exhausted wrestler can only drape across the chest. Pick once from
+  // the same start fatigue and booked time for live, replay and highlights.
+  function coverStyle(m, side = m.winner, minute = m.minutes, member = m.tags ? 1 : 0) {
+    if (m.coverStyle === "hook" || m.coverStyle === "press") return m.coverStyle;
+    const start = m.teams?.[side]?.[member]?.fatigue ?? 20;
+    return start + Math.max(0, minute || 0) * (m.tags ? 1.1 : 1.8) >= 60 ? "press" : "hook";
+  }
+  function events(m) {
+    const lead = m.winner < 0 ? 0 : m.winner;
+    const moves = [
+      [7.46, 0, "jab"],
+      [8.09, 0, "cross"],
+      [9.36, 1, "jab"],
+      [10.67, 1, "kick"],
+    ];
+    if (decision(m)) moves.push([15.95, 0, "jab"], [17.14, 1, "cross"], [18.7, 0, "kick"]);
+    else {
+      moves.push([15.95, lead, "cross"]);
+      if (m.move === "kick") moves.push([19.65, lead, "high"]);
+    }
+    return moves;
+  }
+  const impacts = (m) => [
+    ...events(m).map((e) => e[0]),
+    ...(decision(m) ? [] : m.move === "aerial" ? [16.71, 20.25] : [20.25]),
+  ];
+  function cues(m) {
+    const list = impacts(m).flatMap((at) => [
+      { at, sound: at === 16.71 || at === 20.25 ? "slam" : "strike" },
+      { at: at + 0.075, sound: "crowd", options: { heat: at > 16 ? 0.91 : 0.44 } },
+    ]);
+    if (m.move === "aerial" && !decision(m)) {
+      // The catch, three rope contacts, two boots on the pad and the
+      // cable snapping back at takeoff all follow the corner pose clock.
+      for (const [at, kind] of [
+        [17.26, "grip"],
+        [17.333, "rope"],
+        [17.575, "rope"],
+        [17.804, "rope"],
+        [18.119, "pad"],
+        [18.395, "pad"],
+        [19.155, "release"],
+      ])
+        list.push({ at, sound: "corner", options: { kind } });
+    }
+    if (pin(m)) for (const at of count) list.push({ at, sound: "mat" });
+    return list.sort((a, b) => a.at - b.at);
+  }
+  const frame = (t, x, y = 0.925, z = 0, r = 0, lean = 0.11, yaw = Math.atan2(z, Math.max(0.3, -x))) => [
+    t,
+    x,
+    y,
+    z,
+    r,
+    lean,
+    yaw,
+  ];
+  // Shared position for a contested cover and the deciding fall.
+  const cover = Object.freeze([0.676, 0.499, 0.463, 1.446, 0.025, 1.49]);
+  function timeline(m, side) {
+    const a = side === 0,
+      lead = m.winner === side;
+    const track = [
+      frame(0, -1.96, 0.95, -0.12),
+      frame(1.72, -1.96, 0.94, -0.12),
+      frame(2.86, -1.44, 0.92, 0.52),
+      frame(3.9, -0.93, 0.92, 0.58),
+      frame(4.85, -0.65, 0.9, 0.11),
+      frame(5.2, -0.415, 0.89, 0, 0, 0.22),
+      frame(5.68, a ? -0.53 : -0.33, 0.85, 0, 0, 0.27),
+      frame(6.15, a ? -0.32 : -0.54, 0.88, 0, 0, 0.21),
+      frame(6.78, -0.68, 0.92),
+      frame(7.15, a ? -0.62 : -0.49),
+      // Leave room for the punching arm to extend after the shoulders turn.
+      frame(7.46, a ? -0.463 : -0.546),
+      frame(7.72, a ? -0.486 : -0.624),
+      frame(8.09, a ? -0.39 : -0.587),
+      frame(8.55, a ? -0.41 : -0.86, 0.925, -0.08),
+      frame(9.05, a ? -0.48 : -0.64),
+      frame(9.36, a ? -0.545 : -0.454),
+      frame(9.81, a ? -0.66 : -0.486),
+      frame(10.28, a ? -0.62 : -0.525),
+      frame(10.67, a ? -0.57 : -0.45),
+      frame(11.18, a ? -1.05 : -0.57, a ? 0.86 : 0.93, 0, 0, a ? 0.38 : 0.1),
+    ];
+    if (m.tags)
+      track.push(
+        frame(12.22, -1.72, 0.92, 0.03),
+        frame(13.08, -2.28, 0.93, 0.05, 0, 0.04, 0.25),
+        frame(tagAt, -2.39, 0.91, 0, 0, 0, 0.48),
+        frame(13.77, -2.27, 0.93, -0.1),
+        frame(14.95, -0.9, 0.91),
+      );
+    else
+      track.push(
+        frame(12.12, -1.02, 0.92, -0.6),
+        frame(12.96, -0.89, 0.926, -0.65),
+        frame(14.34, -0.87, 0.935, 0.25),
+        frame(14.95, -0.78, 0.915, 0.24),
+      );
+    track.push(frame(15.61, -0.52), frame(15.95, lead ? -0.448 : -0.527));
+    if (decision(m)) {
+      return track.concat([
+        frame(16.56, a ? -0.59 : -0.68),
+        frame(17.14, a ? -0.566 : -0.426),
+        frame(17.63, a ? -0.91 : -0.44),
+        frame(18.7, a ? -0.51 : -0.5),
+        frame(19.34, a ? -0.65 : -0.93),
+        frame(20.5, -0.8, 0.89, 0.34),
+        frame(21.64, -1.12, 0.91),
+        frame(23.25, -1.35, 0.92),
+        frame(24.34, -1.45, 0.96, 0.12, 0, 0.04),
+        frame(duration, -1.45, 0.94, 0.13),
+      ]);
+    }
+    if (lead) {
+      if (m.move === "aerial")
+        track.push(
+          frame(16.32, -0.56),
+          frame(17.23, -2.22, 0.93),
+          frame(17.58, -2.69, 0.72, 0, 0, 0.58),
+          frame(17.94, -3.0, 1.36, 0, 0, 0.54),
+          frame(18.26, -3.11, 1.97, 0, 0, 0.42),
+          frame(18.58, -3.12, 2.06, 0, 0, 0.42),
+          frame(18.82, -3.18, 1.94, 0, 0, 0.61),
+          frame(19.155, -2.946, 2.322, 0, 0.32, 0.17),
+          // Preserve launch velocity and gravity through the apex, then
+          // compress on contact. Dense samples avoid easing into the mat.
+          ...Array.from({ length: 22 }, (_, i) => {
+            const f = (i + 1) / 22,
+              dt = 1.095 * f;
+            return frame(
+              19.155 + dt,
+              -2.946 + 2.866 * f,
+              lerp(2.322, 0.409, f) + 4.905 * dt * (1.095 - dt),
+              0.12 * f,
+              lerp(0.32, 1.501, 1 - (1 - f) ** 2),
+              0.17 * (1 - f),
+              0.28 * f * f,
+            );
+          }),
+          frame(20.305, -0.047, 0.329, 0.143, 1.521, 0, 0.303),
+          frame(20.434, -0.025, 0.393, 0.186, 1.48, 0, 0.51),
+        );
+      else if (m.move === "kick")
+        track.push(
+          frame(16.66, -0.9),
+          frame(17.66, -1.89, 0.93, 0.08),
+          frame(18.36, -1.91, 0.805, 0.08, 0, 0.36),
+          frame(19.12, -0.82, 0.9),
+          frame(19.65, -0.39, 0.981),
+          frame(20.03, -0.54, 0.915),
+          frame(20.25, -0.545, 0.81, 0, 0, 0.41),
+        );
+      else
+        track.push(
+          frame(16.5, -0.52),
+          frame(17.11, -0.29, 0.84, 0, 0, 0.45),
+          frame(17.62, -0.235, 0.656, 0, 0, 0.56),
+          frame(17.84, -0.232, 0.781, 0, 0, 0.435),
+          frame(18.23, -0.228, 0.947, 0, 0, -0.04),
+          frame(18.78, -0.235, 0.962, 0, 0, -0.085),
+          frame(19.25, -0.24, 0.826, 0, 0, -0.09),
+          frame(19.56, -0.195, 0.956, 0, 0, 0.04),
+          frame(19.96, -0.312, 0.8, 0, 0, 0.53),
+          frame(20.25, -0.382, 0.605, 0, 0, 0.64),
+        );
+      const hold = pin(m) ? cover : [-0.34, 0.495, 0.326, 0.51, 0.66, 0.69];
+      track.push(
+        frame(20.72, ...hold),
+        frame(22.9, ...hold),
+        frame(23.29, -0.31, 0.47, 0.44, 0.48, 0.54, 0.35),
+        frame(23.86, -0.685, 0.817, 0.46, 0, 0.33, 0.07),
+        frame(24.55, -0.87, 0.963, 0.435, 0, -0.062, -0.66),
+        frame(duration, -0.89, 0.96, 0.43, 0, -0.045, -0.8),
+      );
+    } else {
+      const fall = [-0.33, 0.142, 0, m.move === "power" ? Math.PI * 1.5 : -Math.PI * 0.5, 0, 0];
+      if (m.move === "aerial")
+        track.push(
+          frame(16.14, -0.57, 0.955, 0, -0.28, -0.18),
+          frame(16.44, -0.474, 0.61, 0, -1.04),
+          frame(16.71, ...fall),
+          frame(20.15, ...fall),
+        );
+      else if (m.move === "kick")
+        track.push(
+          frame(16.69, -0.97, 0.902),
+          frame(17.89, -0.95, 0.88, 0, 0, 0.28),
+          frame(19.07, -0.63, 0.91),
+          frame(19.65, -0.47, 0.92),
+          frame(19.86, -0.61, 0.91, 0, -0.395, -0.25),
+          frame(20.14, -0.48, 0.46, 0, -1.23, 0),
+          frame(20.25, ...fall),
+        );
+      else
+        track.push(
+          frame(16.61, -0.7, 0.906),
+          frame(17.14, -0.33, 0.91, 0, 0.23, 0.42),
+          frame(17.62, -0.276, 0.919, 0, 0.63, 0.28),
+          frame(18.16, -0.07, 1.874, 0, 1.39, 0.085),
+          frame(18.75, -0.022, 2.008, 0, 1.57, 0.06),
+          frame(19.25, -0.042, 1.858, 0, 1.598, 0),
+          frame(19.62, -0.168, 2.038, 0, 1.97, 0),
+          frame(19.95, -0.49, 1.517, 0, 3.395, 0),
+          frame(20.15, -0.42, 0.696, 0, 4.38, 0),
+          frame(20.25, ...fall),
+        );
+      track.push(
+        frame(20.31, -0.33, 0.167, 0, fall[3], 0.045),
+        frame(20.56, ...fall),
+        frame(duration, ...fall),
+      );
+    }
+    return track;
+  }
+
+  // Monotone cubic interpolation carries velocity through consecutive waypoints
+  // but never overshoots the canvas or reverses a limb at a stationary contact.
+  function pose(track, t) {
+    let j = 1;
+    while (j < track.length - 1 && track[j][0] < t) j++;
+    const a = track[j - 1],
+      b = track[j],
+      h = b[0] - a[0],
+      u = clamp((t - a[0]) / h);
+    const slope = (v, w) => (v * w > 0 ? (2 * v * w) / (v + w) : 0);
+    const prev = track[j - 2],
+      next = track[j + 1];
+    function at(i) {
+      const d = (b[i] - a[i]) / h;
+      const v = prev ? slope(d, (a[i] - prev[i]) / (a[0] - prev[0])) : 0;
+      const w = next ? slope(d, (next[i] - b[i]) / (next[0] - b[0])) : 0;
+      return lerp(a[i], b[i], smooth(u)) + h * u * (1 - u) * ((1 - u) * v - u * w);
+    }
+    return { x: at(1), y: at(2), z: at(3), pitch: at(4), spine: at(5), yaw: at(6) };
+  }
+  function caption(m, t) {
+    if (t >= bell) return m.result;
+    if (t >= 20.82)
+      return decision(m)
+        ? "The official calls for the bell"
+        : !pin(m)
+          ? "Submission locked in!"
+          : t < count[0]
+            ? "Cover!"
+            : t < count[1]
+              ? "ONE"
+              : t < count[2]
+                ? "TWO"
+                : "THREE!";
+    if (t >= 16.75)
+      return decision(m)
+        ? "Trading blows"
+        : { aerial: "Off the top rope!", kick: "Running high kick!", power: "Overhead slam!" }[m.move];
+    if (t >= 15.42) return "Right cross";
+    if (t >= 11.92) return m.tags ? "Both teams make the tag" : "Circling the ring";
+    if (t >= 10.12) return "Front kick";
+    if (t >= 8.99) return "Counterpunch";
+    if (t >= 7.15) return "Jab and cross";
+    if (t >= 4.93) return "Collar and elbow tie-up";
+    return m.label;
+  }
+
+  // A ringside still can punctuate a matching move. Never use one for a different
+  // performer, a different stipulation, a tag, or a finish that hasn't happened.
+  function cutaways(m) {
+    if (m.tags) return [];
+    const [left, right] = m.teams.flat();
+    const singles = m.format === "Singles Match";
+    const sol =
+      left.look.photo === "tempest" &&
+      left.look.frame !== "female" &&
+      left.look.build === "Athletic" &&
+      left.look.skin === "#bd714a" &&
+      left.look.hair === "Mask" &&
+      left.look.gear === "#00afbf" &&
+      right.uid === "RM004" &&
+      singles;
+    const raven = left.uid === "RM001" && right.uid === "RM005" && singles;
+    const cross = left.uid === "RM003" && right.uid === "RM004" && m.cage;
+    if (!sol && !raven && !cross) return [];
+    const sheet = sol ? "tormenta" : raven ? "raven" : "cage";
+    const shots = [
+      { from: 5.25, until: 6.04, file: sol ? "../assets/marketing/midnight-circuit.webp" : null, cell: 0 },
+      { from: 9.35, until: 9.78, cell: sol ? 2 : 1 },
+    ];
+    if (m.winner === 0 && !decision(m)) {
+      if ((sol || raven) && m.move === "aerial") {
+        shots.push(
+          { from: 18.28, until: 18.74, cell: sol ? 0 : 2 },
+          { from: 19.35, until: 19.82, cell: sol ? 1 : 3 },
+        );
+      }
+      if (cross && m.move === "kick") shots.push({ from: 19.61, until: 20.02, cell: 2 });
+      if (!raven && /pinfall/i.test(m.finish)) shots.push({ from: 21.53, until: 22.75, cell: 3 });
+    }
+    return shots.map((s) => ({ ...s, sheet: "../assets/ringside/" + sheet + ".webp" }));
+  }
+  // Full replays insert exchanges at two settled stances. Every beat can be
+  // reconstructed directly by time. Nothing here rolls a result or writes a save.
+  const titles = {
+    drag: "Elbow pull · resistance",
+    turn: "Wrist control · spin",
+    rebound: "Running clothesline",
+    dropkick: "Standing dropkick",
+    powerbomb: "Powerbomb",
+    suplex: "Vertical suplex",
+    chokeslam: "Chokeslam",
+    clinch: "Collar and elbow",
+    flurry: "Striking exchange",
+    counter: "Counter combination",
+    hold: "Arm control",
+    body: "Body shots",
+    wristlock: "Standing wristlock",
+    cover: "Pin attempt",
+    knee: "Short-arm knee",
+  };
+  const hitName = {
+    clothesline: "Clothesline",
+    dropkick: "Both boots connect!",
+    knee: "Knee to the body",
+    jab: "Jab",
+    cross: "Right cross",
+    kick: "Front kick",
+    high: "High kick",
+  };
+  function legacyProgram(m, count, pick) {
+    const specials = ["drag", "turn", "rebound", "counter", "suplex", "chokeslam", "powerbomb", "hold"];
+    // Vary the early exchanges by matchup while guaranteeing coverage.
+    for (let j = specials.length - 1; j > 0; j--) {
+      const h = pick(j + 1);
+      [specials[j], specials[h]] = [specials[h], specials[j]];
+    }
+    const pools = [
+      ["clinch", "flurry", "body", "drag", "counter", "turn", "rebound"],
+      [
+        "drag",
+        "suplex",
+        "turn",
+        "hold",
+        "counter",
+        "powerbomb",
+        "clinch",
+        "body",
+        "rebound",
+        "flurry",
+        "chokeslam",
+      ],
+      ["rebound", "counter", "suplex", "hold", "flurry", "chokeslam", "powerbomb", "drag"],
+    ];
+    // These replace exchanges within the booked clock. Neither picks a winner.
+    // Avoid signalling a pin or a mandatory rope break under incompatible rules.
+    const competitive = !/squash|battle royal|ladder/i.test(m.format);
+    const breakAt =
+      competitive && !m.cage && !/cage|hardcore|no dq/i.test(m.format)
+        ? Math.max(count >= 11 ? specials.length : 1, Math.floor(count * 0.42))
+        : -1;
+    const kneeAt = Math.max(count >= 11 ? specials.length + 1 : 0, breakAt + 1, Math.floor(count * 0.59));
+    const coverAt =
+      competitive && !/submission only|last man standing/i.test(m.format)
+        ? Math.max(kneeAt + 1, Math.floor(count * 0.81))
+        : -1;
+    // Keep the opening set and any rule-specific spots. A long
+    // match can feature a reprise by a high flyer later in the bout.
+    let lastDrop = -1;
+    let prev,
+      offense = pick(2);
+    return (i, active, progress) => {
+      const pool = pools[progress < 0.24 ? 0 : progress < 0.78 ? 1 : 2];
+      let key = i < specials.length ? specials[i] : pool[pick(pool.length)];
+      if (i >= specials.length && key === prev) key = key === "counter" ? "drag" : "counter";
+      prev = key;
+      const fatigue = m.teams.map((team) =>
+        clamp(team[active].fatigue / 100 + progress * (m.tags ? 0.44 : 0.64)),
+      );
+      if (pick(100) < 38 + fatigue[offense] * 39 || key === "counter") offense = 1 - offense;
+      const style = m.teams[offense][active].look.style;
+      const heavy = /power|brawl/i.test(style),
+        technical = /tech|sub/i.test(style);
+      if (i >= specials.length && key === "flurry" && pick(3) === 1)
+        key = heavy ? "powerbomb" : technical ? "hold" : "counter";
+      if (
+        i >= specials.length &&
+        i !== breakAt &&
+        i !== coverAt &&
+        i !== kneeAt &&
+        (lastDrop < 0 || (i - lastDrop >= 18 && /fly|lucha|aerial/i.test(style) && key === "flurry"))
+      ) {
+        key = "dropkick";
+        lastDrop = i;
+      }
+      if (i === breakAt) key = "wristlock";
+      else if (i === coverAt) key = "cover";
+      if (i === kneeAt) key = "knee";
+      return { key, offense, fatigue };
+    };
+  }
+  function program(m, full = false) {
+    const running = full ? m.minutes * 60 : bell - 1.5;
+    const extra = running - (bell - 1.5),
+      walk = full ? 14 : 0;
+    const shift = walk + extra,
+      end = bell + shift;
+    const chapters = [],
+      sounds = [],
+      spans = [];
+    const add = (at, title) => chapters.push({ at, title });
+    const cue = (at, sound, options) => sounds.push({ at, sound, options });
+    const append = (start, length, t, info = {}) => spans.push({ start, length, t, ...info });
+    let seed = 2166136261;
+    for (const ch of [m.index, m.format, ...m.teams.flat().map((a) => a.uid || a.name), m.minutes].join("|"))
+      seed = Math.imul(seed ^ ch.charCodeAt(), 16777619) >>> 0;
+    function pick(n) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor((n * seed) / 4294967296);
+    }
+    if (full) {
+      for (let s = 0; s < 2; s++) {
+        const actor = m.teams[s][0],
+          start = 1.5 + s * 7;
+        add(start, actor.name + " · entrance");
+        const pose =
+          Array.from(actor.uid || actor.name).reduce((n, c) => (31 * n + c.charCodeAt()) >>> 0, 0) % 3;
+        append(start, 7, 1.5, { walk: s, pose, gait });
+        for (let n = 0; ; n++) {
+          const landing = gait.start + (n + gait.swing) * gait.step;
+          if (landing >= 7) break;
+          cue(start + landing, "footstep", { foot: n % 2, gain: Math.min(1, 0.25 + n * 0.23) });
+        }
+        cue(start, "stinger", { seed: actor.uid || actor.name });
+        cue(start + 1.22, "crowd", { heat: 0.78 });
+        cue(start + 1.28, "pyro");
+      }
+      cue(walk + 1.5, "bell");
+      add(walk + 1.5, "Opening bell");
+      add(walk + 4.65, "Tie-up");
+      add(walk + 7, "Jab and cross");
+      const pace = m.context && m.effort === "push" ? 8.2 : m.context && m.effort === "conserve" ? 9 : 8.6;
+      const count = Math.max(4, Math.round(extra / pace));
+      const total = extra / count;
+      const middle = Math.ceil(count * 0.5);
+      // New shows use the frozen roster from the night. Older reports
+      // and the animation audit retain their original seeded programme.
+      const plan = m.context && window.RingsideAI.plan(m, count, middle, total);
+      const legacy = !plan && legacyProgram(m, count, pick);
+      for (let i = 0; i < count; i++) {
+        const anchor = i < middle ? 11.56 : 14.95;
+        if (i === middle) add(walk + 11.92 + i * total, m.tags ? "Tag exchange" : "Circling");
+        const start = walk + anchor + i * total;
+        const progress = i / count;
+        const active = m.tags && i >= middle ? 1 : 0;
+        const { key, offense, ai, fatigue: base } = plan ? plan[i] : legacy(i, active, progress);
+        const fatigue = ai ? ai.energy.map((n) => 1 - n) : base;
+        const heavy = /power|brawl/i.test(m.teams[offense][active].look.style);
+        let attempt;
+        if (key === "wristlock") {
+          attempt = { escape: 0.627 };
+          cue(start + total * 0.285, "thud");
+          cue(start + total * 0.48, "crowd", { heat: 0.48 });
+        } else if (key === "cover") {
+          // The official counts in real seconds even when exchange lengths vary.
+          const counts = [0.446, 0.446 + 0.78 / total];
+          attempt = {
+            coverStyle: coverStyle(m, offense, m.minutes * progress, active),
+            counts,
+            escape: counts[1] + (0.51 + 0.12 * fatigue[1 - offense]) / total,
+            impact: 0.255,
+          };
+          cue(start + total * attempt.impact, "slam");
+          cue(start + total * 0.3, "crowd", { heat: 0.58 });
+          for (const f of counts) cue(start + total * f, "count");
+          cue(start + total * attempt.escape, "thud");
+        }
+        const tired = fatigue[offense];
+        const hits = [];
+        // One landing phase for the mat sound, camera and rope recoil.
+        let landing = attempt?.impact;
+        const hit = (at, side, type, miss = false) => {
+          hits.push([at, side, type, miss]);
+          if (!miss) cue(start + at * total, "strike");
+          cue(start + at * total + 0.075, "crowd", { heat: ai?.heat ?? 0.27 + progress * 0.58 });
+        };
+        if (["flurry", "body", "counter"].includes(key)) {
+          const n = ai
+            ? Math.max(3, 3 + pick(2) + (m.effort === "push" ? 1 : 0) - (tired > 0.73 ? 1 : 0))
+            : 3 + pick(3) - (tired > 0.8 ? 1 : 0);
+          for (let h = 0; h < n; h++) {
+            const change = h >= Math.ceil(n / 2) && key === "counter";
+            let type;
+            if (ai) {
+              const style = m.teams[change ? 1 - offense : offense][active].look.style;
+              const end = h === n - 1;
+              // Set up the hard shot with hands. Save high kicks for a
+              // striker's finish, never a string of consecutive high kicks.
+              if (end && key === "body") type = "kick";
+              else if (end && /strik|kick|martial/i.test(style)) type = "high";
+              else if (end && /power|brawl/i.test(style)) type = "cross";
+              else if (end && pick(2)) type = "kick";
+              else type = change && h === Math.ceil(n / 2) ? "jab" : h % 2 ? "cross" : "jab";
+            } else
+              type =
+                key === "body" && h === n - 1
+                  ? "kick"
+                  : ["jab", "cross", "kick", heavy ? "cross" : "high"][pick(4)];
+            const slip = key === "counter" && h === Math.ceil(n / 2) - 1;
+            hit(0.22 + h * (0.5 / (n - 1)), change ? 1 - offense : offense, slip ? "cross" : type, slip);
+          }
+        } else if (key === "knee") hit(0.49, offense, "knee");
+        else if (key === "dropkick") {
+          hit(0.41, offense, "dropkick");
+          landing = 0.41 + 0.42 / total;
+          cue(start + landing * total, "slam");
+          cue(start + landing * total + 0.05, "crowd", { heat: 0.84 });
+        } else if (key === "rebound") {
+          hit(0.695, offense, "clothesline");
+          landing = 0.695 + 0.356 / total;
+          cue(start + landing * total, "slam");
+        } else if (["suplex", "powerbomb", "chokeslam"].includes(key)) {
+          landing = key === "suplex" ? 0.62 * 0.79 : 0.62;
+          cue(start + landing * total, "slam");
+          cue(start + (landing + 0.01) * total, "crowd", { heat: ai?.heat ?? 0.83 });
+        } else if (attempt)
+          cue(start + total * attempt.escape + 0.055, "crowd", { heat: key === "cover" ? 1 : 0.8 });
+        else cue(start + 0.51 * total, "crowd", { heat: ai?.heat ?? 0.3 + progress * 0.33 });
+        const title = titles[key];
+        add(start, title);
+        append(start, total, anchor, {
+          key,
+          offense,
+          hits,
+          landing,
+          fatigue,
+          ai,
+          attempt,
+          variant: pick(2) ? 1 : -1,
+          title,
+        });
+      }
+      add(15.44 + shift, "Finish sequence");
+      add(20.62 + shift, "Referee");
+    }
+    for (const e of cues(m)) cue(e.at + walk + (e.at > 14.95 ? extra : 0), e.sound, e.options);
+    cue(end, "bell");
+    cue(end, "crowd", { heat: 0.85 });
+    sounds.sort((a, b) => a.at - b.at);
+    const roundClock = (t) => Math.max(0, Math.min(running, t - walk - 1.5));
+    const beats = full && m.context ? spans.filter((b) => b.ai) : null;
+    const summary = beats && window.RingsideAI.summary(m, beats, walk + 1.5);
+    function at(time) {
+      let lo = 0,
+        hi = spans.length;
+      while (lo < hi) {
+        const j = (lo + hi) >> 1;
+        if (spans[j].start <= time) lo = j + 1;
+        else hi = j;
+      }
+      const span = spans[lo - 1];
+      const local = span ? time - span.start : 0;
+      const beat = span && local < span.length - 1e-9 ? span : null;
+      // Stabilize exact cue boundaries after subtracting a long match clock.
+      const t = Math.round((span ? span.t + Math.max(0, local - span.length) : time) * 1e8) / 1e8;
+      let label = caption(m, t);
+      const u = beat ? local / beat.length : 0;
+      if (beat?.key) {
+        // In a managed match, don't announce a successful reversal before
+        // the reply lands. Preserve the original timing of older reports.
+        const last = beat.hits.find(([f]) =>
+          beat.ai ? u + 1e-9 >= f && (u - f) * beat.length < 0.72 : Math.abs(u - f) < 0.072,
+        );
+        label = last?.[3]
+          ? "Ducks under"
+          : last
+            ? (beat.key === "counter" && last[1] !== beat.offense ? "Reversal · " : "") + hitName[last[2]]
+            : beat.title;
+        if (beat.key === "dropkick") {
+          if (u < beat.hits[0][0]) label = beat.title;
+          else if (u >= beat.landing) label = u < 0.73 ? "Both wrestlers down" : "Back to their feet";
+        }
+      } else if (beat?.walk != null) label = m.teams[beat.walk].map((x) => x.name).join(" & ");
+      const attempt = beat?.attempt;
+      let call = 0;
+      if (attempt) {
+        const point = (f) => beat.start + f * beat.length;
+        if (time + 1e-9 >= point(attempt.escape)) {
+          label = u >= 0.8 ? "Back to their feet" : attempt.counts ? "Kickout!" : "Rope break!";
+        } else if (attempt.counts && u > 0.33) {
+          call = attempt.counts.filter((f) => time + 1e-9 >= point(f)).length;
+          label = ["Cover!", "One…", "Two…"][call];
+        } else if (beat.key === "wristlock" && u >= 0.36) label = "Reaching for the ropes";
+      }
+      const style = attempt?.coverStyle ?? (pin(m) ? coverStyle(m) : undefined);
+      const frame = {
+        t,
+        time,
+        beat,
+        u,
+        label,
+        call,
+        coverStyle: style,
+        elapsed: roundClock(time),
+        running,
+        full,
+      };
+      if (beats) frame.desk = window.RingsideAI.desk(m, beats, frame);
+      return frame;
+    }
+    return { at, chapters, sounds, summary, duration: duration + shift, bell: end, closing: closing + shift };
+  }
+  window.RingsideMatch = Object.freeze({
+    program,
+    coverStyle,
+    cover,
+    duration,
+    tagAt,
+    count,
+    bell,
+    closing,
+    events,
+    impacts,
+    cues,
+    pin,
+    billing,
+    bouts,
+    timeline,
+    pose,
+    caption,
+    decision,
+    cutaways,
+  });
+})();

@@ -1,0 +1,1455 @@
+import { Matrix4, Quaternion, Vector3, Euler } from "../vendor/three/three.module.min.js";
+import { clothesline, linePath } from "./ringside-clothesline.mjs";
+import { travel } from "./ringside-movement.mjs";
+import { dropkick } from "./ringside-dropkick.mjs";
+import { poseHands } from "./ringside-hands.mjs";
+import clips from "./ringside-clips.mjs";
+import {
+  sample,
+  footwork,
+  transitionSteps,
+  bootFloor,
+  rampHeight,
+  walkPosition,
+} from "./ringside-footwork.mjs";
+import { throwPhase } from "./ringside-throws.mjs";
+import { soleDepth } from "./ringside-boots.mjs";
+
+const v = (x, y, z) => new Vector3(x, y, z);
+const rot = (x, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, "YXZ"));
+const smooth = (x, a, b) => {
+  const p = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return p * p * (3 - 2 * p);
+};
+const pulse = (x, c, r) => Math.max(0, 1 - Math.abs(x - c) / r);
+const local = (p, q) => p.applyQuaternion(q);
+
+const mix = (a, b, u) => a + (b - a) * u;
+const envelope = (x, a, b, c, d) => smooth(x, a, b) * (1 - smooth(x, c, d));
+const lerp3 = (v, a, i, w) => v.lerp(new Vector3().fromArray(a, i), w);
+
+export function stance() {
+  return {
+    x: 0,
+    y: 0.941,
+    z: 0,
+    pitch: 0,
+    spine: 0.07,
+    twist: -0.15,
+    yaw: 0,
+    look: 0,
+    nod: 0,
+    shoe: [0, 0],
+    toe: [0.12, -0.12],
+    curl: [0.54, 0.61],
+    roll: [0, 0],
+    tension: [0, 0],
+    hands: [v(0.185, 0.38, 0.44), v(-0.186, 0.495, 0.27)],
+    feet: [v(0.17, -0.86, 0.217), v(-0.17, -0.86, -0.21)],
+    elbows: [v(0.44, -1, -0.62), v(-0.44, -1, -0.62)],
+    knees: [v(0.26, 0, 1), v(-0.26, 0, 1)],
+  };
+}
+
+// Fix the supporting ankle in ring space across the strike, including
+// during yaw changes. Reconstruct the plant from the contact time on seek.
+function plant(p, anchor, dt, type, scale) {
+  const kick = type === "kick" || type === "high";
+  const w = kick ? envelope(dt, -0.407, -0.205, 0.175, 0.39) : envelope(dt, -0.211, -0.105, 0.083, 0.192);
+  if (!w) return;
+  const side = scale.x * (kick ? 0.16 : 0.188),
+    step = kick ? 0.055 : 0.148;
+  const dx = anchor.x - p.x - side * Math.sin(anchor.yaw) + step * Math.cos(anchor.yaw);
+  const dz = anchor.z - p.z - side * Math.cos(anchor.yaw) - step * Math.sin(anchor.yaw);
+  p.feet[0].lerp(
+    v(
+      (-dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / scale.x,
+      soleDepth - p.y,
+      dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw),
+    ),
+    w,
+  );
+  p.shoe[0] *= 1 - w;
+  // The kick opens the supporting leg, starting at the ankle.
+  const angle = anchor.yaw - p.yaw + (kick ? 0.37 : 0.12);
+  p.toe[0] = mix(p.toe[0], Math.atan2(Math.sin(angle) / scale.x, Math.cos(angle)), w);
+  p.knees[0].x += (kick ? 0.23 : 0.06) * w;
+}
+
+// Open on approach, close as the target bears weight and release before
+// withdrawing. Joint closure and muscle effort have separate envelopes.
+function grasp(p, i, reach, hold, load = hold) {
+  p.curl[i] = mix(mix(p.curl[i], 0.085, reach), 0.68, hold);
+  p.tension[i] = load;
+}
+
+// Head movement starts at the hit. The torso follows and the fingers
+// loosen before guard returns. A slipped punch never calls this function.
+function recoil(p, dt, type, body) {
+  const shock = envelope(dt, 0, 0.057, 0.086, 0.26);
+  const give = envelope(dt, 0.035, 0.097, 0.164, 0.398);
+  p.look += (type === "jab" ? 0.279 : -0.318) * shock * (body ? 0.24 : 1);
+  p.nod += shock * (body ? 0.112 : -0.156);
+  // Absorb a heavier blow in the legs after the initial head turn.
+  const sink = (type === "jab" ? 0.021 : body ? 0.069 : 0.047) * give;
+  p.y -= sink;
+  for (const foot of p.feet) foot.y += sink;
+  for (const i of [0, 1]) p.curl[i] = mix(p.curl[i], body ? 0.32 : 0.145, give);
+}
+
+function attack(p, clip, dt, type) {
+  const jab = type === "jab";
+  const span = type === "high" ? 1.22 : type === "kick" ? 1.04 : jab ? 0.54 : 0.73;
+  const u = clip.impact + dt / span;
+  if (u <= 0 || u >= 1) return;
+  const a = sample(clip.samples, u),
+    w = envelope(u, 0, 0.29, 0.66, 1);
+  const leg = a.length > 15,
+    hit = Math.exp((-dt * dt) / 0.011);
+  p.spine = mix(p.spine, leg ? a[2] - 0.22 * hit : a[2], w);
+  p.twist = mix(p.twist, a[1], w);
+  // Bend the knees as weight goes onto the rear leg and drive back
+  // through the planted lead foot. Keep the pelvis below the guard.
+  const load = envelope(dt, -0.29, -0.151, -0.114, 0);
+  const change = ((a[0] - 0.91) * 0.55 - load * (jab ? 0.032 : 0.055)) * w;
+  p.y += change;
+  for (let i = 0; i < 2; i++) {
+    const d = i ? -1 : 1,
+      j = i ? 9 : 3;
+    const throwing = !leg && (type === "jab") === (i === 0);
+    const wrist = v(a[j], a[j + 1], a[j + 2]);
+    if (throwing) {
+      const clench = envelope(dt, -0.234, -0.064, 0.046, 0.213);
+      p.curl[i] = mix(p.curl[i], 1, clench);
+      p.roll[i] = 0.65 * envelope(dt, -0.185, -0.022, 0.028, 0.172);
+      p.tension[i] = clench;
+      wrist.x = mix(wrist.x, d * 0.038, hit * 0.85);
+      wrist.y += 0.078 * hit;
+      wrist.z += 0.091 * hit;
+      const arm = v(a[j + 3] - 0.22 * d, a[j + 4] - 0.5, a[j + 5] - 0.03);
+      p.elbows[i].lerp(arm.normalize(), w * 0.72);
+    }
+    if (jab || !throwing) {
+      // Bring both fists up before committing. The rear hand stays by
+      // the cheek as the lead shoulder turns, then the jab folds back.
+      const guard = v(d * 0.17, 0.56, throwing ? 0.316 : leg ? 0.308 : 0.217);
+      const extend = envelope(dt, -0.153, -0.024, 0.007, 0.184);
+      wrist.lerp(guard, throwing ? 1 - extend : 1);
+      p.curl[i] = mix(p.curl[i], 0.88, w * (throwing ? 1 - extend : 1));
+    }
+    p.hands[i].lerp(wrist, w);
+    p.feet[i].y -= change;
+  }
+  if (leg) {
+    lerp3(p.feet[1], a, 15, w);
+    p.feet[1].y += hit * (type === "high" ? 0.092 : 0.024);
+    p.feet[1].z += hit * 0.068;
+    p.feet[1].x -= 0.058 * w;
+    p.knees[1].lerp(v(a[18] + 0.13, a[19], a[20]).normalize(), w);
+    // Keep the knee above the lifting shin through the chamber. The
+    // original pole can cross the hip-to-ankle line on short rigs.
+    p.knees[1].lerp(v(-0.45, 1.2, 0.34), envelope(dt, -0.39, -0.24, 0.23, 0.38));
+    p.shoe[1] = mix(p.shoe[1], -0.38, w);
+  }
+}
+
+// Turnbuckle, launch and landing are in ring metres. Only the local
+// goals use the rig's scale, so both builds can load the same pad.
+function splash(p, t, scale, cover) {
+  if (t <= 16.36 || t >= 20.72) return;
+  const takeoff = 19.155,
+    hit = 20.25;
+  const flight = hit - takeoff;
+  // The pad is 1.403 m high and sinks 34 mm as it takes the load.
+  // Raise the boots in sequence, then keep them planted until takeoff.
+  const flex = envelope(t, 17.63, 18.39, 19.02, 19.2);
+  const pad = 1.403 - 0.034 * flex;
+  if (t < 18.5) {
+    // Turn into the post on the retreating foot. The eyes initiate
+    // the turn back to the ring before the hips follow on the ropes.
+    const approach = smooth(t, 16.36, 16.57);
+    const square = smooth(t, 16.41, 16.91);
+    const pivot = smooth(t, 17.67, 18.39);
+    const settle = smooth(t, 18.09, 18.5);
+    p.yaw = -Math.PI * (square + pivot);
+    p.look = mix(
+      p.look,
+      -0.74 * envelope(t, 16.36, 16.54, 16.56, 16.89) - 0.94 * envelope(t, 17.46, 17.79, 17.92, 18.33),
+      approach,
+    );
+    p.twist = mix(
+      p.twist,
+      -0.27 * Math.sin(Math.PI * square) - 0.39 * envelope(t, 17.53, 17.81, 17.96, 18.28),
+      approach,
+    );
+    p.nod += 0.315 * envelope(t, 16.88, 17.28, 17.55, 17.89);
+    p.spine = mix(
+      p.spine,
+      0.183 + 0.31 * envelope(t, 16.99, 17.3, 17.6, 17.92) + 0.24 * envelope(t, 17.79, 18.04, 18.31, 18.47),
+      approach * (1 - settle),
+    );
+
+    // Transfer the hips over each loaded boot before lifting the other.
+    const climb = smooth(t, 17.08, 17.4);
+    const perch = smooth(t, 17.7, 18.16);
+    const rise =
+      0.399 * smooth(t, 17.3, 17.594) +
+      0.409 * smooth(t, 17.539, 17.811) +
+      0.16 * smooth(t, 17.771, 17.997) +
+      0.086 * smooth(t, 18.077, 18.22);
+    p.y = mix(p.y, mix(0.835 + rise / scale.y, 2.138 / scale.y, settle), approach);
+    p.x = mix(p.x, -2.58 - 0.163 * smooth(t, 17.29, 17.61) - 0.289 * perch - 0.342 * settle, climb);
+    p.x += 0.198 * envelope(t, 17.209, 17.518, 17.853, 18.184);
+    p.z = mix(
+      p.z,
+      0.047 * envelope(t, 17.02, 17.2, 17.32, 17.48) -
+        0.081 * envelope(t, 17.32, 17.46, 17.56, 17.7) +
+        0.075 * envelope(t, 17.56, 17.7, 17.78, 17.92) -
+        0.081 * envelope(t, 17.81, 17.98, 18.11, 18.36),
+      approach,
+    );
+    const tuck = envelope(t, 17.935, 18.025, 18.157, 18.35);
+    p.x += 0.101 * tuck;
+
+    // Invert the heading for fixed targets in the corner. The same
+    // coordinates serve either winner because the ring is mirrored.
+    const s = Math.sin(p.yaw),
+      c = Math.cos(p.yaw);
+    const goal = (x, y, z) =>
+      v((-s * (x - p.x) - c * (z - p.z)) / scale.x, y / scale.y - p.y, c * (x - p.x) - s * (z - p.z));
+    // Support the entire toe box as the bent leg swings over the pad.
+    if (t > 17.9)
+      p.canvasFloor = (x, z) => {
+        const forward = p.x - s * x * scale.x + c * z;
+        const across = p.z - c * x * scale.x - s * z;
+        const edge = Math.max(Math.abs(forward + 3.314) - 0.171, Math.abs(across) - 0.146);
+        return (pad / scale.y) * (1 - smooth(edge, 0.023, 0.13));
+      };
+    // As the elbow straightens the heel of the hand rolls over
+    // the rope. Shorter rigs need a lower wrist under the same load.
+    const heel = smooth(t, 17.338, 17.516);
+    const rope = 1.3 - 0.03 * flex;
+    const wristHeight = rope + (0.073 + 0.087 * heel) * scale.y ** 3 + 0.024 * (scale.x - 1.14);
+    for (const i of [0, 1]) {
+      const d = i ? -1 : 1;
+      // Pivot, two running contacts, then climb. Keep each ankle
+      // fixed in ring space during the other foot's weight transfer.
+      const stride = i ? smooth(t, 16.75, 17.012) : smooth(t, 16.49, 16.778);
+      const plant = i ? smooth(t, 17.093, 17.333) : smooth(t, 16.947, 17.134);
+      const middle = i ? smooth(t, 17.575, 17.804) : smooth(t, 17.334, 17.575);
+      const up = i ? smooth(t, 18.108, 18.317) : smooth(t, 17.79, 17.994);
+      const top = i ? smooth(t, 18.182, 18.395) : smooth(t, 17.907, 18.119);
+      const swing = stride * (1 - stride) + plant * (1 - plant) + middle * (1 - middle) + top * (1 - top);
+      const tread = i ? smooth(t, 17.576, 17.729) : smooth(t, 17.33, 17.54);
+      const clearance = i ? 0 : 0.128 * tuck;
+      const height =
+        mix(mix(i ? 0.446 * plant : 0, 0.872, tread), pad, up) +
+        clearance +
+        0.434 * swing +
+        0.192 * (4 * up * (1 - up)) +
+        soleDepth * scale.y;
+      const run = mix(i ? -1.08 : -0.472, i ? -1.941 : -1.497, stride);
+      const firstStep = mix(run, i ? -2.886 : -2.393, plant);
+      const forward = mix(mix(firstStep, -2.922, middle), -3.288, top);
+      const across = mix(
+        mix(mix(-d * 0.172, d * 0.152, stride), d * 0.295, i ? plant : middle),
+        -d * 0.084,
+        top,
+      );
+      p.feet[i].lerp(goal(forward, height, across), approach);
+      p.shoe[i] = mix(p.shoe[i], 0.87 * swing, approach);
+      p.toe[i] = mix(p.toe[i], d * 0.12, approach);
+      p.knees[i].x += d * (0.08 * climb + 0.11 * middle * (1 - top) + 0.156 * settle);
+
+      // Catch the two strands to pull up. The inside hand lets
+      // go first to make space for the step around on the middle rope.
+      const reach = envelope(
+        t,
+        16.838 + i * 0.055,
+        17.215 + i * 0.034,
+        17.475 + i * 0.044,
+        17.829 + i * 0.047,
+      );
+      const grip = envelope(t, 17.18 + i * 0.035, 17.278 + i * 0.03, 17.453 + i * 0.045, 17.591 + i * 0.05);
+      const wrist = v(d * 0.24, 0.25, 0.34);
+      wrist.x += d * 0.398 * envelope(t, 17.52 + i * 0.06, 17.83 + i * 0.06, 18.091, 18.46);
+      wrist.y += 0.18 * envelope(t, 17.72, 18.08, 18.11, 18.46);
+      wrist.z += d * 0.141 * Math.sin(Math.PI * stride);
+      wrist.lerp(goal(-2.824, wristHeight, d * 0.481), reach);
+      p.hands[i].lerp(wrist, approach);
+      if (grip) (p.grips ??= [])[i] = { center: goal(-2.873, rope, d * 0.58), radius: 0.016, weight: grip };
+      p.elbows[i].x += d * 0.47 * reach;
+      grasp(p, i, approach, grip, Math.max(grip, 0.48 * reach));
+      p.exertion = Math.max(p.exertion || 0, 0.68 * grip, 0.37 * climb * (1 - settle));
+    }
+    return;
+  }
+
+  const dt = t - hit,
+    air = t - takeoff;
+  const turn = cover ? smooth(dt, 0.05, 0.47) : smooth(dt, 0, 0.47);
+  const load = smooth(t, 18.5, 18.82);
+  const leap = smooth(t, 18.83, 19.22);
+  const tuck = envelope(air, 0.1, 0.36, 0.41, 0.72);
+  const drive = smooth(air, -0.285, 0.035);
+  const spread = smooth(air, 0.34, 0.77);
+  const landing = smooth(dt, -0.28, -0.018);
+  const y = scale.y;
+  const start = 1.403 + 0.9 * y;
+  const end = 0.455;
+  const f = Math.max(0, Math.min(1, air / flight));
+  const x = cover ? 0.16 : -0.08;
+  const z = cover ? 0.306 : 0.17;
+  const yaw = cover ? 0.695 : 0.31;
+  const compress = envelope(dt, 0, 0.03, 0.041, 0.114);
+  const rebound = envelope(dt, 0.04, 0.135, 0.16, 0.39);
+  const recover = 1 - turn;
+  // Accelerate out of the squat. Fly at constant horizontal speed with
+  // gravity all the way to impact, then carry the momentum into the pin.
+  const dip = Math.max(0, Math.min(1, (t - 18.82) / (takeoff - 18.82)));
+  const height =
+    air < 0
+      ? mix(2.003 + 0.135 * (1 - smooth(t, 18.48, 18.82)), start, dip ** 3.2)
+      : mix(start, end, f) + 4.905 * flight * flight * f * (1 - f) - 0.01 * compress + 0.015 * rebound;
+  if (cover && dt > 0.05 && dt < 0.47) {
+    [p.x, , p.z, , , p.yaw] = cover;
+  }
+  p.x = mix(
+    p.x,
+    air < 0 ? -3.374 + 0.348 * dip ** 2.8 : mix(-3.026, x, f) + 0.078 * (1 - Math.exp(-Math.max(0, dt) * 36)),
+    recover,
+  );
+  p.z = mix(p.z, z * f, recover);
+  p.y = mix(p.y, height / y, recover);
+  p.yaw = mix(p.yaw, yaw * smooth(f, 0.28, 1), recover);
+  p.nod -= 0.45 * landing * recover;
+  p.twist *= 1 - recover;
+  p.spine += 0.29 * tuck - 0.064 * landing * recover;
+  p.exertion = Math.max(p.exertion || 0, 0.8 * envelope(t, 18.83, 19.155, 19.39, 19.65), 0.9 * compress);
+  // Sweep the arms around the shoulders on the way up. Bring the
+  // heels in at the apex and open out before the chest takes the hit.
+  const base = rot(p.pitch);
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    const arm = v(0.24 * d, 0.25, 0.34);
+    arm.lerp(v(d * 0.299, 0.068, -0.295), load);
+    arm.x += d * 0.211 * Math.sin(Math.PI * load);
+    arm.lerp(v(d * 0.305, 0.864, 0.383), drive);
+    arm.x += d * 0.347 * Math.sin(Math.PI * drive);
+    arm.lerp(v(d * 0.213, 0.088, 0.311), tuck);
+    arm.lerp(v(d * 0.739, 0.689, 0.095), spread);
+    arm.lerp(v(d * 0.476, 0.63, 0.226), landing);
+    arm.applyQuaternion(base);
+    p.hands[i].lerp(arm, recover);
+    p.elbows[i].x += d * (0.61 * tuck + 0.32 * landing * recover);
+    if (dt < 0.26)
+      grasp(p, i, recover, 0, Math.max(0.37 * leap * recover, compress) * (1 - smooth(dt, 0.08, 0.26)));
+    const stepGoal = v((d * 0.084) / scale.x, pad / y + soleDepth - p.y, -3.288 - p.x);
+    const flightGoal = v(
+      d * (0.188 + 0.072 * tuck),
+      -0.911 + 0.424 * tuck,
+      -0.062 - 0.132 * tuck,
+    ).applyQuaternion(base);
+    flightGoal.lerp(v(d * 0.255, -0.854, 0.151).applyQuaternion(base), landing);
+    stepGoal.lerp(flightGoal, smooth(air, 0, 0.158));
+    p.feet[i].lerp(stepGoal, recover);
+    p.knees[i].x += d * (0.236 + 0.532 * tuck) * recover;
+    p.shoe[i] = mix(p.shoe[i], -p.pitch + smooth(air, 0, 0.218) * (p.pitch + 0.84 + 0.19 * landing), recover);
+  }
+}
+
+export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1 }) {
+  const lead = m.winner === side,
+    fin = !M.decision(m);
+  const normal = (at) => M.pose(track, at);
+  // Give partners separate paths via opposite sides of the tag corner.
+  const at = m.tags
+    ? (time) => {
+        const a = normal(time);
+        const waiting = member ? 1 - smooth(time, 13.08, 14.08) : smooth(time, 12.87, 13.83);
+        const target = { x: -2.22, y: 0.95, z: -0.858, yaw: -0.42, pitch: 0, spine: 0.045 };
+        for (const k in a) a[k] = mix(a[k], target[k], waiting);
+        a.z += pulse(time, M.tagAt, 0.61) * 0.31 * (member ? -1 : 1);
+        return a;
+      }
+    : normal;
+  const p = { ...stance(), ...at(t) };
+  const active = !m.tags || member === +(t >= M.tagAt);
+  p.look = 0.06 * Math.sin(3.1 * t + side);
+  p.twist = -0.19 + 0.047 * Math.sin(4.13 * t + side);
+  p.y += 0.008 * Math.sin(5.48 * t + side);
+  footwork(p, at, t, scale, { phase: side * 0.075, sway: 0.021 });
+  for (let i = 0; i < 2; i++) p.hands[i].y += 0.023 * Math.sin(4 * t + 2 * i + side);
+  if (m.tags) {
+    const reach = envelope(t, 12.87, 13.31, 13.43, 13.81);
+    p.hands[member ? 1 : 0].lerp(v(member ? -0.402 : 0.4, 0.55, 0.03), reach);
+    if (!active) return p;
+  }
+  const wear = (m.teams?.[side]?.[member]?.fatigue ?? 20) / 100;
+  travel(p, at, t, (t + side * 0.075) / 0.305, wear, envelope(t, 1.58, 2.15, 4.1, 4.61));
+  const tie = envelope(t, 4.64, 5.18, 6.15, 6.73);
+  if (tie) {
+    p.hands[0].lerp(v(0.125, 0.535, 0.635), tie);
+    p.hands[1].lerp(v(-0.14, 0.392, 0.445), tie);
+    p.elbows[0].lerp(v(0.65, 0.23, -0.5), tie);
+    for (const i of [0, 1]) grasp(p, i, tie, envelope(t, 5.08, 5.39, 6.04, 6.38));
+    p.twist += 0.24 * tie;
+  }
+  for (const [when, attacker, type] of M.events(m)) {
+    const dt = t - when;
+    if (side === attacker) {
+      attack(p, clips[type], dt, type);
+      if (Math.abs(dt) < 0.41) plant(p, at(when), dt, type, scale);
+    } else {
+      const w = envelope(dt, 0, 0.135, 0.165, 0.51);
+      const body = type === "kick";
+      recoil(p, dt, type, body);
+      p.spine += w * (body ? 0.357 : -0.29);
+      p.nod += w * (body ? 0.31 : -0.42);
+      p.twist += w * (type === "jab" ? 0.44 : -0.41);
+      for (const [i, d] of [
+        [0, 1],
+        [1, -1],
+      ])
+        p.hands[i].lerp(v(d * 0.32, body ? 0.18 : 0.344, 0.185), w);
+    }
+  }
+  const ground = fin
+    ? lead
+      ? envelope(t, 20.18, 20.68, 22.97, 23.94)
+      : smooth(t, m.move === "aerial" ? 16.17 : 19.78, m.move === "aerial" ? 16.67 : 20.25)
+    : 0;
+  const lifting = fin && m.move === "power" ? envelope(t, 17.06, 17.95, 19.59, 20.02) : 0;
+  const jump = fin && lead && m.move === "aerial";
+  const victory = lead ? smooth(t, 23.54, 24.58) : 0;
+  const press = fin && m.move === "power";
+  // Keep the receiver on one shoulder. A released press falls about
+  // 1.9 m in 630 ms. Match the existing impact cue and keep velocity
+  // through the last frame, including the handoff to the cover.
+  if (press) {
+    if (!lead && t >= 19.62 && t < 20.25) {
+      const r = (t - 19.62) / 0.63;
+      p.y = mix(p.y, mix(2.038, 0.142, r * r), smooth(r, 0, 0.105));
+    }
+    if (!lead && t >= 20.25 && t < 20.56) {
+      const elapsed = t - 20.25;
+      p.y =
+        0.142 -
+        0.009 * envelope(elapsed, 0, 0.021, 0.025, 0.067) +
+        0.041 * envelope(elapsed, 0.025, 0.11, 0.119, 0.31);
+    }
+    p.z +=
+      0.177 * envelope(t, 16.65, 17.065, 18.046, 18.41) + 0.122 * envelope(t, 18.046, 18.41, 19.53, 20.159);
+  }
+  const base = rot(p.pitch);
+  if (ground || lifting) p.twist *= 1 - Math.max(ground, lifting);
+  for (const [i, d] of [
+    [0, 1],
+    [1, -1],
+  ]) {
+    const hand = p.hands[i],
+      foot = p.feet[i];
+    if (lifting)
+      grasp(p, i, lifting, envelope(t, 17.26, 17.78, 19.46, 19.79), lead ? lifting : 0.38 * lifting);
+    if (lifting || (lead && fin && m.move === "power" && t > 19.4 && t < 20.68)) {
+      if (lead) {
+        const lift = smooth(t, 17.57, 18.46);
+        // On release swing forward and clear the shoulder before folding the elbow.
+        const release = envelope(t, 19.54, 19.89, 20.25, 20.68);
+        hand.lerp(v(0.128 * d, mix(0.29, 0.969, lift), i ? 0.455 : 0.09), lifting);
+        hand.z += release * 0.33;
+        hand.lerp(v(0.367 * d, 0.02, 0.615), envelope(t, 19.84, 20.236, 20.285, 20.66));
+        p.elbows[i].x += d * 0.39 * release;
+      } else {
+        hand.lerp(v(d * 0.331, 0.395, 0.201), lifting);
+        foot.lerp(v(0.148 * d, -0.85, 0.05 + d * 0.084), lifting);
+      }
+    }
+    if (ground) {
+      grasp(p, i, ground, lead && !M.pin(m) ? envelope(t, 20.51, 21.04, 22.91, 23.33) : 0);
+      if (lead) {
+        hand.lerp(M.pin(m) ? v(d * 0.324, 0.45, 0.255) : v(d * 0.22, 0.018, 0.49), ground);
+        p.elbows[i].x += d * ground * 0.55;
+        const rise = smooth(t, 22.91, 23.42);
+        const support = envelope(t, 20.13, 20.66, 22.93, 23.47);
+        const planted = v(d * 0.235, -p.y + 0.09, -0.53 + 0.55 * rise + d * 0.14);
+        foot.lerp(M.pin(m) ? v(d * 0.22, -0.82, 0.21) : v(d * 0.26, -0.48, -0.38), ground);
+        foot.lerp(planted.applyQuaternion(base.clone().invert()), ground * (1 - support));
+        p.knees[i].x += d * ground * 0.46;
+        // Sweep the trailing boot around the hip when dropping into a cover.
+        // Going directly underneath it forces the fully flexed knee to flip.
+        if (m.move === "power" && M.pin(m)) foot.x += d * 0.193 * envelope(t, 20.25, 20.382, 20.416, 20.58);
+        p.shoe[i] += 1.05 * ground;
+      } else {
+        hand.lerp(
+          v(d * 0.453, 0.092, -0.054 + (!M.pin(m) && i ? 0.21 * Math.abs(Math.sin(t * 9)) : 0.0)),
+          ground,
+        );
+        foot.lerp(v(d * 0.17, -0.907, -0.052), ground);
+        p.elbows[i].x += d * ground * 0.9;
+        p.nod += ground * 0.067;
+        p.shoe[i] = mix(p.shoe[i], 0.18, ground);
+      }
+    }
+    if (Math.abs(p.pitch) > 0.001) {
+      local(hand, base);
+      local(foot, base);
+    }
+    if (press) {
+      const brace = lead ? envelope(t, 16.81, 17.43, 20.12, 20.4) : envelope(t, 16.88, 17.29, 17.62, 17.98);
+      const goal = v(
+        d * (lead ? 0.263 : 0.18) + (p.z - 0.158) / scale.x,
+        soleDepth - p.y,
+        (lead ? -0.171 : -0.288) - p.x + d * 0.061,
+      );
+      foot.lerp(goal, brace);
+      p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
+      p.toe[i] = mix(p.toe[i], d * 0.178, brace);
+      if (!lead) {
+        const rebound = envelope(t, 20.149, 20.337 + 0.036 * i, 20.389, 20.673);
+        foot.y += rebound * (i ? 0.218 : 0.297);
+        foot.z -= 0.11 * rebound;
+      }
+    }
+    // The first heel kicks up under the splash. Let the other leg lag
+    // and settle before the cover takes over the knee.
+    if (fin && !lead && m.move === "aerial" && t > 20.25 && t < 20.71) {
+      const kick = i
+        ? envelope(t, 20.25, 20.35, 20.38, 20.63)
+        : 0.73 * envelope(t, 20.29, 20.42, 20.45, 20.71);
+      foot.y += 0.254 * kick;
+      foot.z -= 0.092 * kick;
+      p.knees[i].x += d * 0.14 * kick;
+    }
+    p.curl[i] = mix(p.curl[i], 0.98, victory);
+    if (victory) hand.lerp(v(d * 0.383, 1.038, 0.03), victory);
+  }
+  if (jump) splash(p, t, scale, M.pin(m) ? M.cover : null);
+  return p;
+}
+
+// Between the opening and finish, return to a moving neutral stance at
+// exchange boundaries. No dependency on the previous rendered frame.
+function blendPose(p, q, w, scale) {
+  // Equivalent whole turns must not unwind on the way back to guard.
+  for (const key of ["yaw", "pitch"]) q[key] -= Math.round((q[key] - p[key]) / (2 * Math.PI)) * 2 * Math.PI;
+  if (w < 1) transitionSteps(p, q, w, scale);
+  for (const key of Object.keys(p)) {
+    if (w < 1 && (key === "feet" || key === "toe" || key === "shoe")) continue;
+    if (typeof p[key] === "number") p[key] = mix(p[key], q[key], w);
+    else
+      for (const i of [0, 1]) {
+        if (typeof p[key][i] === "number") p[key][i] = mix(p[key][i], q[key][i], w);
+        else p[key][i].lerp(q[key][i], w);
+      }
+  }
+  return p;
+}
+function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
+  const suplex = kind === "suplex",
+    bomb = kind === "powerbomb";
+  const plan = lead
+    ? [
+        [0, -0.94, 0.92],
+        [0.16, -0.52, 0.92],
+        [0.25, -0.28, 0.85, 0, 0.36],
+        [0.295, -0.263, 0.808, 0, 0.425],
+        [0.325, -0.245, 0.639, 0, 0.55],
+        // Drive with the legs first. Unfold the spine as the hips rise.
+        [0.364, -0.225, 0.772, 0, 0.449],
+        [0.426, -0.17, 0.947, 0, -0.08],
+        [0.471, -0.155, 0.904, 0, -0.146],
+        [0.49, -0.15, 0.932, 0, -0.112],
+        [0.55, suplex ? -0.204 : -0.24, suplex ? 0.75 : 0.865, suplex ? -0.68 : 0, suplex ? -0.09 : 0.36],
+        [0.62, suplex ? -0.25 : -0.343, suplex ? 0.16 : 0.59, suplex ? -Math.PI / 2 : 0, suplex ? 0 : 0.61],
+        [0.69, suplex ? -0.25 : -0.46, suplex ? 0.16 : 0.615, suplex ? -Math.PI / 2 : 0, suplex ? 0 : 0.47],
+        // Only the suplex sends the attacker down onto their back.
+        suplex ? [0.77, -0.55, 0.36, -0.65, 0.53] : [0.77, -0.536, 0.784, 0, 0.34],
+        suplex ? [0.85, -0.84, 0.56, 0, 0.42] : [0.85, -0.779, 0.913, 0, 0.176],
+        [0.94, -0.95, 0.913],
+        [1, -0.94, 0.92],
+      ]
+    : [
+        [0, -0.94, 0.92],
+        [0.16, -0.54, 0.93],
+        [0.25, -0.35, 0.925, suplex || bomb ? 0.37 : 0, 0.19],
+        [0.325, -0.32, 0.91, suplex || bomb ? 0.83 : 0, 0.24],
+        [0.38, -0.29, 1.213, suplex ? 1.79 : bomb ? 0.48 : -0.12, 0.18],
+        [
+          0.44,
+          bomb ? -0.125 : suplex ? -0.198 : -0.286,
+          suplex ? 2.04 : bomb ? 1.594 : 1.446,
+          suplex ? 2.99 : bomb ? 0.071 : -0.123,
+          0.12,
+        ],
+        [
+          0.471,
+          bomb ? -0.135 : suplex ? -0.19 : -0.286,
+          suplex ? 1.987 : bomb ? 1.542 : 1.401,
+          suplex ? 3.05 : bomb ? 0.098 : -0.169,
+          0.088,
+        ],
+        [
+          0.49,
+          bomb ? -0.128 : suplex ? -0.18 : -0.286,
+          suplex ? 2.009 : bomb ? 1.586 : 1.459,
+          suplex ? 3.12 : bomb ? 0.05 : -0.16,
+          0.079,
+        ],
+        [0.55, suplex ? 0.635 : -0.41, suplex ? 1.69 : 1.273, suplex ? 4.031 : -0.72, 0],
+        [0.598, suplex ? 1.478 : -0.52, 0.66, suplex ? 4.56 : -1.38, 0],
+        [0.62, suplex ? 1.71 : -0.547, 0.149, suplex ? 4.712 : -1.571, 0],
+        [0.636, suplex ? 1.71 : -0.547, 0.195, suplex ? 4.712 : -1.571, 0],
+        [0.69, suplex ? 1.71 : -0.547, 0.151, suplex ? 4.712 : -1.571, 0],
+        [0.77, suplex ? 1.5 : -0.733, 0.265, suplex ? 5.24 : -0.943, 0.426],
+        [0.88, suplex ? 1.29 : -0.93, 0.565, suplex ? 6.06 : -0.191, 0.51],
+        [0.964, suplex ? 1.16 : -0.965, 0.91, suplex ? Math.PI * 2 : 0, 0.16],
+        [1, suplex ? 1.16 : -0.94, 0.92, suplex ? Math.PI * 2 : 0, 0.12],
+      ];
+  // The suplex changes ends. Both wrestlers circle back around one
+  // another during recovery so they cannot pass through each other.
+  const t = throwPhase(kind, u, length);
+  const track = plan.map(([at, x, y, pitch = 0, spine = 0.11]) => [
+    at,
+    x,
+    y,
+    // Step to the side before the heads pass. Settle a powerbomb onto
+    // the shoulders only once the receiver's hips have cleared the head.
+    suplex
+      ? 0.188 * envelope(at, 0.135, 0.235, 0.88, 1)
+      : bomb
+        ? 0.186 * envelope(at, 0.137, 0.233, 0.366, 0.44)
+        : 0.113 * envelope(at, 0.12, 0.247, 0.33, 0.46),
+    pitch,
+    spine,
+    0,
+  ]);
+  const at = (r) => {
+    const a = pose(track, throwPhase(kind, r, length));
+    if (suplex) {
+      // Rise on opposite lanes. Both turn toward the other wrestler,
+      // then follow the arc back to their corners without crossing at centre.
+      const around = smooth(r, 0.687, 0.968);
+      const arc = Math.sin(around * Math.PI);
+      const stand = smooth(r, 0.54, 0.745) * (1 - around);
+      a.x += lead ? 0.48 * stand : 0.212 * stand - 2.1 * around;
+      a.z += 0.17 * stand + (lead ? 0.43 : 0.74) * arc;
+      a.yaw = 2.49 * smooth(r, 0.545, 0.726) * (1 - smooth(r, 0.707, 0.946));
+    }
+    return a;
+  };
+  const p = { ...stance(), ...at(u) };
+  footwork(p, (sec) => at(sec / length), length * u, scale);
+  const elapsed = (u - landing) * length;
+  const onBack = !lead || suplex;
+  // The mat interrupts the descent. A spline through the resting pose
+  // would brake before contact. Keep the rotation and horizontal arc,
+  // but let the pelvis accelerate until its first compression.
+  if (onBack && t >= 0.49 && t < 0.62) {
+    const r = (t - 0.49) / 0.13;
+    const high = lead ? 0.932 : suplex ? 2.009 : bomb ? 1.586 : 1.459;
+    const fall = mix(high, lead ? 0.16 : 0.149, r * (0.16 + 0.84 * r));
+    p.y = mix(p.y, fall, smooth(r, 0, 0.19));
+  }
+  if (!onBack) p.y -= 0.049 * envelope(elapsed, -0.051, 0.057, 0.072, 0.342);
+  const hit = envelope(elapsed, -0.03, 0.019, 0.026, 0.096);
+  const rebound = envelope(elapsed, 0.028, 0.123, 0.139, 0.322);
+  if (onBack && t >= 0.62 && t < 0.69) {
+    const rest = lead ? 0.16 : 0.149;
+    const compression = envelope(elapsed, 0, 0.023, 0.027, 0.078);
+    p.y = mix(rest - 0.012 * compression + (lead ? 0.023 : 0.041) * rebound, p.y, smooth(t, 0.668, 0.69));
+  }
+  const lift = envelope(t, 0.22, 0.319, 0.49, 0.592);
+  const down = onBack ? envelope(t, 0.55, 0.619, 0.716, 0.841) : 0;
+  const rise = onBack ? envelope(t, 0.681, 0.765, 0.82, 0.941) : 0;
+  const drive = lead && !suplex ? envelope(t, 0.525, 0.617, 0.675, 0.801) : 0;
+  const plant = smooth(suplex ? u / 0.79 : u, 0.2, 0.319);
+  const load = lead ? plant * (1 - smooth(t, suplex ? 0.49 : 0.672, suplex ? 0.573 : 0.755)) : 0;
+  const base = rot(p.pitch);
+  p.twist *= 1 - Math.max(lift, down);
+  p.nod = 0.24 * down + 0.126 * rise + (onBack ? 0.139 * hit - 0.062 * rebound : 0);
+  // After the shoulders stop, the trunk folds on a powerbomb, turns
+  // away from the high hand on a chokeslam, or rolls out of the suplex.
+  const side = lead ? -variant : variant;
+  // Let the impact response finish before rolling onto the support arm.
+  const gather = onBack ? smooth(elapsed, 0.602, 0.834) : 0;
+  const post = gather * envelope(t, 0.686, 0.735, 0.759, 0.823);
+  const squat = gather * envelope(t, 0.703, 0.756, 0.866, 0.943);
+  if (onBack) {
+    const recoil = envelope(elapsed, 0.024, 0.205, 0.252, 0.576);
+    const turn = envelope(t, 0.623, 0.69, 0.769, 0.877);
+    p.spine += (bomb ? 0.269 : suplex ? 0.068 : 0.137) * recoil;
+    p.twist += side * (bomb ? 0.122 : suplex ? 0.282 : 0.207) * turn;
+    p.look += side * (suplex ? 0.45 : 0.28) * turn;
+    p.nod += (bomb ? 0.121 : 0.056) * recoil;
+    p.twist += side * (0.283 * post + 0.139 * squat);
+    p.spine += 0.237 * squat + 0.137 * envelope(t, 0.782, 0.831, 0.861, 0.935);
+    p.nod -= 0.129 * squat;
+  }
+  // Convert a support point at the time of planting back into the
+  // moving rig, including the change of heading during a suplex.
+  function support(phase, width, forward, height) {
+    const anchor = at(phase * (suplex ? 0.79 : 1));
+    const across = side * width * scale.x;
+    const x = anchor.x - Math.sin(anchor.yaw) * across + Math.cos(anchor.yaw) * forward - p.x;
+    const z = anchor.z - Math.cos(anchor.yaw) * across - Math.sin(anchor.yaw) * forward - p.z;
+    const s = Math.sin(p.yaw),
+      c = Math.cos(p.yaw);
+    return v((-s * x - c * z) / scale.x, height - p.y, c * x - s * z);
+  }
+  for (let i = 0; i < 2; i++) {
+    const d = i ? -1 : 1,
+      hand = p.hands[i],
+      shoe = p.feet[i];
+    const catchWeight = envelope(t, 0.219, 0.285, 0.503, 0.577);
+    grasp(p, i, envelope(t, 0.124, 0.2, 0.681, 0.85), catchWeight, lead ? lift : 0.43 * catchWeight);
+    if (lead) {
+      // Brace through the lift. The hips drive upwards between planted boots.
+      const lane = suplex ? 0.188 : bomb ? 0.093 : 0.0565;
+      const across = d * (suplex ? 0.247 : 0.285) + (p.z - lane) / scale.x;
+      shoe.lerp(v(across, soleDepth - p.y, -0.155 - p.x + d * 0.063), load);
+      p.shoe[i] *= 1 - load;
+      p.toe[i] = mix(p.toe[i], d * 0.21, load);
+      const extension = smooth(t, 0.32, 0.44);
+      const height = suplex ? 0.834 : bomb ? 0.688 : i ? 0.996 : 0.522;
+      hand.lerp(
+        v(
+          d * (bomb ? 0.255 : 0.18),
+          mix(0.285, height, extension),
+          mix(0.498, bomb ? 0.225 : 0.41, extension),
+        ),
+        lift,
+      );
+      hand.z += 0.19 * envelope(t, 0.486, 0.55, 0.59, 0.64);
+      // Follow the throw down outside the falling legs, then return to guard.
+      if (drive) {
+        const release = bomb
+          ? v(d * 0.394, -0.023, 0.605 + d * 0.047)
+          : i
+            ? v(-0.239, -0.041, 0.742)
+            : v(0.482, 0.125, 0.367);
+        hand.lerp(release, drive);
+      }
+      p.elbows[i].x += d * (0.45 * lift + 0.35 * drive);
+      if (!bomb && !suplex && i) hand.x += 0.138 * lift;
+    } else {
+      const airborne = envelope(t, 0.31, 0.415, 0.565, 0.622);
+      shoe.lerp(
+        bomb
+          ? v(d * 0.317, -0.422, 0.496)
+          : suplex
+            ? v(d * 0.158, -0.905, 0.012)
+            : v(d * 0.19, i ? -0.693 : -0.775, i ? -0.238 : -0.156),
+        airborne,
+      );
+      hand.lerp(v(d * 0.283, 0.251, 0.377), lift);
+      p.knees[i].x += d * airborne * 0.39;
+    }
+    if (down || rise) {
+      // The first heel kicks high. The other leg follows later and
+      // unwinds more slowly. Mirror the sequence on seeded variants.
+      const first = d === side;
+      const lag = first ? 0 : 0.064;
+      const bounce = envelope(elapsed, bomb ? -0.166 : -0.102, 0.121 + lag, 0.167 + lag, 0.574 + 2 * lag);
+      const tuck = lead ? 0.088 : bomb ? 0.352 : suplex ? 0.19 : 0.276;
+      const swing = lead ? 0.218 : bomb ? 0.638 : suplex ? 0.379 : 0.517;
+      const kick = bounce * (first ? 1 : bomb ? 0.794 : 0.637);
+      const width = 0.182 + (bomb ? 0.069 : 0.034) * kick;
+      shoe.lerp(v(width * d, -0.895 + tuck * kick, -0.05 + swing * kick), down);
+      p.shoe[i] += down * kick * 0.26;
+      p.knees[i].x += d * (bomb ? 0.352 : 0.207) * down * kick;
+
+      // Both palms slap wide on the powerbomb. One arm floats out
+      // after a suplex or draws across the chest after a chokeslam.
+      const palm = envelope(elapsed, 0.026 + lag, 0.165 + lag, 0.2 + lag, 0.43 + lag);
+      const reach = envelope(elapsed, -0.046, 0.234, 0.388, 0.829);
+      hand.lerp(
+        v(0.492 * d, 0.156, -0.058 + 0.074 * palm - 0.031 * envelope(elapsed, -0.101, 0.01, 0.044, 0.143)),
+        down,
+      );
+      if (bomb) hand.x += d * 0.131 * down * envelope(elapsed, -0.098, 0.022, 0.049, 0.499);
+      else if (suplex && first) hand.lerp(v(d * 0.583, lead ? 0.136 : 0.204, 0.097), reach);
+      else if (!suplex && !first) hand.lerp(v(d * 0.109, 0.402, 0.306), reach);
+      p.curl[i] += 0.24 * down * palm;
+
+      // Push up on one palm. Reach forward to balance the turn on a
+      // suplex, clutch the ribs on a powerbomb, or guard the upper chest.
+      if (first) hand.lerp(v(d * 0.34, -0.082, -0.271), rise);
+      else if (suplex) hand.lerp(v(d * 0.271, 0.148, 0.396), rise);
+      else if (bomb) hand.lerp(v(d * 0.153, 0.17, 0.281), rise);
+      else hand.lerp(v(d * 0.153, 0.376 - 0.102 * gather, 0.281 + 0.117 * gather), rise);
+      shoe.lerp(v(d * 0.228, -0.48, first ? 0.485 : 0.105), rise);
+      p.elbows[i].x += d * (down + 0.59 * rise);
+    }
+    local(hand, base);
+    local(shoe, base);
+    if (post && d === side) {
+      hand.lerp(support(0.748, 0.374, -0.16, 0.062), post);
+      p.curl[i] = mix(p.curl[i], 0.072, post);
+      p.tension[i] += 0.417 * post;
+    }
+    if (squat) {
+      // The forward boot comes down first. Sweep the other heel outside
+      // the hip before bringing its knee under the body's weight.
+      const front = d === side;
+      const fold = smooth(t, 0.74, 0.85);
+      const arc = front ? 0 : 4 * fold * (1 - fold);
+      const stride = front ? mix(0.53, 0.244, fold) : mix(0.389, -0.397, fold);
+      shoe.lerp(v(d * (0.214 + 0.283 * arc), soleDepth - p.y + 0.061 * arc, stride), squat);
+      if (front) {
+        const brace = suplex
+          ? envelope(t, 0.771, 0.801, 0.829, 0.865)
+          : envelope(t, 0.752, 0.804, 0.872, 0.937);
+        if (brace) shoe.lerp(support(suplex ? 0.815 : 0.832, 0.227, 0.418, soleDepth), brace);
+      }
+      const tilt = Math.atan2(Math.sin(p.pitch), Math.cos(p.pitch));
+      p.shoe[i] = mix(p.shoe[i], -tilt + (front ? 0 : 0.764 * fold), squat);
+      p.knees[i].x += d * 0.28 * squat;
+      if (!front) p.knees[i].lerp(v(d * 0.226, -1.438, 0.82), fold * squat);
+    }
+    if (!lead) {
+      // A bent torso must not pull the receiver's boots off the mat.
+      // Hold both soles in ring space until the actual upward drive.
+      const brace = envelope(t, 0.141, 0.247, 0.325, 0.392);
+      const lane = suplex ? 0.188 : bomb ? 0.186 : 0.113;
+      const goal = v(d * 0.196 + (p.z - lane) / scale.x, soleDepth - p.y, -0.31 - p.x + d * 0.073);
+      shoe.lerp(goal, brace);
+      p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
+      p.toe[i] = mix(p.toe[i], 0.148 * d, brace);
+    }
+  }
+  return p;
+}
+
+// A shared wrist target in ring space. The free hand settles on the top
+// strand before the official calls for the break, then both release.
+function wristlock(lead, { beat, u }, scale) {
+  const { escape } = beat.attempt;
+  const travel = (x) => envelope(x, 0.278, escape - 0.022, 0.711, 0.951);
+  const at = (x) => {
+    const drive = travel(x);
+    const lock = envelope(x, 0.09, 0.22, 0.684, 0.805);
+    const recoil = envelope(x, 0.65, 0.741, 0.772, 0.917);
+    return {
+      x: -0.79 + 0.314 * lock + (lead ? 1 : -1) * drive * 1.306 - (lead ? 0.32 : -0.04) * recoil,
+      z: (lead ? -1 : 1) * 1.178 * drive,
+      y: 0.92 - (lead ? 0.109 : 0.124) * lock + 0.04 * lock * Math.sin(31 * x),
+      yaw: 0,
+    };
+  };
+  const p = { ...stance(), ...at(u) };
+  footwork(p, (t) => at(t / beat.length), u * beat.length, scale);
+  const lock = envelope(u, 0.114, 0.221, escape + 0.015, 0.722);
+  const crank = envelope(u, 0.218, 0.307, 0.576, 0.676);
+  p.spine += (lead ? 0.162 : 0.25) * lock + (lead ? 0 : 0.243) * crank;
+  p.twist += (lead ? 0.29 : -0.18) * lock;
+  p.nod += 0.24 * crank;
+  const height = 1.342 - 0.305 * crank + Math.sin(u * 27) * 0.037;
+  const across = 0.17 + 0.074 * crank;
+  const wrist = v(((lead ? -1 : 1) * across) / scale.x, height / scale.y - p.y, 0.476);
+  p.hands[lead ? 1 : 0].lerp(wrist, lock);
+  const hold = envelope(u, 0.193, 0.26, escape, escape + 0.048);
+  grasp(p, lead ? 1 : 0, lock, lead ? hold : 0.3 * hold, crank);
+  if (lead) grasp(p, 0, lock, hold, crank);
+  if (lead) {
+    p.hands[0].lerp(wrist.clone().add(v(0.113, 0.03, 0.056)), lock);
+    p.elbows[0].x += 0.42 * lock;
+  } else {
+    const reach = envelope(u, 0.366, escape, 0.69, 0.777);
+    grasp(p, 1, reach, envelope(u, escape - 0.042, escape, escape + 0.018, 0.713));
+    p.look -= 1.017 * envelope(u, 0.28, 0.43, 0.673, 0.81);
+    // x = -1.80 and z = 1.65 lie on the 2.44 m diagonal, with 18 mm sag.
+    const rope = v((1.178 - (2.44 * Math.SQRT2 - 1.8)) / scale.x, 1.243 / scale.y - p.y, -0.018);
+    p.hands[1].lerp(v(-0.486, 0.269, 0.071), lock);
+    p.hands[1].lerp(rope, reach);
+    p.elbows[1].x -= 0.47 * lock;
+  }
+  return p;
+}
+
+// The defender lands first. Slide across the chest, gather the near leg,
+// then peel off to the side as the near shoulder comes off the canvas.
+function nearFall(lead, { beat, u }, M, scale) {
+  const { escape, impact } = beat.attempt;
+  const dir = beat.offense ? -1 : 1;
+  const { cover, pose } = M;
+  const flat = [-0.327, 0.146, 0, -Math.PI / 2, 0, 0];
+  const track = lead
+    ? [
+        [0, -0.79, 0.91, 0, 0, 0.08, 0],
+        [0.13, -0.442, 0.738, 0.068, 0, 0.494, 0],
+        [0.2, -0.247, 0.681, 0.185, 0.27, 0.48, 0.16],
+        [impact, -0.12, 0.563, 0.416, 0.501, 0.426, 0.394],
+        [0.354, ...cover],
+        [escape - 0.018, ...cover],
+        [escape + 0.036, 0.215, 0.562, 0.715, 0.946, 0.179, 1.04],
+        [escape + 0.096, -0.137, 0.419, 0.883, 0.27, 0.414, 0.865],
+        [0.81, -0.576, 0.567, 0.735, 0, 0.291, 0.58],
+        [0.936, -0.927, 0.923, 0.251, 0, 0.152, 0.193],
+      ]
+    : [
+        [0, -0.78, 0.915, 0, 0, 0.1, 0],
+        [0.13, -0.321, 0.885, 0, 0, 0.274, 0],
+        [0.187, -0.285, 0.83, 0, -0.33, 0.057, 0],
+        [0.232, -0.319, 0.443, 0, -1.251, 0, 0],
+        [impact, ...flat],
+        [0.272, -0.327, 0.178, 0, -1.54, 0.023, 0],
+        [0.318, ...flat],
+        [escape - 0.021, ...flat],
+        [escape + 0.018, -0.343, 0.231, 0.064, -1.54, 0.088, 0],
+        [escape + 0.074, -0.489, 0.164, 0.241, -1.49, 0.167, 0.139],
+        [0.779, -0.806, 0.302, 0.419, -0.687, 0.562, 0.269],
+        [0.851, -0.973, 0.539, 0.407, 0, 0.54, 0.251],
+        [0.949, -0.98, 0.913, 0.188, 0, 0.161, 0.126],
+      ];
+  function at(s) {
+    const a = pose(track, s);
+    a.yaw *= dir;
+    a.z *= dir;
+    return a;
+  }
+  const p = { ...stance(), ...at(u) };
+  footwork(p, (t) => at(t / beat.length), u * beat.length, scale);
+  const tackle = envelope(u, 0.06, 0.157, 0.205, 0.302);
+  const flatWeight = envelope(u, 0.16, lead ? 0.337 : impact, escape, escape + 0.139);
+  const hook = envelope(u, 0.309, 0.414, escape - 0.031, escape + 0.041);
+  const push = envelope(u, escape - 0.014, escape + 0.018, escape + 0.053, 0.777);
+  const strain = hook * Math.sin((u - 0.392) * beat.length * 5.5);
+  p.y += (lead ? 0.011 : 0.006) * strain;
+  p.look += lead ? -dir * 0.52 * hook : 0.25 * strain;
+  const rise = envelope(u, escape + 0.033, 0.771, 0.836, 0.939);
+  const base = rot(p.pitch);
+  p.twist *= 1 - flatWeight;
+  if (!lead) p.twist -= 0.714 * push * dir;
+  p.nod += 0.154 * flatWeight + 0.189 * rise;
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    const hand = p.hands[i],
+      foot = p.feet[i];
+    hand.lerp(lead ? v(d * 0.215, 0.193, 0.521) : v(d * 0.278, 0.285, 0.367), tackle);
+    p.elbows[i].x += d * 0.85 * flatWeight;
+    p.knees[i].x += d * 0.32 * flatWeight;
+    if (lead) {
+      foot.lerp(v(d * 0.229, -0.837, 0.214), flatWeight);
+      hand.lerp(v(d * 0.294, 0.536, 0.299), flatWeight);
+      p.shoe[i] = mix(p.shoe[i], 1.13, flatWeight);
+    } else {
+      foot.lerp(v(d * 0.187, -0.905 + 0.058 * strain, -0.043 + 0.087 * strain), flatWeight);
+      foot.lerp(d === dir ? v(d * 0.26, -0.815, 0.359) : v(d * 0.21, -0.58, 0.071), push);
+      hand.lerp(v(d * 0.435, 0.177, -0.053), flatWeight);
+      hand.lerp(d === dir ? v(d * 0.297, 0.436, 0.576) : v(d * 0.496, 0.128, 0), push);
+    }
+    local(hand, base);
+    local(foot, base);
+    grasp(p, i, Math.max(tackle, flatWeight, rise), 0, lead ? flatWeight : push);
+    if (!lead) {
+      const sitting = envelope(u, escape + 0.047, escape + 0.102, 0.779, 0.866);
+      foot.lerp(v(d * 0.22, 0.09 - p.y, 0.593), sitting);
+      hand.x += d * 0.26 * sitting;
+      hand.z += 0.34 * sitting;
+    }
+    hand.lerp(v(d * 0.318, 0.094 - p.y, lead ? 0.485 : 0.257), rise);
+    foot.lerp(v(d * 0.244, 0.089 - p.y, 0.074 + d * dir * 0.37), rise * (lead ? 1 : smooth(u, 0.77, 0.858)));
+  }
+  return p;
+}
+
+function shortArmKnee(lead, { beat, u }, scale) {
+  const hit = beat.hits[0][0];
+  const drive = (s) => envelope(s, hit - 0.11, hit, hit + 0.009, hit + 0.102);
+  const at = (s) => {
+    const meet = envelope(s, 0.058, 0.255, 0.546, 0.799);
+    const stagger = envelope(s, hit, hit + 0.092, 0.77, 0.934);
+    const root = -0.807 + 0.324 * meet;
+    return {
+      x: root + drive(s) * (lead ? 0.174 : 0.197) - (lead ? 0 : 0.274 * stagger),
+      y: 0.937 - (lead ? 0.059 : 0.023) * meet + (lead ? 0.043 * drive(s) : -0.104 * stagger),
+      z: 0,
+      yaw: 0,
+    };
+  };
+  const p = { ...stance(), ...at(u) };
+  footwork(p, (s) => at(s / beat.length), u * beat.length, scale);
+  const hold = envelope(u, 0.171, 0.261, hit - 0.036, hit + 0.033);
+  const wind = envelope(u, 0.25, hit - 0.09, hit - 0.062, hit + 0.005);
+  const lift = envelope(u, hit - 0.067, hit, hit + 0.013, hit + 0.088);
+  const grip = v(
+    ((lead ? 1 : -1) * (0.188 + 0.13 * lift)) / scale.x,
+    (1.154 + wind * 0.118 + lift * 0.152) / scale.y - p.y,
+    -p.x - (lead ? 1 : -1) * drive(u) * 0.073,
+  );
+  p.hands[lead ? 0 : 1].lerp(grip, hold);
+  grasp(p, lead ? 0 : 1, envelope(u, 0.125, 0.208, hit + 0.048, 0.69), lead ? hold : 0.4 * hold, hold);
+  if (lead) {
+    const planted = envelope(u, hit - 0.159, hit - 0.086, hit + 0.091, hit + 0.156);
+    p.feet[0].lerp(v(0.111, soleDepth - p.y, -0.378 - p.x), planted);
+    p.shoe[0] *= 1 - planted;
+    p.toe[0] = mix(p.toe[0], 0.23, planted);
+    p.feet[1].lerp(v(-0.19, -0.756, -0.321), wind);
+    p.feet[1].lerp(v(-0.055, -0.234, 0.487), lift);
+    p.knees[1].lerp(v(0.107, 1, 0.39), lift);
+    p.shoe[1] += 0.591 * lift;
+    p.twist += 0.337 * wind - 0.294 * lift;
+    p.spine -= 0.163 * lift;
+    p.hands[1].lerp(v(-0.441, 0.604, 0.191), wind + lift * (1 - wind));
+  } else {
+    const fold = envelope(u, hit, hit + 0.063, 0.679, 0.901);
+    p.spine += 0.074 * hold + 0.616 * fold;
+    p.twist += 0.19 * hold + 0.319 * fold;
+    p.nod += 0.3 * fold;
+    for (const i of [0, 1]) p.hands[i].lerp(v(i ? -0.039 : 0.088, i ? 0.097 : 0.013, 0.266), fold);
+  }
+  return p;
+}
+
+export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
+  const { beat: b, u } = frame;
+  const { offense, key, hits, fatigue, variant, length } = b;
+  const lead = side === offense,
+    sign = lead ? 1 : -1;
+  const tired = fatigue[side];
+  const paired = key === "drag" || key === "turn";
+  // Keep the shared grip inside the shorter arm span. Convert it from
+  // ring coordinates into each wrestler's scaled local coordinates.
+  const halfSpan = (gap) => (key === "turn" ? Math.min(0.558, gap * 0.414) : gap * 0.394);
+  const weight = envelope(u, 0, 0.12, 0.88, 1);
+  if (!weight) return rest;
+  if (key === "wristlock") return blendPose(rest, wristlock(lead, frame, scale), weight, scale);
+  if (key === "cover") return blendPose(rest, nearFall(lead, frame, M, scale), weight, scale);
+  if (key === "knee") return blendPose(rest, shortArmKnee(lead, frame, scale), weight, scale);
+  if (key === "dropkick") return blendPose(rest, dropkick(stance(), lead, frame, scale), weight, scale);
+  if (["suplex", "powerbomb", "chokeslam"].includes(key))
+    return blendPose(rest, carry(b, lead, u, M.pose, scale), weight, scale);
+  const phase = (r) => smooth(r, 0.154, 0.805);
+  function at(r) {
+    const x = phase(r);
+    if (paired) {
+      const [gap, angle, a, h, mx, mz] = sample(clips[key], x);
+      const turn = key === "turn";
+      const yaw = turn ? angle + (-Math.PI * 2 - clips.turn.at(-1)[1]) * x : angle;
+      const radius = halfSpan(gap);
+      return {
+        x: -radius * Math.cos(yaw) + sign * (turn ? mx * 0.74 : 0.45 - mz * 0.68),
+        y: (lead ? a : h) - 0.092,
+        z: radius * Math.sin(yaw) + sign * (turn ? mz * 0.79 : mx * 0.56),
+        yaw,
+      };
+    }
+    if (key === "rebound") return linePath(lead, b, r);
+    const tie = key === "clinch" || key === "hold";
+    const sway = variant * Math.sin(2 * Math.PI * r) * (tie ? 0.19 : 0.3);
+    let gap = tie ? 0.419 : 0.585;
+    for (const [f, s, type] of hits) {
+      const dt = (r - f) * length;
+      const step = type === "kick" ? 0.066 : type === "high" ? 0.147 : key === "body" ? 0.164 : 0.077;
+      gap -= step * envelope(dt, -0.54, -0.04, 0.033, 0.41);
+      if (s !== side) gap += 0.13 * envelope(dt, 0, 0.24, 0.3, 0.57);
+    }
+    return {
+      x: -gap * Math.cos(sway) + sign * 0.126 * Math.sin(3 * Math.PI * r),
+      y: 0.925 - 0.056 * tired - (tie ? 0.063 : 0),
+      z: gap * Math.sin(sway),
+      yaw: sway,
+    };
+  }
+  const p = { ...stance(), ...at(u) };
+  // Enter and leave the exchange with both feet down. Holding the
+  // boundary footprints lets the transition finish its second step
+  // before the in-move rhythm lifts the other boot.
+  const from = 0.12 * length,
+    to = 0.88 * length;
+  const runner = key === "rebound" && lead;
+  const rhythm = runner ? 0.23 + 0.041 * tired : 0.305;
+  const step = (to - from) / Math.max(1, Math.round((to - from) / rhythm));
+  const clock = Math.min(to, Math.max(from, u * length));
+  footwork(p, (t) => at(t / length), clock, scale, { phase: -from, gait: { step, swing: 0.89 } });
+  p.spine += 0.127 * tired + 0.023 * Math.cos(frame.time * 4);
+  p.nod += 0.13 * tired;
+  p.twist += 0.067 * Math.sin(frame.time * 3.5);
+  p.hands[0].y -= tired * 0.128;
+  p.hands[1].y -= tired * 0.114;
+  if (runner) {
+    // Give the striking arm back to the clothesline before the wind-up.
+    const motion = envelope(u, 0.14, 0.22, 0.55, 0.645) + envelope(u, 0.773, 0.803, 0.835, 0.879);
+    travel(p, (t) => at(t / length), clock, (clock - from) / step, tired, motion);
+  }
+  const grip = envelope(u, 0.079, 0.21, 0.787, 0.89);
+  if (paired) {
+    const [gap, , a, h, , , along, height, across] = sample(clips[key], phase(u));
+    const arm = key === "drag" && !lead ? 0 : 1;
+    const target = v(
+      (-sign * across) / scale.x,
+      ((a + h) * 0.5 + height - 0.092) / scale.y - p.y,
+      halfSpan(gap) + sign * along * (key === "turn" ? 0.82 : 0.53),
+    );
+    p.hands[arm].lerp(target, grip);
+    grasp(p, arm, grip, envelope(u, 0.19, 0.267, 0.754, 0.838));
+    p.spine += 0.12 * grip;
+    p.hands[1 - arm].lerp(v((arm ? 1 : -1) * 0.438, 0.208, -0.15), grip);
+  } else if (key === "clinch" || key === "hold") {
+    const lock = key === "hold";
+    for (const i of [0, 1]) grasp(p, i, grip, envelope(u, 0.193, 0.26, 0.738, 0.84));
+    p.spine += grip * (lock && !lead ? 0.386 : 0.21);
+    p.hands[0].lerp(v(0.165, lock ? 0.28 : 0.516, 0.578), grip);
+    p.hands[1].lerp(v(lock && lead ? 0.12 : -0.176, lock ? 0.26 : 0.389, 0.49), grip);
+    p.twist += 0.246 * grip;
+  } else if (key === "rebound" && lead) {
+    const rebound = envelope(u, 0.26, 0.38, 0.45, 0.575);
+    p.spine -= 0.34 * rebound;
+    for (const i of [0, 1]) p.hands[i].lerp(v(i ? -0.56 : 0.56, 0.347, -0.268), rebound);
+  }
+  if (key === "rebound") clothesline(p, lead, frame, scale);
+  for (const [f, s, type, miss] of hits) {
+    if (type === "clothesline") continue;
+    const dt = (u - f) * length;
+    if (side === s) {
+      attack(p, clips[type], dt, type);
+      if (Math.abs(dt) < 0.41) plant(p, at(f), dt, type, scale);
+    } else {
+      const duck = miss;
+      const effect = envelope(dt, duck ? -0.42 : 0, duck ? -0.02 : 0.113, 0.176, 0.513);
+      const bodyHit = type === "kick" || key === "body";
+      if (!duck) recoil(p, dt, type, bodyHit);
+      p.nod += effect * (bodyHit ? 0.3 : -0.348);
+      p.twist += effect * (duck ? 0.62 : type === "jab" ? 0.395 : -0.371);
+      p.spine += effect * (duck ? 0.66 : bodyHit ? 0.438 : -0.332);
+      if (bodyHit) for (const hand of p.hands) hand.lerp(v(hand.x * 0.54, 0.122, 0.31), effect);
+      if (duck) {
+        for (const hand of p.hands) hand.z += 0.29 * effect;
+        p.y -= effect * 0.228;
+        for (const foot of p.feet) foot.y += effect * 0.228;
+      }
+    }
+  }
+  const mixed = blendPose(rest, p, weight, scale);
+  mixed.exertion = tired * weight;
+  return mixed;
+}
+
+// The ramp is pitched down towards the near end. The model's +Z is forward.
+export function entrance(frame, offset, scale = { x: 1, y: 1 }) {
+  const { u, beat } = frame;
+  const t = u * beat.length;
+  const { gait } = beat;
+  const at = (time) => ({ x: offset, z: walkPosition(time - gait.start), yaw: -Math.PI / 2 });
+  const p = { ...stance(), ...at(t) };
+  const pace = smooth(t, gait.start, gait.start + 0.72);
+  p.floor = rampHeight(p.z) / scale.y;
+  p.rampScale = scale.y;
+  p.y += p.floor + 0.015 + 0.014 * pace;
+  for (const knee of p.knees) knee.x *= 0.34 - 0.19 * pace;
+  footwork(p, at, t, scale, { gait, phase: -gait.start, spacing: 0.117, lead: 0, sway: 0.037 });
+  // The opposite shoulder advances with the passing leg.
+  const swing = pace * Math.cos(((t - gait.start) * Math.PI) / gait.step);
+  p.twist = 0.135 * swing;
+  p.spine += 0.045 * pace;
+  const pose = envelope(u, 0.015, 0.185, 0.299, 0.455);
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    p.hands[i].set(d * 0.298, -0.02, 0.053 + d * 0.247 * swing);
+    const target =
+      beat.pose === 0
+        ? v(0.45 * d, 0.98, 0)
+        : beat.pose === 1
+          ? v(d * 0.716, 0.53, 0.12)
+          : v(d * 0.22, i ? 0.986 : 0.221, 0.17);
+    p.hands[i].lerp(target, pose);
+    p.curl[i] = mix(0.24, beat.pose === 1 ? 0.05 : 0.97, pose);
+    // Clear the shoulder as the arm sweeps up and back down.
+    const arc = Math.sin(Math.PI * pose);
+    p.hands[i].x += d * 0.343 * arc;
+    p.hands[i].z += 0.36 * arc;
+    p.elbows[i].z -= 0.67 * arc;
+  }
+  p.look = 0.48 * Math.sin(u * 8);
+  p.nod = -0.18 * pose;
+  return p;
+}
+
+// Walk along the far side of the ring, facing the action. Exchanges use
+// the same continuous clock at both edges, including the footwork solver's
+// look-ahead for the next landing. Step clear of a runner or a falling body.
+function officialRoute(sec, clock, t, sample, sign, decision) {
+  const beat = sample?.beat;
+  const phase = 0.72 * sec;
+  let x = 0.74 * Math.sin(phase),
+    z = -1.874 + 0.11 * Math.cos(1.23 * sec);
+  let aim = 0;
+  // Use the same shoulder-side approach for a kickout and a finish.
+  function approach(w) {
+    // Kneel outside the spread arms. Face straight down the counting
+    // lane so the hand and elbow can swing clear of either wrestler.
+    const lane = sign * 1.6;
+    x = mix(x, lane, w);
+    z = mix(z, -1.48, w);
+    aim = lane * w;
+  }
+  if (beat?.key) {
+    const r = sample.u + (sec - clock) / beat.length;
+    if (beat.attempt?.counts) {
+      approach(envelope(r, 0.096, 0.327, 0.733, 0.909));
+      // Rock back as the shoulder rises. The far hand sweeps through
+      // the counting lane when the defender rolls onto their side.
+      const back = envelope(r, beat.attempt.escape, beat.attempt.escape + 0.044, 0.708, 0.878);
+      x += sign * 0.148 * back;
+      z -= 0.18 * back;
+    } else if (beat.key === "wristlock") {
+      // The escape can be at the far or near rope. Approach from the
+      // inside of the ring without standing in the wrestlers' path.
+      const w = envelope(r, 0.241, 0.548, 0.707, 0.896);
+      x = mix(x, sign > 0 ? -0.266 : -0.866, w);
+      z = mix(z, sign > 0 ? -1.976 : -1.242, w);
+      aim = sign * 1.28 * w;
+    } else if (beat.landing != null) {
+      const lane = beat.key === "rebound" || beat.key === "dropkick";
+      const w = envelope(r, 0.118, 0.34, beat.landing + 0.018, 0.92);
+      x = mix(x, sign * (lane ? 0.232 : 0.767), w);
+      z = mix(z, -2.094, w);
+    }
+  } else {
+    const time = t + sec - clock;
+    const w = envelope(time, 18.47, 20.41, 23.39, 25.32);
+    if (decision) {
+      x = mix(x, 0, w);
+      z = mix(z, -1.34, w);
+    } else approach(w);
+  }
+  return { x, z, yaw: Math.atan2(aim - x, -z) - Math.PI / 2 };
+}
+
+// The head tracks the active pair after contact corrections. Reading their
+// current positions here leaves the referee's planted ankles independent
+// of the speed of a strike or a tag change.
+function watchPair(p, pair, low, sign, height) {
+  const x = pair ? (pair[0].x - pair[1].x) * 0.5 : 0;
+  const z = pair ? (pair[0].z - pair[1].z) * 0.5 : 0;
+  const y = pair ? (pair[0].y + pair[1].y) * 0.5 + 0.31 : 1.26;
+  const dx = x - p.x,
+    dz = Math.max(0.31, z - p.z);
+  const turn = Math.atan2(dx, dz) - (p.yaw + Math.PI / 2);
+  const track = Math.max(-0.8, Math.min(0.8, turn));
+  p.look = track;
+  p.twist += 0.32 * track * (1 - low);
+  const sight = Math.atan2(p.y + 0.71 - y, Math.hypot(dx, dz));
+  p.gaze = Math.max(-0.38, Math.min(0.56, sight)) - 0.14;
+  if (!low) return;
+  // Follow the near shoulder, including its rise on a kickout. Work
+  // from the eyes in the kneeling stance, undoing the hip pitch before
+  // measuring the remaining head turn. The planted limbs stay fixed.
+  const defender = pair?.[sign > 0 ? 1 : 0];
+  const raised = 0.15 * Math.abs(Math.sin(defender?.twist || 0));
+  const aim = v(
+    sign * (0.49 - (defender?.x ?? -0.33)) - p.x,
+    (defender?.y ?? 0.14) + 0.02 + raised - 0.48 * height,
+    -sign * (defender?.z || 0) - 0.14 - p.z - 0.63,
+  ).applyQuaternion(rot(-p.pitch));
+  p.look = mix(track, Math.max(-0.8, Math.min(0.8, Math.atan2(aim.x, aim.z))), low);
+  const tilt = Math.atan2(-aim.y, Math.hypot(aim.x, aim.z)) - 0.095 - 0.1 * p.spine - p.nod;
+  p.gaze = mix(p.gaze, Math.max(-0.49, Math.min(0.25, tilt)), low);
+}
+
+export function official(m, t, M, sample, scale = { x: 1, y: 1 }, pair) {
+  const b = sample?.beat;
+  const attempt = b?.attempt;
+  const u = sample?.u;
+  const clock = sample?.time ?? (b?.key ? (b.start ?? t) + u * b.length : t);
+  const s = (b?.key ? b.offense : m.winner) === 1 ? -1 : 1;
+  const decision = M.decision(m);
+  const count = attempt
+    ? attempt.counts
+      ? envelope(u, 0.249, 0.374, attempt.escape + 0.036, 0.763)
+      : 0
+    : !decision
+      ? envelope(t, 20.01, 20.88, 23.05, 23.97)
+      : 0;
+  const route = (sec) => officialRoute(sec, clock, t, sample, s, decision);
+  const p = { ...stance(), ...route(clock) };
+  const before = route(clock - 0.09),
+    after = route(clock + 0.09);
+  const pace = Math.min(1, Math.hypot(after.x - before.x, after.z - before.z) / 0.17);
+  const dt = b?.landing != null ? (u - b.landing) * b.length : t - 20.25;
+  const react = b?.landing != null || (!b && !decision) ? envelope(dt, -0.16, 0.1, 0.21, 0.68) : 0;
+  p.y = 0.957 - 0.061 * react;
+  p.twist = 0.015;
+  footwork(p, route, clock, scale, { spacing: 0.134, lead: 0.042, sway: 0.013 });
+  // Fold at both the hip and spine. Keep the toes on the floor as each
+  // knee takes weight, with the supporting palm posted beside the cover.
+  const standing = p.y;
+  p.y = mix(standing, 0.364, count);
+  p.pitch = 0.49 * count;
+  p.spine = mix(0.117 + 0.169 * react, 1.09, count);
+  p.nod = 0.035 + 0.058 * react;
+  watchPair(p, pair, count, s, scale.y);
+  const warn = attempt
+    ? envelope(u, attempt.escape, attempt.escape + 0.086, 0.802, 0.907)
+    : decision
+      ? envelope(t, 20, 20.8, 22.97, 23.4)
+      : 0;
+  const strike = (dt) => envelope(dt, -0.235, -0.008, 0.056, 0.344);
+  const mark = attempt?.counts
+    ? Math.max(...attempt.counts.map((f) => strike((u - f) * b.length)))
+    : M.pin(m)
+      ? Math.max(...M.count.map((q) => strike(t - q)))
+      : 1;
+  const sweep = Math.sin(Math.PI * mark);
+  for (const [i, d] of [
+    [0, 1],
+    [1, -1],
+  ]) {
+    const swing = 0.169 * Math.cos((Math.PI * clock) / 0.305) * d * pace;
+    p.hands[i].set(d * (0.31 + 0.066 * react), -0.035 + 0.199 * react, 0.147 + swing + 0.215 * react);
+    // The near-fall camera faces the head end. Count with the visible hand.
+    const slap = d === (attempt?.counts ? s : -s);
+    p.curl[i] = 0.19 * (1 - Math.max(count, warn));
+    p.hands[i].lerp(
+      slap ? v(d * 0.282, 0.715 - 1.05 * mark, 0.55 + 0.185 * sweep) : v(d * 0.27, -0.336, 0.577),
+      count,
+    );
+    p.hands[i].z += 0.237 * Math.sin(Math.PI * count);
+    p.elbows[i].x += d * 0.57 * count;
+    p.feet[i].y += standing - p.y;
+    const plant = slap ? smooth(count, 0.18, 1) : smooth(count, 0, 0.83);
+    p.feet[i].lerp(v(d * 0.3, soleDepth - p.y, slap ? -0.168 : -0.252), plant);
+    p.knees[i].lerp(v(d * 0.27, -0.99, 1), plant);
+    p.shoe[i] = mix(p.shoe[i], 1.8, plant);
+    p.hands[i].lerp(v(d * 0.76, 0.51, 0), warn);
+    if (d === s) p.hands[i].lerp(v(d * 0.6, 0.897, 0.225), envelope(t, 23.7, 24.36, 25.34, 26.1));
+  }
+  return p;
+}
+
+// Solve a two-link chain in the pole plane, constraining extension at both ends.
+// The law of cosines keeps the wrist/ankle attached through the full motion.
+// Flexion measured from straight. Preserve bone lengths, including when a
+// requested target is too close to the socket or lies beneath the canvas.
+export const flexion = { elbow: 145, knee: 135 };
+function hinge(a, target, pole, u, l, reach, leg, floor, sign) {
+  const axis = target.clone();
+  axis.y = Math.max(axis.y, floor + (leg ? 0.043 : 0.055));
+  axis.sub(a);
+  if (axis.lengthSq() < 1e-10) axis.set(0.1 * sign, -0.25, 0.12);
+  const length = Math.max(reach, Math.min(axis.length(), u + l - 0.00045));
+  axis.normalize();
+  const offset = (length * length + u * u - l * l) / (2 * length);
+  const perp = pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+  const mid = a.clone().addScaledVector(axis, offset);
+  const radius = Math.sqrt(Math.max(0, u * u - offset * offset));
+  const clear = floor + (leg ? 0.078 : 0.061) - mid.y;
+  // The allowable bends lie on a circle perpendicular to the limb. Rotate
+  // along this circle to clear the floor rather than moving the joint alone.
+  if (perp.lengthSq() < 1e-9)
+    perp
+      .set(sign, 0, 0)
+      .addScaledVector(axis, -sign * axis.x)
+      .normalize();
+  if (radius * perp.y < clear) {
+    const up = v(0, 1, 0).addScaledVector(axis, -axis.y);
+    const side = v(axis.z, 0, -axis.x).normalize();
+    const c = Math.min(1, clear / Math.max(1e-7, radius * up.length()));
+    if (side.x * sign < 0) side.negate();
+    perp
+      .copy(up.normalize())
+      .multiplyScalar(c)
+      .addScaledVector(side, Math.sqrt(1 - c * c));
+  }
+  mid.addScaledVector(perp, radius);
+  return [mid, a.clone().addScaledVector(axis, length)];
+}
+
+export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
+  const place = (i, at, q) => {
+    const shift = b[i].clone().applyQuaternion(q).negate().add(at);
+    m[i].makeRotationFromQuaternion(q).setPosition(shift);
+  };
+  const follow = (i, j, q) => place(i, b[i].clone().applyMatrix4(m[j]), q);
+  const base = rot(p.pitch);
+  const turn = (f) => base.clone().multiply(rot(f * p.spine, f * p.twist));
+  place(0, v(0, 0, 0), base);
+  follow(1, 0, turn(0.55));
+  follow(2, 1, turn(1));
+  follow(3, 2, turn(0.66));
+  follow(4, 3, base.clone().multiply(rot(0.095 + p.spine * 0.1 + p.nod + (p.gaze || 0), p.look)));
+  if (torsoOnly) return;
+  for (const [i, d] of [
+    [0, 1],
+    [1, -1],
+  ]) {
+    for (const leg of [false, true]) {
+      if (legsOnly && !leg) continue;
+      const j = 5 + i * 6 + (leg ? 3 : 0);
+      const upper = b[j + 1].clone().sub(b[j]),
+        lower = b[j + 2].clone().sub(b[j + 1]);
+      const start = b[j].clone().applyMatrix4(m[leg ? 0 : 2]);
+      const desired = leg && base.clone().multiply(rot(p.shoe[i], p.toe[i]));
+      const target = leg ? p.feet[i].clone() : p.hands[i];
+      const floor = (p.canvasFloor?.(target.x, target.z) ?? p.floor ?? 0) - p.y;
+      if (leg) target.y = Math.max(target.y, bootFloor(p, target, d, desired));
+      const u = upper.length(),
+        l = lower.length();
+      const limit = ((leg ? flexion.knee : flexion.elbow) * Math.PI) / 180;
+      const reach = Math.sqrt(u * u + l * l + 2 * u * l * Math.cos(limit));
+      const solve = () =>
+        hinge(
+          start,
+          target,
+          local((leg ? p.knees[i] : p.elbows[i]).clone(), base),
+          u,
+          l,
+          reach,
+          leg,
+          floor,
+          d,
+        );
+      let [mid, tip] = solve();
+      function point(from, to) {
+        const q = new Quaternion().setFromUnitVectors(local(from.clone(), base).normalize(), to.normalize());
+        return q.multiply(base);
+      }
+      // Transport the forearm and hand through the elbow plane. A
+      // shortest-arc rotation alone loses the twist axis on a reversed arm.
+      function armFrame(u, l) {
+        l.normalize();
+        const normal = u.cross(l).normalize();
+        return new Quaternion().setFromRotationMatrix(
+          new Matrix4().makeBasis(l, normal, l.clone().cross(normal)),
+        );
+      }
+      let lowerRot, end;
+      if (leg) {
+        // Bound rotation relative to the shin. If that constraint tips a
+        // sole into the mat, solve the leg again rather than stretching it.
+        const iterations = 10;
+        for (let pass = 0; pass < iterations; pass++) {
+          lowerRot = point(lower, tip.clone().sub(mid));
+          const delta = lowerRot.angleTo(desired);
+          end = lowerRot.clone().slerp(desired, Math.min(1, 0.87 / Math.max(0.0001, delta)));
+          const clear = bootFloor(p, tip, d, end) - tip.y;
+          if (clear < 0.00005 || pass === iterations - 1) break;
+          // At maximum knee flexion, raising the requested ankle alone
+          // shortens the leg. Slide the boot out along the same bearing
+          // to preserve the minimum hip-to-ankle distance.
+          target.copy(tip);
+          target.y += clear;
+          if (target.distanceToSquared(start) < reach * reach) {
+            const radius = Math.sqrt(Math.max(0, reach ** 2 - (target.y - start.y) ** 2));
+            const dx = target.x - start.x,
+              dz = target.z - start.z;
+            const factor = radius / Math.max(1e-6, Math.hypot(dx, dz));
+            target.x = start.x + factor * dx;
+            target.z = start.z + factor * dz;
+          }
+          [mid, tip] = solve();
+        }
+      } else {
+        lowerRot = armFrame(mid.clone().sub(start), tip.clone().sub(mid)).multiply(
+          armFrame(upper.clone(), lower).invert(),
+        );
+        end = lowerRot;
+      }
+      place(j, start, point(upper, mid.clone().sub(start)));
+      place(j + 1, mid, lowerRot);
+      place(j + 2, tip, end);
+    }
+  }
+  if (!legsOnly) poseHands(m, b, p);
+}

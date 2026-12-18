@@ -68,6 +68,27 @@
     return { runningCosts: costs, merchandise: merch.amount, perHead: merch.perHead, interest: owed, loanPayment: repay, net: merch.amount - costs - owed - repay, notes };
   }
 
+  // Use the same steady-show estimate on the booking board and in the office.
+  // Performance-based bonuses, ad spend already paid and incidents are excluded.
+  function forecast(date, card) {
+    const gate = window.RingmasterCalendar.projection(date, State.getCampaignState());
+    const payroll = window.RingmasterRoster.payroll();
+    const finance = preview(date, gate.attendance);
+    const tv = window.RingmasterTv.preview(date.week);
+    const sponsors = window.RingmasterSponsors;
+    const deals = card.map(s => sponsors.byId(s.sponsorId)).filter(Boolean);
+    const ring = sponsors.ringFor(date.week);
+    const history = State.getShowHistory();
+    const sponsorTotal = deals.reduce((sum, deal) =>
+      sum + sponsors.quote(deal, gate.attendance, "segment", history), 0)
+      + (ring ? sponsors.quote(ring, gate.attendance, "ring", history) : 0);
+    const setup = State.getStaffSetup().productionSetup;
+    const production = window.RingmasterSim.productionShowEffects(card, setup);
+    const productionCost = production.productionCost + production.overrunFine;
+    const due = gate.net - payroll.total + finance.net + (tv?.fee || 0) - productionCost;
+    return { gate, payroll, finance, tv, productionCost, deals, ring, sponsorTotal, due, net: due + sponsorTotal };
+  }
+
   function status(cash = State.getCampaignState().cash, weeksInRed = read().weeksInRed) {
     if (weeksInRed >= FORECLOSURE_WEEKS)
       return { code: "insolvent", weeksInRed, weeksLeft: 0, note: `The bank has called in the overdraft after ${weeksInRed} shows in the red. This career is over.` };
@@ -145,13 +166,8 @@
     const Roster = window.RingmasterRoster;
     const w = Roster.load().find((x) => x.name === name);
     if (!w) return { available: false, reason: "That wrestler is not on your roster." };
-    // Saved titles, plus the champions the last show crowned (a career that
-    // has never opened the title office keeps its titles only in reports).
-    const titles = [
-      ...(State.readJson(State.STORAGE_KEYS.titles, []) || []).map((t) => ({ name: t.name, champion: t.champion })),
-      ...((State.getLastShowReport?.() || {}).titleResults || []).map((t) => ({ name: t.titleName, champion: t.afterChampion })),
-    ];
-    const holds = titles.find((t) => String(t.champion || "").toLowerCase() === name.toLowerCase());
+    const titles = State.getTitles().filter((t) => t.status !== "Vacant" && t.status !== "Retired");
+    const holds = titles.find((t) => State.holders(t).some(n => n.toLowerCase() === name.toLowerCase()));
     if (holds) return { available: false, reason: `${name} holds the ${holds.name}. Take the title off them first.` };
     const card = State.getBookingCard();
     if (card.some((s) => (window.RingmasterSim?.splitParticipants(s.participants) || []).some((n) => n.toLowerCase() === name.toLowerCase())))
@@ -181,7 +197,10 @@
 
   window.RingmasterFinance = {
     RUNNING_COSTS, MERCH_PER_HEAD, OVERDRAFT_RATE, FORECLOSURE_WEEKS, TROUBLE_BELOW, LOAN, WAGE_CUT, SEVERANCE_WEEKS,
-    read, runningCosts, merchandise, interest, loanPayment, preview, status, bookingProblems, inTrouble, commit,
-    loanOffer, takeLoan, wageCutOffer, cutWages, releaseOffer, release, money,
+    read, runningCosts, merchandise, interest, loanPayment, preview, forecast, status, bookingProblems, inTrouble, commit,
+    loanOffer, wageCutOffer, releaseOffer, money,
+    takeLoan: () => State.transaction(takeLoan),
+    cutWages: () => State.transaction(cutWages),
+    release: (name) => State.transaction(() => release(name)),
   };
 })();

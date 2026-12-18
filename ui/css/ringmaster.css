@@ -148,6 +148,9 @@ button:hover:not(:disabled),
   display: block;
 }
 .rm-nav {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
   display: flex;
   gap: 24px;
   align-items: center;
@@ -781,9 +784,12 @@ select {
   display: inline-block;
   animation: rm-land 0.6s ease-out both;
 }
+/* Keep the skip control above the full-screen entrance and match card. */
 .rm-skip {
-  display: block;
-  margin: 0 0 12px auto;
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 52;
 }
 .button,
 button {
@@ -1223,6 +1229,18 @@ body.tv-mode {
   font-size: 96px;
   font-weight: 800;
   color: var(--muted);
+}
+.entrance-photo.entrance-cutout {
+  width: min(86vw, 50vh);
+  height: min(67vh, 700px);
+  background-position: center top;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 5px 28px #e3bd4f38);
 }
 .entrance-figure figcaption { display: grid; gap: 6px; }
 .entrance-kicker { color: var(--gold, #d4af37); font-size: 13px; letter-spacing: 0.24em; text-transform: uppercase; font-weight: 800; }

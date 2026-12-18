@@ -269,7 +269,7 @@ const assert = require("node:assert/strict");
       await go("booking_board_v2.html");
       const format = await page.locator("#eventFormat").inputValue();
       assert.equal(await page.locator("#eventFormat").isDisabled(), true);
-      const brief = await page.locator("#dateBrief").textContent();
+      const brief = await page.locator("#dateBrief").textContent() + await page.locator("#pledges").textContent();
       await page.locator("#resetDefault").click();
       await page.locator("#runShow").click();
       await page.waitForURL("**/post_show_report_v2.html");
@@ -332,13 +332,14 @@ const assert = require("node:assert/strict");
     assert.ok(singles, "the singles match had its wrestlers replaced");
     assert.doesNotMatch(singles.participants, /Raven Blade|J\. Strike/);
     assert.match(await page.locator("[data-substitute]").first().textContent(), /replaces Raven Blade \(exhausted\)/);
-    assert.equal(await page.locator("#runShow").isDisabled(), true);
-    assert.match(await page.locator("#warnings").textContent(), /Kayla Stone's contract has expired/);
+    assert.equal(await page.locator("#runShow").isDisabled(), false);
+    assert.ok(await page.evaluate(() => !RingmasterState.getBookingCard().some((s) => s.participants.includes("Kayla Stone"))));
     // Booked by hand, the unavailable wrestlers block the card.
     await page.evaluate(() => {
       const card = RingmasterState.getBookingCard();
       const i = card.findIndex((s) => s.name === "Singles Match");
       card[i] = { ...card[i], participants: "Raven Blade vs. J. Strike", winner: "Raven Blade", substitute: "" };
+      card.push({ name: "Expired guest", type: "Angle", mins: 4, participants: "Kayla Stone" });
       RingmasterState.setBookingCard(card);
     });
     await page.reload();
@@ -361,6 +362,7 @@ const assert = require("node:assert/strict");
     );
     assert.equal(kaylaOffer.bonus, kaylaOffer.wage * 2);
     await page.locator('[data-renew="Kayla Stone"]').click();
+    await page.locator("#renewalNotice").getByText(/Kayla Stone signed through Week/).waitFor();
     assert.equal(await cashOf(), cashBeforeRenewal - kaylaOffer.bonus);
     assert.equal(
       await page.evaluate(() => RingmasterRoster.load().find((w) => w.name === "Kayla Stone").contract.weeksLeft),
@@ -383,7 +385,8 @@ const assert = require("node:assert/strict");
     );
     // Backstage inbox: messages come from saved results, a promise is judged on later shows.
     // The calendar career left its messages unanswered; that is recorded, not lost.
-    const neglected = await page.evaluate(() => RingmasterInbox.read());
+    // Requests just raised on the current show still have a week to answer.
+    const neglected = await page.evaluate(() => RingmasterInbox.read().filter(m => m.week < RingmasterState.getWeek() - 1));
     assert.ok(neglected.length > 0 && neglected.every((m) => m.status === "ignored" && /No reply before the Week \d show/.test(m.record[0].text)));
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Inbox City Wrestling", mode: "booker", starting_cash: 100000 }));
     assert.equal(await page.evaluate(() => RingmasterInbox.read().length), 0);
@@ -408,6 +411,7 @@ const assert = require("node:assert/strict");
     assert.match(await page.locator('.site-nav a[href="inbox.html"], nav a[href="inbox.html"]').first().textContent(), /Inbox \(\d+\)/);
     await go("inbox.html");
     const moraleBefore = await page.evaluate((n) => RingmasterRoster.load().find((w) => w.name === n).morale, openStreak.about);
+    await page.locator(`[data-thread="${openStreak.id}"]`).click();
     const card = page.locator(`[data-id="${openStreak.id}"]`);
     assert.match(await card.textContent(), /Lost to .* in /);
     await card.locator('[data-reply="promise"]').click();
@@ -420,7 +424,7 @@ const assert = require("node:assert/strict");
     await page.reload();
     assert.equal(await page.locator(`[data-id="${openStreak.id}"][data-status="answered"]`).count(), 1);
     const week5 = await runWeek();
-    assert.match(week5.brief, new RegExp(`Promise due: ${openStreak.about} needs a win by Week 4`));
+    assert.match(week5.brief, new RegExp(`${openStreak.about} needs a win by Week 4`));
     const judge = () =>
       page.evaluate((id) => {
         const m = RingmasterInbox.read().find((x) => x.id === id);
@@ -450,6 +454,7 @@ const assert = require("node:assert/strict");
     }, inboxSave);
     assert.equal(await page.evaluate(() => localStorage.getItem("ringmaster_inbox")), inboxSettled);
     await go("inbox.html");
+    await page.locator(`[data-thread="${openStreak.id}"]`).click();
     assert.equal(await page.locator(`[data-id="${openStreak.id}"] [data-commitment="${verdict.commitment.status}"]`).count(), 1);
     console.log(`  inbox: ${openStreak.about} promise ${verdict.commitment.status}; ${inboxNow.length} messages after week 2`);
     // The territory: rivals run their own shows; a clash night is settled once, on the saved scores.
@@ -546,7 +551,7 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator('#worldRows [data-promotion="you"]').getAttribute("data-roster"), "8");
     await page.waitForFunction(() => ![...document.querySelectorAll("#worldRows [data-main-event]")].some((n) => /RM\d{3}/.test(n.textContent)));
     await go("roster_momentum.html");
-    assert.equal(await page.locator('[data-talent="RM001"] .talent-face').getAttribute("style"), "background-image:url(../assets/scouting/page-0.webp);background-position:0% 0%");
+    assert.equal(await page.locator('[data-talent="RM001"] .talent-face').getAttribute("style"), "background-image:url(../assets/portraits/talent/RM001.webp);background-position:center top;background-size:cover");
     assert.equal(await page.locator("[data-talent]").count(), 8);
     await go("scouting.html");
     await page.locator(".scout-card").first().waitFor();
@@ -607,7 +612,11 @@ const assert = require("node:assert/strict");
     const mainCard = page.locator("#segments [data-tv-card]").nth(1);
     assert.equal(await mainCard.locator(".tv-wrestler").count(), 2);
     assert.match(await mainCard.textContent(), /Cage Match[\s\S]*VS[\s\S]*Presented by Ironjaw Energy Bite down\. Power up\./);
-    assert.match(await mainCard.locator(".tv-photo").first().getAttribute("style"), /page-0\.webp/);
+    for (const actor of await mainCard.locator(".tv-wrestler").all()) {
+      const id = await actor.getAttribute("data-talent");
+      assert.match(id, /^RM00[1-8]$/);
+      assert.ok((await actor.locator(".tv-photo").getAttribute("style")).includes("/portraits/talent/" + id + ".webp"));
+    }
     assert.equal(await page.locator("[data-sponsor-paid]").count(), 3);
     assert.equal(await page.locator("[data-ring-sponsor='copperline']").count(), 1);
     // The redesigned report: a verdict that matches the rating and a ledger that adds up to the net.
@@ -1159,17 +1168,28 @@ const assert = require("node:assert/strict");
     await padContext.addInitScript(() => {
       const pad = { id: "Test pad", index: 0, connected: true, mapping: "standard", timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
       window.__pad = pad;
-      navigator.getGamepads = () => [pad];
+      pad.polls = 0;
+      navigator.getGamepads = () => {
+        pad.polls++;
+        // Let exactly one gamepad poll observe a press, even during slow GPU frames.
+        const button = pad.buttons.find((b) => b.pressed);
+        if (button) queueMicrotask(() => { button.pressed = false; button.value = 0; });
+        return [pad];
+      };
     });
     const console_ = await padContext.newPage();
     console_.on("pageerror", (error) => errors.push(error.message));
     console_.on("dialog", (dialog) => dialog.accept());
     const BUTTON = { a: 0, b: 1, lb: 4, rb: 5, menu: 9, up: 12, down: 13, left: 14, right: 15 };
     const press = async (name) => {
-      await console_.evaluate((i) => { __pad.buttons[i].pressed = true; __pad.buttons[i].value = 1; }, BUTTON[name]);
-      await console_.waitForTimeout(70);
-      await console_.evaluate((i) => { __pad.buttons[i].pressed = false; __pad.buttons[i].value = 0; }, BUTTON[name]).catch(() => {});
-      await console_.waitForTimeout(70);
+      // Wait for controller priming, then one pressed poll and one released poll.
+      await console_.waitForFunction(() => __pad.polls >= 2);
+      await console_.evaluate((i) => {
+        __pad.polls = 0;
+        __pad.buttons[i].pressed = true;
+        __pad.buttons[i].value = 1;
+      }, BUTTON[name]);
+      await console_.waitForFunction(() => __pad.polls >= 2);
     };
     const focused = () => console_.evaluate(() => { const el = document.activeElement; return el === document.body ? null : { id: el.id, text: el.textContent.trim().slice(0, 40), header: !!el.closest(".rm-header"), y: el.getBoundingClientRect().top + scrollY }; });
     await console_.goto("http://127.0.0.1:3000/ui/campaign_dashboard.html");

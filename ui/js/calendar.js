@@ -111,10 +111,15 @@
   }
 
   function dateFor(week) {
+    return buildDate(week, false);
+  }
+
+  function buildDate(week, previewSpecial) {
     week = Math.max(1, Number(week) || 1);
     const month = monthOf(week),
-      rival = rivalDate(month),
-      special = specialWeek(month) === week,
+      counter = previewSpecial && counterRival(),
+      rival = counter ? { week, name: counter, counter: true } : rivalDate(month),
+      special = previewSpecial || specialWeek(month) === week,
       plan = planFor(week, special),
       venue = VENUES[plan.venue],
       price = PRICES[plan.price];
@@ -134,7 +139,7 @@
       season: seasonOf(week),
       finale: isFinale(week),
       hire: venue.hire,
-      depositPaid: special ? Number(read().specials[month]?.deposit || 0) : 0,
+      depositPaid: previewSpecial ? venue.deposit : special ? Number(read().specials[month]?.deposit || 0) : 0,
       competing: rival.week === week,
       rival: rival.week === week ? rival.name : "",
       counter: rival.week === week && rival.counter,
@@ -293,7 +298,8 @@
     fatigueOutlook,
     talentConflicts,
     specialProblem,
-    confirmSpecial,
+    previewSpecial: (week) => buildDate(week, true),
+    confirmSpecial: (week) => State.transaction(() => confirmSpecial(week)),
     monthView,
   });
 })();

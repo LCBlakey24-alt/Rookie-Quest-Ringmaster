@@ -34,6 +34,7 @@
   // recognised by their scouting record or, for the founders, their name.
   function idOf(wrestler) {
     if (!wrestler) return "";
+    if (window.RingmasterState?.customId(wrestler.id)) return wrestler.id;
     if (!Number.isNaN(numberOf(wrestler.id))) return wrestler.id;
     if (!Number.isNaN(numberOf(wrestler.castingId))) return wrestler.castingId;
     return FOUNDERS[key(wrestler.name)] || "";
@@ -49,7 +50,21 @@
   // Wrestlers with a photo of their own (assets/portraits/talent/<ID>.webp), listed by talent-photos.js.
   const hasPhoto = (id) => Array.isArray(window.RingmasterTalentPhotos) && window.RingmasterTalentPhotos.includes(id);
 
+  // A ring name can change. Match fixed photography only by permanent ID or saved studio set.
+  function fullBody(id) {
+    let key = id;
+    if (window.RingmasterState?.customId(id)) {
+      key = window.RingmasterState.studio().wrestlers.find((w) => w.id === id)?.photo;
+      if (!window.RingmasterState.studioPhotos.includes(key)) return "";
+    } else if (!Object.values(FOUNDERS).includes(id)) return "";
+    return "../assets/portraits/figures/" + key + ".webp";
+  }
+
   function portrait(id) {
+    if (window.RingmasterState?.customId(id)) {
+      const design = window.RingmasterState.studio().wrestlers.find(w=>w.id===id);
+      if (design) return { photo:true, sheet:design.image, position:"center" };
+    }
     const n = numberOf(id);
     if (Number.isNaN(n)) return null;
     if (hasPhoto(id)) return { photo: true, sheet: `../assets/portraits/talent/${id}.webp`, position: "center top" };
@@ -87,7 +102,8 @@
     resolve,
     portrait,
     portraitStyle,
+    fullBody,
     load,
-    nameOf: (id) => directory?.get(id)?.name || id,
+    nameOf: (id) => directory?.get(id)?.name || window.RingmasterState?.studio().wrestlers.find(w=>w.id===id)?.name || id,
   });
 })();

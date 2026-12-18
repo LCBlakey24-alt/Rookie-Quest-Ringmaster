@@ -1078,7 +1078,9 @@ test("a promotion in trouble can borrow, cut wages or release a wrestler, and ea
   assert.match(F.wageCutOffer().reason, /will not accept another cut before Week 9/);
 
   const champion = F.releaseOffer("L. Cross");
-  const someone = S.getRoster().find((w) => w.name !== "L. Cross");
+  assert.equal(champion.available, false);
+  assert.equal(F.releaseOffer("Raven Blade").available, false);
+  const someone = S.getRoster().find((w) => w.name === "Kayla Stone");
   const offer = F.releaseOffer(someone.name);
   assert.equal(offer.available, true);
   const payAfterCut = R.payroll().total, cash = S.getCampaignState().cash;
@@ -1087,7 +1089,6 @@ test("a promotion in trouble can borrow, cut wages or release a wrestler, and ea
   assert.equal(S.getCampaignState().cash, cash - offer.severance);
   assert.equal(R.payroll().total, payAfterCut - offer.saving);
   assert.equal(F.read().released[0].name, someone.name);
-  assert.equal(typeof champion.available, "boolean");
 });
 
 test("a champion cannot be released, and a closed career offers no rescue", () => {
@@ -1635,4 +1636,1740 @@ test("commentary lines come from a fixed catalogue and fit the result", () => {
   assert.equal(Y.say("call.great", { winner: "Kayla Stone" }), false);
   assert.equal(Y.log[0].text, "Kayla Stone wins it! What a match!");
   assert.equal(Y.log[0].muted, true);
+});
+
+test("an identical import changes the slot revision, ordinary reads and no-op writes do not", () => {
+  const { S } = setup();
+  S.startCampaign(profile);
+  const before = S.getRevision();
+  const save = S.exportPrototypeSave();
+  S.setWeek(1);
+  assert.equal(S.getRevision(), before);
+  assert.equal(save.keys.ringmaster_slot_revision, undefined);
+  S.importPrototypeSave(save);
+  assert.notEqual(S.getRevision(), before);
+});
+
+test("bad save sections and conflicting weeks are rejected before any writes", () => {
+  const { S, data } = setup();
+  S.startCampaign(profile);
+  const before = new Map(data);
+  const k = S.STORAGE_KEYS;
+  for (const [key, value] of [
+    [k.week, 9],
+    [k.rosterState, [{}]],
+    [k.titles, [{ id: "world", champion: 5 }]],
+    [k.storylines, [{ id: "feud" }, { id: "feud" }]],
+    [k.rosterState, [{ name: "North" }, { name: "north " }]],
+    [k.rosterState, [{ name: "One", id: "RM001" }, { name: "Two", id: "RM001" }]],
+    [k.rosterState, [{ name: "North", contract: { weeksLeft: -1, wage: 50 } }]],
+    [k.bookingCard, [{ type: "Match", participants: 123 }]],
+    [k.showHistory, [{ week: 1, card: [null] }]],
+  ]) {
+    const save = S.exportPrototypeSave();
+    save.keys[key] = value;
+    assert.throws(() => S.importPrototypeSave(save));
+    assert.deepEqual(data, before);
+  }
+  const old = S.exportPrototypeSave();
+  delete old.keys[k.week];
+  old.keys[k.campaignState].week = 8;
+  S.importPrototypeSave(old);
+  assert.equal(S.getWeek(), 8);
+  S.setRoster([]);
+  S.importPrototypeSave(S.exportPrototypeSave());
+  assert.equal(S.getRoster().length, 0);
+});
+
+test("failure on the last write rolls back PPVs, loans, releases, renewals and inbox replies", () => {
+  const { S, C, F, R, I, data, context } = setup();
+  S.startCampaign({ ...profile, mode: "gm", starting_cash: 15000 });
+  R.ensureContracts();
+  S.writeJson(S.STORAGE_KEYS.inbox, { messages: [{ id: "m", type: "plan", week: 1, status: "open" }] });
+  const before = new Map(data);
+  const storage = context.window.localStorage, set = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === "ringmaster_slot_revision") throw Error("Storage is full");
+    set(key, value);
+  };
+  for (const action of [
+    () => C.confirmSpecial(1),
+    () => F.takeLoan(),
+    () => F.cutWages(),
+    () => F.release("Kayla Stone"),
+    () => R.renew("Kayla Stone"),
+    () => I.answer("m", "decline"),
+    () => S.setWeek(2),
+    () => S.startCampaign({ ...profile, brand_name: "Second" }),
+  ]) {
+    assert.throws(action, /Storage is full/);
+    assert.deepEqual(data, before);
+    assert.ok(S.isCurrent());
+  }
+  storage.setItem = set;
+  S.setCampaignState({ cash: -9500 });
+  I.answer("m", "decline");
+  assert.equal(S.getCampaignState().cash, -11500);
+  assert.throws(() => I.answer("m", "decline"), /already/);
+});
+
+test("the special-event preview uses the confirmed arena, rival, price and deposit", () => {
+  const { S, C, F } = setup();
+  S.startCampaign({ ...profile, starting_cash: 150000 });
+  C.setPlan(2, { price: "premium" });
+  const before = S.getRevision();
+  const date = C.previewSpecial(2);
+  const preview = F.forecast(date, []);
+  assert.equal(S.getRevision(), before);
+  const confirmed = C.confirmSpecial(2);
+  assert.deepEqual(date, confirmed);
+  assert.deepEqual(F.forecast(confirmed, []), preview);
+  assert.equal(S.getCampaignState().cash, 150000 - date.depositPaid);
+});
+
+function setupBooking(mode) {
+  const env = setup();
+  const { S, context } = env;
+  vm.runInContext(fs.readFileSync("ui/js/locker.js", "utf8"), context);
+  Object.assign(context, context.window);
+  vm.runInContext(fs.readFileSync("ui/js/promotion.js", "utf8"), context);
+  S.startCampaign({ ...profile, mode });
+  const match = { name: "Main event", type: "Match", mins: 20, participants: "L. Cross vs. Victor Kane" };
+  return { ...env, L: context.window.RingmasterLocker, match, promotion: vm.runInContext("Promotion", context) };
+}
+
+test("GM decisions use permanent identities across case, order and renames", () => {
+  const { S, match, promotion } = setupBooking("gm");
+  const decide = (participants) => promotion.resolve([{ ...match, participants }])[0];
+  const first = decide(match.participants);
+  assert.ok(["RM003", "RM004"].includes(first.winnerId));
+  assert.equal(decide("VICTOR KANE vs l. cross").winnerId, first.winnerId);
+  assert.equal(decide("l. CROSS vs. vICTOR kANE").winner, first.winner);
+  const roster = S.getRoster();
+  Object.assign(roster.find((w) => w.name === "L. Cross"), { id: "RM003", name: "Crossfire" });
+  S.setRoster(roster);
+  assert.equal(decide("Crossfire vs. Victor Kane").winnerId, first.winnerId);
+  assert.equal(match.winner, undefined);
+});
+
+test("a defence needs its holder, and a belt or payoff can only be booked once", () => {
+  const { S, match, promotion } = setupBooking("gm");
+  const defence = { ...match, titleMatch: true, titleId: "world" };
+  assert.equal(promotion.bookingProblems([defence]).length, 0);
+  const wrong = { ...defence, participants: "Nova Vale vs. Victor Kane" };
+  assert.match(promotion.bookingProblems([wrong]).join(), /book L. Cross/i);
+  assert.match(promotion.bookingProblems([defence, defence]).join(), /already on the line/);
+  const end = { ...match, goal: "end", storylineId: "crown" };
+  assert.match(promotion.bookingProblems([end, end]).join(), /only end once/);
+  S.writeJson(S.STORAGE_KEYS.storylines, [{ id: "crown", status: "Finished" }]);
+  assert.match(promotion.bookingProblems([end]).join(), /ongoing storyline/);
+  S.writeJson(S.STORAGE_KEYS.titles, [{ id: "world", status: "Vacant", champion: "Vacant" }]);
+  assert.equal(promotion.bookingProblems([wrong]).length, 0);
+  S.writeJson(S.STORAGE_KEYS.finance, { weeksInRed: 4 });
+  assert.match(promotion.bookingProblems([wrong]).join(), /career is over/);
+});
+
+test("draws and no contests cannot award a win, a title or a build goal", () => {
+  const { M, match, promotion } = setupBooking("booker");
+  for (const finish of ["Time Limit Draw", "No Contest"]) {
+    const segment = { ...match, finish, winner: "Victor Kane", winnerId: "RM004", goal: "build",
+      goalTarget: "Victor Kane", titleMatch: true, titleId: "world" };
+    const actual = promotion.resolve([segment])[0];
+    assert.equal(actual.winner, "—");
+    assert.equal(actual.winnerId, "");
+    assert.equal(M.titleCanChange(actual), false);
+    assert.equal(M.evaluateGoal({ segment, score: 95 }).met, false);
+  }
+});
+
+test("legacy title results, streaks and draws follow the ID across ring names", () => {
+  const { S, L, R, match } = setupBooking("booker");
+  const win = {
+    ...match,
+    titleId: "world",
+    titleMatch: true,
+    winner: "Victor Kane",
+    participantIds: ["RM003", "RM004"],
+    winnerId: "RM004",
+  };
+  S.addShowHistoryEntry({ week: 1, card: [win], titleResults: [{ titleId: "world", changed: true }] });
+  S.addShowHistoryEntry({ week: 2, card: [win] });
+  S.setWeek(3);
+  const revision = S.getRevision();
+  assert.equal(L.read().records.RM004.streak, 2);
+  assert.equal(L.read().history[0].week, 1);
+  assert.equal(S.getRevision(), revision);
+  const [world, breakout] = S.getTitles();
+  const row = (t) => L.standings(t).find((r) => r.uid === "RM004");
+  assert.equal(row(breakout).score - row(world).score, 12);
+  const traits = L.traits(row(world).members[0]);
+  S.setRoster(R.load().map((w) => (w.id === "RM004" ? { ...w, ringName: "Cold Front" } : w)));
+  assert.deepEqual(L.traits(row(world).members[0]), traits);
+  L.settle([{ ...match, finish: "Time Limit Draw", winner: "—" }], 3, R.load(), [], []);
+  S.setWeek(4);
+  const rec = row(world).rec;
+  assert.equal(rec.draws, 1);
+  assert.equal(rec.wins, 2);
+  assert.equal(rec.streak, 0);
+  assert.equal(L.read().records.RM003.losses, 2);
+  assert.throws(() => L.settle([], 3, R.load(), [], []), /already/);
+  S.importPrototypeSave(S.exportPrototypeSave());
+  assert.equal(row(world).rec.wins, 2);
+});
+
+test("passing over the leader twice creates an enforceable claim, faction costs and a fight", () => {
+  const { S, R, L } = setupBooking("gm");
+  const [world] = S.getTitles();
+  const person = (uid) => L.byId(R.load(), uid);
+  L.meeting("RM004", "faction", "RM008", "The Yard");
+  const before = person("RM008").morale;
+  const card = L.proposal(world, "defence", ["RM006"]).card;
+  assert.equal(L.reactions(card)[0].uid, "RM004");
+  for (const week of [1, 2]) {
+    L.settle([{ ...card[0], winner: "L. Cross" }], week, R.load(), [], L.reactions(card));
+    S.setWeek(week + 1);
+  }
+  assert.equal(person("RM008").morale, before - 2);
+  assert.equal(person("RM004").incident.with, "RM006");
+  assert.equal(L.read().relations[L.pair("RM004", "RM006")], -50);
+  assert.equal(L.standings(world)[0].claim.reason, "Passed over twice");
+  assert.throws(() => L.proposal(world, "defence", ["RM006"]), /mandatory/);
+  assert.throws(() => L.proposal(world, "eliminator", ["RM006", "RM004"]), /mandatory/);
+  L.meeting("RM004", "discipline");
+  assert.equal(person("RM004").incident, undefined);
+  assert.equal(L.read().relations[L.pair("RM004", "RM006")], -5);
+  assert.throws(() => L.meeting("RM004", "listen"), /One meeting/);
+  const defence = L.proposal(world, "defence", ["RM004"]).card;
+  L.settle([{ ...defence[0], winner: "L. Cross" }], 3, R.load(), [], []);
+  assert.equal(L.read().rights["belt:world"], undefined);
+});
+
+test("a different belt cannot fulfil the promise and a broken promise costs morale once", () => {
+  const { S, R, L, I, match } = setupBooking("gm");
+  const [world] = S.getTitles();
+  const card = L.proposal(world, "defence", ["RM006"]).card;
+  S.addShowHistoryEntry({ week: 1, card, backlash: L.reactions(card) });
+  I.afterShow(1);
+  S.setWeek(2);
+  const complaint = I.open().find((m) => m.type === "title");
+  I.answer(complaint.id, "promise");
+  const morale = () => L.byId(R.load(), "RM004").morale;
+  const before = morale();
+  S.addShowHistoryEntry({
+    week: 2,
+    card: [{ ...match, titleId: "breakout", titleMatch: true, participantIds: ["RM003", "RM004"] }],
+  });
+  I.afterShow(2);
+  assert.equal(I.pendingCommitments().length, 1);
+  S.setWeek(3);
+  S.addShowHistoryEntry({ week: 3, card: [] });
+  I.afterShow(3);
+  assert.equal(I.read().find((m) => m.id === complaint.id).commitment.status, "broken");
+  assert.equal(morale(), before - 12);
+  I.afterShow(3);
+  assert.equal(morale(), before - 12);
+});
+
+test("high ego can veto a scripted loss, while GM results still belong to the engine", () => {
+  for (const mode of ["booker", "gm"]) {
+    const { S, L, R, promotion } = setupBooking(mode);
+    S.setRoster(R.load().map((w) => (w.id === "RM004" ? { ...w, morale: 39 } : w)));
+    const propose = (protect) => L.proposal(S.getTitles()[0], "defence", ["RM004"], ["a"], protect).card;
+    if (mode === "booker") assert.throws(() => propose(false), /unprotected loss/);
+    else assert.equal(propose(false)[0].winner, "—");
+    assert.equal(promotion.bookingProblems(propose(true)).length, 0);
+  }
+});
+
+test("a mentor earns trust at a fatigue cost, and salary demands apply at both desks", () => {
+  const { S, L, R } = setupBooking("booker");
+  const get = (uid) => L.byId(R.load(), uid);
+  S.setCampaignState({ cash: 30000 });
+  const senior = get("RM003");
+  L.meeting("RM006", "mentor", senior.id);
+  assert.throws(() => L.meeting("RM002", "mentor", senior.id), /mentor/);
+  L.settle([], 1, R.load(), [], []);
+  S.setWeek(2);
+  assert.equal(get("RM006").technique, 51);
+  assert.equal(get("RM003").fatigue, senior.fatigue + 2);
+  assert.equal(L.read().relations[L.pair("RM003", "RM006")], 8);
+  const talent = get("RM006");
+  talent.contract.weeksLeft = 2;
+  S.setRoster(R.load().map((w) => (w.id === talent.id ? talent : w)));
+  const wage = L.demand(talent);
+  assert.ok(wage > talent.contract.wage);
+  assert.equal(R.renewalOffer(talent).wage, wage);
+  L.meeting(talent.id, "deal");
+  assert.equal(S.getCampaignState().cash, 30000 - 2 * wage);
+  assert.equal(get(talent.id).contract.weeksLeft, 14);
+  assert.equal(get(talent.id).contract.wage, wage);
+});
+
+test("a requested transfer joins an active rival, a release costs severance, champions stay", () => {
+  for (const action of ["release", "transfer"]) {
+    const { S, L, R, W, F } = setupBooking("gm");
+    S.setCampaignState({ cash: 20000 });
+    S.setRoster(R.load().map((w) => (["RM004", "RM006"].includes(w.id) ? { ...w, morale: 32 } : w)));
+    L.settle([], 1, R.load(), [], []);
+    S.setWeek(2);
+    assert.ok(L.byId(R.load(), "RM006").exitRequest);
+    assert.equal(L.byId(R.load(), "RM006").exitRequestWeek,1);
+    assert.throws(() => L.meeting("RM004", action), /holds/);
+    const rival = W.strongest(),
+      cost = F.releaseOffer("Nova Vale").severance;
+    L.meeting("RM006", action);
+    assert.equal(L.byId(R.load(), "RM006"), undefined);
+    if (action === "transfer") assert.equal(W.employer("RM006").id, rival.id);
+    assert.equal(S.getCampaignState().cash, 20000 - (action === "transfer" ? 0 : cost));
+  }
+});
+
+test("standalone eliminators and tournament rounds cannot be combined with a defence", () => {
+  const { S, L, R } = setupBooking("booker");
+  const [world] = S.getTitles();
+  const { card } = L.proposal(world, "eliminator", ["RM006", "RM004"]);
+  const semis = L.proposal(world, "semi", []).card;
+  const defence = L.proposal(world, "defence", ["RM004"]).card;
+  assert.ok(L.problems([...semis, ...card]).length);
+  assert.ok(L.problems([...semis, ...defence]).length);
+  assert.ok(L.problems(semis.slice(0, 1)).length);
+  L.settle(semis, 1, R.load(), [], []);
+  S.setWeek(2);
+  assert.match(L.problems(defence).join(), /tournament/);
+  L.cancel(world);
+  L.settle(card, 2, R.load(), [], []);
+  S.setWeek(3);
+  assert.equal(L.read().rights["belt:world"].uid, "RM006");
+  assert.match(L.problems(defence).join(), /mandatory/);
+});
+
+test("GM team decisions are reproducible, and a saved card cannot preselect a side", () => {
+  const { S, L, promotion } = setupBooking("gm");
+  const tag = S.getTitles()[2];
+  const { card } = L.proposal(tag, "defence", ["team:weather"]);
+  S.setBookingCard(card);
+  const one = promotion.resolve(card)[0];
+  assert.equal(one.winnerIds.length, 2);
+  assert.equal(promotion.resolve(card)[0].winningTeamId, one.winningTeamId);
+  for (const field of ["winningTeam", "winningTeamId", "winnerIds"]) {
+    const save = S.exportPrototypeSave();
+    save.keys[S.STORAGE_KEYS.bookingCard][0][field] = one[field];
+    assert.throws(() => S.importPrototypeSave(save), /scripted/);
+  }
+  const altered = { ...card[0], participants: "Victor Kane & Nova Vale vs. J. Strike & Brick Atlas" };
+  assert.match(promotion.bookingProblems([altered]).join(), /two-on-two/);
+  L.meeting("RM003", "team", "RM001", "Flash Flood");
+  assert.equal(L.standings(tag).find((row) => row.name === "Flash Flood").members.length, 2);
+});
+
+test("the live GM lock survives failed settlement and invalid locker imports without partial writes", () => {
+  const { S, L, match, data, fail } = setupBooking("gm");
+  S.setBookingCard([match]);
+  L.meeting("RM006", "listen");
+  S.beginBroadcast();
+  const before = new Map(data);
+  const save = S.exportPrototypeSave();
+  save.keys[S.STORAGE_KEYS.locker].brackets["belt:world"] = ["RM003", "RM003"];
+  assert.throws(() => S.importPrototypeSave(save), /locker room/);
+  assert.throws(() => S.clearBookingCard(), /live GM/);
+  fail();
+  assert.throws(() => S.settleBroadcast(() => S.setWeek(2)), /Quota/);
+  assert.deepEqual(data, before);
+  assert.equal(S.liveShow().week, 1);
+  S.settleBroadcast(() => S.setWeek(2));
+  assert.ok(!S.liveShow());
+});
+
+function studioCareer() {
+  const env = setupBooking("booker");
+  env.context.crypto = globalThis.crypto;
+  env.context.fetch = async () => ({
+    ok: true,
+    json: async () => JSON.parse(fs.readFileSync("assets/scouting/directory.json")),
+  });
+  for (const file of ["studio", "ringside-art", "ringside-match"])
+    vm.runInContext(fs.readFileSync("ui/js/" + file + ".js", "utf8"), env.context);
+  const { RingmasterStudio: studio, RingsideMatch: match } = env.context.window;
+  return { ...env, studio, match };
+}
+
+test("dated show artwork wins over series defaults and never buys a free PPV", () => {
+  const { S, C, studio } = studioCareer();
+  S.setCampaignState({ cash: 80000 });
+  const art = { image: "arena", colour: "#aca23b" };
+  const weekly = studio.schedule("weekly", { ...art, name: "On the Edge" });
+  const special = studio.schedule("special", { ...art, name: "The Summit" });
+  assert.equal(S.scheduledShow(C.dateFor(1)).id, weekly.id);
+  assert.equal(S.getCampaignState().cash, 80000);
+  C.confirmSpecial(1);
+  assert.equal(S.getCampaignState().cash, 70000);
+  assert.equal(S.scheduledShow(C.dateFor(1)).id, special.id);
+  studio.schedule("week-1", weekly.id);
+  assert.equal(S.scheduledShow(C.dateFor(1)).id, weekly.id);
+  assert.equal(C.dateFor(1).special, true);
+  studio.schedule("week-1", "");
+  assert.equal(S.scheduledShow(C.dateFor(1)).id, special.id);
+  assert.throws(() => studio.schedule("weekly", { ...art, name: "on the edge" }), /already saved/);
+  S.setWeek(2);
+  assert.throws(() => studio.schedule("week-1", weekly.id), /upcoming/);
+  assert.equal(S.scheduledShow(C.dateFor(2)).id, weekly.id);
+});
+
+test("studio signing, art and cash roll back together when storage fails", async () => {
+  const { S, studio, fail, data } = studioCareer();
+  const design = {
+    name: "Ocean Argon",
+    rating: 35,
+    gear: "#ba1245",
+    skin: "#a95b40",
+    style: "High flyer",
+    alignment: "Face",
+    hair: "Crop",
+    build: "Lean",
+    personality: "Professional",
+    image: "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA",
+  };
+  await assert.rejects(studio.sign(design), /enough cash/);
+  S.setCampaignState({ cash: 60000 });
+  const before = new Map(data);
+  fail();
+  await assert.rejects(studio.sign(design), /Quota/);
+  assert.deepEqual(data, before);
+  const person = await studio.sign(design);
+  assert.ok(S.customId(person.id));
+  assert.equal(S.getCampaignState().cash, 42500);
+  const raw = S.exportPrototypeSave();
+  raw.keys[S.STORAGE_KEYS.studio].wrestlers = [];
+  assert.throws(() => S.importPrototypeSave(raw), /Missing custom/);
+  const valid = S.exportPrototypeSave();
+  valid.keys[S.STORAGE_KEYS.studio].wrestlers[0].image =
+    "data:image/webp;base64,UklGRi" + "a".repeat(S.studioLimit);
+  assert.throws(() => S.importPrototypeSave(valid), /storage is full/);
+});
+
+test("ringside plays resolved teams, draws, non-pin finishes and archived aliases without settling", () => {
+  const { S, R, L, match, promotion } = studioCareer();
+  const before = S.getRevision();
+  const card = L.proposal(S.getTitles()[2], "defence", ["team:weather"], ["b"]).card;
+  const [tag] = match.bouts(promotion.resolve(card), R.load());
+  assert.ok(tag.tags);
+  assert.equal(tag.winner, 1);
+  assert.match(match.caption(tag, match.bell), /Heavy Weather wins/);
+  for (const finish of ["Time Limit Draw", "No Contest", "DQ", "Clean Submission", "Clean Pinfall"]) {
+    const [seg] = promotion.resolve([
+      { type: "Match", participants: "Victor Kane vs. L. Cross", winner: "L. Cross", finish },
+    ]);
+    seg.aliases = ["The King", "The Baron"];
+    const [m] = match.bouts([seg], R.load());
+    const draw = /Draw|Contest/.test(finish);
+    assert.equal(m.winner, draw ? -1 : 1);
+    assert.equal(match.caption(m, match.bell), draw ? finish : "The Baron wins · " + finish);
+    if (finish === "Clean Submission") assert.match(match.caption(m, match.count[1]), /Submission/);
+    if (draw || finish === "DQ") assert.doesNotMatch(match.caption(m, match.count[1]), /TWO/);
+    for (const side of [0, 1]) {
+      const track = match.timeline(m, side);
+      for (let i = 0; i <= match.duration * 10; i++)
+        assert.ok(
+          Object.values(match.pose(track, i / 10))
+            .flat()
+            .every(Number.isFinite),
+        );
+    }
+  }
+  assert.equal(before, S.getRevision());
+});
+
+test("bundled portraits match the directory, with separate creator sets and a sheet fallback", () => {
+  const { S, T, context } = studioCareer();
+  vm.runInContext(fs.readFileSync("ui/js/talent-photos.js", "utf8"), context);
+  const ids = context.window.RingmasterTalentPhotos;
+  const files = fs.readdirSync("assets/portraits/talent").filter((n) => n.endsWith(".webp"));
+  assert.deepEqual(Array.from(ids, (id) => id + ".webp").sort(), files.sort());
+  const directory = JSON.parse(fs.readFileSync("assets/scouting/directory.json", "utf8"));
+  for (const { id } of directory.slice(0, 44)) {
+    assert.equal(T.portrait(id).sheet, "../assets/portraits/talent/" + id + ".webp");
+    assert.equal(context.window.RingsideArt.appearance(id).uniform, true);
+    if (T.numberOf(id) <= 8) assert.equal(T.fullBody(id), "../assets/portraits/figures/" + id + ".webp");
+  }
+  for (const set of S.studioPhotos) {
+    assert.equal(T.fullBody(set), "");
+    for (const dir of ["studio", "figures"]) assert.ok(fs.existsSync("assets/portraits/" + dir + "/" + set + ".webp"));
+  }
+  context.window.RingmasterTalentPhotos = [];
+  assert.equal(T.portrait("RM050").sheet, "../assets/scouting/page-0.webp");
+  assert.equal(T.fullBody("RM050"), "");
+});
+
+test("career photo sets survive export, reject forged and duplicate keys and never double-charge", async () => {
+  const { S, T, studio } = studioCareer();
+  S.setCampaignState({ cash: 100000 });
+  const design = {
+    name: "Crimson Vale", rating: 35, gear: "#ba1245", skin: "#a95b40", style: "Technician",
+    alignment: "Face", hair: "Long", build: "Athletic", personality: "Professional", photo: "rush",
+    image: "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA",
+  };
+  const first = await studio.sign(design);
+  await assert.rejects(studio.sign({ ...design, name: "Mint Flyer" }), /already belongs/);
+  assert.equal(S.getCampaignState().cash, 82500);
+  const second = await studio.sign({ ...design, name: "Mint Flyer", photo: "frost" });
+  const save = S.exportPrototypeSave();
+  S.importPrototypeSave(save);
+  assert.equal(T.fullBody(first.id), "../assets/portraits/figures/rush.webp");
+  assert.equal(T.fullBody(second.id), "../assets/portraits/figures/frost.webp");
+  for (const forged of ["rush", "../RM001", "RM004", ["tempest"], null]) {
+    const copy = S.exportPrototypeSave();
+    copy.keys[S.STORAGE_KEYS.studio].wrestlers[1].photo = forged;
+    assert.throws(() => S.importPrototypeSave(copy), /Invalid Creation Studio/);
+    assert.equal(T.fullBody(second.id), "../assets/portraits/figures/frost.webp");
+  }
+  const changed = S.exportPrototypeSave();
+  changed.keys[S.STORAGE_KEYS.studio].wrestlers[0].frame = "unknown";
+  assert.throws(() => S.importPrototypeSave(changed), /Invalid Creation Studio/);
+  delete save.keys[S.STORAGE_KEYS.studio].wrestlers[0].photo;
+  S.importPrototypeSave(save);
+  assert.equal(T.fullBody(first.id), "");
+  assert.equal(T.portrait(first.id).sheet, design.image);
+});
+
+test("ringside stills match the wrestlers, match rules, move and settled winner", () => {
+  const { match } = studioCareer();
+  const sol = {
+    uid: "CW99", name: "New alias",
+    look: { photo: "tempest", hair: "Mask", gear: "#00afbf", build: "Athletic", skin: "#bd714a" },
+  };
+  const kane = { uid: "RM004", look: {} };
+  const bout = {
+    teams: [[sol], [kane]],
+    format: "Singles Match",
+    finish: "Clean Pinfall",
+    winner: 0,
+    move: "aerial",
+  };
+  const shots = (options) => match.cutaways({ ...bout, ...options });
+  assert.equal(shots().length, 5);
+  assert.ok(shots().every((s) => s.from < s.until && s.until < match.bell));
+  for (const winner of [-1, 1]) assert.ok(shots({ winner }).every((s) => s.until < 10));
+  assert.ok(shots({ finish: "DQ" }).every((s) => s.until < 10));
+  assert.ok(shots({ finish: "Clean Submission" }).every((s) => s.until < match.count[0]));
+  assert.equal(shots({ tags: true }).length, 0);
+  assert.equal(shots({ format: "Steel Cage", cage: true }).length, 0);
+  assert.equal(shots({ teams: [[kane], [sol]] }).length, 0);
+  const edited = { ...sol, look: { ...sol.look, hair: "Crop" } };
+  assert.equal(shots({ teams: [[edited], [kane]] }).length, 0);
+  const cross = { uid: "RM003", look: {} };
+  const cage = shots({ teams: [[cross], [kane]], format: "Steel Cage", cage: true, move: "kick" });
+  assert.ok(cage.some((s) => s.sheet.endsWith("/cage.webp") && s.cell === 2));
+  const opener = shots({ teams: [[{ uid: "RM001", look: {} }], [{ uid: "RM005", look: {} }]] });
+  assert.ok(opener.some((s) => s.sheet.endsWith("/raven.webp") && s.cell === 3));
+});
+
+test("both 3D rigs have finite, repeatable joint transforms through the three finishes and a draw", async () => {
+  const { match } = studioCareer();
+  const { positions, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  for (const model of ["male", "female"]) {
+    const pivots = require("../../assets/ringside/" + model + ".json").map((v) => new Vector3(...v));
+    assert.equal(pivots.length, 47);
+    const palette = pivots.map(() => new Matrix4());
+    for (const [move, winner, finish] of [
+      ["aerial", 0, "Clean Pinfall"],
+      ["power", 1, "Clean Pinfall"],
+      ["kick", 0, "Clean Submission"],
+      ["kick", -1, "Time Limit Draw"],
+    ]) {
+      const m = { move, winner, finish };
+      for (const side of [0, 1]) {
+        const track = match.timeline(m, side);
+        function sample(t) {
+          const p = positions(m, side, track, t, match);
+          poseRig(palette, pivots, p);
+          return [p.x, p.y, p.z, p.yaw, ...palette.flatMap((mat) => mat.elements)];
+        }
+        const first = sample(12.25);
+        for (let i = 0; i <= match.duration * 10; i++) assert.ok(sample(i / 10).every(Number.isFinite));
+        assert.deepEqual(sample(12.25), first);
+      }
+    }
+  }
+});
+
+test("motion library separates foot plants, strikes, recoil, counts and bell cues", async () => {
+  const { match } = studioCareer();
+  const { default: clips } = await import("../../ui/js/ringside-clips.mjs");
+  const { positions, official } = await import("../../ui/js/ringside-pose.mjs");
+  const m = { move: "kick", winner: 0, finish: "Clean Pinfall" };
+  for (const step of [clips.advance, clips.retreat, clips.sidestep]) {
+    assert.deepEqual(step[0], [0, 0, 0]);
+    assert.deepEqual(step.at(-1), [1, 0, 0]);
+    assert.ok(step.some(([x, h]) => x > 0 && x < 1 && h > 0.025));
+    assert.ok(step.every(([x], i) => !i || x >= step[i - 1][0]));
+  }
+  assert.notDeepEqual(clips.advance, clips.retreat);
+  assert.notDeepEqual(clips.sidestep, clips.advance);
+  for (const [time, side, move] of match.events(m)) {
+    const actor = match.timeline(m, side);
+    const target = match.timeline(m, 1 - side);
+    const p = positions(m, side, actor, time, match);
+    const before = positions(m, side, actor, time - 0.67, match);
+    const recoil = positions(m, 1 - side, target, time + 0.12, match);
+    assert.ok(Math.abs(recoil.nod) > 0.2, move + " reaction");
+    if (move === "kick" || move === "high") {
+      assert.ok(p.feet[1].z > 0.63 && p.feet[1].y > 0.2, "kick extends and rises");
+      assert.ok(p.feet[0].y + p.y < 0.15, "supporting foot stays low");
+    } else {
+      const hand = move === "jab" ? 0 : 1;
+      assert.ok(p.hands[hand].z > before.hands[hand].z + 0.14, move + " extends");
+    }
+  }
+  const mat = (bout) =>
+    match
+      .cues(bout)
+      .filter((c) => c.sound === "mat")
+      .map((c) => c.at);
+  assert.deepEqual(mat(m), match.count);
+  for (const [i, t] of match.count.entries()) {
+    const ref = official(m, t, match);
+    assert.equal(match.caption(m, t), ["ONE", "TWO", "THREE!"][i]);
+    assert.ok(ref.y < 0.4 && ref.y + ref.hands[1].y < 0.06);
+    assert.ok(official(m, t - 0.34, match).hands[1].y > 0.6);
+  }
+  for (const finish of ["DQ", "Count out", "Clean Submission", "Time Limit Draw"]) {
+    const bout = { ...m, finish, winner: finish.includes("Draw") ? -1 : 1 };
+    assert.equal(mat(bout).length, 0);
+    assert.doesNotMatch(match.caption(bout, match.count[2]), /THREE/);
+  }
+});
+
+test("tag partners follow continuous paths on both sides of the exchange", async () => {
+  const { match } = studioCareer();
+  const { positions } = await import("../../ui/js/ringside-pose.mjs");
+  const m = { move: "power", winner: 1, finish: "Clean Pinfall", tags: true };
+  for (const side of [0, 1]) {
+    const track = match.timeline(m, side);
+    for (const member of [0, 1]) {
+      const at = (time) => positions(m, side, track, time, match, member);
+      let last = at(11);
+      for (let i = 1; i <= 270; i++) {
+        const now = at(11 + i / 60);
+        assert.ok(Math.hypot(last.x - now.x, last.y - now.y, last.z - now.z) < 0.09);
+        last = now;
+      }
+      assert.ok(member ? at(16).x > -1 : at(16).x < -2);
+    }
+  }
+});
+
+test("facial targets fit the rig and stay with the original identity after a rename", async () => {
+  const { likeness } = await import("../../ui/js/ringside-model.mjs");
+  const kane = { uid: "RM004", name: "Victor Kane", look: {} };
+  assert.deepEqual(likeness(kane), likeness({ ...kane, name: "A new name" }));
+  assert.notDeepEqual(likeness(kane), likeness({ ...kane, uid: "RM005" }));
+  for (const model of ["male", "female"]) {
+    const n = fs.readFileSync("assets/ringside/" + model + ".bin").readUInt32LE();
+    const data = fs.readFileSync("assets/ringside/" + model + "-face.bin");
+    let offset = 0;
+    for (const feature of likeness(kane).features) {
+      assert.ok(Number.isFinite(feature));
+      const length = data.readUInt16LE(offset);
+      offset += 2;
+      assert.ok(length > 0);
+      for (let i = 0; i < length; i++, offset += 14) assert.ok(data.readUInt16LE(offset) < n);
+    }
+    assert.equal(offset, data.length);
+  }
+});
+
+test("neither the official nor the lifting arm flips on the way down", async () => {
+  const { match } = studioCareer();
+  const { positions, official, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const m = { move: "power", winner: 0, finish: "Clean Pinfall" };
+  const track = match.timeline(m, 0);
+  for (const model of ["male", "female"]) {
+    const rest = require("../../assets/ringside/" + model + ".json").map((v) => new Vector3(...v));
+    const joints = rest.map(() => new Matrix4());
+    for (const actor of [(t) => positions(m, 0, track, t, match), (t) => official(m, t, match)]) {
+      let previous;
+      for (let frame = 19 * 60; frame < 24 * 60; frame++) {
+        const p = actor(frame / 60);
+        poseRig(joints, rest, p);
+        const elbows = [6, 12].map((j) => rest[j].clone().applyMatrix4(joints[j]));
+        if (previous)
+          elbows.forEach((e, i) =>
+            assert.ok(
+              e.distanceTo(previous[i]) < 0.165,
+              model + " elbow " + i + " moved " + e.distanceTo(previous[i]) + "m in 1/60s at " + frame / 60,
+            ),
+          );
+        previous = elbows;
+      }
+    }
+  }
+});
+
+test("the report casts the selected official with a stable fallback for old shows", async () => {
+  const { refereeCast } = await import("../../ui/js/ringside-arena.mjs");
+  assert.equal(refereeCast("Sandra Steel").uid, "r_sandra_steel");
+  assert.equal(refereeCast("Eddie Quickcount").uid, "r_eddie_quick");
+  assert.equal(refereeCast("Marta Grit").look.frame, "female");
+  assert.equal(refereeCast("Barry Bump").look.official, true);
+  assert.deepEqual(refereeCast(), refereeCast("Unknown"));
+});
+
+test("full match clock, two walkouts, named exchanges and replay respect the booked finish", () => {
+  const { S, R, match, promotion } = studioCareer();
+  const revision = S.getRevision();
+  for (const minutes of [1, 7, 13, 180]) {
+    const [s] = promotion.resolve([
+      {
+        type: "Match",
+        participants: "Victor Kane vs. L. Cross",
+        winner: "L. Cross",
+        finish: "Clean Pinfall",
+        mins: minutes,
+      },
+    ]);
+    const [m] = match.bouts([s], R.load());
+    const show = match.program(m, true);
+    assert.equal(show.bell, 15.5 + 60 * minutes);
+    assert.equal(show.at(3).beat.walk, 0);
+    assert.equal(show.at(9).beat.walk, 1);
+    assert.equal(show.at(show.bell).label, m.result);
+    assert.equal(show.at(show.bell).elapsed, minutes * 60);
+    assert.equal(show.at(show.closing).t, match.closing);
+    assert.equal(show.at(show.duration).t, match.duration);
+    assert.equal(show.sounds.filter((e) => e.sound === "mat").length, 3);
+    assert.ok(show.sounds.every((e, i) => !i || show.sounds[i - 1].at <= e.at));
+    if (minutes === 1) continue;
+    const beats = show.chapters.map((e) => show.at(e.at).beat).filter((b) => b?.key);
+    for (const k of ["drag", "turn", "suplex", "chokeslam", "powerbomb", "rebound", "counter"])
+      assert.ok(
+        beats.some((b) => b.key === k),
+        k,
+      );
+    assert.ok(beats.at(-1).fatigue[0] > beats[0].fatigue[0]);
+    const b = beats.find((e) => e.key === "counter");
+    const miss = b.hits.find((h) => h[3]);
+    assert.ok(miss);
+    assert.equal(show.at(b.start + b.length * miss[0]).label, "Ducks under");
+    assert.equal(
+      show.sounds.some((e) => e.sound === "strike" && Math.abs(e.at - b.start - b.length * miss[0]) < 0.001),
+      false,
+    );
+    const short = match.program(m);
+    assert.equal(short.duration, 27);
+    const [archived] = match.bouts(
+      [
+        {
+          ...s,
+          participantIds: m.teams.flat().map((a) => a.uid),
+          roles: m.teams.flat().map((a) => R.load().find((w) => w.id === a.uid).role),
+          startFatigue: m.teams.flat().map((a) => a.fatigue),
+        },
+      ],
+      [],
+    );
+    assert.deepEqual(match.program(archived, true).sounds, show.sounds);
+  }
+  assert.equal(S.getRevision(), revision);
+});
+
+test("dry runs reach the right tag member, preserve tap-outs, and keep a draw unscored", () => {
+  const { S, R, L, match, promotion } = studioCareer();
+  const card = L.proposal(S.getTitles()[2], "defence", ["team:weather"], ["b"]).card;
+  const [tag] = match.bouts(promotion.resolve(card), R.load());
+  const show = match.program(tag, true);
+  const switchAt = show.chapters.find((c) => c.title === "Tag exchange").at;
+  assert.ok(show.at(switchAt - 0.1).t < match.tagAt);
+  assert.ok(show.at(switchAt + 2).t > match.tagAt);
+  for (const finish of ["Clean Submission", "DQ", "Time Limit Draw"]) {
+    const m = { ...tag, finish, winner: finish === "Time Limit Draw" ? -1 : 0 };
+    const run = match.program(m, true);
+    assert.equal(run.sounds.filter((e) => e.sound === "mat").length, 0);
+    assert.match(run.at(run.bell - 1).label, finish === "Clean Submission" ? /Submission/ : /official/);
+  }
+});
+
+test("paired samples preserve a common hand target and repeated seeks", async () => {
+  const { match, R, promotion } = studioCareer();
+  const { positions, exchange } = await import("../../ui/js/ringside-pose.mjs");
+  const { Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const [m] = match.bouts(
+    promotion.resolve([
+      {
+        type: "Match",
+        participants: "Victor Kane vs. L. Cross",
+        winner: "L. Cross",
+        finish: "Clean Pinfall",
+        mins: 5,
+      },
+    ]),
+    R.load(),
+  );
+  const run = match.program(m, true);
+  for (const key of ["drag", "turn"]) {
+    const beat = run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
+    for (let n = 22; n <= 77; n += 5) {
+      const f = run.at(beat.start + (beat.length * n) / 100);
+      const wrists = [0, 1].map((side) => {
+        const base = () => positions(m, side, match.timeline(m, side), f.t, match);
+        const p = exchange(base(), side, f, match);
+        assert.deepEqual(exchange(base(), side, f, match), p);
+        const arm = key === "drag" && side !== beat.offense ? 0 : 1;
+        const sign = side ? -1 : 1;
+        return p.hands[arm]
+          .clone()
+          .applyAxisAngle(new Vector3(0, 1, 0), (sign * Math.PI) / 2 + p.yaw)
+          .add(new Vector3(sign * p.x, p.y, sign * p.z));
+      });
+      assert.ok(wrists[0].distanceTo(wrists[1]) < 0.03, key + " grip drifted");
+    }
+  }
+});
+
+test("automatic covers use the wrestler in the ring and the booked time on both playback clocks", () => {
+  const { match } = studioCareer();
+  const side = (name, fatigue) => ({ uid: name, look: { style: "Striker" }, fatigue });
+  const singles = {
+    teams: [[side("a", 25)], [side("b", 8)]],
+    winner: 0,
+    finish: "Pin",
+    minutes: 20,
+    move: "kick",
+  };
+  for (const full of [true, false]) {
+    const finish = (m) => {
+      const run = match.program(m, full);
+      return run.at(run.bell - (match.bell - match.count[0])).coverStyle;
+    };
+    assert.equal(finish(singles), "press");
+    assert.equal(finish({ ...singles, winner: 1 }), "hook");
+    assert.equal(finish({ ...singles, minutes: 3 }), "hook");
+    assert.equal(finish({ ...singles, finish: "Submission" }), undefined);
+    const tags = { ...singles, tags: true, teams: [[side("a", 0), side("c", 52)], [side("b", 99), side("d", 8)]] };
+    assert.equal(finish(tags), "press");
+    assert.equal(finish({ ...tags, winner: 1 }), "hook");
+  }
+  // The eventual winner may be the one kicking out earlier in the match.
+  const run = match.program(singles, true);
+  const pin = run.chapters.map(({ at }) => run.at(at).beat).find((b) => b?.key === "cover");
+  for (const u of pin.attempt.counts) assert.equal(run.at(pin.start + pin.length * u).coverStyle, "hook");
+});
+
+test("escapes follow the referee clock and never count as a result", () => {
+  const { S, match, R, promotion } = studioCareer();
+  const [source] = match.bouts(
+    promotion.resolve([
+      {
+        type: "Match",
+        participants: "Victor Kane vs. L. Cross",
+        winner: "Victor Kane",
+        mins: 5,
+        finish: "Clean Pinfall",
+      },
+    ]),
+    R.load(),
+  );
+  const rev = S.getRevision();
+  for (const minutes of [1, 2, 3, 13, 180]) {
+    for (const [winner, finish] of [
+      [0, "Clean Pinfall"],
+      [1, "Clean Submission"],
+      [-1, "Time Limit Draw"],
+    ]) {
+      const m = { ...source, minutes, winner, finish, result: "booked result" };
+      const run = match.program(m, true);
+      const getBeat = (key) => run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
+      const cover = getBeat("cover"),
+        lock = getBeat("wristlock"),
+        knee = getBeat("knee");
+      assert.ok(lock && knee && cover);
+      assert.ok(lock.start < knee.start && knee.start < cover.start);
+      const at = (b, u) => b.start + b.length * u;
+      const escape = at(cover, cover.attempt.escape);
+      const [one, two] = cover.attempt.counts.map((f) => at(cover, f));
+      assert.deepEqual(
+        Array.from(
+          run.sounds.filter((e) => e.sound === "count"),
+          (e) => e.at,
+        ),
+        [one, two],
+      );
+      assert.ok(Math.abs(two - one - 0.78) < 1e-6 && escape > two && escape < two + 0.78);
+      assert.equal(run.at(one - 0.01).call, 0);
+      assert.equal(run.at(one).call, 1);
+      assert.equal(run.at(two).call, 2);
+      assert.equal(run.at(escape).label, "Kickout!");
+      assert.equal(run.at(escape).call, 0);
+      assert.equal(run.at(two).call, 2);
+      assert.equal(run.at(at(lock, lock.attempt.escape)).label, "Rope break!");
+      assert.equal(run.at(at(knee, knee.hits[0][0])).label, "Knee to the body");
+      assert.ok(!run.sounds.some((e) => e.sound === "bell" && e.at > 15.5 && e.at < run.bell));
+      assert.equal(run.at(run.bell).label, m.result);
+      assert.equal(run.bell, 15.5 + 60 * minutes);
+      assert.equal(
+        match.program(m).sounds.some((e) => e.sound === "count"),
+        false,
+      );
+    }
+  }
+  for (const format of ["Ladder Match", "Cage Match", "Hardcore Match", "Squash Match"]) {
+    const run = match.program({ ...source, format }, true);
+    const keys = run.chapters.map((c) => run.at(c.at).beat?.key);
+    assert.ok(!keys.includes("wristlock"));
+    assert.equal(keys.includes("cover"), /Cage|Hardcore/.test(format));
+  }
+  assert.equal(S.getRevision(), rev);
+});
+
+test("an offset tie-up separates the inside shoulders while both boots stay planted", async () => {
+  const { match } = studioCareer();
+  const { contact } = await import("../../ui/js/ringside-contact.mjs");
+  const { stance, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { Vector3, Matrix4 } = await import("../../ui/vendor/three/three.module.min.js");
+  const joints = require("../../assets/ringside/male.json").map((p) => new Vector3(...p));
+  const rigs = [0, 1].map(() => ({ joints, scale: new Vector3(1, 1, 1) }));
+  const poses = rigs.map(() => ({ ...stance(), x: -0.047, z: 0.215, spine: 0, twist: 0 }));
+  const feet = () => poses.map((p) => p.feet.map((f) => new Vector3(p.x + f.z, p.y + f.y, p.z - f.x)));
+  const gap = () => {
+    const inside = poses.map((p, i) => {
+      const m = joints.map(() => new Matrix4());
+      poseRig(m, joints, p, true);
+      const q = joints[5].clone().applyMatrix4(m[2]);
+      const s = i ? -1 : 1;
+      return new Vector3(s * (p.x + q.z), p.y + q.y, s * (p.z - q.x));
+    });
+    return inside[0].distanceTo(inside[1]);
+  };
+  const planted = feet();
+  assert.ok(gap() < 0.08);
+  contact(poses, rigs, { t: 5.5 }, { winner: 0, finish: "Pin" }, match);
+  assert.ok(gap() > 0.158, "the shoulders still cross despite clear torsos");
+  for (const [i, pair] of feet().entries())
+    for (const [j, foot] of pair.entries()) assert.ok(foot.distanceTo(planted[i][j]) < 1e-6);
+});
+
+test("the paired solver tracks different heights, preserves misses and is independent of seek order", async () => {
+  const { match } = studioCareer();
+  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
+  const { poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const m = {
+    teams: ["Striker", "Technician"].map((style, i) => [{ uid: String(i), look: { style }, fatigue: 20 }]),
+    winner: 0,
+    finish: "Clean Pinfall",
+    minutes: 5,
+    move: "kick",
+  };
+  const tracks = [match.timeline(m, 0), match.timeline(m, 1)];
+  const rigs = ["female", "male"].map((name, i) => ({
+    joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
+    scale: new Vector3(i ? 1.14 : 0.92, i ? 1 : 0.93, 1),
+  }));
+  const run = match.program(m, true);
+  const moves = run.chapters.map((c) => run.at(c.at).beat).filter((b) => b?.key);
+  const read = (f) =>
+    activePoses(m, tracks, rigs, f, match).map((p, i) => {
+      const { joints, scale } = rigs[i];
+      const matrices = joints.map(() => new Matrix4());
+      poseRig(matrices, joints, p);
+      const s = i ? -1 : 1;
+      return joints.map((v, j) =>
+        v
+          .clone()
+          .applyMatrix4(matrices[j])
+          .multiply(scale)
+          .applyAxisAngle(new Vector3(0, 1, 0), p.yaw + (s * Math.PI) / 2)
+          .add(new Vector3(p.x * s, p.y * scale.y, p.z * s)),
+      );
+    });
+  for (let pass = 0; pass < 2; pass++) {
+    rigs.reverse();
+    // Turning into a cover keeps the hooked knee clear of the hips
+    // without pulling the wrist off its target. Check both pinning sides.
+    for (const offense of [0, 1]) {
+      const beat = { ...moves.find((b) => b.key === "cover"), offense };
+      for (const u of beat.attempt.counts) {
+        const pair = read({ ...run.at(beat.start + u * beat.length), beat, u });
+        const top = pair[offense],
+          knee = pair[1 - offense][offense ? 15 : 9];
+        assert.ok(top[0].distanceTo(knee) > 0.22, "raised knee crosses the covering pelvis");
+        const arm = offense ? 11 : 5;
+        const far = offense ? 5 : 11;
+        assert.ok(top[arm].distanceTo(knee) < top[far].distanceTo(knee), "reaches across the body");
+        assert.ok(top[arm + 2].y < knee.y - 0.08, "wrist should pass under the calf");
+        assert.ok(top[offense ? 40 : 25].distanceTo(knee) < 0.155, "fingers lose the hooked knee");
+        const frame = { ...run.at(beat.start + u * beat.length), beat, u };
+        const press = read({ ...frame, coverStyle: "press" });
+        const back = press[1 - offense];
+        for (const ankle of [10, 16]) assert.ok(back[ankle].y < 0.21, "tired cover lifts a boot");
+        for (const wrist of [7, 13]) {
+          const fingers = wrist === 7 ? 25 : 40;
+          const forearm = back[wrist].clone().sub(back[wrist - 1]);
+          const hand = back[fingers].clone().sub(back[wrist]);
+          assert.ok(hand.dot(forearm) > 0, "resting hand folds back over the wrist");
+        }
+        assert.ok(press[offense][0].y < top[0].y - 0.038, "the tired wrestler should sink into the cover");
+        assert.deepEqual(read(frame), pair, "reviewing the press changed the original grip");
+      }
+    }
+    for (const [t, s, type] of match.events(m)) {
+      const pair = read({ t });
+      const tip = pair[s][type === "jab" ? 7 : type === "cross" ? 13 : 16];
+      const other = pair[1 - s];
+      const punch = type === "jab" || type === "cross";
+      const goal = other[type === "kick" ? 2 : 4];
+      const distance = goal.distanceTo(tip);
+      // The wrist stops a fist length short of the face. strike.test.cjs
+      // checks the skinned hand and sole against the receiving surface.
+      const range = punch ? [0.255, 0.276] : type === "kick" ? [0.3, 0.338] : [0.224, 0.27];
+      assert.ok(distance >= range[0] && distance <= range[1], type + " gap " + distance);
+      if (punch) {
+        assert.ok(Math.abs(tip.y - goal.y) < 0.068);
+        // A punch can reach the correct height with the forearm pointing
+        // straight up. Check extension at the actual contact frame as well.
+        const j = type === "jab" ? 5 : 11;
+        const arm = pair[s];
+        const span = arm[j].distanceTo(arm[j + 1]) + arm[j + 1].distanceTo(tip);
+        assert.ok(arm[j].distanceTo(tip) > span * 0.88, type + " elbow too folded");
+      }
+      if (type === "jab") {
+        const guard = pair[s][13];
+        assert.ok(guard.y > pair[s][4].y - 0.213, "jab drops the rear guard");
+        for (const dt of [-0.145, 0.143]) {
+          const wrist = read({ t: t + dt })[s][7];
+          assert.ok(wrist.distanceTo(tip) > 0.266, "jab hangs at extension");
+        }
+      }
+      for (const dt of [-0.062, 0.062]) {
+        const drift = pair[s][10].distanceTo(read({ t: t + dt })[s][10]);
+        assert.ok(drift < 0.029, type + " support foot " + drift);
+      }
+    }
+    const counter = moves.find((b) => b.key === "counter");
+    const [phase, s] = counter.hits.find((hit) => hit[3]);
+    const miss = read(run.at(counter.start + phase * counter.length));
+    assert.ok(miss[s][13].distanceTo(miss[1 - s][4]) > 0.236);
+    // Check that the moving arm crosses the upper chest.
+    const line = moves.find((b) => b.key === "rebound");
+    const [contactAt, side, type] = line.hits[0];
+    assert.equal(type, "clothesline");
+    const strike = line.start + contactAt * line.length;
+    const land = line.start + line.landing * line.length;
+    assert.ok(Math.abs(land - strike - 0.356) < 1e-6);
+    assert.ok(run.sounds.some((e) => e.sound === "strike" && Math.abs(e.at - strike) < 1e-6));
+    assert.ok(run.sounds.some((e) => e.sound === "slam" && Math.abs(e.at - land) < 1e-6));
+    const atHit = read(run.at(strike));
+    const arm = atHit[side],
+      target = atHit[1 - side];
+    const chest = target[2].clone().lerp(target[3], 0.63);
+    const distance = (a, b) => {
+      const segment = b.clone().sub(a);
+      const fraction = chest.clone().sub(a).dot(segment) / segment.lengthSq();
+      return a
+        .clone()
+        .lerp(b, Math.max(0, Math.min(1, fraction)))
+        .distanceTo(chest);
+    };
+    const gap = Math.min(distance(arm[5], arm[6]), distance(arm[6], arm[7]));
+    assert.ok(gap > 0.125 && gap < 0.226, "arm misses the upper chest or passes through it");
+    assert.ok(arm[7].distanceTo(target[4]) > 0.21, "wrist punches through face");
+    const atMat = read(run.at(land));
+    assert.ok((atMat[side][0].x - arm[0].x) * (side ? -1 : 1) > 0.31, "runner stops at contact");
+    const fallen = atMat[1 - side];
+    assert.ok(fallen[4].y < 0.31 && fallen[0].y < 0.18);
+    assert.ok(read(run.at(land + 0.14))[1 - side][10].y > fallen[10].y + 0.132, "boots settle too soon");
+    assert.ok(read(run.at(line.start + 0.9 * line.length))[1 - side][0].y > 0.77);
+    assert.deepEqual(read(run.at(strike)), atHit);
+    // Clearance is measured between the animated skull pivots throughout recovery too.
+    for (const key of ["suplex", "powerbomb", "chokeslam"]) {
+      const beat = { ...moves.find((b) => b.key === key), offense: 0 };
+      const sample = (u) => ({ ...run.at(beat.start + u * beat.length), beat, u });
+      if (key === "suplex") {
+        for (const u of [0.26, 0.27]) {
+          const [a, b] = read(sample(u));
+          const chest = a[2].clone().lerp(a[3], 0.65);
+          const forearm = b[6].clone().lerp(b[7], 0.5);
+          assert.ok(forearm.distanceTo(chest) > 0.18, "draped arm crosses the chest");
+          assert.ok(b[7].y - a[11].y > 0.11, "wrist falls below the upper shoulder");
+        }
+      }
+      for (let i = 0; i <= 200; i++) {
+        const u = i / 200;
+        const pair = read(sample(u));
+        const clearance = pair[0][4].distanceTo(pair[1][4]);
+        assert.ok(clearance > 0.3, key + " head clearance " + clearance + " at " + u);
+      }
+      const before = (sec) => read(sample(beat.landing - sec / beat.length));
+      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.66, 0.98], chokeslam: [1.48, 0.8] }[key];
+      const crouch = before(low),
+        top = before(high);
+      for (const j of [9, 15]) {
+        const angle = (rig) =>
+          rig[j - 1]
+            .clone()
+            .sub(rig[j])
+            .angleTo(rig[j + 1].clone().sub(rig[j]));
+        assert.ok(angle(top[0]) - angle(crouch[0]) > 0.52, key + " has too little knee drive");
+        assert.ok(crouch[1][j + 1].y < 0.112, key + " feet float before pickup");
+      }
+      // Measure solved wrist pivots against the supporting body part.
+      // Leave space for the skin and palm between the two skeletons.
+      const [lifter, lifted] = top;
+      const grip = (wrist, anchor, min, max) => {
+        const gap = lifter[wrist].distanceTo(anchor);
+        assert.ok(gap >= min && gap <= max, key + " wrist " + wrist + " gap " + gap);
+      };
+      if (key === "chokeslam") {
+        grip(13, lifted[2].clone().lerp(lifted[3], 0.63), 0.17, 0.27);
+        grip(7, lifted[0], 0.22, 0.29);
+      } else if (key === "suplex") {
+        grip(13, lifted[5], 0.08, 0.14);
+        // Check continuity across the exact end of contact, which can
+        // otherwise hide a popped elbow inside a fast 60 Hz frame.
+        const release = (0.714 * (0.62 - 0.572)) / 0.13;
+        const elbow = (time) => before(time)[1][6];
+        assert.ok(elbow(release + 0.0001).distanceTo(elbow(release - 0.0001)) < 0.003);
+      } else {
+        grip(7, lifted[14].clone().lerp(lifted[15], 0.27), 0.11, 0.18);
+        grip(13, lifted[8].clone().lerp(lifted[9], 0.27), 0.11, 0.18);
+      }
+      if (key !== "suplex") {
+        const lift = read(sample(0.48))[0];
+        const impact = read(sample(0.62))[0];
+        const rise = read(sample(0.77))[0];
+        for (const foot of [10, 16])
+          assert.ok(impact[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+        for (const wrist of [7, 13])
+          assert.ok(impact[wrist].y < impact[2].y, key + " returned to guard before impact");
+        assert.ok(rise[0].y > impact[0].y + 0.12, key + " attacker fell backwards");
+      }
+    }
+    for (const beat of moves) {
+      const at = (u) => run.at(beat.start + u * beat.length);
+      const first = read(at(0.436));
+      read(at(0.81));
+      assert.deepEqual(read(at(0.436)), first, beat.key + " changed on seek");
+    }
+  }
+});
+
+test("a close tie-up separates the torsos without moving the planted boot targets", async () => {
+  const { match } = studioCareer();
+  const { contact } = await import("../../ui/js/ringside-contact.mjs");
+  const { stance } = await import("../../ui/js/ringside-pose.mjs");
+  const { Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const joints = require("../../assets/ringside/male.json").map((p) => new Vector3(...p));
+  const rigs = [0.92, 1.14].map((width) => ({ joints, scale: new Vector3(width, 1, 1) }));
+  const poses = rigs.map(() => ({ ...stance(), x: -0.102, spine: 0, twist: 0 }));
+  const boots = () => poses.map((p) => p.feet.map((foot) => [p.x + foot.z, p.y + foot.y]));
+  const before = boots();
+  contact(poses, rigs, { t: 5.5 }, { winner: 0, finish: "Pin" }, match);
+  assert.ok(-poses[0].x - poses[1].x > 0.294);
+  assert.ok(poses[0].x < poses[1].x, "the lighter wrestler should yield more");
+  const after = boots();
+  for (const side of [0, 1])
+    for (const boot of [0, 1])
+      for (const axis of [0, 1])
+        assert.ok(Math.abs(after[side][boot][axis] - before[side][boot][axis]) < 1e-6);
+});
+
+test("both meshes skin all ten fingers and close the grip without changing bone lengths", async () => {
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const { stance, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { jointCount } = await import("../../ui/js/ringside-hands.mjs");
+  for (const name of ["male", "female"]) {
+    const rig = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
+    assert.equal(rig.length, jointCount);
+    const mesh = fs.readFileSync("assets/ringside/" + name + ".bin");
+    const used = new Set();
+    for (let v = 0; v < mesh.readUInt32LE(); v++) {
+      const at = 4 + 24 * v;
+      let total = 0;
+      for (let j = 0; j < 4; j++) {
+        const w = mesh[at + 20 + j];
+        total += w;
+        if (w) used.add(mesh[at + 16 + j]);
+      }
+      assert.equal(total, 255);
+    }
+    for (let j = 17; j < jointCount; j++) assert.ok(used.has(j), "missing finger weights " + j);
+    assert.ok(Math.max(...used) < jointCount);
+    const matrices = rig.map(() => new Matrix4());
+    const pose = stance();
+    function hand(curl) {
+      pose.curl.fill(curl);
+      poseRig(matrices, rig, pose);
+      return rig.map((v, i) => v.clone().applyMatrix4(matrices[i]));
+    }
+    const open = hand(0),
+      closed = hand(1);
+    for (const i of [0, 1]) {
+      const wrist = 7 + i * 6;
+      for (let digit = 0; digit < 5; digit++) {
+        const root = 17 + 15 * i + 3 * digit,
+          end = root + 2;
+        assert.ok(open[root].distanceTo(closed[root]) < 1e-6);
+        assert.ok(open[end].distanceTo(closed[end]) > 0.035);
+        if (digit > 0)
+          assert.ok(open[end].distanceTo(open[wrist]) > closed[end].distanceTo(closed[wrist]) + 0.025);
+        for (const points of [open, closed, hand(0.45)]) {
+          for (const j of [root, root + 1])
+            assert.ok(Math.abs(points[j].distanceTo(points[j + 1]) - rig[j].distanceTo(rig[j + 1])) < 1e-6);
+        }
+      }
+    }
+    assert.deepEqual(hand(0), open);
+  }
+});
+
+test("hands catch, tighten and release on the match clock and a fall accelerates until impact", async () => {
+  const { match: M } = studioCareer();
+  const { positions, exchange, official } = await import("../../ui/js/ringside-pose.mjs");
+  const m = {
+    teams: ["Powerhouse", "Striker"].map((style, i) => [{ uid: String(i), look: { style }, fatigue: 25 }]),
+    winner: 0,
+    move: "power",
+    finish: "Pin",
+    minutes: 5,
+  };
+  const tracks = [M.timeline(m, 0), M.timeline(m, 1)];
+  const opening = (t) => positions(m, 0, tracks[0], t, M);
+  assert.ok(opening(5.08).curl[0] < 0.16);
+  assert.ok(opening(5.55).curl[0] > 0.62);
+  assert.equal(opening(7.46).curl[0], 1);
+  assert.ok(opening(7.75).curl[0] < 0.7);
+  const run = M.program(m, true);
+  const find = (key) => run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
+  for (const key of ["powerbomb", "suplex", "chokeslam"]) {
+    const beat = find(key);
+    const impact = beat.start + beat.length * beat.landing;
+    assert.ok(run.sounds.some((e) => e.sound === "slam" && Math.abs(e.at - impact) < 1e-6));
+    const sample = (t, lead) => {
+      const side = lead ? beat.offense : 1 - beat.offense;
+      const f = run.at(beat.start + t * (key === "suplex" ? 0.79 : 1) * beat.length);
+      return exchange(positions(m, side, tracks[side], f.t, M), side, f, M);
+    };
+    assert.ok(sample(0.2, true).curl[1] < 0.18);
+    assert.ok(sample(0.44, true).tension[1] > 0.95);
+    assert.ok(sample(0.62, true).curl[1] < 0.14);
+    const hip = (t) => sample(t, false).y;
+    assert.ok(hip(0.61) - hip(0.62) > hip(0.58) - hip(0.59), key);
+    assert.ok(hip(0.637) > hip(0.62) + 0.025, key);
+    assert.ok(Math.abs(hip(0.68) - hip(0.62)) < 0.01, key);
+  }
+  const lock = find("wristlock");
+  const t = lock.start + lock.length * lock.attempt.escape;
+  const side = 1 - lock.offense;
+  const grip = (at) => {
+    const f = run.at(at);
+    return exchange(positions(m, side, tracks[side], f.t, M), side, f, M).curl[1];
+  };
+  assert.ok(grip(t) > 0.64);
+  assert.ok(grip(t + 0.1 * lock.length) < 0.3);
+  const cover = find("cover");
+  for (const phase of cover.attempt.counts) {
+    const f = run.at(cover.start + phase * cover.length);
+    assert.ok(official(m, f.t, M, f).curl.every((c) => c < 0.03));
+  }
+});
+
+test("impact physics follows the receiver, preserves holds and ignores misses", async () => {
+  const { match: M } = studioCareer();
+  const { reactToImpact } = await import("../../ui/js/ringside-ragdoll.mjs");
+  const { stance } = await import("../../ui/js/ringside-pose.mjs");
+  const { Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const rigs = ["male", "female"].map((name, i) => ({
+    joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
+    scale: new Vector3(i ? 1.14 : 0.92, i ? 0.93 : 1, 1),
+  }));
+  const reference = () => [stance(), stance()];
+  for (const hitter of [0, 1]) {
+    const receiver = 1 - hitter;
+    function exchange(seconds, kind = "cross", missed = false) {
+      const pair = reference();
+      const beat = { key: "counter", length: 6, start: 9, hits: [[0.5, hitter, kind, missed]] };
+      reactToImpact(pair, rigs, {}, { beat, u: 0.5 + seconds / beat.length }, M, reference);
+      assert.deepEqual(pair[hitter], stance(), "impulse applied to the attacker");
+      return pair[receiver];
+    }
+    for (const dt of [-0.01, 0, 0.51]) assert.deepEqual(exchange(dt), stance());
+    assert.deepEqual(exchange(0.13, "cross", true), stance());
+    const first = exchange(0.12);
+    assert.ok(first.hitReaction > 0.45);
+    assert.deepEqual(first.feet, stance().feet, "a standing hit unplanted the boots");
+    assert.ok(first.hands[0].distanceTo(stance().hands[0]) > 0.04);
+    assert.ok(first.look * exchange(0.12, "jab").look < 0, "jab and cross turn the same way");
+    assert.ok(exchange(0.06, "kick").nod > 0, "body shot should fold forward");
+    assert.deepEqual(exchange(0.1, "knee").hands, stance().hands);
+    assert.ok(exchange(0.44).hitReaction < first.hitReaction * 0.1);
+    assert.deepEqual(exchange(0.12), first, "seek changed the physical pose");
+  }
+});
+
+test("the same fall carries different momentum into the legs and returns control for a cover", async () => {
+  const { match: M } = studioCareer();
+  const { reactToImpact } = await import("../../ui/js/ringside-ragdoll.mjs");
+  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
+  const { stance } = await import("../../ui/js/ringside-pose.mjs");
+  const { Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const joints = require("../../assets/ringside/male.json").map((p) => new Vector3(...p));
+  const rigs = [0, 1].map(() => ({ joints, scale: new Vector3(1, 1, 1) }));
+  const m = { winner: 0, finish: "Pin", move: "power" };
+  const beat = { start: 10, length: 8, offense: 0, key: "powerbomb", landing: 0.62, variant: 1 };
+  function drop(dt, speed) {
+    // Identical landing pose, different measured approach velocity.
+    const sample = ({ u }) => {
+      const p = stance();
+      p.y = 0.16 + (beat.landing - u) * beat.length * speed;
+      p.pitch = -Math.PI / 2;
+      for (const foot of p.feet) foot.applyAxisAngle(new Vector3(1, 0, 0), p.pitch);
+      return [stance(), p];
+    };
+    const pair = sample({ u: beat.landing });
+    reactToImpact(pair, rigs, m, { beat, u: beat.landing + dt / beat.length }, M, sample);
+    return pair[1];
+  }
+  const fast = drop(0.17, 6.2);
+  assert.ok(fast.feet[0].y > drop(0.17, 2.5).feet[0].y + 0.04);
+  assert.ok(fast.feet[0].y > drop(0.51, 6.2).feet[0].y);
+  assert.deepEqual(drop(0.64, 6.2), drop(0, 6.2));
+  const run = (match, t) =>
+    activePoses(
+      match,
+      [0, 1].map((i) => M.timeline(match, i)),
+      rigs,
+      { t },
+      M,
+    );
+  const react = run(m, 20.39);
+  assert.ok(react[1].hitReaction > 0.5 && !react[0].hitReaction);
+  assert.ok(!run(m, M.count[0])[1].hitReaction);
+  assert.ok(!run({ ...m, finish: "DQ" }, 20.39)[1].hitReaction);
+  assert.ok(!run({ ...m, winner: -1 }, 20.39)[1].hitReaction);
+  assert.deepEqual(run(m, 20.39), react);
+});
+
+test("the canvas depresses locally, rolls out to a pinned edge and resets on a seek", async () => {
+  const { canvasDeck, landing } = await import("../../ui/js/ringside-canvas.mjs");
+  const { match: M } = studioCareer();
+  const m = { winner: 1, move: "aerial", finish: "Pin" };
+  assert.equal(landing(m, { t: 16.7 }, M), null);
+  assert.equal(landing(m, { t: 16.77 }, M).frame.t, 16.71);
+  const finish = landing(m, { t: 20.3 }, M);
+  assert.equal(finish.receiver, 0);
+  assert.equal(finish.frame.t, 20.25);
+  assert.equal(landing(m, { t: 21.25 }, M), null);
+  assert.equal(landing({ ...m, winner: -1 }, { t: 20.3 }, M), null);
+  assert.equal(landing(m, { t: 20.3, beat: { key: "flurry" } }, M), null);
+
+  const deck = canvasDeck();
+  const { position, normal } = deck.geometry.attributes;
+  const loads = [{ x: 0, z: 0, dx: 0.55, dz: 0, weight: 1 }];
+  deck.update(finish, loads);
+  const first = position.array.slice();
+  const low = deck.height(0, 0);
+  assert.ok(low < -0.075 && low > -0.09);
+  assert.ok(deck.height(0.5, 0) < -0.07, "load is spread along the back");
+  assert.ok(Math.abs(deck.height(0, 1.26)) < 0.001, "wave has not arrived");
+  deck.update({ dt: 0.17 }, loads);
+  assert.ok(deck.height(0, 0) > 0.02, "centre rebounds");
+  deck.update({ dt: 0.225 }, loads);
+  assert.ok(deck.height(0, 1.26) < -0.01, "ripple travels out");
+  assert.ok(normal.array.every(Number.isFinite));
+  // The live deck is rotated 45 degrees. Check both interpolation
+  // triangles and the perimeter against the actual rendered mesh.
+  const stride = Math.sqrt(position.count);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      z = position.getZ(i);
+    if (i < stride || i >= position.count - stride || i % stride === 0 || i % stride === stride - 1)
+      assert.equal(position.getY(i), 0);
+    assert.ok(Math.abs(deck.height(x, z) - position.getY(i)) < 1e-6);
+  }
+  const triangles = deck.geometry.index.array;
+  for (let i = 0; i < triangles.length; i += 3) {
+    const [a, b, c] = triangles.subarray(i, i + 3);
+    const centre = (axis) => (position[axis](a) + position[axis](b) + position[axis](c)) / 3;
+    assert.ok(Math.abs(deck.height(centre("getX"), centre("getZ")) - centre("getY")) < 1e-6);
+  }
+  deck.update(finish, loads);
+  assert.deepEqual(position.array, first);
+  deck.update(null);
+  assert.ok(position.array.every((v, i) => i % 3 !== 1 || v === 0));
+  assert.equal(deck.height(0.15, 0), 0);
+});
+
+test("each landing follows the loaded canvas and mirrors the trailing leg", async () => {
+  const { match: M } = studioCareer();
+  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
+  const { poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { landing, canvasDeck, footprints, followCanvas } = await import("../../ui/js/ringside-canvas.mjs");
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const m = {
+    teams: [
+      [{ uid: "one", look: { style: "Powerhouse" }, fatigue: 30 }],
+      [{ uid: "two", look: { style: "Striker" }, fatigue: 55 }],
+    ],
+    minutes: 3,
+    move: "kick",
+    winner: 0,
+    finish: "Pin",
+  };
+  const rigs = ["female", "male"].map((name, i) => ({
+    joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
+    scale: new Vector3(i ? 1.14 : 0.92, i ? 1 : 0.93, 1),
+  }));
+  const tracks = [0, 1].map((i) => M.timeline(m, i));
+  const run = M.program(m, true);
+  const moves = run.chapters.map((c) => run.at(c.at).beat);
+  const deck = canvasDeck();
+  for (const key of ["powerbomb", "chokeslam", "suplex", "rebound"]) {
+    const source = moves.find((b) => b?.key === key);
+    for (const offense of [0, 1])
+      for (const variant of [1, -1]) {
+        const beat = { ...source, offense, variant };
+        const at = (dt) => ({ ...run.at(beat.start), beat, u: beat.landing + dt / beat.length });
+        const read = (frame) => activePoses(m, tracks, rigs, frame, M);
+        assert.equal(landing(m, at(-0.002), M), null);
+        const hit = landing(m, at(0.05), M);
+        const { receiver } = hit;
+        const loads = footprints(hit, read(hit.frame), rigs);
+        assert.equal(loads.length, key === "suplex" ? 2 : 1);
+        deck.update(hit, loads);
+        for (const { x, z } of loads) assert.ok(deck.height(x, z) < -0.045, key);
+        const { scale, joints } = rigs[receiver];
+        const p = read(at(0.05))[receiver];
+        const before = p.y;
+        followCanvas(p, scale, receiver, deck.height);
+        assert.ok((p.y - before) * scale.y < -0.04, key + " floats over the canvas");
+        const q = read(at(0.2))[receiver];
+        const matrices = joints.map(() => new Matrix4());
+        poseRig(matrices, joints, q);
+        const y = (j) => joints[j].clone().applyMatrix4(matrices[j]).y;
+        assert.ok((y(10) - y(16)) * variant > 0.08, key + " loses leg stagger");
+        if (key === "chokeslam") assert.ok(q.y + Math.max(y(7), y(13)) > 0.37);
+      }
+  }
+});
+
+test("drop trajectory accelerates to the mat on the same clock in short and long matches", async () => {
+  const { match: M } = studioCareer();
+  const { positions, exchange } = await import("../../ui/js/ringside-pose.mjs");
+  const m = {
+    teams: ["Powerhouse", "Striker"].map((style, i) => [{ uid: String(i), look: { style }, fatigue: 25 }]),
+    winner: 0,
+    move: "power",
+    finish: "Pin",
+  };
+  const tracks = [0, 1].map((side) => M.timeline(m, side));
+  const checkFall = (height, duration, name) => {
+    const high = height(-duration);
+    const mat = height(0);
+    const halfway = height(-duration / 2);
+    assert.ok(high - mat > 1.21, name + " loses height before release");
+    assert.ok(halfway > mat + 0.66 * (high - mat), name + " floats down");
+    const speed = (height(-1 / 60) - mat) * 60;
+    assert.ok(speed > 4.1 && speed < 6.6, name + " speed " + speed);
+    assert.ok(height(0.023) < mat && height(0.122) > mat + 0.027, name + " mat compression");
+  };
+  checkFall((s) => positions(m, 1, tracks[1], 20.25 + s, M).y, 0.63, "overhead");
+  for (const minutes of [2, 13]) {
+    const show = M.program({ ...m, minutes }, true);
+    for (const [key, seconds] of [
+      ["powerbomb", 0.452],
+      ["suplex", 0.714],
+      ["chokeslam", 0.426],
+    ]) {
+      const beat = show.chapters.map((c) => show.at(c.at).beat).find((b) => b?.key === key);
+      const receiver = 1 - beat.offense;
+      const height = (offset) => {
+        const frame = show.at(beat.start + beat.landing * beat.length + offset);
+        return exchange(positions(m, receiver, tracks[receiver], frame.t, M), receiver, frame, M).y;
+      };
+      checkFall(height, seconds, key);
+    }
+  }
+});
+
+test("entrance steps strike the deck and ramp on cue, then stay planted through the weight shift", async () => {
+  const { match: M } = studioCareer();
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const { entrance, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { boots, soleDepth } = await import("../../ui/js/ringside-boots.mjs");
+  const { rampHeight } = await import("../../ui/js/ringside-footwork.mjs");
+  const teams = ["one", "two"].map((uid) => [{ uid, name: uid, look: { style: "Technician" }, fatigue: 10 }]);
+  const m = { teams, minutes: 3, move: "power", winner: 0, finish: "Pin" };
+  const run = M.program(m, true);
+  assert.ok(!M.program(m, false).sounds.some((c) => c.sound === "footstep"));
+  for (const [side, model] of ["male", "female"].entries()) {
+    const scale = new Vector3(side ? 1.14 : 0.92, side ? 0.93 : 1, 1);
+    const rest = require("../../assets/ringside/" + model + ".json").map((v) => new Vector3(...v));
+    const palette = rest.map(() => new Matrix4());
+    const pair = boots(rest);
+    const { position, joints, weights } = pair.attributes;
+    const soles = [[], []];
+    for (let i = 0; i < position.count; i++) {
+      const j = joints.getX(i);
+      assert.ok(j === 10 || j === 16);
+      const v = new Vector3().fromBufferAttribute(position, i);
+      assert.ok(Math.abs(weights.getX(i) + weights.getY(i) - 1) < 1e-6);
+      if (Math.abs(v.y - rest[j].y + soleDepth) < 1e-6) {
+        assert.equal(weights.getX(i), 1);
+        soles[+(j === 16)].push(v);
+      }
+    }
+    assert.ok(soles.every((points) => points.length >= 8));
+    const read = (time, foot) => {
+      const p = entrance(run.at(time), side ? -0.578 : 0.578, scale);
+      poseRig(palette, rest, p);
+      const j = foot ? 16 : 10;
+      const world = (v) =>
+        v
+          .clone()
+          .applyMatrix4(palette[j])
+          .multiply(scale)
+          .add(new Vector3(p.x, p.y * scale.y, p.z));
+      const sole = soles[foot].map(world);
+      const heights = sole.map((v) => v.y - rampHeight(v.z));
+      return { ankle: world(rest[j]), low: Math.min(...heights), high: Math.max(...heights) };
+    };
+    const steps = run.sounds.filter((c) => c.sound === "footstep" && run.at(c.at).beat.walk === side);
+    assert.ok(steps.length > 12);
+    let previous;
+    for (const [i, cue] of steps.entries()) {
+      const { foot } = cue.options;
+      assert.equal(foot, i % 2);
+      const contact = read(cue.at, foot);
+      assert.ok(Math.abs(contact.low) < 0.002, model + " missing contact at " + cue.at);
+      if (i > 3) {
+        assert.ok(contact.high < 0.002, "sole follows the slope from heel to toe");
+        assert.ok(contact.ankle.z - previous.z > 0.5, "alternate feet move down the ramp");
+        assert.ok(read(cue.at - 0.13, foot).low > 0.035, "swing clears ramp");
+      }
+      if (i < steps.length - 1) {
+        const mid = read(cue.at + 0.17, foot);
+        assert.ok(mid.ankle.distanceTo(contact.ankle) < 0.002, "loaded boot moved");
+      }
+      assert.deepEqual(read(cue.at, foot), contact, "seek must reconstruct the same plant");
+      previous = contact.ankle;
+    }
+    pair.dispose();
+  }
+});
+
+test("a turn keeps the supporting heel and toe anchored across different builds", async () => {
+  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const { stance, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { footwork } = await import("../../ui/js/ringside-footwork.mjs");
+  const up = new Vector3(0, 1, 0);
+  const at = (t) => ({ x: 0.29 * t, z: 0.13 * t, yaw: 1.25 * t });
+  for (const width of [0.92, 1.14]) {
+    const rest = require("../../assets/ringside/male.json").map((p) => new Vector3(...p));
+    const matrices = rest.map(() => new Matrix4());
+    const scale = new Vector3(width, 1, 1);
+    function sample(t) {
+      const pose = { ...stance(), ...at(t), y: 0.88 };
+      footwork(pose, at, t, scale);
+      poseRig(matrices, rest, pose);
+      return [-0.08, 0.24].map((z) =>
+        rest[10]
+          .clone()
+          .add(new Vector3(0, -0.09, z))
+          .applyMatrix4(matrices[10])
+          .multiply(scale)
+          .applyAxisAngle(up, pose.yaw + Math.PI / 2)
+          .add(new Vector3(pose.x, pose.y, pose.z)),
+      );
+    }
+    const start = sample(0.31);
+    for (const t of [0.39, 0.47, 0.54, 0.6]) {
+      sample(t).forEach((pt, i) => assert.ok(pt.distanceTo(start[i]) < 0.006, "pivot slipped at " + t));
+    }
+  }
+});
+
+test("a wrestler steps into and back out of a clinch one boot at a time", async () => {
+  const { match } = studioCareer();
+  const { stance, exchange, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { Vector3, Matrix4 } = await import("../../ui/vendor/three/three.module.min.js");
+  const rest = require("../../assets/ringside/male.json").map((p) => new Vector3(...p));
+  const matrices = rest.map(() => new Matrix4());
+  const scale = new Vector3(1.14, 1, 1);
+  const beat = { key: "clinch", offense: 0, fatigue: [0, 0], length: 8, hits: [], variant: 0 };
+  const read = (u) => {
+    const p = exchange({ ...stance(), x: -0.84, y: 0.935 }, 0, { time: u * 8, beat, u }, match, scale);
+    poseRig(matrices, rest, p);
+    return [10, 16].map((i) =>
+      rest[i]
+        .clone()
+        .applyMatrix4(matrices[i])
+        .multiply(scale)
+        .applyAxisAngle(new Vector3(0, 1, 0), p.yaw + Math.PI / 2)
+        .add(new Vector3(p.x, p.y, p.z)),
+    );
+  };
+  const ready = read(0);
+  for (const u of [0.04, 0.96]) {
+    const [lead, rear] = read(u);
+    assert.ok(rear.distanceTo(ready[1]) < 0.002);
+    assert.ok(lead.y > 0.14);
+  }
+  for (const u of [0.08, 0.92]) {
+    const [lead, rear] = read(u);
+    const boundary = read(u < 0.5 ? 0.12 : 0.88);
+    assert.ok(lead.distanceTo(boundary[0]) < 0.002);
+    assert.ok(rear.y > 0.14);
+  }
+});
+
+test("a double booking reads the closer first, and draws break a losing streak", () => {
+  for (const closer of ["Raven Blade", "—"]) {
+    const { I, show } = inboxCareer();
+    const loss = bout("Raven Blade", "J. Strike", "J. Strike");
+    show(1, [loss, bout("Raven Blade", "Kayla Stone", closer)]);
+    show(2, [loss]);
+    I.afterShow(2);
+    assert.equal(I.appearances("Raven Blade")[1].result, closer === "—" ? "draw" : "win");
+    assert.ok(!I.open().some(m => m.type === "streak" && m.uid === "RM001"));
+  }
+});
+
+test("similarly spelled wrestlers get separate replies, including imported slug collisions", () => {
+  const { S, R, I, show } = inboxCareer();
+  const roster = R.load();
+  for (const [i, name] of ["Ana A", "Ana-A"].entries()) Object.assign(roster[i], { name, momentum:70 });
+  S.setRoster(roster);
+  show(1, []);
+  show(2, []);
+  I.afterShow(2);
+  const ids = () => new Set(I.open().map(m => m.id));
+  assert.equal(ids().size, 2);
+  const save = S.exportPrototypeSave();
+  for (const m of save.keys[S.STORAGE_KEYS.inbox].messages) {
+    delete m.uid;
+    m.id = "msg-2-dates-ana-a";
+  }
+  S.importPrototypeSave(save);
+  S.setWeek(3);
+  assert.equal(ids().size, 2);
+  for (const id of ids()) I.answer(id, "promise");
+  const chosen = I.read().find(m => m.about === "Ana A");
+  assert.equal(chosen.uid, "RM001");
+  const wrong = { type:"Promo", participants:"Ana A", participantIds:["RM002"] };
+  assert.equal(I.appearances("Ana A", [{ week:3, card:[wrong] }]).length,0, "saved ID takes precedence");
+  show(3, [wrong]);
+  I.afterShow(3);
+  assert.equal(I.pendingCommitments()[0].uid, "RM001");
+});
+
+test("rematch and headline promises can be earned and delivered in one match, regardless of winner", () => {
+  for (const mode of ["booker","gm"]) {
+    const { S, R, I, show, morale } = inboxCareer(mode);
+    const opener = { ...bout("Raven Blade","J. Strike","Raven Blade", "Dirty Pinfall"), effort:"push" };
+    const main = bout("Kayla Stone","Mara Voltage","Kayla Stone");
+    S.addShowHistoryEntry({ week:1, scores:[83,74], card:[opener,main] });
+    I.afterShow(1);
+    assert.deepEqual([...I.open()].map(m=>m.type).sort(),["rematch","spotlight"]);
+    S.advanceWeek();
+    for (const m of I.open()) I.answer(m.id,"promise");
+    const save = S.exportPrototypeSave();
+    S.importPrototypeSave(save);
+    const runback = bout("Raven Blade","J. Strike","J. Strike");
+    const wrong = {...runback,participants:"J. Strike, Raven Blade, Victor Kane"};
+    const promo = { type:"Promo", name:"Interview", participants:"L. Cross" };
+    const status = card => Object.fromEntries(I.outlook(card).map(x => [x.kind, x.status]));
+    assert.deepEqual(status([wrong,main]),{rematch:"pending",spotlight:"pending"});
+    assert.deepEqual(status([runback,main]),{rematch:"kept",spotlight:"pending"});
+    assert.deepEqual(status([main,runback,promo]),{rematch:"kept",spotlight:"kept"});
+    assert.deepEqual(S.exportPrototypeSave().keys,save.keys, "the booking check is read-only");
+    const before = morale("Raven Blade");
+    show(2,[main,runback,promo]);
+    assert.equal(I.afterShow(2).resolved.length,2);
+    assert.equal(morale("Raven Blade"),before+6);
+    assert.equal(I.afterShow(2).resolved.length,0);
+    assert.equal(morale("Raven Blade"),before+6);
+    assert.equal(R.load().length,8);
+  }
+});
+
+test("GM can book a decider after two different singles winners without choosing a third result", () => {
+  const { I, show, S } = inboxCareer("gm");
+  show(1, [bout("Raven Blade","J. Strike","Raven Blade")]);
+  show(2, [bout("J. Strike","Raven Blade","J. Strike")]);
+  I.afterShow(2);
+  S.setWeek(3);
+  const ask = I.open()[0];
+  assert.equal(ask.type,"rematch");
+  assert.equal(ask.opponentId,"RM005");
+  I.answer(ask.id,"promise");
+  assert.equal(I.outlook([bout("J. Strike","Raven Blade","—","Competitive result")])[0].status,"kept");
+  assert.equal(I.outlook([bout("Kayla Stone","Raven Blade","—","Competitive result")])[0].status,"pending");
+});
+
+test("a professional can request early rest, promos are allowed and recovery only happens once", () => {
+  for (const deliver of [false,true]) {
+    const { I, show, R, S } = inboxCareer();
+    const roster = R.load();
+    Object.assign(roster[0], { fatigue:53, personality:"Professional" });
+    S.setRoster(roster);
+    const contest = bout("Raven Blade","Kayla Stone","Raven Blade");
+    show(1,[contest]);
+    I.afterShow(1);
+    S.advanceWeek();
+    const ask = I.open()[0];
+    assert.equal(ask.type,"rest");
+    assert.equal(I.answer(ask.id,"promise").commitment.byWeek,2);
+    const before = R.load()[0];
+    const card = deliver ? [{ type:"Promo", participants:"Raven Blade" }] : [contest];
+    const state = deliver ? "kept" : "broken";
+    assert.equal(I.outlook(card)[0].status,state);
+    show(2,card);
+    I.afterShow(2);
+    I.afterShow(2);
+    const after = R.load()[0];
+    assert.equal(after.fatigue, before.fatigue + (deliver ? -8 : 0));
+    assert.equal(after.morale, before.morale + (deliver ? 4 : -10));
+    assert.equal(I.read().find(m=>m.id===ask.id).commitment.status,state);
+  }
+});
+
+test("the owner judges the next show, does not accept break-even and respects an older saved deadline", () => {
+  for (const old of [true,false]) {
+    const { I, show, S } = inboxCareer("gm");
+    show(1,[],-1);
+    I.afterShow(1);
+    S.advanceWeek();
+    const pledge = I.answer(I.open()[0].id,"promise");
+    assert.equal(pledge.commitment.byWeek,2);
+    if (old) {
+      const save = S.exportPrototypeSave();
+      save.keys[S.STORAGE_KEYS.inbox].messages[0].commitment.byWeek = 3;
+      S.importPrototypeSave(save);
+    }
+    const cash = S.getCampaignState().cash;
+    assert.equal(I.outlook([])[0].status,"estimate");
+    assert.equal(I.outlook([],0)[0].cash,old ? 0 : -5000);
+    show(2,[],0);
+    I.afterShow(2);
+    S.advanceWeek();
+    show(3,[],100);
+    I.afterShow(3);
+    assert.equal(S.getCampaignState().cash, cash + (old ? 5000 : -5000));
+  }
+});
+
+test("the roster and the locker room share one renewal per person and week", () => {
+  for (const officeFirst of [true,false]) {
+    const { S, L, R } = setupBooking("booker");
+    S.setCampaignState({ cash: 30000 });
+    const w = R.load()[0];
+    S.setRoster(R.load().map(x => x.id === w.id ? { ...x,exitRequest:"Transfer" } : x));
+    const office = () => L.meeting(w.id,"deal");
+    const roster = () => R.renew(w.name);
+    (officeFirst ? office : roster)();
+    const agreed = S.exportPrototypeSave().keys;
+    assert.throws(officeFirst ? roster : office,/already renewed/);
+    assert.deepEqual(S.exportPrototypeSave().keys,agreed);
+  }
 });

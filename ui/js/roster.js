@@ -47,7 +47,7 @@
   }
 
   // Injuries. Every wrestler in a match has a small chance of getting hurt:
-  // INJURY.base percent, plus the match type's own risk, plus more when worn
+  // INJURY.base percent, plus format and effort risk, plus more when worn
   // down or tiring, plus one for a long match. The roll is seeded from the week,
   // the segment and the name, so the board quotes the chance, the report shows
   // the same result on every reload, and settlement applies it once.
@@ -59,9 +59,11 @@
     if (segment?.type !== "Match" || !wrestler) return { chance: 0, reasons: [] };
     const fatigue = Number(wrestler.fatigue || 0),
       typeRisk = Number(Sim.matchTypeEffect(segment).injuryRisk || 0),
+      effort = Sim.effortFor(segment),
       reasons = [];
-    let chance = INJURY.base + typeRisk;
+    let chance = INJURY.base + typeRisk + effort.risk;
     if (typeRisk) reasons.push(`${segment.matchType} +${typeRisk}%`);
+    if (effort.risk) reasons.push(`${effort.label} +${effort.risk}%`);
     if (fatigue >= TIRED_AT) { chance += INJURY.worn; reasons.push(`worn down +${INJURY.worn}%`); }
     else if (fatigue >= 40) { chance += INJURY.tiring; reasons.push(`tiring +${INJURY.tiring}%`); }
     if (Number(segment.mins || 0) > INJURY.longMatchMins) { chance += INJURY.longMatch; reasons.push(`over ${INJURY.longMatchMins} minutes +${INJURY.longMatch}%`); }
@@ -167,9 +169,26 @@
     return { expired, expiring };
   }
 
+  function traits(w) {
+    const uid = window.RingmasterTalent?.idOf(w) || w.id || "legacy:" + w.name.trim().toLowerCase();
+    const roll = (field) => 25 + Sim.roll(uid + "/" + field) % 66;
+    const ambition = w.personality === "Ambitious" ? 95 : roll("ambition");
+    const ego = w.personality === "Arrogant" || /arrogant/i.test(w.role) ? 90 : roll("ego");
+    const loyalty = w.personality === "Loyal" ? 95 : roll("loyalty");
+    const professionalism = w.personality === "Professional" ? 95 : roll("professional");
+    return { ambition, ego, loyalty, professionalism };
+  }
+
+  function demand(w) {
+    if (w.contract.renewal?.week === State.getWeek()) return 0;
+    const p = traits(w);
+    return w.contract.weeksLeft <= 3 || w.exitRequest
+      ? Math.max(w.contract.wage, Math.round(wageFor(w.popularity) * (1.01 + p.ambition/1800) / 10) * 10) : 0;
+  }
+
   function renewalOffer(wrestler) {
     const w = withContract(wrestler),
-      wage = Math.max(w.contract.wage, wageFor(w.popularity)),
+      wage = demand(w) || Math.max(w.contract.wage, wageFor(w.popularity)),
       refuses = Number(w.morale ?? 60) < REFUSES_RENEWAL_BELOW;
     return {
       weeks: RENEWAL_WEEKS,
@@ -180,31 +199,84 @@
     };
   }
 
-  // Adds twelve weeks at the offered wage and pays the signing bonus.
-  function renew(name) {
-    const roster = load(),
-      index = roster.findIndex((w) => w.name === name);
-    if (index < 0) throw new Error("That wrestler is not on your roster.");
-    const offer = renewalOffer(roster[index]),
-      campaign = State.getCampaignState();
-    if (offer.refuses) throw new Error(offer.reason);
-    if (campaign.cash < offer.bonus)
-      throw new Error(`You cannot cover the $${offer.bonus.toLocaleString()} signing bonus.`);
-    const before = window.localStorage.getItem(State.STORAGE_KEYS.rosterState);
-    roster[index] = {
-      ...roster[index],
-      contract: { wage: offer.wage, weeksLeft: Math.max(0, roster[index].contract.weeksLeft) + offer.weeks },
-      notes: [...(roster[index].notes || []), `Week ${State.getWeek()}: signed a ${offer.weeks}-week renewal at $${offer.wage.toLocaleString()} a week.`].slice(-6),
+  // All three extensions start paying the new wage immediately. The total
+  // includes the weeks already under contract, not only the extra weeks.
+  function renewalQuote(name) {
+    if (!State.hasCampaign()) throw Error("Start a career before signing a contract.");
+    if (!State.isCurrent()) throw Error("The career changed in another tab. Reload the roster.");
+    if (State.liveShow()) throw Error("Finish the live GM broadcast before making changes.");
+    const roster = load();
+    const w = roster.find((worker) => worker.name === name);
+    if (!w) throw Error("That wrestler is not on your roster.");
+    const week = State.getWeek(), { wage, weeksLeft } = w.contract;
+    if (w.contract.renewal?.week === week) throw Error(`${name} already renewed this week.`);
+    const standard = renewalOffer(w);
+    if (standard.refuses) throw Error(standard.reason);
+
+    const { ambition, loyalty } = traits(w);
+    // Talent who prefer flexibility accept a smaller raise on a short deal
+    // and ask for more cash to commit for two seasons. Loyalty reverses it.
+    const preference = ambition - loyalty >= 15 ? "flexibility"
+      : loyalty - ambition >= 15 ? "security" : "balanced";
+    const bias = preference === "flexibility" ? 1 : preference === "security" ? -1 : 0;
+    const shortRaise = 15 - 3 * bias, longBonusWeeks = 3 + bias / 2;
+    const cash = State.getCampaignState().cash;
+    const payrollNow = payroll(roster).total;
+    const offers = [
+      {
+        kind: "bridge", label: "Short term", weeks: 6,
+        wage: Math.ceil(standard.wage * (100 + shortRaise) / 100),
+        bonus: Math.ceil(standard.wage / 2),
+      },
+      { kind: "standard", label: "Standard", weeks: standard.weeks, wage: standard.wage, bonus: standard.bonus },
+      {
+        kind: "long", label: "Long term", weeks: 24,
+        wage: standard.wage,
+        bonus: Math.ceil(standard.wage * longBonusWeeks),
+      },
+    ].map((offer) => {
+      const totalWeeks = weeksLeft + offer.weeks;
+      const cost = offer.bonus + totalWeeks * offer.wage;
+      return {
+        ...offer, totalWeeks, lastWeek: week + totalWeeks - 1, cost,
+        addedCost: cost - weeksLeft * wage,
+        cashAfter: cash - offer.bonus,
+        payrollAfter: payrollNow - (weeksLeft > 0 ? wage : 0) + offer.wage,
+      };
+    });
+    return {
+      revision: State.getRevision(), id: w.id || "", name, week, wage, weeksLeft,
+      preference, ambition, loyalty, shortRaise, longBonusWeeks, cash, payrollNow, offers,
     };
-    State.setRoster(roster);
-    try {
-      State.setCampaignState({ ...campaign, cash: campaign.cash - offer.bonus });
-    } catch (error) {
-      if (before === null) window.localStorage.removeItem(State.STORAGE_KEYS.rosterState);
-      else window.localStorage.setItem(State.STORAGE_KEYS.rosterState, before);
-      throw error;
-    }
-    return roster[index];
+  }
+
+  // Recalculate at acceptance. The UI supplies a choice and the revision it
+  // displayed, never prices, a new balance or an arbitrary number of weeks.
+  function acceptRenewal(quote, kind) {
+    return State.transaction(() => {
+      if (quote?.revision !== State.getRevision())
+        throw Error("This offer has expired. Check the latest terms on the roster.");
+      const current = renewalQuote(quote.name);
+      if (quote.id !== current.id) throw Error("The wrestler changed. Reopen the roster.");
+      const offer = current.offers.find((o) => o.kind === kind);
+      if (!offer) throw Error("Choose a renewal offer.");
+      if (offer.cashAfter < 0)
+        throw Error(`You cannot cover the $${offer.bonus.toLocaleString()} signing bonus.`);
+      if (!Number.isSafeInteger(offer.lastWeek) || !Number.isSafeInteger(offer.totalWeeks)
+          || !Number.isFinite(offer.cost) || !Number.isFinite(offer.payrollAfter))
+        throw Error("Check the contract amount and duration before renewing.");
+      const roster = load();
+      const w = roster.find((worker) => worker.name === current.name);
+      w.contract = {
+        wage: offer.wage, weeksLeft: offer.totalWeeks,
+        renewal: { week: current.week, kind, weeks: offer.weeks, bonus: offer.bonus },
+      };
+      const note = `Week ${current.week} · ${offer.weeks} more weeks at $${offer.wage.toLocaleString()} per week. Paid $${offer.bonus.toLocaleString()} to sign.`;
+      w.notes = [...(Array.isArray(w.notes) ? w.notes : []), note].slice(-6);
+      State.setRoster(roster);
+      State.setCampaignState({ cash: offer.cashAfter });
+      return w;
+    });
   }
 
   // Short office notes about contracts and availability, most urgent first.
@@ -223,6 +295,8 @@
   window.RingmasterRoster = Object.freeze({
     RENEWAL_WEEKS,
     wageFor,
+    traits,
+    demand,
     withContract,
     signingContract,
     load,
@@ -232,7 +306,9 @@
     payroll,
     tickContracts,
     renewalOffer,
-    renew,
+    renewalQuote,
+    acceptRenewal,
+    renew: (name) => acceptRenewal(renewalQuote(name), "standard"),
     concerns,
     INJURY,
     injuryChance,

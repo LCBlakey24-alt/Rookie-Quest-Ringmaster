@@ -8,9 +8,11 @@
     ["roster_momentum.html", "Roster"],
     ["storyline_management.html", "Storylines"],
     ["title_management.html", "Titles"],
+    ["locker_room.html", "Rankings"],
     ["performance.html", "Development"],
     ["scouting.html", "Scouting"],
     ["inbox.html", "Inbox"],
+    ["creation_studio.html", "Studio"],
   ];
   header.innerHTML = `<a href="main_menu.html" aria-label="Ringmaster main menu"><img src="../assets/branding/ringmaster-logo.png" alt="Ringmaster" width="168" height="56"></a><nav class="rm-nav" aria-label="Main navigation">${links.map(([url, label]) => `<a href="${url}" ${page === url ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav><span class="rm-edition">WRESTLING MANAGEMENT · ALPHA</span>`;
   document.body.prepend(header);

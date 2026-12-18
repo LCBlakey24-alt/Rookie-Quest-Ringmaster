@@ -1,0 +1,622 @@
+.office {
+  width: min(1290px, 94%);
+  margin: auto;
+  padding-block: 34px;
+}
+.office-top,
+.office-top nav,
+.champ,
+.nameplate,
+.office .buttons,
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.office-top {
+  justify-content: space-between;
+}
+.office-top,
+.office-top nav,
+.buttons {
+  flex-wrap: wrap;
+}
+.office h1 {
+  margin: 6px 0 0;
+  font-size: clamp(26px, 3.1vw, 43px);
+  letter-spacing: -0.035em;
+}
+.office h1 span,
+.office a,
+.office .gold {
+  color: var(--gold);
+}
+.office nav a {
+  text-decoration: none;
+  color: var(--muted);
+  padding: 12px 5px;
+  font-weight: bold;
+  border-bottom: 2px solid transparent;
+}
+.office nav a[aria-current] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.office h2 {
+  margin: 0 0 10px;
+}
+.office h3 {
+  font-size: 17px;
+  margin: 20px 0 8px;
+}
+.office p {
+  margin: 7px 0 13px;
+}
+.office .kicker,
+.office th,
+.office label,
+.office summary {
+  text-transform: uppercase;
+  letter-spacing: 0.095em;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.office .kicker {
+  color: var(--gold);
+}
+.office select,
+.office input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #364459;
+  background: #0b1324;
+  border-radius: 7px;
+  font-size: 15px;
+  color: var(--text);
+  padding: 11px;
+  margin-top: 5px;
+  min-height: 44px;
+}
+.office button {
+  border-radius: 7px;
+  padding: 10px 15px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.office .primary {
+  width: 100%;
+  margin: 10px 0;
+}
+.office .belt-strip:not([hidden]) {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1.2fr) 1fr;
+  align-items: center;
+  background: linear-gradient(105deg, #1e2532, #101a2a 62%, #182c40);
+  gap: 24px;
+  padding: 18px 28px;
+  border: 1px solid #354357;
+  border-radius: 12px;
+  margin-top: 25px;
+}
+.office #belt {
+  width: 100%;
+  height: 112px;
+  object-fit: contain;
+}
+.office #division {
+  max-width: 460px;
+  display: block;
+  font-weight: bold;
+  font-size: 18px;
+}
+.office #beltMeta,
+.office small,
+.office .sub {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  display: block;
+}
+.office #beltMeta {
+  margin-top: 7px;
+}
+.office .champ {
+  justify-self: end;
+  text-align: right;
+}
+.office .champ b {
+  font-size: 24px;
+}
+.office .portrait {
+  width: 44px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 7px;
+  display: inline-block;
+  background-size: 1000% 1000%;
+  background-color: #1d2f47;
+  box-shadow: inset 0 0 0 1px #ffffff1a;
+}
+.office .champ .portrait,
+.office .profile-head .portrait {
+  width: 86px;
+  border: 2px solid #cfaa54;
+  border-radius: 50%;
+}
+.office #notice:not(:empty) {
+  margin: 15px 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--gold);
+  background: #252532;
+}
+.office .split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(310px, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 20px;
+}
+.office .panel {
+  min-width: 0;
+  padding: 22px;
+}
+.office .table-scroll {
+  overflow: auto;
+}
+.office table {
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.office td,
+.office th {
+  text-align: right;
+  padding: 10px 9px;
+  border-bottom: 1px solid #28374b;
+}
+.office td:first-child,
+.office th:first-child,
+.office td:nth-child(2),
+.office th:nth-child(2) {
+  text-align: left;
+}
+.office .first {
+  background: #d4af3710;
+  box-shadow: inset 3px 0 var(--gold);
+}
+.office .nameplate {
+  gap: 9px;
+  font-weight: bold;
+}
+.office .nameplate small {
+  font-weight: 400;
+}
+.office .nameplate a {
+  color: var(--text);
+  text-decoration: none;
+}
+.office .nameplate a:hover {
+  text-decoration: underline;
+}
+.office .hi {
+  color: var(--teal);
+}
+.office .warning {
+  color: var(--amber);
+}
+.office .aside {
+  display: grid;
+  gap: 13px;
+}
+.office .aside label {
+  display: block;
+}
+.office .note {
+  padding: 11px 13px;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #0a1423;
+}
+.office .entry {
+  border-top: 1px solid #304056;
+  padding: 14px 0;
+}
+.office .entry:last-child {
+  padding-bottom: 0;
+}
+.office details {
+  margin-top: 15px;
+}
+.office summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.office input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--gold);
+}
+/* The directory, selected wrestler and weekly meeting share a single view. */
+.office .people {
+  display: grid;
+  grid-template-columns: minmax(235px, 0.72fr) minmax(0, 1.34fr) minmax(310px, 1fr);
+  gap: 18px;
+  margin-top: 20px;
+  align-items: start;
+  font-variant-numeric: tabular-nums;
+}
+.office .people .panel {
+  border: 1px solid var(--border);
+  padding: 19px;
+}
+.office .people h2 {
+  margin: 0;
+}
+.office .people h3 {
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.office .people .row,
+.office .form-line,
+.office .bond {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.directory .row h2 span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.office .directory .row a {
+  font-size: 14px;
+  font-weight: bold;
+}
+.office #filter {
+  margin-top: 14px;
+}
+.office #attention {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 9px;
+  background: transparent;
+  padding: 8px 11px;
+}
+.office #attention b {
+  color: var(--gold);
+}
+.office #attention[aria-pressed="true"] {
+  background: var(--gold);
+  color: #0b1324;
+}
+.office #attention[aria-pressed="true"] b {
+  color: inherit;
+}
+.office .person {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  width: 100%;
+  background: none;
+  padding: 8px;
+  color: var(--text);
+  font-size: 15px;
+  border: 1px solid transparent;
+}
+.office .person[aria-pressed="true"] {
+  background: #283447;
+  border-color: var(--gold);
+}
+.office .person:hover {
+  background: #1e3048;
+}
+.office .list {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  margin: 6px -8px -8px;
+  max-height: 550px;
+  overflow: auto;
+  position: relative;
+  scrollbar-width: thin;
+}
+.office .person small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.office .directory .person:focus {
+  scroll-margin: 8px;
+}
+.office .people .dossier {
+  padding: 0;
+  min-width: 0;
+}
+.office .profile-head {
+  background:
+    linear-gradient(105deg, #0b13241f, #0b1324f2 53%),
+    url(../../assets/world/arenas/arena.webp) center / cover;
+  border-bottom: 2px solid var(--gold);
+  border-radius: 11px 11px 0 0;
+  overflow-wrap: anywhere;
+  padding: 22px;
+  min-height: 155px;
+}
+.office .profile-head.with-photo {
+  padding: 0 16px 0 0;
+}
+.office .profile-head.with-photo img {
+  flex: none;
+  width: 40%;
+  height: clamp(163px, 14vw, 198px);
+  object-fit: cover;
+  object-position: center top;
+}
+.office .profile-head.with-photo > div {
+  padding: 15px 0;
+}
+.office .profile-head h2 {
+  font-size: clamp(23px, 2.05vw, 34px);
+  line-height: 1.05;
+  margin: 5px 0;
+}
+.office .profile-head b {
+  font-size: 13px;
+}
+.office .profile-head .gold {
+  font-weight: 700;
+}
+.office .profile-details {
+  padding: 13px 20px 19px;
+}
+.office .form-line {
+  color: var(--muted);
+  font-size: 13px;
+}
+.office .form-line b {
+  color: var(--text);
+}
+.office .vitals,
+.office .traits,
+.office .terms {
+  display: grid;
+  gap: 12px 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.office .vitals {
+  margin-top: 12px;
+}
+.office .measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.office .measure b {
+  color: var(--text);
+}
+.office .measure meter {
+  grid-column: 1 / -1;
+  appearance: none;
+  border: 0;
+  background: #303c50;
+  border-radius: 5px;
+  height: 6px;
+  display: block;
+  width: 100%;
+  --fill: var(--teal);
+}
+.office .measure meter::-webkit-meter-bar {
+  background: #303c50;
+  border: none;
+  height: 6px;
+}
+.office .measure meter::-webkit-meter-optimum-value {
+  background: var(--fill);
+  border-radius: 5px;
+}
+.office .measure meter::-moz-meter-bar {
+  background: var(--fill);
+}
+.office .traits meter {
+  --fill: var(--gold);
+}
+.office .low meter {
+  --fill: var(--crimson);
+}
+.office .low b {
+  color: var(--crimson);
+}
+.office .traits + small {
+  margin-top: 12px;
+}
+.office .claim,
+.office .request {
+  margin-top: 16px;
+  border-left: 3px solid var(--gold);
+  background: #0a1423;
+  padding: 10px 13px;
+  font-size: 14px;
+}
+.office .request {
+  border-color: var(--amber);
+  background: #302824;
+}
+.office .claim a,
+.office .request a {
+  display: inline-block;
+  font-weight: bold;
+  font-size: 15px;
+  margin: 2px 0;
+  color: var(--text);
+}
+.office .bond {
+  justify-content: start;
+  padding: 7px 0;
+  font-size: 14px;
+  text-decoration: none;
+  color: var(--text);
+}
+.office .bond:hover b {
+  text-decoration: underline;
+}
+.office .bond span:last-child {
+  margin-left: auto;
+  font-weight: bold;
+}
+.office .bond .portrait {
+  width: 32px;
+}
+.office .profile-details .tag-row {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.office .terms {
+  grid-template-columns: auto auto auto;
+  gap: 7px;
+  border-block: 1px solid #35455b;
+  padding: 10px 0;
+  margin: 10px 0;
+}
+.office .terms b {
+  display: block;
+  font-size: 16px;
+}
+.office .terms div:last-child {
+  text-align: right;
+}
+.office .discussion label {
+  display: block;
+}
+.office .discussion p {
+  font-size: 14px;
+  margin-block: 6px;
+}
+.office .discussion button {
+  width: 100%;
+  margin: 10px 0 0;
+}
+.office .discussion button:not(:disabled):hover {
+  border-color: var(--gold);
+}
+.office .discussion [data-action="listen"] {
+  background: var(--gold);
+  color: #0b1324;
+  border-color: var(--gold);
+}
+.office .discussion .buttons {
+  gap: 0 8px;
+}
+.office .discussion .buttons button {
+  flex: 1 0 116px;
+  padding-inline: 6px;
+}
+.office .discussion .exit,
+.office .discussion .contract {
+  margin-top: 15px;
+  font-size: 14px;
+}
+.office .discussion .contract b {
+  color: var(--amber);
+}
+.office .discussion .exit button {
+  color: var(--crimson);
+}
+.office .discussion label + small,
+.office .discussion .buttons + small {
+  margin-top: 8px;
+}
+.office .muted-title {
+  margin: 20px 0;
+}
+.office a,
+.office button,
+.office span,
+.office b {
+  overflow-wrap: anywhere;
+}
+.office #jumpToMeeting {
+  display: none;
+}
+.office #meetingTitle,
+.office #profile {
+  scroll-margin-top: 20px;
+}
+@media (max-width: 1060px) {
+  .office #jumpToMeeting {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  .office .people {
+    grid-template-columns: minmax(235px, 0.8fr) minmax(0, 1.2fr);
+  }
+  .office .people aside {
+    grid-column: 1/-1;
+  }
+  .office .split {
+    grid-template-columns: 1fr;
+  }
+  .office .belt-strip:not([hidden]) {
+    grid-template-columns: 100px 1fr auto;
+    gap: 14px;
+  }
+}
+@media (max-width: 720px) {
+  .office .people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office .list {
+    max-height: 220px;
+  }
+  .office .belt-strip:not([hidden]) {
+    grid-template-columns: 70px minmax(0, 1fr);
+    padding: 14px;
+  }
+  .office .champ {
+    grid-column: 1/-1;
+    justify-self: start;
+    flex-direction: row-reverse;
+    text-align: left;
+  }
+  .office .champ .portrait {
+    width: 48px;
+  }
+  .office .panel {
+    padding: 15px;
+  }
+  .office .people .panel:not(.dossier),
+  .office .profile-details {
+    padding: 15px;
+  }
+  .office .people {
+    gap: 12px;
+  }
+  .office .profile-head {
+    padding: 12px;
+  }
+  .office .traits,
+  .office .vitals {
+    column-gap: 12px;
+  }
+  .office-top nav {
+    gap: 8px;
+    font-size: 14px;
+  }
+  .office .nameplate {
+    white-space: normal;
+    min-width: 155px;
+  }
+  .office .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.compare-link { display:inline-flex; align-items:center; min-height:44px; }

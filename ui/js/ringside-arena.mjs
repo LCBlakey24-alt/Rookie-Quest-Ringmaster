@@ -1,0 +1,606 @@
+import * as T from "../vendor/three/three.module.min.js";
+import { canvasWidth, canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
+import { throwPhase } from "./ringside-throws.mjs";
+import { wrestler, texture } from "./ringside-model.mjs";
+import { rampHeight } from "./ringside-footwork.mjs";
+import { positions, official, entrance, stance } from "./ringside-pose.mjs";
+import { activePoses } from "./ringside-contact.mjs";
+import { surface, venue } from "./ringside-venue.mjs";
+import { contactShadows } from "./ringside-shadows.mjs";
+import { broadcastFocus } from "./ringside-focus.mjs";
+import { ringsideLens } from "./ringside-lens.mjs";
+import { ringKit } from "./ringside-ring.mjs";
+
+// Animate the ring strands along local Y. The ends stay anchored to
+// their posts. The contact wave and release are analytic to support replay.
+function tension(ropes, pads, action, m, t, sample) {
+  const b = sample?.beat;
+  const corner = m.winner === 1 ? 1 : -1;
+  const climbing = m.move === "aerial" && !window.RingsideMatch.decision(m);
+  const load = climbing ? ease(t, 17.63, 18.39) * (1 - ease(t, 19.02, 19.2)) : 0;
+  const brace = climbing ? ease(t, 16.83, 17.09) * (1 - ease(t, 19.14, 19.49)) : 0;
+  const kickback = (dt) => (dt < 0 || dt > 0.95 ? 0 : Math.sin(26 * dt) * Math.exp(-4.9 * dt));
+  const ringOut = b?.key === "rebound" ? kickback((sample.u - 0.49) * b.length) : 0;
+  const bounce = m.move === "aerial" ? kickback(t - 19.14) : 0;
+  // A mat impact transfers a short, damped vibration into the strands.
+  const contact = b?.landing;
+  const wave =
+    contact != null
+      ? kickback((sample.u - contact) * b.length)
+      : window.RingsideMatch.decision(m)
+        ? 0
+        : kickback(t - 20.25) + (m.move === "aerial" ? kickback(t - 16.71) : 0);
+  for (const [pad, rest, x] of pads) pad.position.y = rest - (x === corner ? load * 0.034 : 0);
+  for (const { rope, u, v, y, base } of ropes) {
+    let push = 0,
+      spot = 0;
+    const pull = (b?.offense ? 1 : -1) * u > 0.5 && v * (b?.offense ? -1 : 1) > 0.5;
+    for (const point of action) {
+      const contact = ease(u * point.x + v * point.z, 2.03, 2.41);
+      if (contact > push) {
+        push = contact;
+        spot = v * point.x - u * point.z;
+      }
+    }
+    const strand = rope.geometry.attributes.position;
+    // The corner carries the step vertically. Don't push a gripped
+    // strand horizontally away from the climber's hands.
+    const near = corner * u > 0;
+    if (near) push *= 1 - brace;
+    // Displace each section of the open cylinder as a unit.
+    const row = rope.geometry.parameters.radialSegments + 1;
+    for (let i = 0; i < strand.count; i += row) {
+      const x = -base[i * 3 + 1],
+        w = Math.max(0, 1 - Math.pow(x / 2.475, 2));
+      const amp = push * (y > 0.5 ? 0.31 : 0.11) * Math.exp(-0.35 * (spot - x) ** 2);
+      const stretch = near ? Math.exp(-2.6 * (x - corner * v * 3.245) ** 2) : 0;
+      // Local axes of the rotated cylinder are vertical, tangent and radial.
+      const sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
+      const deflection = w * (amp + (pull ? 0.137 * ringOut : 0));
+      for (let j = i; j < i + row; j++) {
+        strand.setX(j, base[j * 3] + sag);
+        strand.setZ(j, base[j * 3 + 2] + deflection);
+      }
+    }
+    strand.needsUpdate = true;
+  }
+}
+
+function ring(scene, show) {
+  const levels = [0.434, 0.858, 1.307];
+  const kit = ringKit(show, levels);
+  const { mat } = kit;
+  const metal = new T.MeshPhongMaterial({ color: 0x425371, shininess: 46 });
+  const base = new T.MeshPhongMaterial({ color: 0x0e1829, shininess: 31 });
+  // Bake the weave into the printed canvas once. Keep the show artwork
+  // and plain canvas available even if this optional texture fails.
+  const cloth = texture("rough-linen")
+    .then(({ image }) => {
+      const c = mat.image.getContext("2d");
+      c.save();
+      c.globalCompositeOperation = "luminosity";
+      c.globalAlpha = 0.41;
+      c.drawImage(image, 0, 0, mat.image.width, mat.image.height);
+      c.restore();
+      mat.needsUpdate = true;
+    })
+    .catch(() => {});
+  const fence = new T.Group();
+  scene.add(fence);
+  const mesh = surface(128, 128, (c) => {
+    c.strokeStyle = "#ccdcec";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(128, 128);
+    c.moveTo(0, 128);
+    c.lineTo(128, 0);
+    c.stroke();
+  });
+  mesh.wrapS = mesh.wrapT = T.RepeatWrapping;
+  mesh.repeat.set(39, 31);
+  function add(g, m, x, y, z, a = 0, group = scene) {
+    const obj = new T.Mesh(g, m);
+    obj.rotation.y = a;
+    obj.position.set(x, y, z);
+    group.add(obj);
+    return obj;
+  }
+  const box = (w, h, d, ...args) => add(new T.BoxGeometry(w, h, d), ...args);
+  // The vertical skirt stays rigid. Leave the top open for the sprung deck.
+  const canvas = canvasDeck();
+  const skirt = new T.BoxGeometry(canvasWidth, 0.12, canvasWidth);
+  const faces = skirt.index.array;
+  skirt.setIndex([...faces.slice(0, 12), ...faces.slice(18)]);
+  add(skirt, new T.MeshLambertMaterial({ color: 0x334257 }), 0, -0.06, 0, Math.PI / 4);
+  add(
+    canvas.geometry,
+    new T.MeshPhongMaterial({ map: mat, vertexColors: true, shininess: 12, specular: 0x171c21 }),
+    0,
+    0,
+    0,
+  );
+  add(...kit.floor, 0, -1.02, 0);
+  box(5.378, 0.92, 5.378, base, 0, -0.563, 0, Math.PI / 4);
+  const walls = [],
+    nearPost = [],
+    ropes = [],
+    corners = [];
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2,
+      x = Math.sin(angle),
+      z = Math.cos(angle),
+      a = angle + Math.PI / 4,
+      u = Math.sin(a),
+      v = Math.cos(a);
+    add(...kit.apron, u * 2.712, -0.554, v * 2.712, a);
+    const post = add(...kit.post, x * 3.54, 0, z * 3.54, angle);
+    if (i === 0) nearPost.push(post);
+    const wire = new T.MeshBasicMaterial({
+      map: mesh,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    add(new T.PlaneGeometry(5.32, 3.85), wire, u * 2.655, 1.92, v * 2.655, a, fence);
+    box(5.34, 0.077, 0.081, metal, u * 2.66, 3.818, v * 2.66, a, fence);
+    const column = metal.clone();
+    column.transparent = true;
+    add(new T.CylinderGeometry(0.052, 0.056, 4.24, 10), column, x * 3.743, 1.72, z * 3.743, 0, fence);
+    walls.push([wire, u, v, column, x, z]);
+    for (const y of levels) {
+      const pad = add(...kit.pad, x * 3.314, y, z * 3.314, angle);
+      corners.push([pad, y, x]);
+      if (i === 0) nearPost.push(pad);
+      const rope = add(
+        new T.CylinderGeometry(0.016, 0.016, 4.95, 12, 32, true),
+        y === levels[1] ? kit.white : kit.trim,
+        u * 2.44,
+        y,
+        v * 2.44,
+        a,
+      );
+      rope.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
+      // The low camera looks through the near ropes during kicks. Leave a
+      // faint foreground strand so the point of contact is still readable.
+      const solid = rope.material;
+      const faded = v > 0 ? solid.clone() : null;
+      if (faded) Object.assign(faded, { transparent: true, opacity: 0.09, depthWrite: false });
+      ropes.push({ rope, solid, faded, u, v, y, base: rope.geometry.attributes.position.array.slice() });
+      rope.rotation.order = "YXZ";
+      rope.rotation.z = Math.PI / 2;
+    }
+    if (i % 2) add(...kit.stairs, x * 4.34, -1.02, -0.554, x > 0 ? Math.PI : 0);
+  }
+  // A long lens behind the near corner otherwise puts a post directly
+  // over the impact. Fade the hardware as a unit instead of cutting off
+  // ropes halfway across the shot with the camera's near plane.
+  const foreground = nearPost.map((mesh) => ({
+    mesh,
+    solid: mesh.material,
+    faded: Object.assign(mesh.material.clone(), { transparent: true, opacity: 0.06, depthWrite: false }),
+  }));
+  return {
+    fence,
+    cloth,
+    canvas,
+    stretch: (...params) => tension(ropes, corners, ...params),
+    adapt(camera, ringside, clearCorner) {
+      for (const { mesh, solid, faded } of foreground) mesh.material = clearCorner ? faded : solid;
+      for (const { rope, solid, faded } of ropes) {
+        if (faded) rope.material = ringside || clearCorner ? faded : solid;
+      }
+      if (!fence.visible) return;
+      for (const [wall, x, z, column, u, v] of walls) {
+        wall.opacity = camera.position.x * x + camera.position.z * z > 2.655 ? 0.074 : 0.52;
+        column.opacity = camera.position.x * u + camera.position.z * v > 3.743 ? 0.27 : 1;
+      }
+    },
+  };
+}
+
+// Shots are evaluated by time, so changing camera on pause never advances a move.
+const ease = (t, a, b) => {
+  const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+function direct(camera, m, t, action, c, M, style) {
+  const mid = (action[0].x + action[1].x) * 0.5;
+  const gap = action[0].distanceTo(action[1]);
+  const end = !M.decision(m),
+    wide = end && t >= 17.2 && t < 20.55;
+  const cover = end && t >= 20.55 && t < 23.22;
+  const mode = c.dataset.angle || "broadcast";
+  if ((mode === "broadcast" || mode === "impact") && end && m.move === "aerial" && t >= 17 && t < 18.82) {
+    // Track the post from inside the ropes and cut wide before takeoff.
+    const side = m.winner ? 1 : -1;
+    const rise = ease(t, 17.2, 18.58);
+    camera.near = 0.075;
+    camera.updateProjectionMatrix();
+    camera.position.set(side * (2.18 - 0.34 * rise), 1.71 + 0.64 * rise, 4.22);
+    camera.lookAt(side * (2.54 + 0.53 * rise), 0.95 + 1.09 * rise, 0);
+    return true;
+  }
+  let angle = 0.24 + 0.078 * Math.sin(0.73 * t),
+    height = 2.395,
+    aim = 1.03,
+    distance = Math.max(4.02, 2.91 + 0.799 * gap);
+  if (t < 4.34) {
+    const push = ease(t, 1.45, 4.59);
+    distance = 15.18 - 8.92 * push;
+    angle = 0.284 - 0.23 * push;
+    height = 5.18 - 2.8 * push;
+    aim = 2.57 - 1.47 * push;
+  } else if (t > 15.29 && t < 16.48) {
+    angle = -0.39 + 0.133 * Math.sin(t * 1.24);
+    height = 1.365;
+    aim = 1.324;
+    distance = Math.max(2.09, 1.32 + gap * 0.69);
+  } else if (wide && m.move === "aerial") {
+    // Follow the jump from the opposite corner. Keep the apex below the
+    // score bug, then push in as the arms open for the landing.
+    const leap = ease(t, 18.71, 19.49);
+    const dive = ease(t, 19.61, 20.48);
+    angle = (m.winner ? -1 : 1) * (0.264 - 0.164 * dive);
+    height = 2.43 - 0.73 * dive;
+    distance = 6.76 + 0.49 * leap - 2.35 * dive;
+    aim = 1.49 + 0.28 * leap - 1.07 * dive;
+  } else if (wide) {
+    angle = 0.33;
+    distance = m.move === "kick" ? 4.12 : m.move === "power" ? 5.24 : 6.91;
+    height = 2.03;
+    aim = m.move === "kick" ? 1.041 : 1.464;
+  } else if (cover && M.pin(m)) {
+    // See the inside forearm and both shoulders through the count.
+    const hook = style === "hook";
+    const pan = 0.125 * ease(t, 20.56, 22.81);
+    angle = (m.winner ? 1 : -1) * (hook ? 1.09 - pan : -0.823 + pan);
+    distance = hook ? 2.52 : 2.7;
+    height = hook ? 1.84 : 2.26;
+    aim = 0.402;
+  } else if (cover) {
+    angle = (m.winner ? 1 : -1) * 0.278;
+    distance = 2.69;
+    height = 1.34;
+    aim = 0.507;
+  } else if (t >= 23.22) {
+    const rise = ease(t, 23.22, 24.61);
+    aim = 0.66 + 0.633 * rise;
+    distance = 4.38 - 0.195 * rise;
+    height = 1.81;
+    angle = (m.winner ? 1 : -1) * (0.238 + 0.107 * rise);
+  }
+  let centre = mid;
+  if (mode === "arena") {
+    distance = 15.56;
+    angle = 0.25;
+    height = 6.47;
+    aim = 2.37;
+    centre = 0;
+  }
+  if (mode === "hard") {
+    distance = 7.56;
+    angle = 0.37;
+    height = 3.43;
+    aim = 1.08;
+    centre = 0;
+  }
+  if (mode === "mat") {
+    distance = Math.max(3.05, 2.35 + gap * 0.82) + (wide ? 1.38 : 0);
+    angle = -0.27;
+    aim = cover ? 0.46 : wide ? 1.35 : 1.05;
+    height = 1.435;
+  }
+  if (mode === "overhead") {
+    distance = 1.5;
+    angle = 0.7;
+    aim = 0.39;
+    centre = 0;
+    height = 11.79;
+  }
+  if (mode === "orbit") {
+    const range = Number(c.dataset.radius || 6),
+      elevation = Number(c.dataset.tilt || 0.41);
+    angle = Number(c.dataset.orbit || 0.5);
+    distance = range * Math.cos(elevation);
+    height = 0.85 + range * Math.sin(elevation);
+    aim = 0.85;
+    centre = 0;
+  }
+  const nearPlane = Math.max(0.075, distance - 10.25);
+  if (camera.near !== nearPlane) {
+    camera.near = nearPlane;
+    camera.updateProjectionMatrix();
+  }
+  camera.position.set(centre + Math.sin(angle) * distance, height, Math.cos(angle) * distance);
+  camera.lookAt(centre, aim, 0);
+  return (mode === "broadcast" || mode === "impact") && wide && m.move === "aerial";
+}
+// The historical report stores the official's billing, independent of today's staff.
+export function refereeCast(name) {
+  const crew = new Map([
+    ["Sandra Steel", ["r_sandra_steel", "female", "Crop", "#985839", "Athletic"]],
+    ["Eddie Quickcount", ["r_eddie_quick", "male", "Crest", "#cb805e", "Lean"]],
+    ["Marta Grit", ["r_marta_grit", "female", "Crest", "#b37553", "Heavy"]],
+    ["Pete Squint", ["r_pete_squint", "male", "Crop", "#e59f81", "Athletic"]],
+    ["Lena Clearfall", ["r_lena_clear", "female", "Long", "#e1a882", "Lean"]],
+    ["Barry Bump", ["r_barry_bump", "male", "Shaved", "#884528", "Heavy"]],
+  ]);
+  const [uid, frame, hair, skin, build] = crew.get(name) || ["official", "male", "Crop", "#b17255", "Lean"];
+  return { uid, look: { official: true, gear: "#eeeeee", frame, skin, hair, build } };
+}
+export function arena(show) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    powerPreference: "high-performance",
+  });
+  if (!context) throw Error("WebGL2 unavailable");
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: false });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(36, 16 / 9, 0.075, 66);
+  scene.add(new T.HemisphereLight(0xfffaff, 0x7899c3, 1.475));
+  const key = new T.DirectionalLight(0xfff5e8, 2.08);
+  key.position.set(-1, 5, 2);
+  scene.add(key);
+  const set = ring(scene, show),
+    house = venue(scene, show),
+    ref = refereeCast(show.refereeName);
+  const shadows = contactShadows(scene);
+  const film = broadcastFocus(renderer, scene);
+  const axis = new T.Vector3();
+  const subject = new T.Vector3();
+  let cast = [],
+    ready = null,
+    generation = 0,
+    pressure = null,
+    tracks,
+    impacts;
+  const M = window.RingsideMatch;
+  const allowShake = window.RingmasterMotion?.enabled() ?? false;
+  async function prepare(m) {
+    const id = ++generation;
+    const [next] = await Promise.all([Promise.all([...m.teams.flat(), ref].map(wrestler)), set.cloth]);
+    if (id !== generation) return false;
+    for (const actor of cast) {
+      scene.remove(actor.body);
+      actor.dispose();
+    }
+    cast = next;
+    for (const { body } of cast) scene.add(body);
+    set.fence.visible = m.cage;
+    tracks = [0, 1].map((side) => M.timeline(m, side));
+    pressure = null;
+    impacts = M.impacts(m);
+    ready = m;
+    return true;
+  }
+  function draw(c, m, t, sample) {
+    if (m !== ready || context.isContextLost()) return false;
+    const screen = c.canvas;
+    const width = screen.dataset.quality === "half" ? 640 : 1280;
+    if (canvas.width !== width) renderer.setSize(width, (width * 9) / 16, false);
+    screen.dataset.crowd = house.count;
+    screen.dataset.venueTier = house.tier;
+    screen.dataset.rows = house.rows;
+    screen.dataset.referee = ref.uid;
+    const action = [];
+    const beat = sample?.beat,
+      walk = beat?.walk != null;
+    const practice = sample?.practice;
+    const clock = sample?.time ?? t;
+    screen.dataset.action = practice ? "practice" : walk ? "entrance" : beat?.key || "match";
+    set.fence.visible = m.cage && !walk && !practice;
+    const active = m.tags && t >= M.tagAt ? 1 : 0;
+    // Solve the two active wrestlers together before skinning either rig.
+    // Partners on the apron, entrances and the official keep separate tracks.
+    const partnerCount = (cast.length - 1) / 2;
+    const rigs = [cast[active].rig, cast[active + partnerCount].rig];
+    const frame = sample || { t };
+    const pair = walk || practice ? null : activePoses(m, tracks, rigs, frame, M, active);
+    const hit = practice ? null : landing(m, frame, M);
+    // Cache the solved contact, never a previous playback frame. Successive
+    // beats can use the same throw at different ends of the ring.
+    if (hit) {
+      if (!pressure || pressure.beat !== beat || pressure.kind !== hit.kind) {
+        const atContact = activePoses(m, tracks, rigs, hit.frame, M, active);
+        pressure = { beat, kind: hit.kind, loads: footprints(hit, atContact, rigs) };
+      }
+      set.canvas.update(hit, pressure.loads);
+    } else set.canvas.update(null);
+    shadows.begin(walk, hit ? set.canvas.height : null);
+    cast.forEach((actor, i) => {
+      const ref = i === cast.length - 1,
+        side = ref ? 0 : +(i >= partnerCount),
+        member = i % partnerCount;
+      actor.body.visible = practice ? i === practice.actor : !walk || (!ref && side === beat.walk);
+      if (!actor.body.visible) return;
+      const p = practice
+        ? practice.runner.pose(stance(), actor.body.scale)
+        : walk
+          ? entrance(sample, m.tags ? (member ? -0.578 : 0.578) : 0, actor.body.scale)
+          : ref
+            ? official(m, t, M, sample, actor.body.scale, pair)
+            : member === active
+              ? pair[side]
+              : positions(m, side, tracks[side], t, M, member, actor.body.scale);
+      if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height);
+      actor.update(p, walk || practice ? 0 : side, clock, !practice && !walk && !ref && member === active);
+      const { position } = actor.body;
+      if (practice || (!ref && member === active)) action.push(position);
+      shadows.add(actor);
+    });
+    shadows.end();
+    // Resolve gear only once both wrestlers have their final skinning matrices.
+    if (pair) {
+      const left = cast[active],
+        right = cast[active + partnerCount];
+      left.drape(pair[0], clock, right);
+      right.drape(pair[1], clock, left);
+    }
+    let jolt = 0;
+    function react(dt, slam) {
+      if (dt < 0 || dt > 0.48) return;
+      jolt += (slam ? 0.066 : 0.021) * Math.sin(42 * dt) * Math.exp(-12 * dt);
+    }
+    if (beat?.key) {
+      if (beat.landing != null) react((sample.u - beat.landing) * beat.length, true);
+      for (const [at, , , miss] of beat.hits) if (!miss) react((sample.u - at) * beat.length, false);
+    } else if (!walk) {
+      for (const at of impacts) react(t - at, at === 20.25 || at === 16.71);
+    }
+    const heat = Math.max(
+      0.025,
+      (beat?.ai?.heat ?? 0) * 0.58,
+      beat?.attempt ? ease(sample.u, 0.25, beat.attempt.escape) * (1 - ease(sample.u, 0.69, 0.98)) : 0,
+      ...impacts.map((at) => ease(t, at - 0.11, at + 0.25) * (1 - ease(t, at + 0.27, at + 1.36)) * 0.69),
+      ease(t, 17.4, 20.27) * (1 - ease(t, 24.6, 26)),
+    );
+    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample);
+    set.stretch(action, m, t, sample);
+    let clearCorner = false;
+    const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
+    const directed = mode === "broadcast" || mode === "impact";
+    screen.dataset.shot = practice ? "practice" : walk ? "entrance" : mode;
+    if (practice) {
+      const { x, z } = action[0];
+      camera.near = 0.075;
+      camera.updateProjectionMatrix();
+      camera.position.set(x * 0.76, 1.57, z + 3.91);
+      camera.lookAt(x, 0.94, z);
+      clearCorner = true;
+    } else if (walk) {
+      // Track the runway, not each bounce of the hips. Leave the boots above
+      // the lower third as the camera swings around to show the passing leg.
+      const wide = screen.dataset.angle === "arena";
+      const dist = wide ? 10 : 5.94 - (m.tags ? 0.86 : 1.37) * ease(sample.u, 0.18, 0.63);
+      const angle = wide ? 0 : (beat.walk ? -1 : 1) * 0.41 * ease(sample.u, 0.32, 0.82);
+      const z = action[0].z,
+        ground = rampHeight(z);
+      camera.near = 0.075;
+      camera.updateProjectionMatrix();
+      camera.position.set(Math.sin(angle) * dist, ground + 1.27, z + Math.cos(angle) * dist);
+      camera.lookAt(0, ground + 0.95, z);
+    } else {
+      const close =
+        directed &&
+        ringsideLens(camera, [cast[active], cast[active + partnerCount]], m, frame, M, mode === "impact");
+      if (close) {
+        // A previous shot may have clipped ropes or the nearest seats.
+        if (camera.near !== 0.075) {
+          camera.near = 0.075;
+          camera.updateProjectionMatrix();
+        }
+        clearCorner = true;
+        screen.dataset.shot = close.shot;
+      } else {
+        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle);
+      }
+      if (!close && beat?.key && directed) {
+        const high = ["suplex", "powerbomb", "chokeslam"].includes(beat.key);
+        const x = (action[0].x + action[1].x) * 0.5;
+        const s = beat.offense ? -1 : 1;
+        if (high) {
+          const suplex = beat.key === "suplex";
+          const r = throwPhase(beat.key, sample.u, beat.length);
+          const dt = (sample.u - beat.landing) * beat.length;
+          // Hold the wide composition through release. Let the wrestlers
+          // fall through the frame before following them onto the mat.
+          const lift = ease(r, 0.274, 0.426) * (1 - ease(dt, -0.22, 0.39));
+          const fall = ease(dt, -0.235, 0.324) * (1 - ease(r, 0.688, 0.919));
+          const range = 4.15 + lift * (suplex ? 1.82 : 1.17) + (suplex ? 0.55 * fall : 0);
+          const pan = s * (0.245 - 0.45 * ease(sample.u, 0.162, 0.859));
+          camera.position.set(
+            x + range * Math.sin(pan),
+            2.59 + 0.706 * lift + 0.199 * fall,
+            range * Math.cos(pan),
+          );
+          camera.lookAt(x, 1.015 + lift * (suplex ? 0.473 : 0.194) - fall * (suplex ? 0.549 : 0.325), 0);
+        } else if (beat.key === "dropkick") {
+          // Broadside for the double boot. Keep both backs in frame as
+          // they fall apart, then move closer as they get to their knees.
+          const dt = (sample.u - beat.landing) * beat.length;
+          const wide = ease(dt, -1.15, 0.04) * (1 - ease(dt, 1.24, 2.68));
+          const down = ease(dt, -0.28, 0.24) * (1 - ease(dt, 1.12, 2.54));
+          const range = 4.08 + 0.88 * wide;
+          clearCorner = true;
+          camera.position.set(x - s * (1.46 - 0.69 * wide), 2.31 - 0.44 * down, range);
+          camera.lookAt(x, 1.02 - 0.49 * down, 0);
+        } else if (beat.attempt) {
+          const z = (action[0].z + action[1].z) * 0.5;
+          const low =
+            beat.key === "cover" ? ease(sample.u, 0.12, 0.335) * (1 - ease(sample.u, 0.71, 0.907)) : 0;
+          const dolly = 0.26 * Math.sin(Math.PI * sample.u);
+          if (beat.key === "cover") {
+            // Keep the near strand behind the broadcast lens during the count.
+            camera.near = 1.52;
+            camera.updateProjectionMatrix();
+          }
+          camera.position.set(
+            x + s * (0.79 - 2.37 * low),
+            2.127 - 0.21 * low,
+            z + 4.13 - 2.098 * low - dolly * (1 - low),
+          );
+          camera.lookAt(x, 1.008 - 0.582 * low, z);
+        } else {
+          const wide = beat.key === "rebound";
+          const follow = wide ? ease(sample.u, 0.403, 0.657) * (1 - ease(sample.u, 0.813, 0.989)) : 0;
+          const dist = wide ? 7.46 - 3.02 * follow : 4.38;
+          const angle = wide
+            ? s * (0.42 - 0.81 * follow)
+            : beat.variant * 0.17 + 0.139 * Math.sin(clock * 0.87);
+          camera.position.set(
+            x + Math.sin(angle) * dist,
+            wide ? 3.576 - 1.308 * follow : 2.162,
+            Math.cos(angle) * dist,
+          );
+          camera.lookAt(x, 1.02 - 0.115 * follow, 0);
+        }
+      }
+      // Get below the top rope for a clear view of where the back lands.
+      // Keep the camera still during the first bounce so the dip is visible.
+      if (screen.dataset.angle === "mat" && beat?.landing != null) {
+        const dt = (sample.u - beat.landing) * beat.length;
+        const follow = ease(dt, -0.245, 0.16) * (1 - ease(dt, 0.64, 1.64));
+        const arch = beat.key === "suplex";
+        const lift = ["suplex", "powerbomb", "chokeslam"].includes(beat.key)
+          ? ease(sample.u, 0.18, 0.37) * (1 - ease(dt, -0.32, 0.14))
+          : 0;
+        const range =
+          (beat.key === "dropkick" ? 4.15 + 0.36 * follow : 3.75) +
+          (arch ? 2.19 : 1.28) * lift -
+          (arch ? -0.16 : 0.31) * follow;
+        const centre = (action[0].x + action[1].x) * 0.5;
+        const aim = 1.01 + lift * (arch ? 0.48 : 0.22) - follow * (arch ? 0.61 : 0.477);
+        camera.near = Math.max(1.07, range - 2.09);
+        camera.updateProjectionMatrix();
+        camera.position.set(centre + (beat.offense ? -1 : 1) * 0.58, 1.31 - follow * 0.44, range);
+        camera.lookAt(centre, aim, 0);
+      }
+      if (allowShake && mode === "broadcast") {
+        camera.position.y -= jolt;
+      }
+    }
+    set.adapt(camera, !walk && !practice && screen.dataset.angle === "mat", clearCorner);
+    let detailed = 0;
+    for (const actor of cast) {
+      const close =
+        width === 1280 && actor.body.visible && camera.position.distanceToSquared(actor.body.position) < 32;
+      actor.setDetail(close);
+      if (close) detailed++;
+    }
+    screen.dataset.detailed = detailed;
+    // Focus on the centre of the active pair in camera space. Only
+    // distant geometry behind both performers falls out of focus.
+    camera.getWorldDirection(axis);
+    subject.copy(action[0]);
+    if (action[1]) subject.lerp(action[1], 0.5);
+    const focus = subject.sub(camera.position).dot(axis);
+    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0);
+    c.drawImage(canvas, 0, 0, 1280, 720);
+    return true;
+  }
+  return { prepare, draw };
+}

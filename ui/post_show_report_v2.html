@@ -261,6 +261,21 @@
       .out-row .delta{float:right;font-weight:800;font-variant-numeric:tabular-nums}
       .out-row.good .delta{color:var(--green)}
       .out-row.warn .delta,.out-row.bad .delta{color:#ff6b6b}
+      .match-breakdown{margin-top:12px;border-top:1px solid var(--border);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+      .match-breakdown summary{cursor:pointer;color:var(--gold);padding:12px 0;font-weight:700}
+      .match-breakdown summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+      .match-breakdown table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+      .match-breakdown :is(th,td){padding:6px;text-align:right;border-bottom:1px solid var(--border)}
+      .match-breakdown th:first-child{text-align:left;padding-left:0}
+      .match-breakdown thead th{font-size:12px;color:var(--muted)}
+      .match-breakdown td{width:5em;font-weight:700}
+      .match-breakdown p{margin:8px 0;color:var(--muted);font-size:13px}
+      .match-breakdown .match-counts{font-weight:700}
+      .match-breakdown h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 6px;color:var(--muted)}
+      .match-breakdown .replay-moment{display:flex;align-items:center;gap:8px;background:var(--deep);color:var(--text);text-align:left;padding:8px;border:1px solid var(--border);border-radius:6px;margin:5px 0;width:100%;font-size:14px;line-height:1.4;font-weight:500;text-transform:none;letter-spacing:normal}
+      .match-breakdown .replay-moment:hover{border-color:var(--gold)}
+      .match-breakdown .replay-moment b{min-width:4.7em;color:var(--gold);font-variant-numeric:tabular-nums}
+      .match-breakdown .replay-moment b::before{content:"";display:inline-block;margin-right:.5em;border-block:.35em solid transparent;border-left:.55em solid currentColor}
       .all-notes summary{cursor:pointer;color:var(--gold);font-size:13px;margin-top:10px}
       .all-notes ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.55}
       @media (max-width: 1280px){
@@ -298,6 +313,7 @@
     <link rel="stylesheet" href="css/ringmaster.css" />
     <link rel="icon" href="../assets/branding/favicon.svg" />
     <script src="js/ringmaster-shell.js" defer></script>
+  <link rel="stylesheet" href="css/ringside.css">
   </head>
   <body>
     <div class="wrap">
@@ -307,6 +323,7 @@
           <div class="small" id="meta">Reviewing tonight's show</div>
         </div>
         <div class="actions">
+          <button class="secondary" id="playMatches" hidden>Watch matches</button>
           <button
             class="secondary"
             onclick="location.href = 'booking_board_v2.html'"
@@ -385,7 +402,14 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/voice.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/voice.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/stories.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringside-art.js"></script>
+    <script src="js/ringside-context.js"></script>
+    <script src="js/ringside-ai.js"></script>
+    <script src="js/ringside-match.js"></script>
+    <script src="js/ringside-cut.js"></script>
+    <script src="js/ringside-stage.js"></script>
+    <script src="js/ringside-player.js"></script>
     <script>
       (() => {
         const State = window.RingmasterState,
@@ -397,6 +421,12 @@
           g
             ? `<div class="alert ${g.met ? "good" : "warn"}" data-goal="${g.met ? "met" : "missed"}"><strong>Goal ${g.met ? "achieved" : "missed"}: ${e(g.label)}${g.target ? ` · ${e(g.target)}` : ""}</strong><br><small>${e(g.note)}</small></div>`
             : "";
+        const promiseRows = (items) => Array.isArray(items) && items.length
+          ? '<div class="row-list">' + items.map(c =>
+            `<div class="out-row ${c.status === "kept" ? "good" : c.status === "broken" ? "bad" : "warn"}" data-verdict="${e(c.status)}">
+               <b>Promise ${e(c.status)}${c.segment ? " · Segment " + e(c.segment) : ""}</b>
+               ${c.cash ? " · " + dollars(c.cash) + " from the owner" : ""}<br>${e(c.status === "pending" || !c.decision ? c.text : [c.about, c.decision].filter(Boolean).join(" · "))}
+             </div>`).join("") + '</div>' : "";
         const BANDS = [
           [75, "strong", "Strong show", "A 75+ show lifts fan trust and ticket demand."],
           [65, "solid", "Solid show", "A 65 to 74 show wins over a few more fans."],
@@ -456,13 +486,20 @@
         const storyRows = (list) =>
           list.length
             ? `<div class="row-list">${list
-                .map((s) => `<div class="out-row ${s.finished ? "good" : s.heatDelta >= 5 ? "good" : s.heatDelta < 0 ? "warn" : "info"}" ${s.idle ? 'data-story-idle' : ""}${s.finished ? " data-story-finished" : ""}><span class="delta">${signed(s.heatDelta)} heat</span><b>${e(s.storylineName)}</b>${s.idle ? " · left off the card" : ""}${s.finished ? " · finished" : ""}<br>Heat ${e(s.heatBefore)} → ${e(s.heatAfter)} · clarity ${e(s.clarityBefore)} → ${e(s.clarityAfter)}<br>${e(s.statusBefore)} → ${e(s.statusAfter)}</div>`)
+                .map((s) => `<div class="out-row ${s.finished ? "good" : s.heatDelta >= 5 ? "good" : s.heatDelta < 0 ? "warn" : "info"}" ${s.idle ? 'data-story-idle' : ""}${s.finished ? " data-story-finished" : ""}><span class="delta">${signed(s.heatDelta)} heat</span><b>${e(s.storylineName)}</b>${s.chapter ? `<br><strong data-chapter="${e(s.chapter.kind)}">${e(s.chapter.label)}</strong> · ${e(s.chapter.text)}` : ""}${s.idle ? " · left off the card" : ""}${s.finished ? " · finished" : ""}<br>Heat ${e(s.heatBefore)} → ${e(s.heatAfter)} · clarity ${e(s.clarityBefore)} → ${e(s.clarityAfter)}<br>${e(s.statusBefore)} → ${e(s.statusAfter)}</div>`)
                 .join("")}</div>`
             : '<p class="small">No storylines advanced tonight.</p>';
+        function titleOutcome(t) {
+          if (t.beforeChampion === "Vacant")
+            return t.changed ? `${t.afterChampion} won the vacant title` : "The title stayed vacant";
+          return t.changed
+            ? `${t.afterChampion} beat ${t.beforeChampion} for the title`
+            : `${t.beforeChampion || t.afterChampion} retained`;
+        }
         const titleRows = (list) =>
           list.length
             ? `<div class="row-list">${list
-                .map((t) => `<div class="out-row ${t.changed ? "good" : Number(t.delta) < 0 ? "warn" : "info"}"><span class="delta">${signed(Number(t.delta || 0))} prestige</span><b>${e(t.titleName)}</b><br>${t.changed ? `${e(t.afterChampion)} beat ${e(t.beforeChampion)} for the title.` : `${e(t.beforeChampion || t.afterChampion)} retained.`}${t.prestigeBefore != null ? `<br>Prestige ${e(t.prestigeBefore)} → ${e(t.prestigeAfter)}` : ""}</div>`)
+                .map((t) => `<div class="out-row ${t.changed ? "good" : Number(t.delta) < 0 ? "warn" : "info"}"><span class="delta">${signed(Number(t.delta || 0))} prestige</span><b>${e(t.titleName)}</b><br>${e(titleOutcome(t))}.${t.prestigeBefore != null ? `<br>Prestige ${e(t.prestigeBefore)} → ${e(t.prestigeAfter)}` : ""}</div>`)
                 .join("")}</div>`
             : '<p class="small">No championships were on the line tonight.</p>';
         const moverRows = (list) =>
@@ -474,7 +511,8 @@
         const notesList = (notes, open = false) =>
           notes.length ? `<details class="all-notes" ${open ? "open" : ""}><summary>Every note from tonight (${notes.length})</summary><ul>${notes.map((n) => `<li>${e(n)}</li>`).join("")}</ul></details>` : "";
         if (new URLSearchParams(location.search).get("view") === "last") {
-          const report = State.getLastShowReport();
+          const selectedWeek = new URLSearchParams(location.search).get("week");
+          const report = selectedWeek ? State.getShowHistory().find(show=>show.week===Number(selectedWeek)) : State.getLastShowReport();
           document.getElementById("advanceWeek").hidden = true;
           if (!report) {
             document.getElementById("meta").textContent =
@@ -500,11 +538,12 @@
           document.getElementById("segments").innerHTML = card
             .map((s, i) => {
               const score = scores[i], band = score != null ? bandOf(score) : null;
-              return `<article class="seg" ${band ? `data-band="${band[1]}"` : ""}><div class="seg-head"><div><div class="seg-kicker">${i + 1} · ${e(s.type || "Segment")}${s.matchType && s.matchType !== "None" ? ` · ${e(s.matchType)}` : ""} · ${e(s.mins)} min</div><div class="seg-title">${e(s.name)}</div><div class="seg-result">${e([s.participants !== "—" && s.participants, s.finish].filter(Boolean).join(" · "))}</div></div>${band ? `<div class="score-badge" data-band="${band[1]}"><div class="score">${score}</div><small>${band[2].split(" ")[0]}</small></div>` : ""}</div>${s.type === "Match" && s.winner && s.winner !== "—" ? `<div class="seg-winner">${e(s.winner)} won</div>` : ""}${goalLine((report.goalResults || []).find((g) => g && g.index === i))}</article>`;
+              const billing = RingsideMatch.billing(s);
+              return `<article class="seg" ${band ? `data-band="${band[1]}"` : ""}><div class="seg-head"><div><div class="seg-kicker">${i + 1} · ${e(s.type || "Segment")}${s.matchType && s.matchType !== "None" ? ` · ${e(s.matchType)}` : ""} · ${e(s.mins)} min</div><div class="seg-title">${e(s.name)}</div><div class="seg-result">${e([s.participants !== "—" && billing.participants, s.finish].filter(Boolean).join(" · "))}</div></div>${band ? `<div class="score-badge" data-band="${band[1]}"><div class="score">${score}</div><small>${band[2].split(" ")[0]}</small></div>` : ""}</div>${s.type === "Match" && s.winner && s.winner !== "—" ? `<div class="seg-winner">${e(billing.name)} won</div>` : ""}${goalLine((report.goalResults || []).find((g) => g && g.index === i))}</article>`;
             })
             .join("");
           const notes = report.fallout?.notes || [];
-          document.getElementById("consequences").innerHTML = notesList(notes, true) || '<p class="small">No notes were saved with this show.</p>';
+          document.getElementById("consequences").innerHTML = promiseRows(report.promises) + notesList(notes, true) || '<p class="small">No notes were saved with this show.</p>';
           document.getElementById("storyOutcomes").innerHTML = storyRows([...(report.storyResults || []), ...(report.storyIdle || [])]);
           document.getElementById("titleOutcomes").innerHTML = titleRows(report.titleResults || []);
           document.getElementById("movers").innerHTML = moverRows(
@@ -512,9 +551,16 @@
           );
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
+          const saved=State.studio().shows.find(s=>s.id===report.showDesign);
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,archive:true}});
+          RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
-        const errors = Sim.validateCard(Promotion.resolve(State.getBookingCard())).concat(RingmasterRoster.bookingProblems(State.getBookingCard())).concat(RingmasterSponsors.bookingProblems(State.getBookingCard(), RingmasterSponsors.ringFor(State.getWeek())?.id || "")).concat(RingmasterOwner.bookingProblems());
+        // An imported live GM show may predate format limits. Its card is
+        // locked, so let it finish under the old counts. Capture this before
+        // beginBroadcast creates a lock or settlement removes one.
+        const bookingRules = { checkFormats: !State.liveShow() };
+        const errors = Promotion.bookingProblems(State.getBookingCard(), bookingRules);
         if (!State.hasCampaign() || errors.length) {
           document.getElementById("advanceWeek").disabled = true;
           document.getElementById("meta").textContent =
@@ -526,91 +572,6 @@
           for (const id of ["headline", "fallout"]) document.getElementById(id).hidden = true;
           document.querySelector(".side").hidden = true;
           return;
-        }
-        const defaultTitles = [
-          {
-            id: "world",
-            name: "RQ World Championship",
-            champion: "L. Cross",
-            prestige: 68,
-            quality: "TV Ready",
-            defences: 2,
-            weeksSinceDefended: 1,
-            status: "Active",
-            notes: ["The top prize of the company."],
-          },
-          {
-            id: "breakout",
-            name: "RQ Breakout Championship",
-            champion: "Raven Blade",
-            prestige: 48,
-            quality: "Indie Belt",
-            defences: 1,
-            weeksSinceDefended: 2,
-            status: "Active",
-            notes: ["Built around rising stars."],
-          },
-          {
-            id: "tag",
-            name: "RQ Tag Team Championship",
-            champion: "Iron Wolves",
-            prestige: 44,
-            quality: "Indie Belt",
-            defences: 0,
-            weeksSinceDefended: 3,
-            status: "Active",
-            notes: ["Needs stronger division support."],
-          },
-        ];
-        const defaultStories = [
-          {
-            id: "crown",
-            name: "Crown and Consequences",
-            status: "Hot",
-            type: "Title Feud",
-            participants: "L. Cross vs. Victor Kane",
-            linkedTitleId: "world",
-            linkedTitleName: "RQ World Championship",
-            heat: 72,
-            clarity: 68,
-            weeksActive: 3,
-            payoffWeek: 6,
-            payoff: "Title Match",
-            notes: [
-              "The challenger keeps finding dirty ways to embarrass the champion.",
-            ],
-          },
-          {
-            id: "breakout-rise",
-            name: "Breakout Division Pressure",
-            status: "Building",
-            type: "Underdog Rise",
-            participants: "Raven Blade vs. J. Strike",
-            linkedTitleId: "breakout",
-            linkedTitleName: "RQ Breakout Championship",
-            heat: 46,
-            clarity: 58,
-            weeksActive: 2,
-            payoffWeek: 5,
-            payoff: "Tournament Final",
-            notes: [
-              "The division needs a breakout match to make the title feel important.",
-            ],
-          },
-        ];
-        function load(key, def) {
-          try {
-            const raw = localStorage.getItem(key);
-            const parsed = raw ? JSON.parse(raw) : null;
-            return Array.isArray(parsed)
-              ? parsed
-              : JSON.parse(JSON.stringify(def));
-          } catch {
-            return JSON.parse(JSON.stringify(def));
-          }
-        }
-        function save(key, val) {
-          localStorage.setItem(key, JSON.stringify(val));
         }
         function clamp(n, min = 0, max = 100) {
           return Math.max(min, Math.min(max, Math.round(Number(n) || 0)));
@@ -643,6 +604,14 @@
           week = State.getWeek();
         // Make sure the season in progress has its starting picture before tonight changes anything.
         RingmasterSeasons.current();
+        try {
+          State.beginBroadcast();
+        } catch (error) {
+          document.getElementById("meta").textContent = error.message;
+          document.getElementById("advanceWeek").disabled = true;
+          return;
+        }
+        const previewRevision = State.getRevision();
         const bookedCard = State.getBookingCard();
         let card = Promotion.resolve(bookedCard);
         // The calendar, not the saved card, decides what kind of show this week holds.
@@ -653,22 +622,15 @@
             eventFormat: showDate.type,
             ppvEdition: showDate.special ? s.ppvEdition || profile?.country || "US" : null,
           }));
-        if (!Array.isArray(card) || !card.length)
-          card = [
-            {
-              name: "No Card Saved",
-              type: "Angle",
-              participants: "Open the booking board to create tonight",
-              mins: 5,
-              finish: "Story Beat",
-              matchType: "None",
-            },
-          ];
-        let titles = load(TITLE_KEY, defaultTitles),
-          stories = load(STORY_KEY, defaultStories);
+        const titles = State.getTitles(),
+          stories = State.getStories();
         const edition=card[0]?.eventFormat==="Pay-per-view" && RingmasterWorld.promotions.find(p=>p.country===card[0].ppvEdition);
-        const showName=edition?edition.event:(profile?.show_name || "Untitled Show");
+        const customShow=State.scheduledShow(showDate);
+        const showName=customShow?.name || (edition?edition.event:(profile?.show_name || profile?.brand_name || "Weekly show"));
         const preShowIntel = State.getPreShowIntel();
+        // Old saves can still have a reaction flag after the segment was cut.
+        if (preShowIntel?.reacted && !card.some((s) => s.intelReaction))
+          preShowIntel.reacted = false;
         const announcer = (staff.broadcastTeam &&
           staff.broadcastTeam.announcer) || {
           name: "Default Announcer",
@@ -722,7 +684,7 @@
         const production = { ...productionSaved, sponsor: RETIRED_SPONSOR };
         if (profile)
           document.getElementById("meta").textContent =
-            `${edition ? edition.event : (profile.show_name || "Tonight")} • ${profile.country || "US"} • Week ${week}`;
+            `${showName} • ${profile.country || "US"} • Week ${week}`;
         const results = Sim.scoreCard(card, {
           announcerProfile: announcer,
           refereeProfile: referee,
@@ -801,35 +763,29 @@
             (s, r) => s + Number(r.matchTypeEffect.injuryRisk || 0),
             0,
           );
-        const titleProgress = new Map();
         const titleResults = results
           .filter((r) => r.segment.titleMatch && r.segment.titleId)
           .map((r) => {
             const s = r.segment,
-              original = titles.find((x) => x.id === s.titleId);
-            if (!original) return null;
-            const t = titleProgress.get(original.id) || original;
-            const before = t.champion || "Vacant",
-              winner = s.winner || before,
-              changed = Sim.titleCanChange(s) && winner !== before;
+              t = titles.find((x) => x.id === s.titleId);
+            if (!t) return null;
+            const before = s.interim || t.status === "Vacant" ? "Vacant" : t.champion || "Vacant",
+              winner = s.winningTeam || s.winner || before,
+              changed = Sim.titleCanChange(s) && winner.toLowerCase() !== before.toLowerCase();
             let delta =
               r.score >= 80 ? 5 : r.score >= 70 ? 3 : r.score >= 55 ? 1 : -3;
             if (r.finishEffect.unclear) delta -= 2;
             if (r.finishEffect.dirty) delta -= 1;
             delta += Math.round(qualityBonus(t.quality) / 5);
-            titleProgress.set(t.id, {
-              ...t,
-              champion: changed ? winner : before,
-              prestige: clamp(Number(t.prestige || 0) + delta),
-            });
             return {
               titleId: t.id,
-              titleName: t.name,
+              titleName: (s.interim ? "Interim " : t.interim ? "Unification · " : "") + t.name,
+              interim: !!s.interim, unified: !!t.interim && Sim.titleCanChange(s),
               beforeChampion: before,
               afterChampion: changed ? winner : before,
               winner,
               changed,
-              retained: !changed,
+              retained: !changed && before !== "Vacant",
               score: r.score,
               finish: s.finish,
               prestigeBefore: t.prestige,
@@ -838,50 +794,13 @@
             };
           })
           .filter(Boolean);
-        const storyProgress = new Map();
-        const storyResults = results
-          .filter((r) => r.segment.storylineId)
-          .map((r) => {
-            const s = r.segment,
-              original = stories.find((x) => x.id === s.storylineId);
-            if (!original) return null;
-            const story = storyProgress.get(original.id) || { ...original };
-            let heatDelta =
-              r.score >= 80 ? 8 : r.score >= 70 ? 5 : r.score >= 55 ? 2 : -5;
-            let clarityDelta = r.score >= 75 ? 4 : r.score >= 55 ? 1 : -4;
-            if (r.finishEffect.unclear) clarityDelta -= 4;
-            if (r.finishEffect.dirty) heatDelta += 2;
-            if (s.titleMatch) heatDelta += 2;
-            if (r.matchTypeEffect.spectacle) heatDelta += 3;
-            if (s.type === "Promo") clarityDelta += 2;
-            const heatAfter = clamp(Number(story.heat || 0) + heatDelta),
-              clarityAfter = clamp(Number(story.clarity || 0) + clarityDelta);
-            let status = story.status;
-            if (heatAfter >= 75 && clarityAfter >= 60) status = "Hot";
-            if (heatAfter >= 85 && clarityAfter >= 70) status = "Payoff Ready";
-            if (heatAfter < 40) status = "Cooling";
-            storyProgress.set(story.id, {
-              ...story,
-              heat: heatAfter,
-              clarity: clarityAfter,
-              status,
-            });
-            return {
-              storylineId: story.id,
-              storylineName: story.name,
-              score: r.score,
-              segmentName: s.name,
-              heatBefore: story.heat,
-              heatAfter,
-              heatDelta,
-              clarityBefore: story.clarity,
-              clarityAfter,
-              clarityDelta,
-              statusBefore: story.status,
-              statusAfter: status,
-            };
-          })
+        const storyRoster = RingmasterRoster.load();
+        const goalResults = results
+          .map((r) => Sim.evaluateGoal(r, { roster: storyRoster, storylines: stories }))
           .filter(Boolean);
+        const { storyResults, storyIdle } = RingmasterStories.outcomes(
+          results, stories, storyRoster, week, goalResults
+        );
         const lateChanges = card.filter((s) => s.lateChange).length;
         const fallout = Sim.buildFallout({
           overall,
@@ -901,6 +820,7 @@
           riskyMatches,
           injuryRiskTotal,
         });
+        fallout.fanTrust += storyResults.filter((s) => s.chapter?.onTime).length * 2;
         const baseCash = fallout.cash;
         const paidAd=Commercial.currentAd(State.getCampaignState(),week);
         if(paidAd){fallout.popularity+=paidAd.buzz;fallout.notes.push(paidAd.name+": $"+paidAd.cost.toLocaleString()+" prepaid advertising, +"+paidAd.buzz+" popularity.");}
@@ -915,7 +835,7 @@
         fallout.notes.push(
           ...titleResults.map(
             (t) =>
-              `${t.titleName}: ${t.changed ? `${t.afterChampion} became champion` : `${t.beforeChampion} retained`} and prestige moved ${t.prestigeBefore} → ${t.prestigeAfter}.`,
+              `${t.titleName}: ${titleOutcome(t)} and prestige moved ${t.prestigeBefore} → ${t.prestigeAfter}.`,
           ),
         );
         fallout.notes.push(
@@ -956,16 +876,17 @@
         const calendarResult = { ...showDate, ...gate, payroll: payroll.total, finance: financeResult };
         const worldResult = RingmasterTerritory.preview(showDate.week, overall);
         // Rivals act: a courted wrestler whose contract ends tonight signs for them; a rival under water closes.
-        const leaving = RingmasterTerritory.courted(RingmasterRoster.load()).filter((c) => c.leavesTonight);
+        const backlash = RingmasterLocker.reactions(card);
+        fallout.notes.push(...backlash.map(c => c.text));
+        const leaving = RingmasterTerritory.courted(RingmasterRoster.load()).filter((c) =>
+          c.leavesTonight && !titleResults.some((t) => t.afterChampion === c.name ||
+            card.some(s => s.titleId === t.titleId && s.winnerIds?.includes(c.id))));
         for (const c of leaving) fallout.notes.push(`${c.name}'s contract ran out and ${c.rivalName} signed them.`);
         for (const fold of worldResult.folds) fallout.notes.push(fold.note);
         if (worldResult.clash) {
           fallout.popularity += worldResult.popularity;
           fallout.notes.push(worldResult.clash.note);
         }
-        const goalResults = results
-          .map((r) => Sim.evaluateGoal(r, { roster: RingmasterRoster.load(), storylines: stories }))
-          .filter(Boolean);
         // A feud ended on its goal is finished; stories left off the card cool while they wait.
         const finishedIds = new Set(goalResults.filter((g) => g.met && g.goal === "end" && g.storylineId).map((g) => g.storylineId));
         for (const out of storyResults)
@@ -973,21 +894,6 @@
             out.statusAfter = "Finished";
             out.finished = true;
           }
-        const STORY_IDLE = { Building: 2, Cooling: 2, Hot: 3, "Payoff Ready": 3 };
-        const storyIdle = stories
-          .filter((st) => st.status !== "Finished" && !storyResults.some((r) => r.storylineId === st.id))
-          .map((st) => {
-            const heatBefore = Number(st.heat || 0),
-              clarityBefore = Number(st.clarity || 0),
-              heatDelta = -(STORY_IDLE[st.status] ?? 2),
-              heatAfter = clamp(heatBefore + heatDelta),
-              clarityAfter = clamp(clarityBefore - 1);
-            let statusAfter = st.status;
-            if (statusAfter === "Payoff Ready" && heatAfter < 85) statusAfter = "Hot";
-            if (statusAfter === "Hot" && heatAfter < 75) statusAfter = "Building";
-            if (heatAfter < 40) statusAfter = "Cooling";
-            return { storylineId: st.id, storylineName: st.name, idle: true, heatBefore, heatAfter, heatDelta, clarityBefore, clarityAfter, clarityDelta: -1, statusBefore: st.status, statusAfter };
-          });
         for (const hurt of injuries)
           fallout.notes.push(`${hurt.name} was hurt in ${hurt.segment} and is out of the ring for ${hurt.weeksOut} show${hurt.weeksOut === 1 ? "" : "s"}.`);
         for (const g of goalResults) {
@@ -1016,6 +922,15 @@
           }
         }
         // A General Manager's owner reads the night: its rating and what it made or lost.
+        const promises = RingmasterInbox.outlook(card, fallout.cash);
+        // These affect the bank balance separately from the show's net.
+        let ownerAdjustment = promises.reduce((sum, p) => sum + (p.cash || 0), 0);
+        for (const m of RingmasterInbox.open().filter(m => m.week < week)) {
+          const loss = RingmasterInbox.stakes(m).ignored;
+          ownerAdjustment += loss.cash || 0;
+          const cost = loss.cash ? dollars(loss.cash) + " from the owner" : signed(loss.morale) + " morale";
+          fallout.notes.push([m.from, m.subject, "No reply", cost].filter(Boolean).join(" · "));
+        }
         const ownerNight = window.RingmasterOwner ? RingmasterOwner.preview(week, { overall, net: fallout.cash }) : null;
         if (ownerNight && ownerNight.reasons.length) fallout.notes.push(ownerNight.note);
         const crowd = overall >= 75 ? "Hot" : overall >= 55 ? "Split" : "Cold";
@@ -1052,7 +967,7 @@
           titles: titleResults.length,
           stories: storyResults.length,
           segments: results.length,
-          cashLine: `Cash after the show: ${RingmasterFinance.money(Number(State.getCampaignState().cash || 0) + fallout.cash)}`,
+          cashLine: `Cash after the show: ${RingmasterFinance.money(Number(State.getCampaignState().cash || 0) + fallout.cash + ownerAdjustment)}`,
         });
         paintLedger(ledger, fallout.cash);
         const ringLine = sponsorResult.lines.find((line) => line.placement === "ring");
@@ -1079,6 +994,9 @@
             `<div class="alert ${worldResult.clash.outcome === "lost" ? "warn" : "good"}" data-clash="${e(worldResult.clash.outcome)}">${e(worldResult.clash.note)}</div>`,
           );
         const reportRoster = RingmasterRoster.load();
+        // The player and both archives share the pre-show cast and ratings.
+        // This copy never becomes the editable booking card.
+        card = RingsideContext.snapshot(card, reportRoster, week);
         document.getElementById("segments").innerHTML = results
           .map((r) => {
             const s = r.segment,
@@ -1090,7 +1008,7 @@
               ? '<span class="penalty">Risky stipulation</span>'
               : mt.spectacle
                 ? '<span class="boost">Spectacle</span>'
-                : mt.score > 0
+                : mt.score > Sim.effortFor(s).score
                   ? '<span class="boost">Match type boost</span>'
                   : "";
             const finishBadge = f.unclear
@@ -1122,7 +1040,8 @@
             const [, band, bandLabel] = bandOf(r.score),
               tvCard = RingmasterBroadcast.matchCard(s, reportRoster, RingmasterSponsors.byId(s.sponsorId)),
               winnerId = s.type === "Match" ? RingmasterTalent.resolve(s.winner, reportRoster) : "",
-              who = s.participants && s.participants !== "—" ? s.participants : "",
+              billing = RingsideMatch.billing(card[r.index]),
+              who = s.participants && s.participants !== "—" ? billing.participants : "",
               form = r.performerEffect.score
                 ? `<span class="pill ${r.performerEffect.score < 0 ? "risk" : "finish"}" data-form="${r.performerEffect.score}">Form ${r.performerEffect.score > 0 ? "+" : ""}${r.performerEffect.score}</span>`
                 : "",
@@ -1133,9 +1052,9 @@
               tags = `${titleBadge}${storyBadge}${s.protectLoser ? '<span class="pill">Loser protected</span>' : ""}${typeBadge}${finishBadge}${prodBadge}${refBadge}${form}${chem}${hurt}`,
               winnerRow =
                 winnerId
-                  ? `<div class="seg-winner" data-winner="${e(winnerId)}"><span class="talent-face small" aria-hidden="true" style="${RingmasterTalent.portraitStyle(winnerId)}"></span>${e(s.winner)} wins</div>`
+                  ? `<div class="seg-winner" data-winner="${e(winnerId)}"><span class="talent-face small" aria-hidden="true" style="${RingmasterTalent.portraitStyle(winnerId)}"></span>${e(billing.verdict)}</div>`
                   : s.type === "Match" && s.winner && s.winner !== "—"
-                    ? `<div class="seg-winner">${e(s.winner)} wins</div>`
+                    ? `<div class="seg-winner">${e(billing.verdict)}</div>`
                     : "";
             return `<article class="seg${tvCard ? " has-card" : ""}" data-band="${band}">${tvCard}<div class="seg-body"><div class="seg-head"><div><div class="seg-kicker">${r.index + 1} · ${e(s.type)}${s.matchType && s.matchType !== "None" ? ` · ${e(s.matchType)}` : ""} · ${e(s.mins)} min</div><div class="seg-title">${e(s.name)}</div><div class="seg-result">${e([who, s.finish].filter(Boolean).join(" · "))}</div></div><div class="score-badge" data-band="${band}"><div class="score">${r.score}</div><small>${bandLabel.split(" ")[0]}</small></div></div>${tags ? `<div class="seg-tags">${tags}</div>` : ""}<div class="note">${joinNotes(r.performerEffect.notes, r.chemistryEffect?.notes || [], r.matchTypeEffect.notes, r.finishEffect.notes, r.announcerEffect.notes, r.refereeEffect.notes, r.productionEffect.notes, r.intelEffect.notes)}</div>${winnerRow}${sponsorLine ? `<div class="alert good" data-sponsor-paid="${sponsorLine.amount}">${e(sponsorLine.note)}</div>` : ""}${goalLine(goalResults.find((g) => g.index === r.index))}</div></article>`;
           })
@@ -1153,15 +1072,16 @@
                   .map((name) => {
                     const w = reportRoster.find((x) => x.name.toLowerCase() === name.toLowerCase()) || {},
                       id = RingmasterTalent.resolve(name, reportRoster),
-                      belt = load(TITLE_KEY, defaultTitles).find((t) => t.status !== "Vacant" && String(t.champion || "").toLowerCase() === name.toLowerCase());
-                    return { name, id, title: belt ? belt.name : "", style: RingmasterTalent.portraitStyle(id), line: [belt ? `${belt.name} champion` : "", w.role || "", w.popularity != null ? `popularity ${w.popularity}` : ""].filter(Boolean).join(" · ") };
+                      belts = State.getTitles().filter(t => State.holders(t,reportRoster).includes(w.name)),
+                      title = belts.map(t => (t.interim === w.name ? "Interim " : "") + t.name).join(" & ");
+                    return { name, id, title, style: RingmasterTalent.portraitStyle(id), line: [title ? `${title} champion` : "", w.role || "", w.popularity != null ? `popularity ${w.popularity}` : ""].filter(Boolean).join(" · ") };
                   }),
               };
         // Everything above is already on the page; this only plays it back.
         // The commentator calls each match result and signs off on the night.
         const calls = results.map((r) =>
           r.segment.type === "Match" && RingmasterBroadcast.sides(r.segment.participants).length >= 2
-            ? { id: RingmasterVoice.callFor(r.score, r.segment.winner), vars: { winner: r.segment.winner } }
+            ? { id: RingmasterVoice.callFor(r.score, r.segment.winner), vars: { winner: RingsideMatch.billing(card[r.index]).name } }
             : null,
         );
         const stopReveal = RingmasterMotion.revealShow({
@@ -1178,9 +1098,11 @@
             { element: document.getElementById("net"), value: fallout.cash, format: (n) => money(Math.round(n)) },
           ],
           extras: [...document.querySelectorAll("[data-clash], [data-ring-sponsor], #band, #verdict, #companyMoves, #cashAfter, #ledger, #fallout")],
-          skipHost: document.getElementById("segments").parentElement,
+          skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name},stopReveal});
+        RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);
         document.getElementById("titleOutcomes").innerHTML = titleRows(titleResults);
@@ -1241,7 +1163,7 @@
             "Production loss",
             `The show lost $${Math.abs(productionNet).toLocaleString()} through production/sponsor setup.`,
           ]);
-        document.getElementById("consequences").innerHTML =
+        document.getElementById("consequences").innerHTML = promiseRows(promises) +
           `<div class="row-list">${(consequenceList.length ? consequenceList : [["info", "Stable night", "No major disaster. Somehow."]])
             .map(([t, a, b]) => `<div class="out-row ${t === "danger" ? "bad" : t}"><b>${e(a)}</b><br>${e(b)}</div>`)
             .join("")}</div>` + notesList(fallout.notes);
@@ -1301,7 +1223,7 @@
               // not on the roster never becomes a wrestler by being typed on a card.
               if (!w) return;
               const before = w.momentum,
-                isWinner = winner && name.toLowerCase() === winner;
+                isWinner = winner && (name.toLowerCase() === winner || s.winnerIds?.includes(RingmasterLocker.id(w)));
               let mom =
                   r.score >= 80
                     ? 7
@@ -1312,11 +1234,7 @@
                         : -4,
                 pop = r.score >= 75 ? 2 : r.score < 50 ? -1 : 0,
                 morale = s.lateChange ? -2 : 1,
-                fatigue =
-                  s.type === "Match"
-                    ? Math.max(3, Math.round(Number(s.mins || 6) / 3))
-                    : 1;
-              fatigue += Number(r.matchTypeEffect.fatigue || 0);
+                fatigue = Sim.workload(s, r.matchTypeEffect);
               mom += Number(r.matchTypeEffect.momentum || 0);
               if (isWinner) {
                 mom += r.finishEffect.winnerMomentum ?? 2;
@@ -1377,8 +1295,8 @@
             delta += Number(r.matchTypeEffect.momentum || 0);
             if (
               !/no contest|time limit/i.test(r.segment.finish || "") &&
-              String(r.segment.winner || "").toLowerCase() ===
-                name.toLowerCase()
+              (String(r.segment.winner || "").toLowerCase() ===
+                name.toLowerCase() || r.segment.winnerIds?.includes(RingmasterTalent.resolve(name,reportRoster)))
             )
               delta += r.finishEffect.winnerMomentum ?? 2;
             else if (r.segment.type === "Match")
@@ -1396,16 +1314,23 @@
             .map((c) => ({ ...c, text: `Projected momentum from a segment scoring ${c.score}` })),
         );
         function updateTitles() {
+          const titles = State.getTitles();
           titleResults.forEach((out) => {
             const t = titles.find((x) => x.id === out.titleId);
             if (!t) return;
-            t.champion = out.afterChampion;
+            if (out.interim) {
+              if (out.changed) t.interim = out.afterChampion;
+            } else {
+              t.champion = out.afterChampion;
+              if (out.unified) delete t.interim;
+            }
+            t.status = t.champion === "Vacant" ? "Vacant" : "Active";
             t.prestige = out.prestigeAfter;
             t.weeksSinceDefended = 0;
-            t.defences = Number(t.defences || 0) + 1;
+            if (out.beforeChampion !== "Vacant") t.defences = Number(t.defences || 0) + 1;
             t.notes = [
               ...(Array.isArray(t.notes) ? t.notes : [t.notes || ""]),
-              `Week ${week}: ${out.changed ? `${out.afterChampion} won from ${out.beforeChampion}` : `${out.beforeChampion} retained`} via ${out.finish}. Prestige ${out.prestigeBefore} → ${out.prestigeAfter}.`,
+              `Week ${week}: ${titleOutcome(out)} via ${out.finish}. Prestige ${out.prestigeBefore} → ${out.prestigeAfter}.`,
             ]
               .filter(Boolean)
               .slice(-8);
@@ -1417,15 +1342,20 @@
             )
               t.weeksSinceDefended = Number(t.weeksSinceDefended || 0) + 1;
           });
-          save(TITLE_KEY, titles);
+          State.writeJson(TITLE_KEY, titles);
         }
         function updateStories() {
+          const stories = State.getStories();
           storyResults.forEach((out) => {
             const s = stories.find((x) => x.id === out.storylineId);
             if (!s) return;
             s.heat = out.heatAfter;
             s.clarity = out.clarityAfter;
             s.status = out.statusAfter;
+            if (out.chapter) {
+              s.participantIds ||= RingmasterStories.cast(s, storyRoster).map(RingmasterLocker.id);
+              s.chapters = [...(s.chapters || []), out.chapter].slice(-52);
+            }
             s.notes = [
               ...(Array.isArray(s.notes) ? s.notes : [s.notes || ""]),
               `Week ${week}: ${out.segmentName} scored ${out.score}. Heat ${out.heatBefore} → ${out.heatAfter}, clarity ${out.clarityBefore} → ${out.clarityAfter}.`,
@@ -1447,34 +1377,19 @@
               s.weeksActive = Number(s.weeksActive || 0) + 1;
             if (storyResults.some((r) => r.storylineId === s.id && r.finished) && !s.finishedWeek) s.finishedWeek = week;
           });
-          save(STORY_KEY, stories);
+          State.writeJson(STORY_KEY, stories);
         }
-        document.getElementById("advanceWeek").onclick = () => {
-          if (
-            State.getWeek() !== week ||
-            State.getShowHistory().some((show) => show.week === week)
-          ) {
-            location.href = "campaign_dashboard.html";
-            return;
-          }
-          if(Commercial.currentAd(State.getCampaignState(),week)?.id!==paidAd?.id){
-            alert("Advertising changed after this report opened. Reload to include the new placement.");return;
-          }
-          if (JSON.stringify(State.getBookingCard()) !== JSON.stringify(bookedCard)) {
-            alert(
-              "The card changed in another tab. Return to booking and run the updated show.",
-            );
-            return;
-          }
-          document.getElementById("advanceWeek").disabled = true;
-          const backup = State.exportPrototypeSave();
-          try {
-            // The saved card points at who wrestled, not only at what they were called that night.
+        // Re-check the preview after acquiring the lock. Another report can
+        // have finished, or the entire slot can have been replaced meanwhile.
+        function settle() {
+          return State.settleBroadcast(() => {
+            if (State.getRevision() !== previewRevision || State.getWeek() !== week ||
+                State.getShowHistory().some((show) => show.week === week))
+              throw new Error("The career changed. Reopen the booking board before running another show.");
+            const problems = Promotion.bookingProblems(State.getBookingCard(), bookingRules);
+            if (problems.length) throw new Error(problems.join(" "));
+            const settledFallout = { ...fallout, notes: [...fallout.notes] };
             const signedThatNight = RingmasterRoster.load();
-            card.forEach((s) => {
-              s.participantIds = Sim.splitParticipants(s.participants).map((n) => RingmasterTalent.resolve(n, signedThatNight));
-              if (s.type === "Match") s.winnerId = RingmasterTalent.resolve(s.winner, signedThatNight);
-            });
             const rosterChanges = updateRoster();
             // Goal stakes on the wrestlers they name, applied once with the rest.
             const staked = State.getRoster();
@@ -1488,14 +1403,15 @@
             State.setRoster(staked);
             RingmasterRoster.tickContracts();
             RingmasterRoster.settleInjuries(injuries, week);
-            Promotion.applyOpportunities(card,fallout);
+            const lockerNews = RingmasterLocker.settle(card, week, signedThatNight, titleResults, backlash);
+            for (const note of lockerNews)
+              if (!settledFallout.notes.includes(note)) settledFallout.notes.push(note);
             updateTitles();
             // Champions stay: a courted wrestler who won a title tonight is not let go.
-            const holders = new Set(load(TITLE_KEY, defaultTitles).filter((t) => t.status !== "Vacant").map((t) => String(t.champion || "").toLowerCase()));
+            const holders = new Set(State.getTitles().flatMap(t => State.holders(t)).map(n => n.toLowerCase()));
             const poached = RingmasterTerritory.poach(leaving.filter((c) => !holders.has(c.name.toLowerCase())), week);
             updateStories();
-            State.applyFallout(fallout);
-            const financeAfter = RingmasterFinance.commit();
+            State.applyFallout(settledFallout);
             const finishStats = {
               unclearFinishes,
               dirtyFinishes,
@@ -1508,6 +1424,7 @@
             };
             const report = {
               showName,
+              showDesign:customShow?.id,
               overall,
               wrestler: wrestlerScore,
               announcer: announcerScore,
@@ -1532,7 +1449,8 @@
               scores: results.map((r) => r.score),
               crowdMood: crowd,
               rosterChanges,
-              fallout,
+              backlash, lockerNews, promises,
+              fallout: settledFallout,
               refereeIncidents: { badCalls, refBumps, refInjuries },
               card,
               week,
@@ -1544,8 +1462,9 @@
             };
             State.setLastShowReport(report);
             State.addShowHistoryEntry({
-              id: `week-${week}-${Date.now()}`,
+              id: `week-${week}`,
               week,
+              showDesign:customShow?.id,
               showName: (card[0]?.eventFormat==="Pay-per-view"?"PPV · ":"")+showName,
               overall,
               wrestler: wrestlerScore,
@@ -1561,9 +1480,10 @@
               injuries,
               crowdMood: crowd,
               rosterChanges,
-              fallout,
+              backlash, lockerNews, promises,
+              fallout: settledFallout,
               refereeIncidents: { badCalls, refBumps, refInjuries },
-              notes: fallout.notes,
+              notes: settledFallout.notes,
               card,
               goalResults,
               calendar: calendarResult,
@@ -1576,31 +1496,47 @@
               scores: results.map((r) => r.score),
             });
             RingmasterTerritory.commit(week, overall);
-            // A finale files the season review once; the backup above covers it if anything after fails.
+            // A finale files the season review once.
             RingmasterTv.commit(week, overall);
             const seasonReview = RingmasterSeasons.commit(week);
             // The owner's confidence moves once; a finale also brings the owner's verdict on the season.
             const ownerResult = RingmasterOwner.commit(week, { overall, net: fallout.cash }, seasonReview);
             RingmasterInbox.afterShow(week);
-            try { sessionStorage.setItem("ringmaster_settled", JSON.stringify(fallout)); } catch {}
+            const financeAfter = RingmasterFinance.commit();
             State.clearPreShowIntel();
             State.clearBookingCard();
             State.advanceWeek();
-            location.href =
-              financeAfter.code === "insolvent"
+            return financeAfter.code === "insolvent"
                 ? "career_over.html"
                 : seasonReview
                   ? `season_review.html?season=${seasonReview.season}&new=1`
                   : ownerResult?.dismissed
                     ? "career_over.html"
                     : "campaign_dashboard.html";
+          });
+        }
+        function advanceOnce() {
+          if (!navigator.locks) return settle();
+          // A queued tab can acquire the career lock before its localStorage
+          // view sees the preceding commit. Reject concurrent attempts for the
+          // same preview up front. Failed writes release both locks for retry.
+          const preview = `ringmaster-show-${previewRevision}-${week}`;
+          return navigator.locks.request(preview, { ifAvailable: true }, (claim) => {
+            if (!claim) throw new Error("Another tab is saving this show. Check the dashboard before retrying.");
+            return navigator.locks.request("ringmaster-career", settle);
+          });
+        }
+        const advance = document.getElementById("advanceWeek");
+        advance.onclick = async () => {
+          if (advance.disabled) return;
+          advance.disabled = true;
+          try {
+            const next = await advanceOnce();
+            try { sessionStorage.setItem("ringmaster_settled", JSON.stringify(State.getLastFallout())); } catch {}
+            location.href = next;
           } catch (error) {
-            State.importPrototypeSave(backup);
-            document.getElementById("advanceWeek").disabled = false;
-            alert(
-              "The show could not be saved. Your campaign has been restored. " +
-                error.message,
-            );
+            advance.disabled = false;
+            alert("The show could not be saved. " + error.message);
           }
         };
       })();

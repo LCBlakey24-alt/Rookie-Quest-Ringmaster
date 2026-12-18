@@ -30,7 +30,7 @@
           return;
         try {
           if (navigator.locks)
-            await navigator.locks.request("ringmaster-ad-order", () =>
+            await navigator.locks.request("ringmaster-career", () =>
               Commercial.orderAd(ad.id),
             );
           else Commercial.orderAd(ad.id);

@@ -60,7 +60,7 @@ async function play(browser, style) {
         const names = Sim.splitParticipants(seg.participants);
         const swapped = names.map((n) => {
           const w = roster.find((x) => x.name === n);
-          if (!w || (seg.type === "Match" ? can(w) : R.status(w).canAppear)) { used.add(n); return n; }
+          if (w && (seg.type === "Match" ? can(w) : R.status(w).canAppear)) { used.add(n); return n; }
           const spare = roster.filter((x) => can(x) && !used.has(x.name) && !card.some((s) => Sim.splitParticipants(s.participants).includes(x.name))).sort((a, b) => a.fatigue - b.fatigue)[0];
           if (!spare) return n;
           used.add(spare.name);
@@ -87,7 +87,7 @@ async function play(browser, style) {
         if (style === "cheap") RingmasterCalendar.setPlan(week, { venue: "hall", price: "value" });
         if (style === "premium") RingmasterCalendar.setPlan(week, { venue: "civic", price: "premium" });
       }
-      return { problems: [...Sim.validateCard(card), ...R.bookingProblems(card), ...RingmasterFinance.bookingProblems()] };
+      return { problems: Promotion.bookingProblems(card) };
     }, style);
     await page.reload();
     if (await page.locator("#runShow").isDisabled()) { ended = `could not run week ${i + 1}: ${booked.problems.slice(0, 2).join(" | ")}`; break; }

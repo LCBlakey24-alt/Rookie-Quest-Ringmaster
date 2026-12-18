@@ -12,7 +12,7 @@
   try {
     const response = await fetch("../assets/scouting/directory.json");
     if (!response.ok) throw Error();
-    directory = await response.json();
+    directory = [...await response.json(), ...state.studio().wrestlers.map(w=>({...w,secondary:"Custom",goal:w.alignment+" · "+w.personality}))];
   } catch {
     byId("status").textContent =
       "The scouting directory could not load. Reload to try again.";
@@ -31,18 +31,19 @@
   const Talent = window.RingmasterTalent,
     Territory = window.RingmasterTerritory;
   const baseRating = (person) => {
+    if (state.customId(person.id)) return person.rating;
     let hash = 0;
     for (const character of person.name)
       hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
     return 35 + (hash % 40);
   };
   // A wrestler is worth more for main events won this career, and less for ones lost.
-  const rating = (person) => {
-    const record = Territory.recordOf(person.id);
+  const rating = (person, record = Territory.recordOf(person.id)) => {
     return Math.max(30, Math.min(90, baseRating(person) + (record.wins - record.losses) * 2));
   };
   // Buying a wrestler out of a rival's contract costs double.
-  const fee = (person) => rating(person) * 500 * (Territory.employer(person.id) ? 2 : 1);
+  const fee = (person, record, rival = Territory.employer(person.id)) =>
+    rating(person, record) * 500 * (rival ? 2 : 1);
   let page = 0,
     selected = null;
   const pageSize = 12;
@@ -53,8 +54,11 @@
     byId("budget").textContent = campaign
       ? "Available funds · " + formatMoney(cash)
       : "Start a campaign to sign talent";
+    // Sorting the entire directory should only read the world once.
+    const snapshot = Territory.read();
+    const recordOf = (id) => snapshot.records[id] || { wins: 0, losses: 0 };
     const world = new Map(
-      Territory.read().rivals.flatMap((rival) => rival.roster.map((id) => [id, rival])),
+      snapshot.rivals.flatMap((rival) => rival.roster.map((id) => [id, rival])),
     );
     const query = byId("search").value.trim().toLowerCase(),
       style = byId("style").value,
@@ -71,12 +75,12 @@
     );
     const order = byId("order").value,
       net = (person) => {
-        const record = Territory.recordOf(person.id);
+        const record = recordOf(person.id);
         return record.wins - record.losses;
       };
     if (order === "record")
-      matches.sort((a, b) => net(b) - net(a) || Territory.recordOf(b.id).wins - Territory.recordOf(a.id).wins || a.id.localeCompare(b.id));
-    if (order === "rating") matches.sort((a, b) => rating(b) - rating(a) || a.id.localeCompare(b.id));
+      matches.sort((a, b) => net(b) - net(a) || recordOf(b.id).wins - recordOf(a.id).wins || a.id.localeCompare(b.id));
+    if (order === "rating") matches.sort((a, b) => rating(b, recordOf(b.id)) - rating(a, recordOf(a.id)) || a.id.localeCompare(b.id));
     const pages = Math.ceil(matches.length / pageSize);
     page = Math.min(page, Math.max(0, pages - 1));
     byId("count").textContent = matches.length + " wrestlers found";
@@ -90,7 +94,7 @@
       .map((person) => {
         const owned = signed(roster, person),
           rival = world.get(person.id),
-          record = Territory.recordOf(person.id);
+          record = recordOf(person.id);
         return (
           '<article class="scout-card" data-talent="' +
           person.id +
@@ -106,7 +110,7 @@
             ? " · " + record.wins + "–" + record.losses + " in main events"
             : "") +
           " · rated " +
-          rating(person) +
+          rating(person, record) +
           "</small><br /><small>" +
           encode(person.style) +
           " · " +
@@ -121,7 +125,7 @@
               '" ' +
               (!campaign ? "disabled" : "") +
               ">" + (rival ? "Buy out " : "Offer ") +
-              formatMoney(fee(person)) +
+              formatMoney(fee(person, record, rival || null)) +
               "</button>") +
           "</div></article>"
         );
@@ -181,7 +185,6 @@
         throw Error(
           "The roster or budget has changed. Close this offer and check again.",
         );
-      const previous = localStorage.getItem(state.STORAGE_KEYS.rosterState);
       state.setRoster([
         ...roster,
         {
@@ -189,6 +192,7 @@
           castingId: selected.id,
           name: selected.name,
           role: selected.style,
+          ...(state.customId(selected.id) ? {personality:selected.personality,alignment:selected.alignment} : {}),
           secondaryStyle: selected.secondary,
           popularity: rating(selected),
           momentum: 45,
@@ -198,20 +202,14 @@
           notes: ["Signed in week " + state.getWeek() + "."],
         },
       ]);
-      try {
-        state.setCampaignState({ ...campaign, cash: campaign.cash - price });
-        Territory.release(selected.id);
-      } catch (error) {
-        if (previous === null)
-          localStorage.removeItem(state.STORAGE_KEYS.rosterState);
-        else localStorage.setItem(state.STORAGE_KEYS.rosterState, previous);
-        throw error;
-      }
+      state.setCampaignState({ cash: campaign.cash - price });
+      Territory.release(selected.id);
     }
+    const sign = () => state.transaction(commit);
     try {
       if (navigator.locks)
-        await navigator.locks.request("ringmaster-signing", commit);
-      else commit();
+        await navigator.locks.request("ringmaster-career", sign);
+      else sign();
       byId("offer").close();
       byId("status").textContent =
         selected.name + " signed and is available for booking.";

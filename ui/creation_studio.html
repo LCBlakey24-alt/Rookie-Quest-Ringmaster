@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Creation Studio · Ringmaster</title>
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/studio.css" />
+    <script src="js/ringmaster-shell.js" defer></script>
+  </head>
+  <body>
+    <main class="workshop">
+      <header>
+        <div>
+          <div id="brand" class="eyebrow"></div>
+          <h1>Creation <span>Studio</span></h1>
+        </div>
+        <nav>
+          <a href="#wrestler">Wrestlers</a><a href="#shows">Shows</a
+          ><a href="booking_board_v2.html">Booking board →</a>
+        </nav>
+      </header>
+      <div id="status" role="status"></div>
+      <section class="layout" id="wrestler" hidden>
+        <aside class="panel">
+          <div id="preview">
+            <div id="viewLabel" class="eyebrow">Ring model</div>
+            <button id="swapView" type="button" hidden>Ring model</button>
+            <div class="figure">
+              <img id="pressPhoto" alt="Full-length studio photograph" hidden />
+              <canvas
+                id="model"
+                width="720"
+                height="710"
+                aria-label="Preview of your wrestler in the ring"
+              ></canvas>
+            </div>
+            <div class="caption">
+              <img alt="" id="mug" />
+              <div><b id="billed"></b><small id="role"></small><small id="kit"></small></div>
+            </div>
+          </div>
+          <div class="photoShelf">
+            <div class="eyebrow">Photo sets</div>
+            <div id="photoSets" role="group" aria-label="Choose a photo set"></div>
+            <small>Each set can be signed once per career. Choose Custom to use your own portrait.</small>
+          </div>
+          <div class="info"><b id="fee"></b><small id="wage"></small></div>
+        </aside>
+        <form class="panel" id="talentForm">
+          <div class="eyebrow">01 &nbsp; / &nbsp; Identity</div>
+          <label
+            >Ring name<input
+              id="ringName"
+              required
+              minlength="2"
+              maxlength="32"
+              placeholder="Enter a unique ring name"
+              autocomplete="off"
+          /></label>
+          <div class="pair">
+            <label>Wrestling style<select id="style"></select></label>
+            <label
+              >Alignment<select id="alignment">
+                <option>Face</option>
+                <option>Heel</option>
+                <option>Tweener</option>
+              </select></label
+            >
+            <label
+              >Personality<select id="personality">
+                <option>Professional</option>
+                <option>Ambitious</option>
+                <option>Loyal</option>
+                <option>Arrogant</option>
+              </select></label
+            >
+            <label
+              >Starting popularity<select id="rating">
+                <option value="35">Prospect · 35</option>
+                <option value="50">Regular · 50</option>
+                <option value="65">Headliner · 65</option>
+              </select></label
+            >
+          </div>
+          <div class="eyebrow part">02 &nbsp; / &nbsp; In-ring look</div>
+          <div class="pair">
+            <label>Body model<select id="frame">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select></label>
+            <label
+              >Build<select id="build">
+                <option>Athletic</option>
+                <option>Lean</option>
+                <option>Heavy</option>
+              </select></label
+            >
+            <label>Hair or mask<select id="hair"></select></label>
+            <label>Skin tone<input id="skin" type="color" value="#bd714a" /></label>
+            <label>Ring attire<select id="attire"></select></label>
+            <label>Gear colour<input id="gear" type="color" value="#00afbf" /></label>
+          </div>
+          <label
+            >Portrait · optional<input id="portrait" type="file" accept="image/png,image/jpeg,image/webp"
+          /></label>
+          <small
+            >Changing gear updates the ring model. Studio photos stay fixed. Upload a portrait to replace the photo set.</small
+          >
+          <button type="button" class="plain" id="resetPortrait" hidden>Use generated portrait</button>
+          <button class="primary" id="sign">Create and sign wrestler</button>
+        </form>
+      </section>
+      <section class="layout" id="shows" hidden>
+        <aside class="panel">
+          <div id="poster">
+            <div class="eyebrow" id="billing"></div>
+            <h2 id="posterName"></h2>
+            <b id="venue"></b>
+          </div>
+          <div class="info">
+            <h2>Your show library</h2>
+            <div id="library"></div>
+          </div>
+        </aside>
+        <form class="panel" id="showForm">
+          <div class="eyebrow">01 &nbsp; / &nbsp; Show artwork</div>
+          <label
+            >Show name<input
+              id="showName"
+              required
+              minlength="2"
+              maxlength="42"
+              placeholder="Name this broadcast"
+              autocomplete="off"
+          /></label>
+          <div class="pair">
+            <label>Backdrop<select id="arena"></select></label
+            ><label>Broadcast colour<input type="color" id="colour" value="#e4b943" /></label>
+          </div>
+          <label
+            >Custom banner · optional<input type="file" id="banner" accept="image/png,image/jpeg,image/webp"
+          /></label>
+          <small
+            >Landscape artwork looks best. The preview shows the centre crop used on the matchup card.</small
+          >
+          <button type="button" class="plain" id="resetBanner" hidden>Use venue artwork</button>
+          <div class="eyebrow part">02 &nbsp; / &nbsp; Schedule</div>
+          <label>Use for<select id="slot"></select></label>
+          <div id="scheduled"></div>
+          <small
+            >A date overrides a series. Booking a special event and paying its deposit still happen on the
+            <a href="campaign_dashboard.html">calendar</a>.</small
+          >
+          <button type="submit" class="primary" id="saveShow">Save and schedule show</button>
+          <button type="button" class="plain" id="clearSlot">Remove assignment</button>
+        </form>
+      </section>
+      <p class="foot" id="storage"></p>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/talent.js"></script>
+    <script src="js/roster.js"></script>
+    <script src="js/calendar.js"></script>
+    <script src="js/territory.js"></script>
+    <script src="js/ringside-art.js"></script>
+    <script src="js/studio.js"></script>
+    <script src="js/studio-ui.js"></script>
+  </body>
+</html>

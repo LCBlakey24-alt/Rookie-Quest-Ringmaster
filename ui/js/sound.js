@@ -124,6 +124,54 @@
       }
       noise(ctx, { start: now + 0.1, length: 1.2, gain: 0.05, low: 2000, high: 8000, swell: 0.05 });
     },
+    // Ringside impacts layer a short crack over the low frequency of the canvas.
+    pyro(ctx) {
+      const start=ctx.currentTime;
+      for (const offset of [0,.14,.39]){
+        noise(ctx,{start:start+offset,length:.59,gain:.26,low:190,high:5800,swell:.008});
+        tone(ctx,{freq:139,to:34,start:start+offset,length:.62,gain:.44});
+      }
+    },
+    footstep(ctx, {foot = 0, gain = 1} = {}) {
+      // The low deck resonance follows the short heel tap.
+      const start = ctx.currentTime;
+      noise(ctx, {start, length: 0.092, gain: 0.17 * gain, low: 380, high: 1920, swell: 0.004});
+      tone(ctx, {start: start + 0.009, freq: foot ? 108 : 117, to: 58, length: 0.155, gain: 0.16 * gain});
+    },
+    corner(ctx, { kind } = {}) {
+      const start = ctx.currentTime;
+      const grip = kind === "grip", pad = kind === "pad", release = kind === "release";
+      // Muted vinyl, a low post resonance, then an unloaded strand
+      // ringing longer and higher as the wrestler leaves the corner.
+      const gain = grip ? 0.09 : release ? 0.27 : 0.19;
+      noise(ctx, { start, length: 0.11, gain, low: pad ? 210 : 490, high: grip ? 4100 : 2450, swell: 0.004 });
+      tone(ctx, { start, freq: 105, to: 53, length: 0.17, gain: gain * (pad ? 1.3 : 0.78) });
+      if (!pad) tone(ctx, {
+        start: start + 0.012, freq: release ? 135 : 221, to: release ? 280 : 112,
+        length: release ? 0.32 : 0.165, gain: gain * 0.38,
+      });
+    },
+    strike(ctx) {
+      tone(ctx,{freq:133,to:52,start:ctx.currentTime,length:.18,gain:.47});
+      noise(ctx,{start:ctx.currentTime,length:.142,gain:.54,low:720,high:4400,swell:.003});
+    },
+    slam(ctx) {
+      // A sharp canvas slap, then the lower, longer ring-frame resonance.
+      const start = ctx.currentTime;
+      noise(ctx, {start, length: 0.081, gain: 0.58, low: 680, high: 5100, swell: 0.002});
+      tone(ctx, {start, freq: 133, to: 42, length: 0.39, gain: 0.76});
+      noise(ctx, {start: start + 0.008, length: 0.32, gain: 0.68, low: 108, high: 1460, swell: 0.004});
+      tone(ctx, {start: start + 0.029, freq: 79, to: 41, length: 0.65, gain: 0.54});
+    },
+    count(ctx) {
+      // A short, hollow canvas slap for a contested fall.
+      tone(ctx,{freq:165,to:61,start:ctx.currentTime,length:.18,gain:.43});
+      noise(ctx,{start:ctx.currentTime,length:.14,gain:.78,low:530,high:5600,swell:.002});
+    },
+    mat(ctx) {
+      tone(ctx,{freq:192,to:78,start:ctx.currentTime,length:.137,gain:.35});
+      noise(ctx,{start:ctx.currentTime,length:.156,gain:.8,low:740,high:6100,swell:.002});
+    },
     // A score landing.
     thud(ctx) {
       tone(ctx, { freq: 90, to: 50, start: ctx.currentTime, length: 0.25, gain: 0.35 });

@@ -172,10 +172,10 @@
 
   // Who a rival is courting right now: a wrestler of yours whose contract ends within
   // COURT.withinWeeks, who is unhappy or a big name, and who holds no title. Pure.
-  function courted(roster = State.getRoster(), titles = State.readJson(State.STORAGE_KEYS.titles, []) || []) {
+  function courted(roster = State.getRoster(), titles = State.getTitles()) {
     const top = strongest();
     if (!top) return [];
-    const champions = new Set((Array.isArray(titles) ? titles : []).filter((t) => t.status !== "Vacant").map((t) => String(t.champion || "").toLowerCase()));
+    const champions = new Set((Array.isArray(titles) ? titles : []).flatMap(t => State.holders(t, roster)).map(n => n.toLowerCase()));
     return roster
       .filter((w) => {
         const left = Number(w.contract?.weeksLeft);

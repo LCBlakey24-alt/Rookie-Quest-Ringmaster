@@ -29,6 +29,8 @@
         <select id="personality">
           <option>Professional</option>
           <option>Ambitious</option>
+          <option>Loyal</option>
+          <option>Arrogant</option>
           <option>Showboat</option>
         </select></label
       >
@@ -48,6 +50,11 @@
     const current = () => roster.find((w) => w.name === el("talent").value);
     function render() {
       const w = current();
+      if (!w) {
+        el("stats").textContent = "Sign a wrestler in Scouting to begin training.";
+        el("train").disabled = el("change").disabled = true;
+        return;
+      }
       el("stats").textContent =
         "Energy " +
         (100 - w.fatigue) +

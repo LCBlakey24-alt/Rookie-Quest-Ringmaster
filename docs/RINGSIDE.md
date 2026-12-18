@@ -1,0 +1,423 @@
+# Ringside playback
+
+## Try it
+
+Serve the repository over HTTP as described in the [README](../README.md). Use a new browser profile for test careers. In a fresh Booker career, go to **Booking** and choose **Watch live** on the house card. The player starts with match cards. Choose **Try 3D** and confirm **I’ll risk it** for the experimental arena. Pause and use the timeline to inspect an exchange. Select the second bout to see the cage. **View finish** jumps to the result. **Night report** leaves playback. Advancing the week remains a separate action.
+
+In **Studio**, switch between a studio photo and **Ring model**. Try the masked Tempest preset with its initial look. Sign the wrestler, book a singles match against Victor Kane in that order and choose Clean Pinfall. Compare both possible winners in separate Booker careers. The Tempest win shows a dive and a three-count. Kane uses a slam. In GM mode, the player uses the locked result. Replaying a completed show leaves the career unchanged.
+
+## Ring practice
+
+After accepting **Try 3D**, open **Moves / practice → Ring practice**. The selected bout supplies the wrestlers and the show supplies the arena. This solo exercise pauses the replay. **Back to match** restores the same bout, camera, timeline position and pin preference. Practice uses its own fatigue and clock. The result, injuries, career energy, finances and show history stay unchanged.
+
+| Action | Keyboard or button | Standard gamepad |
+| --- | --- | --- |
+| Move and face the direction of travel | WASD or arrows | Left stick or D-pad |
+| Sprint | Hold Shift while moving | Hold RT |
+| Strafe or backpedal | Hold C and move | Hold LT and move |
+| Turn in place | Q or E | Right stick sideways |
+| Start or stop the sequence | Run drill | A |
+| Cycle through the match participants | Switch wrestler | X |
+| Hold fatigue near maximum or allow recovery | Force fatigue / Release fatigue | Y |
+| Return to the paused match | Escape or Back to match | B |
+
+**Run drill** starts at centre ring. Walk to the first mark, turn and accelerate, brake near the ropes, turn back, stride across the ring, shuffle sideways and backpedal. Each change depends on position or speed. Take over at any point by moving or turning. Try **Force fatigue** and restart the drill. Look for a lower chest, shorter steps and less arm drive. In free movement, sprinting uses stamina and resting restores it.
+
+The controller uses the browser’s standard mapping. Connect the pad and press a button first. Keyboard and controller input drive solo movement only. Strikes, grapples, climbing and opponents still run on the automatic match timeline. This build has no native console target.
+
+The practice simulation integrates at 120 Hz and keeps each planted boot in ring space during a step. On a long frame it limits the time advanced to 120 ms. Replays use the same stride layer on the opening approach and running clothesline, evaluated from the route at the requested time. Jumping backwards never needs the previous pose. The striking hand follows its own contact track before the clothesline connects.
+
+## Optional 3D and ring gear
+
+The arena loads only after you accept the warning. Press Escape or choose **Stick with cards** to decline. The match pauses while you decide. If it was playing, it resumes afterwards. **Match cards** leaves 3D without restarting the match. Closing the player resets it to cards. A missing WebGL 2 context or unavailable model keeps the match in cards. The Studio ring model is a separate preview.
+
+**Studio → Wrestler** offers Classic, Sash and Fringe. The panels and strips follow the skinned waist seam on both rigs. A short constrained Verlet simulation uses gravity, leg direction, twist and impact response. It reconstructs each sample at the requested time so a seek does not depend on the last frame rendered. The solver checks the canvas, both wrestlers’ arms and hands, and the opponent’s thighs after both poses are set. Check the lifting hand against a sash during a powerbomb or watch fringe move around a swinging hand on the entrance ramp. The contact shapes approximate limbs and groups of fingers. Tight grips and covers can still clip. Fabric does not collide with ropes, other fabric or a waiting tag partner. The fitted suit uses skinning. The photo stays fixed. In the low Ringside camera, the nearest ropes fade to keep contact visible.
+
+## Watch the action
+
+Book a singles bout or two explicit tag pairs. One-night partners work as well as registered teams. **Watch live** follows those matches in card order. The player skips non-match segments and unsupported multi-person fields. The night report still accounts for the entire card.
+
+| Coverage | What plays |
+| --- | --- |
+| TV cut | Default on new shows. Up to 88 seconds with entrances, opening, complete exchanges from across the match, the tag if applicable and the finish. The match clock jumps over omitted stretches. |
+| Full match | Two seven-second entrances and the full booked time between bells. From a TV cut, switch here to continue at that exact point in the action. |
+| Highlights | A compact 27-second sequence with a shared opening and finish. Older shows without a saved match context retain this default and their original full replay. |
+
+The Booker chooses who wins. A GM commits to the simulation’s decision when the show starts. The player builds exchanges around that decision. Watching, changing cameras and jumping ahead leave the result, score, injuries and payout alone.
+
+### Reading the match
+
+The gold corner marker shows who has the initiative. A flurry can draw a duck and a counter. Control switches on the reply. The active wrestler’s energy falls with workload. A worn-out wrestler favours slower holds. Incoming partners bring their own energy and style. Tag specialists have a short-lived advantage during the handoff, whether they give or receive the tag. **Push the pace** leads to more exchanges and faster depletion. **Conserve energy** gives the wrestlers more time between moves. The energy shown here describes the bout. The management simulation applies the actual roster changes on advancing the week.
+
+Powerhouses favour throws, strikers build combinations, technicians try to ground flyers, and flyers use speed against larger opposition. Technique, momentum, morale, repeated pressure and remaining energy influence which corner gets the next exchange. A title bout, qualifier, story beat or pay-per-view can draw a bigger reaction and an extra near fall in longer bouts. These are preferences. The cast, show week, card position, rules and duration make each programme reproducible.
+
+Open **Match breakdown** on the report or in Show History. Control compares seconds on offence during the generated exchanges. Counters count successful reversals. Near falls exclude a deciding pin. Select one of the three timed calls to pause just before that moment. Its time starts at the opening bell. The full playback bar includes 15.5 seconds for the billing and entrances. The TV cut includes those same three exchanges.
+
+### Playback controls
+
+Use one tab to advance the week. On browsers with Web Locks, if two tabs try to save the same show together, the second tab gets a warning. Check the dashboard for the completed show before retrying. A failed write releases the lock.
+
+Choose a camera in the player.
+
+| Camera | Use |
+| --- | --- |
+| Broadcast | Watch the opening arena shot, exchanges, finisher, count and result with directed cuts. |
+| Impact | Follow the receiving wrestler through a strike and track the landing from near the canvas. |
+| Hard camera | See the whole ring from a fixed elevated position. |
+| Ringside | Follow the wrestlers from just above mat level. |
+| Arena | Inspect the ramp, video wall, lighting grid, seating and barricades. |
+| Overhead | Check footwork, spacing and the tag exchange. |
+| Orbit | Drag to rotate and tilt, scroll to zoom. With the canvas focused, use arrows and plus or minus. |
+
+Use **Moves / practice** in 3D or **Jump to move** on cards to revisit a section. Set **0.25×** for slow motion. While paused, focus the timeline and press Left or Right to step by 1/30 second. Hold Shift to step a full second. Paused seeking and camera changes are silent.
+
+| Seconds in Highlights | What to look for |
+| --- | --- |
+| 1.50–4.65 | Walk from the corner, lateral steps, approach |
+| 4.65–7.00 | Collar and elbow lock-up, shifting pressure and release |
+| 7.00–11.30 | Jab, right cross, counterpunch, front kick, recoil |
+| 11.30–15.44 | Circling, or a two-partner tag exchange |
+| 15.44–20.62 | Strike into a top-rope splash, high kick or overhead slam. Decisions have a separate exchange. |
+| 20.62–23.18 | Pin count at 21.25, 22.03 and 22.81, submission or stoppage |
+| 23.18–27.00 | Bell, decision and result card |
+
+The live WebGL scene uses a complete ring with four corner posts and 12 ropes, four walls for cage matches, a referee, a stage, a runway, tiered seating and a crowd sized for the booked venue. The arena and character geometry remain in the scene as the camera moves. Spectators react in waves to impacts and the finish. The referee tracks the action, checks the cover and signals the result. The count drives the hand strikes, captions and mat sounds together.
+
+### Impact camera and replay
+
+1. In a 3D match, choose **Highlights** and pause just past 8.1 seconds, after the cross. Use the camera menu to compare **Broadcast** and **Impact**. The first follows the leading shoulder. The second shows the same exchange from the other side of the pair, closer to ring level.
+2. Choose **Moves / practice → Replay last impact**. This becomes available after the first strike or slam. A missed swing and the referee’s count do not trigger it. The most recent hit at or before the current playhead in the selected cut wins.
+3. Look for **REPLAY**. The player shows up to 1.4 seconds of setup and up to 0.8 seconds of follow-through at half speed without sound. The show clock stays put. TV replays use the original match clock and stop at the boundaries of the footage shown on air.
+4. Let the clip finish or press **Back** or Escape. The desk, camera, playback speed, paused or playing state and time return together. Hiding the tab pauses the match. The same controls work on an archived show without changing the result.
+
+In a full match, jump to a counter or a throw from the timeline. A duck shifts the view across the two wrestlers. The reversal caption waits for the return strike in a newly managed bout. On a lift, Impact pulls back before the opponent goes overhead and lowers the view as they fall. Broadcast keeps its wider view of the throw. Both use the existing high angle on top-rope dives.
+
+The camera tracks the active pair’s heads and protects the upper and lower parts of the picture for the clock and desk. Shadows under boots, hands and bodies follow the ramp and the flexing mat. Close shots show a softer skin highlight, iris reflections and fabric trim. At full resolution the directed views soften the distant crowd. Adaptive low resolution skips the focus pass. Performance depends on the device and a slow renderer can stretch the replay in real time.
+
+For a repeatable check, run `node --test tests/browser/{strike,ringside-lens,ringside-shadows,instant-replay}.test.cjs` in Bash. The strike test checks projected fist or sole spacing before, at and after contact with the two body types in both orders. The camera test samples throws, a dropkick and a cover at 60 Hz and revisits the landing out of order. These sampled checks cannot rule out fingers, hair or clothing passing through another surface in other poses.
+
+### Venue and close-up detail
+
+Choose **Booking → Venue and event artwork → Arena tier** before the show. The seats below are rendered spectators. The business simulation calculates ticket sales separately.
+
+| Venue | Rows | Spectators |
+| --- | ---: | ---: |
+| Training school | 3 | 154 |
+| Community hall | 6 | 368 |
+| Regional fieldhouse | 9 | 634 |
+| Civic theatre | 12 | 990 |
+| Broadcast arena | 18 | 1,926 |
+| National stadium | 24 | 3,240 |
+
+The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings. Use **Arena** to see the ring steps, floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion disables flashes and ambient crowd and stage movement.
+
+At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
+
+The six staff referees have distinct models. Replays use the name recorded in the show report, so a later staffing change leaves an earlier match intact. Older reports with no assigned referee use the default official.
+
+On machines without WebGL 2, the fallback plays cards and captions. Previously created photographic inserts remain available in the fallback for the original Tempest vs Victor Kane and Raven Blade vs J. Strike singles matches, and L. Cross vs Victor Kane in a cage. A finish photo requires the matching move and winner. In 3D the action continues without photo freezes.
+
+## Review the movement
+
+Select **Full match** in the player. The first two chapters are the entrances. Each lasts seven seconds and has a pose selected from the wrestler's identity, an instrumental sting, stage lights and sparks. At 00:15.50 the bell starts the match clock. A camera cut moves the performers from the ramp to their starting positions. Broadcast tracks the entrances automatically. Choose **Arena** for a wider view.
+
+Use **Moves / practice** to inspect the holds and throws. Its times are positions on the playback bar, which includes the entrances. The clock on the canvas counts only the booked bell-to-bell time. Switching from TV cut to Full match retains the current action. Other coverage changes restart the selected match. Seeking, switching cameras and stepping while paused do not trigger extra sound cues.
+
+The full program accepts the same 1–180 minute range as the booking board. The match identity and booked minutes seed the sequence. Starting fatigue, elapsed time, tag membership and style influence the exchanges. A tired wrestler lowers their guard, can lose the initiative and may throw fewer strikes. New reports retain starting fatigue alongside each participant. Earlier archives without that field use a neutral value of 20. The program reads the booked or simulated result. It has no independent scoring or combat controls.
+
+### Key moments
+
+In a standard singles or tag bout, select **Full match**, then **Moves / practice**. The **Key moments** group depends on the rules, duration and finish. The **Timeline** group retains the whole program in chronological order. Both show the start time on the playback bar, including entrances. The clock above the ring starts at the opening bell.
+
+| Chapter | What to check |
+| --- | --- |
+| Running clothesline | In 3D, watch the switch from a retreat to a run, the arm swing giving way to the strike and the braking steps. |
+| Turnbuckle climb | On an aerial finish, follow the step onto the lower rope, the transfer to the middle strand, the turn and the two boot plants on the pad. The broadcast lens cuts wide before takeoff. |
+| Standing dropkick | Watch for a knee bend, both soles meeting the chest and the two landings 0.42 seconds later. Look for it in bouts featuring a high flyer. |
+| Standing wristlock | The defender moves sideways under wrist control, reaches the top strand with the free hand and lets go as the official signals a break. |
+| Short-arm knee | The attacker takes a wrist, plants the supporting boot and brings the other knee up. The receiver protects the abdomen after release. |
+| Pin attempt | The defender hits the mat first. The attacker hooks the near leg or drapes across the chest. The two lit bars above the ring correspond to two counted slaps. The near shoulder comes up and the official waves off the fall. |
+
+The time between slaps is 0.78 seconds at normal speed. A more fatigued defender escapes later in the interval before three. This sequence replaces part of the booked time and plays independently of the eventual result. Only the deciding pin can light all three bars. The short highlights still last 27 seconds.
+
+Ladder, squash and battle royal formats skip these two attempted finishes. Cage and hardcore matches skip the mandatory rope break. These choices affect the new replay chapters only. The existing limits on supported participant counts and match rules still apply.
+
+### Pinfalls
+
+In **Try 3D**, select **Broadcast** and use **Moves / practice**. Pause during the first count and change **Auto cover** to compare both pin animations at exactly the same time. Switching back to match cards resets the choice. The referee, count times, winner and booking stay the same.
+
+| Moment | What to watch |
+| --- | --- |
+| **Full match → Pin attempt** | In a competitive match the near shoulder comes off the deck after two. The covering wrestler releases the leg and rolls back to their knees. |
+| **Deciding pin** | In either playback length this jumps just before the final impact. Available for pinfall finishes. The referee stays low for three slaps. |
+| **Leg hook** | The arm on the foot side of the cover scoops under the near calf. The other arm reaches over the far shoulder. Use Orbit to check from the opposite side. |
+| **Tired cover** | The wrestler turns less, drops their hips and spreads their arms across the chest. Both of the defender’s boots stay down through the count. |
+
+On **Auto cover**, the wrestler making the attempt uses a tired cover when their starting fatigue plus 1.8 points per elapsed booked minute reaches 60. Tag matches use the active partner and 1.1 points per minute. This is a playback rule. It spends no energy and changes no saved results.
+
+Run `npm run test:pins` to check for intersecting triangles between the two posed bodies. The audit samples both sides, both body models and opposite build extremes during the entry, counts and release. It also checks which leg is higher and requires the correct hand to come within 25 mm of the knee or upper calf at each hook count. For all nine width pairings use `npm run test:pins -- --builds`. Add `--counts` to isolate the slaps. To inspect an individual moment, run `node tools/audit_pinfalls.mjs near hook 1 female:0.92 male:1.14 .446 --gaps`. The first model is the covering wrestler.
+
+These are sampled body checks. They exclude hair, clothing, facial changes and shader effects. A clear sample cannot rule out clipping between frames. The canvas and referee have separate tests in `npm test`.
+
+### Paired motion
+
+In **Full match**, choose **Moves / practice** and look in **Timeline**. Try **Broadcast** for the camera that follows a lift and **Orbit** from the side for the landing. At 0.25×, follow the supporting foot first, then replay the same moment and follow the hands.
+
+| Exchange | What to look for |
+| --- | --- |
+| Jab, cross or kick | The supporting ankle steadies as the strike reaches the other wrestler. A jab and a cross turn the head in different directions. A body shot brings the guard down. A missed cross still passes over a duck. |
+| Lock-up and forearm control | Hands follow the opponent’s shoulders or the shared grip as the wrestlers shift their weight. |
+| Powerbomb and chokeslam | The lifter braces with both feet apart. Watch the eyes follow the lift, the hands drive down, then the hips rise as the receiver’s legs settle. |
+| Vertical suplex | Both wrestlers go down. After the receiver lands on the far side, each takes a different path back to guard. |
+| Overhead slam finish | The heads pass on opposite sides. The guiding hand lets go before the arm folds. |
+
+The active pair shares a coordinate system. Each frame starts with the original motion and estimates the space occupied by each wrestler’s pelvis, waist, chest, neck and head. When those volumes overlap, the lighter or less firmly planted wrestler gives more ground. The player then adjusts wrist and ankle targets and solves the limbs within the existing joint limits. The shadows use the resulting ankles and shoulders. Seeking recalculates the same pose from the match clock.
+
+The collision checks approximate skin and clothing with a few rounded shapes. A hand can still fall short at full extension and boots can slide during recovery. The referee and partners on the apron follow separate tracks.
+
+### Impact reactions
+
+Use **Full match** and **Broadcast**. In the 13-minute Brick Atlas and Raven Blade showcase these times include both entrances. Pause and step through with the timeline arrows to inspect the handoff from the animation to the simulated limbs and back.
+
+| Playback bar | What to watch |
+| --- | --- |
+| 00:21.46–00:22.58 | The camera stays near the receiver through a jab and cross. Look at the blink, brow, cheek and jaw, then watch the guard loosen and recover. A miss carries no impulse. |
+| 00:24.67 | The body kick folds the receiver forward. The standing feet keep their original targets. |
+| 02:28.52 | On the chokeslam, the free arm reacts to the landing while the other arm returns to the chest. |
+| Powerbomb when selected | On the powerbomb, the shins swing up after the trunk stops. The receiver rolls onto one palm, plants the lead boot and brings the trailing knee under the hips. Use **Ringside** for a lower angle. |
+| 05:07.55 | During the suplex lift the draped arm slides towards the base of the neck and returns over the shoulder as the receiver turns upside down. |
+| 02:47.25–02:48.10 | The clothesline produces an upper-body reaction followed by a separate response on the mat. |
+| 09:53.47 | In the near fall the covering wrestler turns around the supporting shoulder so the hooked knee has room to rise past the hips. |
+
+The receiver uses a partial active ragdoll. Each sample reconstructs the solved pose at contact and one sixtieth of a second earlier. Each free arm or leg uses two linked masses constrained to the original bone lengths. The simulation advances in steps of at most 1/120 second under gravity with damping, joint limits and floor contact. The build of each wrestler, direction of the blow and speed coming into the mat influence the response. The regular arm and leg solver blends the simulated endpoint back into the recovery and fits the hand and boot to the local surface. The neck follows a separate damped rotation and the face responds to the impact clock.
+
+The performer stays in control of the pelvis, planted feet, protective arm, wrist lock and pin position. A fall follows its planned path. The simulation has no effect on results, injury rolls, championship changes or saves. A full-body collapse, rope entanglement and collisions between every skin vertex remain outside this model. Overlap is still possible, particularly between limbs during inversion and the transition into a cover.
+
+Run `npm test` to check the difference between two incoming speeds, hit versus miss, receiver selection, hold protection, return to guard, replay and pin clearance. `npm run test:motion` also checks the height and slide of the posted wrist, movement of the planted boot and height of the trailing knee on both variants of the throw recoveries. Use the same match clock when comparing camera angles.
+
+### Dropkick and top-rope splash
+
+In the packaged build, import `Arena-Showcase.json` in a spare profile. Choose **Booking → Watch live → Try 3D** and accept the warning. Select **Full match**. The times here use the playback bar including entrances.
+
+| Match | Playback bar | What to look for |
+| --- | --- | --- |
+| Brick Atlas vs. Raven Blade | 04:05.92 | Choose **Standing dropkick** under **Key moments**. The attacker sets both feet and sinks into a squat. The soles line up with the receiver’s chest. Try **Ringside** at half speed. |
+| Same match | 04:06.34 | Two separate areas of the canvas bend beneath the wrestlers. The landing has its own sound and the two recover at different speeds. |
+| Same match | 09:52.69 | Choose **Pin attempt**. The referee tracks the wrestlers, drops to both knees and posts a hand. The defender escapes after the second slap. |
+| Sol Tormenta vs. Victor Kane | 20:08.68–20:10.72 | Select **Turnbuckle climb**. Watch the hands grasp the ropes as the wrestler steps up and turns. Listen for the softer thumps as each boot plants on the pad. Fingertips can briefly cross the strand. |
+| Same match | 20:10.72–20:12.53 | Use **Broadcast** to see the boots load the pad, knees tuck and arms spread. Both bodies follow the same depression in the canvas on impact. Watch the transfer into the pin. |
+
+A wrestler can choose the dropkick when there is room and energy for it. Camera controls, replay speed and seeking leave the score and finish unchanged. The referee’s path and the moves are authored, with pose fitting and physics for selected contacts. Skin and clothing can still overlap briefly, especially at impact. Use **Match cards** to return to the default view.
+
+Run `npm test` for both boot targets, the two impacts, the turnbuckle and the count. Run `npm run test:motion` for joint limits and clearance against the moving mat.
+
+### Canvas and contact
+
+Choose **Watch live**, opt into **Try 3D**, then select **Full match** and **Ringside**. Use **Moves / practice** to find the throw, then slow playback or step through the landing. The following times include the entrances in the 13-minute Brick Atlas and Raven Blade showcase. Other cards have their own timing.
+
+| Playback bar | What to watch |
+| --- | --- |
+| 00:19.45 | In **Broadcast**, the near hand cups the shoulder while the outside hand comes up under the other arm. |
+| 02:28.52 | The chokeslam releases at the upper chest and hip. One hand comes across the chest as the other reaches out. |
+| Powerbomb when selected | In **Ringside**, watch the powerbomb from the top of the lift. The hands move from waist to thigh, release and follow the legs. The canvas dips under the back, springs up and sends a wave past the planted boots. |
+| 05:09.84 | The vertical suplex presses two separate areas of the mat. Look for the two sets of shoulders turning away from one another. |
+| 02:47.25–02:47.91 | The clothesline hits the upper chest first. The mat reacts to the second contact when the back lands. One leg trails as the receiver rolls towards a palm. |
+
+Shoulders, torso and hips use rounded collision volumes scaled to each wrestler. A close pair can move their knees apart while the boots keep their targets. A grip follows the moving shoulder, chest, hip or thigh. Each finger bends according to its own reach. The back contact accounts for differences in the two skeletons. The match seed determines which leg trails, so replaying a move preserves its landing.
+
+The printed deck uses a grid of 80 by 80 cells with fixed edges. Each landing loads the line from the pelvis towards the shoulders. Both backs load the mat on a suplex. The wave fades within 0.94 seconds. The boots, hands and contact shadows sample the triangles under them. The match clock controls the surface, so pausing and seeking work without playing the fall from the beginning. Match results, injuries and save data are unchanged.
+
+Run `npm test` to check shoulder separation with planted feet, the mirrored recoveries, the timing and position of the dent, edge anchoring, surface interpolation and replay. Run `npm run test:motion` for the solved grip distances, weighted hand vertices and boot outlines against the flexing deck. The grip check samples the closest point on each hand during the last fifth of the lift before release. It allows 4 cm to the approximate grip surface. During a landing the nearest hand must come within 1.5 cm of the deck in the first 50 ms.
+
+The underlying throws combine authored motion, contact corrections and the receiver’s simulated follow-through. The deck uses a damped wave model. Fingers and limbs can still overlap during pickups, upside-down transitions and covers. Knee steering eases off as the body tips over. The checks cover the sampled rigs and actions only.
+
+### Impact timing
+
+In **Full match**, open **Moves / practice** and use **Timeline**. Start at 1× speed to judge the weight of a fall. Rewind, switch to 0.25× or pause and step with the arrow keys. The same scheduled impact drives the canvas sound, rope motion and a short broadcast camera response. Reduced motion suppresses that camera movement. The printed mat flexes and recovers at the landing position.
+
+| Move | What to watch | Descent in the earlier motion audit, previous → current |
+| --- | --- | ---: |
+| Powerbomb | The receiver keeps their boots down until the lifter pushes up. The hands slide from the hips to the thighs. Watch the knees fold again and the legs swing up after the back lands. | 1.120 → 0.452 s |
+| Chokeslam | One hand supports the upper chest, the other the hip. The two boots trail by different amounts. | 1.120 → 0.426 s |
+| Vertical suplex | The arms guide the waistband and shoulder through inversion. Both wrestlers hit the mat, then recover on opposite sides. | 0.885 → 0.714 s |
+| Overhead slam finish | The knees bend again before the final push. The hands support the torso from beneath and let go as it rotates into the fall. Also in **Highlights**. | 0.810 → 0.630 s |
+
+Times run from the start of the final downward phase to mat contact. For the three timeline throws, build `da03ea8` spent 13% of the throw clock on that phase. In this match each exchange lasts 8.617 seconds and the suplex uses 79% of the exchange before circling back. The new clock reserves time in seconds for the drive, brace and fall. Longer exchanges put the extra time into the setup. The airborne path accelerates until contact, followed by brief compression and a smaller recoil. These timings are animation choices, not measurements from a paired capture.
+
+**Running clothesline** replaces the cross after a rope rebound. The runner passes to one side and sweeps an arm across the upper chest. The receiver tips back, hits the canvas 0.356 seconds after the strike, kicks the legs up and recovers through a seated position. The strike and fall have separate sounds. In **Jab and cross**, follow the rear fist by the cheek while the lead fist goes out and back.
+
+The tests sample the solved arm against the chest, check knee extension and guard height, and compare drop speeds in two-minute and thirteen-minute bouts. The motion audit checks the attacker's ankles through the end of the brace. Grip targets allow space for skin around each joint. Some hands can still hover or clip, especially during pickup and when the two bodies differ in size. The paired throws use authored movement paths, joint limits and collision corrections.
+
+### Hands and landings
+
+In **Highlights**, pause the lock-up at 5.6 seconds. Switch to **Orbit** to inspect the shoulder from both sides. The inside hand should reach over the shoulder cap and the outside hand should come up under the arm. Step one frame at a time through the jab at 7.46 and the cross at 8.09. The striking hand closes before contact and relaxes as the guard returns. The head reacts before the torso. The same moments in **Full match** come 14 seconds later because of the entrances.
+
+Use **Full match** and **Moves / practice** to inspect three more details.
+
+- At **Standing wristlock**, follow the defender’s free hand. The fingers extend towards the strand, close for the rope break and release as the wrestlers separate.
+- At **Powerbomb**, watch the hands close during the lift, then open as the receiver falls. The receiver accelerates into the canvas. The hips compress briefly and rebound before the hands and legs settle. The mat sound, camera reaction and rope vibration use one landing time. Check the chokeslam and vertical suplex the same way.
+- At **Pin attempt**, select **Leg hook** and check the grip and the official’s palm on the two counts. Try returning to a count from the kickout. Finger positions and the result should be unchanged.
+
+The forearm uses the plane through the shoulder, elbow and wrist to guide its rotation. The hand starts opening earlier during a backward fall than during a forward reach. The 60 Hz audit checks the weighted hand surface close to the mat and measures movement of the last knuckle relative to the wrist. It caught fingers reaching 6.7 cm through the canvas during recovery and a 17 cm jump on the climb in an early version of this rig. Neither exceeded the regression limits after the corrections. Those measurements describe the sampled moves only.
+
+The animation uses the original MakeHuman joint weights with authored finger bends, a separate thumb path and hand pressure tied to the action. The palm adjusts to the canvas. Individual fingers can still intersect an opponent, clothing or a rope. The impact response is scripted and has no effect on scoring, injuries or saves.
+
+### Footwork and weight transfer
+
+In **Full match**, watch the first entrance at 0.25×. At 4–7 seconds the wrestler should step off the deck, shift onto each planted boot and swing the opposite arm. The ramp and the boot solver use the same surface. Each entrance step has a short heel sound timed to the landing. Highlights omit those steps. Seeking is silent.
+
+In the opening exchanges, use **Overhead** to watch the guard change into a clinch. The lead boot moves first and the rear boot follows. On the front kick, look for the supporting knee to turn out with the boot. From **Moves / practice**, pick a powerbomb or chokeslam and use **Orbit** to watch the feet from the side. The hips should rise and shift between the boots while both soles stay down during the lift.
+
+The previous build used a dark skin texture on the feet. The new pair of boots has a rigid sole and toe box, crossed laces and a collar weighted between the ankle and shin. The solver checks the lowest point on each sole after limiting ankle rotation. When a crouch exhausts knee flexion, the foot can slide outward to keep the shin and thigh lengths intact.
+
+The historical comparison below shows the maximum movement of either attacking ankle from its initial position during the loaded part of each lift. The comparison samples 61 poses over 31.9–49% of the throw, before the release. The suplex recovery is excluded. Both rigs and both sides take turns on offense in the three-minute fixture in `tools/audit_ringside.mjs`.
+
+| Lift | Build `6a304af` | Build `da03ea8` |
+| --- | ---: | ---: |
+| Powerbomb | 186 mm | 3.1 mm |
+| Chokeslam | 113 mm | Under 0.1 mm |
+| Vertical suplex | Under 0.1 mm | Under 0.1 mm |
+
+The movement audit also samples the sole perimeter independently of the leg solver at 60 Hz. It flags sole penetration over 0.5 mm or gaps under both feet over 2 mm on the ramp. These checks cover the sampled poses. Slides during climbs, large turns and falls can still occur. The steps use the existing motion curves with authored timing and contact constraints.
+
+### How to check a change
+
+1. Run `npm test` and `npm run test:motion`. The latter samples the actual skeletal transforms for both meshes at 60 samples per second. It reports the peak value, the affected rig, a move or exchange and the time in seconds. Exchange times start at their chapter. Set `VERBOSE=1` for the largest fast steps in each sequence.
+2. In a disposable career, watch a singles match and a registered tag match. Compare **Broadcast**, **Overhead** and a side view in **Orbit** at 0.25×. In the wrist turn, watch the joined hands through the middle of the rotation. In a duck, check for a missed punch before the counter. Look for the first boot contact and the first frame the rope recoils.
+3. At the vertical suplex, watch both performers return to guard. Check that the receiver comes down on the far side and the bodies separate before returning to their starting sides. In the aerial finish, inspect both boots during the climb and watch for a continuous arc from the top pad. Compare the cover with a submission or draw. Only the deciding pin gets three mat slaps.
+4. Replay the same chapter after seeking away. The pose and clock should match. Advance once, reopen the archived report and compare the official, match length and result. With the local server running, `node tests/browser/studio-play.cjs` checks the player in Chromium, including the WebGL fallback.
+
+### Contact checks
+
+A comparison against `1abeaa5` used a heavy male Powerhouse and a lean female Striker with fatigue 30 and 55, respectively. The match was a 13-minute pinfall with side zero on offense for each throw. The table gives the smallest distance between the two head pivots in 201 evenly spaced samples per throw, including recovery. These distances are centre to centre. Hair and facial surfaces can be closer.
+
+| Throw | Previous build | Paired motion |
+| --- | ---: | ---: |
+| Chokeslam | 24.7 cm | 34.6 cm |
+| Powerbomb | 10.3 cm | 38.2 cm |
+| Vertical suplex | 8.0 cm | 37.8 cm |
+
+At 9.36 seconds in highlights, the shorter wrestler’s jab went from 28.4 cm below the target head pivot to 3.7 cm below it. The wrist stays forward of the face to allow for the fist. After a side view exposed a folded elbow, the wrestlers now leave more room for straight punches. The tests require shoulder-to-wrist reach above 88% of arm length on those hits. During review the attacker also briefly sat back after a standing throw. Powerbombs and chokeslams now have their own standing recovery.
+
+Run `npm test` to exercise both orders of the mixed-height pairing. The tests check for more than 30 cm between head pivots across each of the three throws. For the two standing throws they also compare ankle positions at the top and bottom of the lift, check wrist height at impact and verify that the attacker starts to stand. Additional checks cover a deliberately missed strike, a crowded tie-up and returning to a frame after a seek.
+
+The motion audit applies the game’s joint matrices, width and height scales, rotation and position before comparing the two wrestlers. It tests the new grips and knee plant with each wrestler on offense. At each count it checks that the shoulders are level, measures the distance from the attacking wrist to the hooked knee, and measures the official’s wrist above the mat. It checks for at least 16 cm of shoulder lift during the escape.
+
+The first review caught an ankle below the mat as the defender sat up and an elbow flipping during the same recovery. Keeping the feet forward while seated and moving the hand around the shoulder fixed both in the sampled poses. The official’s wrist initially stopped 21 cm above the canvas. A deeper crouch with more forward lean brought the wrist pivot down to 5.5 cm. The measurements cover skeletal pivots. Finger placement and cloth contact still need visual inspection.
+
+### Evidence from the previous build
+
+Review covered the earlier 3D and arena gameplay recordings, including the tie-up around five seconds, the first fall around 16.7 seconds, the climb and splash at 17–20 seconds and the cover and recovery at 21–24 seconds. Numerical checks also exercised kick and power finishes outside that recording.
+
+| Check | Previous build | Change |
+| --- | --- | --- |
+| Deepest elbow bend | 164.3° at 17.93 s on the female lifting rig | A two-link solver caps flexion at 145°. |
+| Lowest knee or ankle pivot | 28.5 cm through the canvas at 23.18 s on the male power finish | Project the bend onto the feasible part of the joint circle and plant the foot during recovery. |
+| Lowest elbow or wrist pivot | 5.1 cm through the canvas on the aerial receiver | Constrain the wrist target and rotate the elbow clear of the mat. |
+| Landing and recovery | The splash slowed near the mat and the cover held both legs flat. | A gravity-driven arc, short compression and a leg hook now precede recovery. |
+| Paired wrist grip | An early version of the elbow pull left an 11.2 cm wrist gap on the shorter rig. | After scaling reach and stance spacing, the largest measured wrist gap was 4.6 cm in a mid-grip test that also varied build and height. |
+| New moves in review | A raised arm snapped during a walkout and a suplex rotation unwound during blending. | Move the hand around the shoulder and blend equivalent angles along the short arc. |
+
+The [joint motion diagrams in 38 CFR § 4.71, plates I and II](https://www.law.cornell.edu/cfr/text/38/4.71) illustrate the reference angles and anatomical zero. The game uses 145° elbow flexion and a conservative 135° knee cap. The wrist follows the forearm. The boot stays within about 50° of the lower leg orientation. These are animation constraints. They do not model individual joint laxity or every axis of the shoulders, hips or spine. The automated clearance check measures joint pivots. It cannot establish clearance of every mesh vertex.
+
+### Footage used for motion study
+
+- [Running strike and countered lift, House of Glory](https://commons.wikimedia.org/wiki/File:MJF_vs_Ken_Broadway_-_House_of_Glory_Wrestling.webm). Around 9:38–9:43 a ducked clothesline precedes a running strike. The receiver lands about a third of a second after the strike and the boots keep rising. At 12:25–12:26 the hips drop before a waist-lock lift. The separate [clothesline photograph](https://commons.wikimedia.org/wiki/File:Tyson_Dux_clothesline_to_Pepper_Parks_%28cropped%29.jpg) shows the arm extending past the opponent.
+- The [chokeslam support](https://commons.wikimedia.org/wiki/File:Abyss_chokeslam.jpg), [powerbomb carry](https://commons.wikimedia.org/wiki/File:Michael_Elgin_Power_Bomb.jpg) and [powerbomb landing](https://commons.wikimedia.org/wiki/File:Kraven_powerbomb.jpg) photographs informed the grip targets and order of leg movement. These are reference images only.
+
+- [Outdoor wrestling exchange, Pexels 40802146](https://www.pexels.com/video/40802146/) and [footwork, 40802063](https://www.pexels.com/video/40802063/), uploaded in November 2026. Watch the wide base and order of the supporting step and pull. These are traditional wrestling clips.
+- [Professional wrestling in an outdoor ring, Pexels 19995525](https://www.pexels.com/video/19995525/) at 2–9 seconds and [in-ring recovery, 9481017](https://www.pexels.com/video/9481017/) at 3–13 seconds. Watch the change from back contact to a forearm brace, then a knee and standing base. The referee moves in from outside the impact path.
+- [House of Glory match footage](https://commons.wikimedia.org/wiki/File:Will_Ospreay_vs_Amazing_Red,_October_2021.webm) around 5:48–5:54, especially the hand lead and release into a run. [A second match](https://commons.wikimedia.org/wiki/File:MJF_vs_Ken_Broadway_-_House_of_Glory_Wrestling.webm) around 8:18–8:27 shows a wrestler using the ropes to rise.
+- [Top-rope training](https://commons.wikimedia.org/wiki/File:Professional_wrestling_top-tope_training.webm) at 7–11 seconds shows hands stabilizing the body before the second foot is placed.
+
+- The [WWE 2K26 Steam listing](https://store.steampowered.com/app/3717070/WWE_2K26/) includes the launch trailer (Steam video 257301096, 00:48–00:52) and Showcase trailer (257283676, 00:37–00:39). Frame review covered the order of hand control, knee lift, release and recoil, then the shift across a cover, leg collection and the official’s position. YouTube playback was unavailable during this review.
+
+Only the public reference clips and excerpts were inspected. No broadcast video, likeness or audio is embedded in the game. The movement study informed hand-authored changes and repeatable checks. No model was trained on these recordings.
+
+## Motion sources and adaptation
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+- [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/) and [FAQ](http://mocap.cs.cmu.edu/faqs.php). The database permits incorporation into a commercial product. Its source data cannot be resold as a data set, including in converted form. Only selected, retargeted motion curves are bundled.
+- [Subject 26, trial 10](http://mocap.cs.cmu.edu/subjects/26/26_10.mpg) and the [joint data](http://mocap.cs.cmu.edu/subjects/26/26_10.amc) show a solo bend and lift. The change in hip height and knee bend around 2.6–3.4 seconds informed the leg drive. This recording is a timing reference only.
+- [Subject 141](http://mocap.cs.cmu.edu/search.php?subjectnumber=141) trials 25, 31 and 33 provide forward, backward and lateral foot movement. The ankle path and change in hip height are transferred to individual steps between world-space foot contacts.
+- [Subject 14](http://mocap.cs.cmu.edu/search.php?subjectnumber=14) trial 01 provides two boxing strikes. The matching [recording](http://mocap.cs.cmu.edu/subjects/14/14_01.mpg) was checked for timing, hand recovery and the weight transfer over the lead foot.
+- [Subject 135](http://mocap.cs.cmu.edu/search.php?subjectnumber=135) trial 04 and [subject 144](http://mocap.cs.cmu.edu/search.php?subjectnumber=144) trial 05 provide a front kick and higher leg extension. The in-game stance, reach and contact times are adjusted for the ring.
+- Reference study also covered the phases of a [lift and release](https://commons.wikimedia.org/wiki/File:Cena_FU_Animated.gif), [kicking exchange](https://commons.wikimedia.org/wiki/File:Bryan_chest_kicks_at_WM30.gif) and [illustrated takedown](https://commons.wikimedia.org/wiki/File:DDT.gif). No reference footage, game assets or performer likenesses from those examples are included.
+
+- [Subject 18](http://mocap.cs.cmu.edu/search.php?subjectnumber=18) and [19](http://mocap.cs.cmu.edu/search.php?subjectnumber=19), trial 05, recorded two people pulling and resisting at the elbow. [Subjects 20](http://mocap.cs.cmu.edu/search.php?subjectnumber=20) and [21](http://mocap.cs.cmu.edu/search.php?subjectnumber=21), trial 10, recorded a two-person turn. The game uses both performers’ synchronized hip heights, relative travel, orientation and grip trajectory. The spacing and reach are adapted to the rigs.
+
+The suplex, powerbomb, chokeslam, short-arm knee, standing wristlock, other holds, falls, recovery, top-rope action, pins, escapes and officiating use keyframes, interpolation and inverse kinematics. There is no paired wrestling stunt capture for these throws.
+
+### Rebuild the movement curves
+
+The repository already includes the generated module. To rebuild, run the following in Bash with curl, Python 3, NumPy and SciPy. The CMU archive serves its files over HTTP. Use the recorded checksums before processing.
+
+```bash
+set -eu
+motion=$(mktemp -d)
+for clip in 141_25 141_31 141_33 14_01 135_04 144_05 18_05 19_05 20_10 21_10; do
+    subject=${clip%_*}
+    url="http://mocap.cs.cmu.edu/subjects/$subject"
+    if [ ! -s "$motion/$subject.asf" ]; then
+        curl -fsSL "$url/$subject.asf" -o "$motion/$subject.asf"
+    fi
+    curl -fsSL "$url/$clip.amc" -o "$motion/$clip.amc"
+done
+checks="$PWD/tools/ringside_motion.sha256"
+(cd "$motion" && sha256sum -c "$checks")
+python3 tools/pack_motion.py "$motion"
+```
+
+## Constraints
+
+This is a browser prototype. The wrestlers use two body meshes with five groups of facial targets and a shared selection of skin textures, hairstyles and outfits. Jaw, cheeks, nose, mouth and under-eye shapes vary with the wrestler's identity. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
+
+Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
+
+## Code and checks
+
+- `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect before the overlay.
+- `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn.
+- `npm test` checks results, compatibility, poses, movement curves, partner continuity, facial identity, referee counts and elbow motion. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
+
+
+## Model sources and rebuilding
+
+The asset files in `assets/ringside` are ready to use. The arena and three action sheets were generated for this project. Keep the two-by-two sheet order when replacing them. The Tempest tie-up uses the existing Midnight Circuit banner. The local copy of [Three.js 0.180.0](https://www.npmjs.com/package/three/v/0.180.0) includes its [MIT license](../ui/vendor/three/LICENSE). Its two minified modules come from the package's `build` directory.
+
+The ring canvas uses a WebP conversion of [Rough Linen](https://polyhaven.com/a/rough_linen), photographed by colormass and processed by Rico Cilliers, from [Poly Haven under CC0](https://polyhaven.com/license). The [1K diffuse map](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg) supplies the weave over local show graphics. Reproduce the local file with `magick rough_linen_diff_1k.jpg -strip -quality 84 assets/ringside/rough-linen.webp`. No external download is needed at runtime.
+
+The runtime meshes, joints and texture crops derive from [MakeHuman community data](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) and the [MakeHuman CC0 system asset pack](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/). The source mesh, targets, skeleton, weights and pack are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Source headers credit Data Collection AB, Joel Palmius, Jonas Hauquier, Manuel Bastioni and MakeHuman contributors.
+
+To regenerate the numerical geometry and mapped textures, use Bash, Python 3 with NumPy, curl, unzip, Node, the project's installed Playwright and Chromium. Run from the repository root. Set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`. The unpacked sources and intermediate UV coordinates stay outside the repository.
+
+```bash
+set -eu
+work=$(mktemp -d)
+original=https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data
+for f in 3dobjs/base.obj rigs/default_weights.mhw rigs/default.mhskel \
+    targets/macrodetails/{african,caucasian}-{male,female}-young.target \
+    targets/macrodetails/universal-{male,female}-young-maxmuscle-{average,max}weight.target
+do
+    curl -fsSL "$original/$f" -o "$work/${f##*/}"
+done
+curl -fsSL https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip -o "$work/system.zip"
+echo "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107  $work/system.zip" | sha256sum -c -
+unzip -q "$work/system.zip" 'hair/*' 'skins/young_caucasian_*/*' 'skins/young_african_*/*' 'eyes/*' 'eyebrows/*' -d "$work"
+mkdir -p "$work/face"
+for f in chin/chin-{bones,width,prominent}-incr nose/nose-{scale-depth,width2}-incr \
+    cheek/{l,r}-cheek-{bones,volume}-incr eyes/{l,r}-eye-bag-incr \
+    mouth/mouth-{scale-horiz,upperlip-volume,lowerlip-volume}-incr
+do
+    curl -fsSL "$original/targets/$f.target" -o "$work/face/${f##*/}.target"
+done
+python3 tools/build_ringside.py "$work"
+node scripts/pack_ringside_textures.cjs "$work"
+```
+
+Each mesh binary contains a little-endian 32-bit vertex count followed by interleaved vertices and then 16-bit triangle indices. Positions, normals and UVs are eight signed 16-bit values divided by 12,000. Each body vertex adds four one-byte joint indices and four one-byte weights that sum to 255. The head accessories use the head transform directly. The adjacent JSON contains 47 rest pivots. The first 17 keep their previous body indices. Indices 17–31 form the left hand and 32–46 the right, with three consecutive joints per digit from thumb to little finger. The mesh binary, JSON and shader must use the same joint layout. Rebuild both meshes together when changing this order.
+
+Each `-face.bin` contains five groups of sparse shape changes in the order listed in `tools/build_ringside.py`. A little-endian 16-bit vertex count precedes each group. Records contain a 16-bit vertex index and six signed 16-bit offsets for position and normal, divided by 30,000 and 12,000 respectively.

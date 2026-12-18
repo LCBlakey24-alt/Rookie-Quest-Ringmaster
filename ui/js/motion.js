@@ -133,7 +133,11 @@
       const figure = stage.querySelector(".entrance-figure"),
         photo = stage.querySelector(".entrance-photo");
       figure.dataset.entrance = who.id || who.name;
-      if (who.style) photo.setAttribute("style", who.style);
+      const cutout = window.RingmasterTalent?.fullBody(who.id);
+      if (cutout) {
+        photo.classList.add("entrance-cutout");
+        photo.style.backgroundImage = `url("${cutout}")`;
+      } else if (who.style) photo.setAttribute("style", who.style);
       else {
         photo.classList.add("tv-photo-empty");
         photo.textContent = String(who.name || "?").slice(0, 1);

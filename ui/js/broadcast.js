@@ -26,8 +26,9 @@
 
   function wrestler(name, roster) {
     const id = Talent.resolve(name, roster),
+      billed = roster?.find((w) => w.name === name)?.ringName || name,
       style = Talent.portraitStyle(id);
-    return `<figure class="tv-wrestler" data-talent="${e(id)}"><div class="tv-photo${style ? "" : " tv-photo-empty"}" style="${style}" aria-hidden="true">${style ? "" : e(name.slice(0, 1))}</div><figcaption class="tv-name">${e(name)}</figcaption></figure>`;
+    return `<figure class="tv-wrestler" data-talent="${e(id)}"><div class="tv-photo${style ? "" : " tv-photo-empty"}" style="${style}" aria-hidden="true">${style ? "" : e(billed.slice(0, 1))}</div><figcaption class="tv-name">${e(billed)}</figcaption></figure>`;
   }
 
   // The match card for one segment, or "" if it is not a match between two sides.

@@ -265,6 +265,14 @@
       raf = 0;
       return;
     }
+    // Practice owns both sticks and the face buttons. Re-arm the menu
+    // on release so the same B press cannot also close the match.
+    if (document.getElementById("ringside")?.hasAttribute("data-practice")) {
+      held.clear();
+      primed = false;
+      raf = requestAnimationFrame(poll);
+      return;
+    }
     const pressed = (i) => !!pad.buttons[i]?.pressed,
       axis = (i) => Number(pad.axes[i] || 0);
     const before = held.size;

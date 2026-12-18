@@ -91,11 +91,10 @@
         `<div class="data-row"><div><b>${e(w.name)}</b><small>${e(w.role)} · fatigue ${e(w.fatigue)}</small></div><div><b>${e(w.momentum)}</b><small>momentum</small></div></div>`,
     )
     .join("");
-  const stories = S.readJson(S.STORAGE_KEYS.storylines, []);
+  const stories = S.getStories().filter((s) => s.status !== "Finished");
   document.getElementById("storyList").innerHTML =
     Array.isArray(stories) && stories.length
       ? stories
-          .filter((s) => s.status !== "Finished")
           .slice(0, 3)
           .map(
             (s) =>
@@ -139,7 +138,9 @@
     document.getElementById("calendarRows").innerHTML = rows
       .map((d) => {
         const p = Calendar.projection(d, campaign);
-        const what = `${d.finale ? `<span data-finale style="color:var(--gold,#d4af37)">Season ${d.season} finale</span> · ` : ""}${d.special ? "Special event" : "Weekly show"} · ${e(d.venue)}`;
+        const custom = d.status === "done" ? (d.show.showDesign && d.show.showName) :
+          d.status === "missed" ? "" : S.scheduledShow(d)?.name;
+        const what = `${custom ? e(custom) + " · " : ""}${d.finale ? `<span data-finale style="color:var(--gold,#d4af37)">Season ${d.season} finale</span> · ` : ""}${d.special ? "Special event" : "Weekly show"} · ${e(d.venue)}`;
         const rival = d.competing
           ? `<br><span style="color:var(--amber,#ffb020)">${e(d.rival)} runs the same night</span>`
           : "";
@@ -159,7 +160,7 @@
     document.querySelectorAll("[data-special]").forEach((button) => {
       button.onclick = () => {
         const target = Number(button.dataset.special),
-          date = { ...Calendar.dateFor(target), type: Calendar.SPECIAL, special: true, venue: Calendar.VENUES.special.name, capacity: Calendar.VENUES.special.capacity, ticket: Calendar.VENUES.special.ticket, hire: Calendar.VENUES.special.hire, depositPaid: Calendar.VENUES.special.deposit },
+          date = Calendar.previewSpecial(target),
           p = Calendar.projection(date, S.getCampaignState()),
           tired = Calendar.fatigueOutlook(S.getRoster(), target - week);
         const lines = [
@@ -168,10 +169,10 @@
           `Venue: ${date.venue}, ${date.capacity.toLocaleString()} seats.`,
           `Deposit now: ${money(date.depositPaid)} (not refundable). Balance on the night: ${money(p.hireDue)}.`,
           `Projected crowd ${p.attendance.toLocaleString()}, projected gate ${money(p.gate)}.`,
-          Calendar.counterRival()
-            ? `Expect a fight: ${Calendar.counterRival()} will put its own big show against this date. Expect about a quarter fewer fans, and the head-to-head is worth ${window.RingmasterTerritory.CLASH_SWING * 2} popularity either way.`
+          date.counter
+            ? `Expect a fight: ${date.rival} will put its own big show against this date. The forecast includes a ${Math.round(p.rivalPull * 100)}% draw reduction, and the head-to-head is worth ${window.RingmasterTerritory.CLASH_SWING * 2} popularity either way.`
             : date.competing
-              ? `Conflict: ${date.rival} runs the same night. Expect about a quarter fewer fans.`
+              ? `Conflict: ${date.rival} runs the same night. The forecast includes a ${Math.round(p.rivalPull * 100)}% draw reduction.`
               : "No rival show that night.",
           tired.length
             ? `Talent at risk: ${tired.map((w) => `${w.name} (fatigue ${w.fatigue})`).join(", ")}.`
@@ -193,11 +194,8 @@
   // Before the next show: the few things that change what to book, live.
   (function renderChecklist() {
     const date = Calendar.dateFor(week),
-      p = Calendar.projection(date, S.getCampaignState()),
-      payroll = window.RingmasterRoster.payroll(),
       F = window.RingmasterFinance,
-      f = F ? F.preview(date, p.attendance) : { net: 0 },
-      net = p.gate - p.hireDue - payroll.total + f.net,
+      { gate: p, payroll, finance: f, productionCost, net } = F.forecast(date, card),
       fin = F ? F.status() : { code: "solvent" },
       openCount = window.RingmasterInbox.open().length,
       promises = window.RingmasterInbox.pendingCommitments(),
@@ -206,7 +204,7 @@
       items = [];
     const item = (tone, title, text, href) =>
       `<li class="tone-${tone}"><span class="step">${tone === "bad" ? "!" : tone === "warn" ? "•" : "✓"}</span><div><b>${href ? `<a href="${href}">${title}</a>` : title}</b><small>${text}</small></div></li>`;
-    items.push(item(net < 0 ? "warn" : "good", `A steady night leaves about ${F ? F.money(net) : money(net)}`, `${e(date.venue)} · ${p.attendance.toLocaleString()} fans · payroll ${money(payroll.total)}${F ? ` · running costs ${money(f.runningCosts)}` : ""}. Sponsors and a strong show add more.`, "booking_board_v2.html"));
+    items.push(item(net < 0 ? "warn" : "good", `A steady night leaves about ${F ? F.money(net) : money(net)}`, `${e(date.venue)} · ${p.attendance.toLocaleString()} fans · payroll ${money(payroll.total)}${F ? ` · running costs ${money(f.runningCosts)}` : ""}. ${productionCost ? "Production " + money(productionCost) + ". " : ""}Booked sponsors included. Bonuses vary with performance.`, "booking_board_v2.html"));
     if (fin.code !== "solvent") items.push(item("bad", "You are overdrawn", e(fin.note), "finances.html"));
     if (F && F.inTrouble()) items.push(item(fin.code === "solvent" ? "warn" : "bad", "Ways out of trouble", `Take a bank loan, cut wages or release a wrestler. Each one costs something.${F.read().loan ? ` Loan owed: ${money(F.read().loan.balance)}.` : ""}`, "finances.html"));
     if (date.finale)
@@ -229,6 +227,9 @@
       items.push(item("bad", `${e(c.rivalName)} is courting ${e(c.name)}`, `Their contract ends ${c.leavesTonight ? "after this show" : `in ${c.weeksLeft} weeks`}. Renew it or they sign for ${e(c.rivalName)}.`, "roster_momentum.html"));
     if (date.counter) items.push(item("bad", `${e(date.rival)} is counter-programming you`, `They booked a big show against your special event. The head-to-head is worth ${window.RingmasterTerritory.CLASH_SWING * 2} popularity either way.`));
     else if (date.competing) items.push(item("warn", `${e(date.rival)} runs the same night`, `Expect about ${Math.round(p.rivalPull * 100)}% fewer fans. Outscore them to take popularity.`));
+    const room = S.readJson(S.STORAGE_KEYS.locker);
+    const lastNews = room?.news?.find(n => n.week === week - 1);
+    if (lastNews) items.unshift(item("warn", "Locker room", e(lastNews.text), "locker_room.html#backstage"));
     if (openCount || promises.length) items.push(item("warn", `${openCount} message${openCount === 1 ? "" : "s"} waiting${promises.length ? ` · ${promises.length} promise${promises.length === 1 ? "" : "s"} due` : ""}`, promises.length ? e(promises[0].text) : "Reply before the show, or the sender decides for you.", "inbox.html"));
     items.push(tired.length || unhappy.length
       ? item("warn", "Mind the locker room", `${tired.length ? `Worn down: ${e(tired.join(", "))}. ` : ""}${unhappy.length ? `Unhappy: ${e(unhappy.join(", "))}.` : ""} They cost a match points.`, "roster_momentum.html")
@@ -258,6 +259,13 @@
       .join("");
   })();
   const today = Calendar.dateFor(week);
+  const studioShow=S.scheduledShow(today);
+  if(studioShow){
+    document.getElementById("nextShowName").textContent=studioShow.name;
+    const hero=document.querySelector(".event-hero");
+    hero.style.backgroundImage=`linear-gradient(90deg,#040b18ee,#040b1880),url(${S.showArtwork(studioShow)})`;
+    hero.style.borderColor=studioShow.colour;
+  }
   document.getElementById("eventMeta").textContent =
     `Week ${week} · Season ${season}${today.finale ? " finale" : ""} · ${profile.country || "US"} · ${today.special ? "Special event" : "Weekly broadcast"} · ${today.venue}`;
   const Inbox = window.RingmasterInbox,
@@ -270,12 +278,12 @@
           .slice(0, 3)
           .map(
             (m) =>
-              `<div class="data-row" data-open="${e(m.id)}"><div><b>${e(m.from)}: ${e(m.subject)}</b><small>${e(m.body)}</small></div><a class="button secondary" href="inbox.html">Reply</a></div>`,
+              `<div class="data-row" data-open="${e(m.id)}"><div><b>${e(m.from)}: ${e(m.subject)}</b><small>${e(m.body)}</small></div><a class="button secondary" href="inbox.html#${e(encodeURIComponent(m.id))}">Reply</a></div>`,
           )
           .concat(
             promises.map(
               (c) =>
-                `<div class="data-row" data-promise="${e(c.kind)}"><div><b>Promise outstanding</b><small>${e(c.text)}</small></div></div>`,
+                `<div class="data-row" data-promise="${e(c.kind)}"><div><a href="inbox.html#${e(encodeURIComponent(c.id))}"><b>Promise outstanding</b></a><small>${e(c.text)}</small></div></div>`,
             ),
           )
           .join("")
