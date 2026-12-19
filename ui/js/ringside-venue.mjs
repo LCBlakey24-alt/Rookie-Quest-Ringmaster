@@ -63,8 +63,11 @@ function board(show, banner) {
     c.fillStyle = "#04091b4a";
     for (let y = 0; y < h; y += 6) c.fillRect(0, y, w, 2);
   });
-  // Video walls emit their own light, so lettering stays legible from the far stands.
-  return new T.MeshBasicMaterial({ map, fog: false, color: banner ? 0x98a9c0 : 0xd6ddec });
+  // Video walls emit their own light, so lettering stays legible from the far stands
+  // and the display pass keeps them lit when the house lights go down.
+  const wall = new T.MeshBasicMaterial({ map, fog: false, color: banner ? 0x98a9c0 : 0xd6ddec });
+  wall.userData.selfLit = true;
+  return wall;
 }
 
 // Ballistic sparks share a single draw call. Re-evaluate their positions from
@@ -290,7 +293,9 @@ function scenery(scene) {
     instances(curtains, new T.PlaneGeometry(), drape(tier === "theatre"));
     halos(scene, lamps);
 
-    const lights = instances(chase, new T.BoxGeometry(), new T.MeshBasicMaterial());
+    const strip = new T.MeshBasicMaterial();
+    strip.userData.selfLit = true;
+    const lights = instances(chase, new T.BoxGeometry(), strip);
     lights.name = "Entrance edge lights";
     return lights;
   }

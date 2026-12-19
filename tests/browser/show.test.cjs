@@ -1,0 +1,132 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+const window = {};
+vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
+const M = window.RingsideMatch;
+const booking = (minutes) => ({
+  teams: ["Striker", "Technician"].map((style, i) => [{ uid: String(i), look: { style }, fatigue: 20 }]),
+  winner: 0,
+  finish: "Clean Pinfall",
+  minutes,
+  move: "kick",
+});
+const load = () => import("../../ui/js/ringside-show.mjs");
+
+test("the truss lights the ring and leaves the far seats at the house level", async () => {
+  const { show, houseLight } = await load();
+  const { canvasWidth } = await import("../../ui/js/ringside-canvas.mjs");
+  const { standRow } = await import("../../ui/js/ringside-crowd.mjs");
+  assert.ok(show.house > 0.25 && show.house < 0.6, "the crowd is dimmed, never blacked out");
+  assert.equal(houseLight(0, 0), 1);
+  // The whole canvas is lit, out to the posts.
+  const post = canvasWidth / 2;
+  assert.ok(houseLight(post, post) > 0.97);
+  // The light falls away with distance and never comes back.
+  let last = 1;
+  for (let r = 0; r <= 30; r += 0.25) {
+    const lit = houseLight(r * Math.cos(0.7), r * Math.sin(0.7));
+    assert.ok(lit <= last + 1e-12 && lit >= show.house - 1e-12);
+    last = lit;
+  }
+  // The first row catches the spill. The back of the hall does not.
+  const front = houseLight(standRow(0).radius, 0);
+  assert.ok(front > show.house + 0.12 && front < 0.8, "front row " + front);
+  assert.equal(houseLight(0, standRow(12).radius), show.house);
+});
+
+test("a follow spot lights the ramp without lighting the hall", async () => {
+  const { show, houseLight } = await load();
+  const { ramp } = await import("../../ui/js/ringside-footwork.mjs");
+  const walker = { x: 0, z: (ramp.edge + ramp.end) / 2, radius: 2.6 };
+  assert.ok(houseLight(walker.x, walker.z) < 0.5, "the ramp is dark without the spot");
+  assert.equal(houseLight(walker.x, walker.z, walker), 1);
+  assert.ok(houseLight(walker.x + 1, walker.z, walker) > 0.95, "the spot covers a wrestler's reach");
+  assert.equal(houseLight(walker.x + 6, walker.z - 6, walker), houseLight(walker.x + 6, walker.z - 6));
+  assert.equal(houseLight(0, 0, walker), 1);
+  assert.equal(houseLight(20, 0, walker), show.house);
+});
+
+test("sweat builds through a match and stays after the bell", async () => {
+  const { sweat } = await load();
+  const run = M.program(booking(13), true);
+  // Dry on the ramp.
+  for (const time of [0, 3, 8, 12]) assert.equal(sweat(run.at(time), 13), 0);
+  // It only ever builds, without a visible step at 60 frames a second.
+  let last = 0;
+  for (let k = 0; k / 60 <= run.duration; k++) {
+    const wet = sweat(run.at(k / 60), 13);
+    assert.ok(wet >= last - 1e-12 && wet <= 1);
+    assert.ok(wet - last < 0.0006, "step " + (wet - last) + " at " + k / 60);
+    last = wet;
+  }
+  assert.ok(last > 0.8, "soaked after thirteen minutes: " + last);
+  assert.equal(sweat(run.at(run.bell + 0.5), 13), sweat(run.at(run.duration - 0.2), 13));
+  // Halfway through, both are visibly wet.
+  const half = sweat(run.at(run.bell / 2), 13);
+  assert.ok(half > 0.3 && half < last);
+  // The same clock gives the same answer whatever was shown before it.
+  assert.equal(sweat(run.at(run.bell / 2), 13), half);
+});
+
+test("longer matches and tired wrestlers sweat more", async () => {
+  const { sweat } = await load();
+  const end = (minutes) => {
+    const run = M.program(booking(minutes), true);
+    return sweat(run.at(run.duration - 0.2), minutes);
+  };
+  assert.ok(end(3) < end(8) && end(8) < end(18));
+  assert.ok(end(3) > 0.2 && end(3) < 0.6, "an opener raises a shine: " + end(3));
+  assert.equal(end(30), 1);
+  const run = M.program(booking(8), true);
+  const early = run.at(run.bell * 0.2);
+  assert.ok(sweat(early, 8, 0.9) > sweat(early, 8, 0.1));
+  // Highlights condense the booked minutes, so they end as wet as the bout.
+  const short = M.program(booking(18), false);
+  const cut = sweat(short.at(short.duration - 0.2), 18);
+  assert.ok(Math.abs(cut - end(18)) < 1e-9);
+  // Practice drills and hand-built frames have no match clock.
+  assert.equal(sweat(undefined), 0);
+  assert.equal(sweat({ t: 5 }), 0);
+  assert.equal(sweat({ practice: {}, time: 4 }), 0);
+});
+
+test("every part of a wrestler takes the show light and the sweat", async (t) => {
+  const { TextureLoader } = await import("../../ui/vendor/three/three.module.min.js");
+  const { wrestler } = await import("../../ui/js/ringside-model.mjs");
+  t.mock.method(TextureLoader.prototype, "loadAsync", async () => null);
+  t.mock.method(globalThis, "fetch", async (file) => new Response(fs.readFileSync("ui/" + file)));
+  const look = {
+    frame: "male",
+    hair: "Short",
+    build: "Lean",
+    skin: "#bd714a",
+    gear: "#00afbf",
+    attire: "Sash",
+  };
+  const actor = await wrestler({ uid: "RM001", look });
+  const parts = actor.body.children;
+  assert.ok(parts.length >= 4);
+  // The creation form never calls light(), so it keeps its studio look.
+  for (const part of parts) assert.deepEqual(part.material.uniforms.stage.value.toArray(), [0, 0]);
+  actor.light(1, 0.6);
+  for (const part of parts) {
+    assert.deepEqual(part.material.uniforms.stage.value.toArray(), [1, 0.6]);
+    assert.match(part.material.fragmentShader, /uniform vec2 stage;/);
+  }
+  actor.dispose();
+});
+
+test("the display pass takes its lighting plan from the shared constants", async () => {
+  const { show } = await load();
+  const source = fs.readFileSync("ui/js/ringside-focus.mjs", "utf8");
+  assert.match(source, /stage: \{ value: new T\.Vector3\(show\.pool, show\.spill, show\.house\) \}/);
+  // The same fall-off as houseLight(), per pixel.
+  assert.match(source, /1\.-smoothstep\(stage\.x,stage\.y,length\(at\.xz\)\)/);
+  assert.match(source, /1\.-smoothstep\(\.5\*spot\.z,1\.7\*spot\.z,length\(at\.xz-spot\.xy\)\)/);
+  // No clock, frame counter or random source: a paused frame is stable.
+  assert.doesNotMatch(source, /Math\.random|performance\.now|Date\.now|uniform float time/);
+  assert.ok(show.pool < show.spill);
+});

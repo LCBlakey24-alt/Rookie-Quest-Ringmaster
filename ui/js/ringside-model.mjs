@@ -186,6 +186,8 @@ uniform vec3 expression;
 uniform vec3 primary, accent, tape, complexion, neckline;
 uniform float mask, beard, eyeLine, kind, costume, attire;
 uniform vec3 wrist, forearm;
+// The share of show lighting, then how wet the skin is.
+uniform vec2 stage;
 varying vec3 bind,n,world;
 varying vec2 tc;
 #ifdef BODY
@@ -452,17 +454,29 @@ void main(){
   vec3 L=normalize(vec3(-.43,.82,.58));
   vec3 B=normalize(vec3(.29,.55,-.9));
   float k=dot(N,L), b=max(dot(N,B),.0);
-  vec3 lit=c*(vec3(.49,.54,.65)+vec3(.74,.68,.60)*max(k,0.)+.12*N.y);
+  // With the house lights down there is less fill and a harder key from
+  // the truss. The pale canvas still bounces some of it back up.
+  float house=1.-.4*stage.x, truss=1.+.3*stage.x, bounce=.03*stage.x;
+  // Wet skin is a shade darker under a film that catches every lamp.
+  float wet=stage.y*skin;
+  c*=1.-.07*wet;
+  vec3 lit=c*(vec3(.49,.54,.65)*house+vec3(.74,.68,.60)*truss*max(k,0.)+(.12+bounce)*N.y);
   // A softer terminator and broad, faint reflection keep the contours
   // legible on dark and fair skin without clipping the nose or forehead.
   float wrap=max(0.,(k+.32)/1.32);
-  vec3 diffuse=c*(vec3(.48,.495,.52)+vec3(.63,.60,.56)*wrap+.082*N.y);
+  vec3 diffuse=c*(vec3(.48,.495,.52)*house+vec3(.63,.60,.56)*truss*wrap+(.082+bounce)*N.y);
   diffuse+=c*vec3(.08,.018,.008)*(1.-wrap);
   lit=mix(lit,diffuse,skin);
   float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
-  float spec=pow(max(dot(N,normalize(L+V)),.0),mix(36.,14.,skin));
-  lit+=vec3(1.,.91,.8)*(.46*spec+.12*max(k,0.))*sheen;
-  float rim=1.-.57*skin-.48*strands;
+  float glint=max(dot(N,normalize(L+V)),.0);
+  float spec=pow(glint,mix(36.,14.,skin));
+  lit+=vec3(1.,.91,.8)*(.46*spec+.12*max(k,0.))*(sheen+.27*wet);
+  // A tight highlight on the film and a coarser one where it beads. The
+  // pore tile fades with distance, so the beads never shimmer in a wide shot.
+  float beads=smoothstep(.71,.9,tile.b);
+  lit+=vec3(1.,.96,.9)*wet*(.34*pow(glint,52.)+.2*beads*pow(glint,14.));
+  lit+=vec3(.6,.8,1.)*wet*.2*pow(max(dot(N,normalize(B+V)),0.),34.);
+  float rim=1.-.57*skin-.48*strands+.3*wet;
   // Two banks of lights across the cornea. Their reflections move
   // with the viewing angle and vanish with the small lamp on a blink.
   #if !defined(BODY) && !defined(BOOTS) && !defined(GEAR)
@@ -550,7 +564,8 @@ export async function wrestler(actor) {
   const surfaceTile = await asset("surfaceTile", async () => microSurface());
   const expression = new T.Vector3(),
     effort = new T.Vector3(),
-    load = new T.Vector2();
+    load = new T.Vector2(),
+    stage = new T.Vector2();
   const a = actor.look,
     id = Number(actor.uid?.slice(2));
   const model = a.frame || (women.has(id) || a.photo === "rush" ? "female" : "male");
@@ -603,6 +618,7 @@ export async function wrestler(actor) {
         expression,
         effort,
         load,
+        stage,
         wrist,
         forearm,
         albedo: map,
@@ -670,6 +686,11 @@ export async function wrestler(actor) {
     rig: { scale: body.scale, joints: pivots, bones: palette },
     joint(index, out = new T.Vector3()) {
       return out.copy(pivots[index]).applyMatrix4(palette[index]);
+    },
+    // The arena turns on its show lighting and wets the skin as a match
+    // goes on. The creation form keeps its even studio light.
+    light(share, wet) {
+      stage.set(share, wet);
     },
     dispose() {
       if (gear) gear.geometry.dispose();
