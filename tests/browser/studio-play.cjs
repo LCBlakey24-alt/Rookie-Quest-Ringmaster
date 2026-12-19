@@ -247,7 +247,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await seek(5.1);
     assert.equal(await action(), strike);
     assert.equal(await page.getAttribute("#ringside canvas", "data-venue-tier"), "fieldhouse");
-    assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "634");
+    assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "740");
     assert.ok(Number(await page.getAttribute("#ringside canvas", "data-detailed")) >= 2);
     assert.ok(await page.isDisabled('#chapter option[value="replay"]'));
     assert.equal(await page.getAttribute("#ringside canvas", "data-shot"), "lock");
@@ -301,6 +301,27 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.selectOption("#angle", "arena");
     assert.equal(await page.getAttribute("#ringside canvas", "data-detailed"), "0");
     assert.notEqual(await action(), strike);
+    // House lights down. From the fixed wide camera the ring and the video
+    // wall carry the picture, and the stands on both sides sit far below.
+    const level = (...box) =>
+      page.locator("#ringside canvas").evaluate((c, box) => {
+        const { data } = c.getContext("2d").getImageData(...box);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4)
+          sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        return sum / (data.length / 4) / 255;
+      }, box);
+    const mat = await level(560, 470, 200, 90),
+      wall = await level(700, 80, 200, 70);
+    assert.ok(mat > 0.3, "ring canvas " + mat);
+    for (const box of [
+      [60, 300, 300, 220],
+      [960, 300, 260, 200],
+    ]) {
+      const seats = await level(...box);
+      assert.ok(mat > 7 * seats, "ring " + mat + " against stands " + seats);
+      assert.ok(wall > 5.5 * seats, "video wall " + wall + " against stands " + seats);
+    }
     await page.selectOption("#angle", "overhead");
     const above = await action();
     await page.selectOption("#angle", "orbit");

@@ -2679,7 +2679,14 @@ test("the paired solver tracks different heights, preserves misses and is indepe
     const fallen = atMat[1 - side];
     assert.ok(fallen[4].y < 0.31 && fallen[0].y < 0.18);
     assert.ok(read(run.at(land + 0.14))[1 - side][10].y > fallen[10].y + 0.132, "boots settle too soon");
-    assert.ok(read(run.at(line.start + 0.9 * line.length))[1 - side][0].y > 0.77);
+    // Winded, the receiver stays down for a second, rises where the fall
+    // ended and is standing in time to hand over to the next exchange.
+    const hips = (time) => read(run.at(time))[1 - side][0];
+    assert.ok(hips(land + 1).y < 0.3, "pops straight back up");
+    const rising = hips(line.start + 0.9 * line.length);
+    assert.ok(rising.y > 0.38, "still flat late in the exchange");
+    assert.ok(Math.hypot(rising.x - fallen[0].x, rising.z - fallen[0].z) < 0.12, "glides while kneeling");
+    assert.ok(hips(line.start + 0.97 * line.length).y > 0.77, "not up for the handover");
     assert.deepEqual(read(run.at(strike)), atHit);
     // Clearance is measured between the animated skull pivots throughout recovery too.
     for (const key of ["suplex", "powerbomb", "chokeslam"]) {
@@ -2701,7 +2708,7 @@ test("the paired solver tracks different heights, preserves misses and is indepe
         assert.ok(clearance > 0.3, key + " head clearance " + clearance + " at " + u);
       }
       const before = (sec) => read(sample(beat.landing - sec / beat.length));
-      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.66, 0.98], chokeslam: [1.48, 0.8] }[key];
+      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.93, 0.98], chokeslam: [1.48, 0.8] }[key];
       const crouch = before(low),
         top = before(high);
       for (const j of [9, 15]) {
@@ -2737,9 +2744,15 @@ test("the paired solver tracks different heights, preserves misses and is indepe
       if (key !== "suplex") {
         const lift = read(sample(0.48))[0];
         const impact = read(sample(0.62))[0];
-        const rise = read(sample(0.77))[0];
+        // The classic powerbomb drives down on to both knees and comes up
+        // through a half kneel. Its boots stay planted under load until the
+        // kneel begins.
+        const rise = read(sample(key === "powerbomb" ? 0.85 : 0.77))[0];
+        const planted = key === "powerbomb" ? read(sample(0.59))[0] : impact;
         for (const foot of [10, 16])
-          assert.ok(impact[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+          assert.ok(planted[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+        if (key === "powerbomb")
+          for (const knee of [9, 15]) assert.ok(impact[knee].y < 0.2, "powerbomb lands without kneeling");
         for (const wrist of [7, 13])
           assert.ok(impact[wrist].y < impact[2].y, key + " returned to guard before impact");
         assert.ok(rise[0].y > impact[0].y + 0.12, key + " attacker fell backwards");

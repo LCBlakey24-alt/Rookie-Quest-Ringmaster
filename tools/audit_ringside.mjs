@@ -1,10 +1,10 @@
 // Offline, no renderer required. Sample the actual palette that skins the players.
 import { readFileSync } from "node:fs";
 import { Vector3, Matrix4 } from "../ui/vendor/three/three.module.min.js";
-import { positions, official, poseRig, entrance } from "../ui/js/ringside-pose.mjs";
+import { positions, official, poseRig, entrance, popFree } from "../ui/js/ringside-pose.mjs";
 import { soleOutline, soleDepth } from "../ui/js/ringside-boots.mjs";
 import { rampHeight } from "../ui/js/ringside-footwork.mjs";
-import { throws } from "../ui/js/ringside-throws.mjs";
+import { throws, throwPhase } from "../ui/js/ringside-throws.mjs";
 import { activePoses } from "../ui/js/ringside-contact.mjs";
 import { landing, footprints, canvasDeck, followCanvas } from "../ui/js/ringside-canvas.mjs";
 globalThis.window = {};
@@ -201,10 +201,13 @@ for (const model of ["male", "female"]) {
       }
     }
   }
-  for (const key of ["suplex", "powerbomb", "chokeslam"]) {
+  // The pop-up powerbomb is chosen for agile receivers. The fixture's
+  // powerbomb is the classic one, so replay the same beat in both forms.
+  for (const [key, form] of [["suplex"], ["powerbomb"], ["powerbomb", "popup"], ["chokeslam"]]) {
     const source = run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
     for (const offense of [0, 1]) {
-      const beat = { ...source, offense };
+      const beat = { ...source, offense, ...(form && { form }) };
+      const label = form ? key + " " + form : key;
       let anchor;
       // Include the entire knee drive up to the final release, even
       // when a longer grip moves the top of the lift later in the beat.
@@ -218,24 +221,65 @@ for (const model of ["male", "female"]) {
         // Measure solved hands in rig space against the moving grip surfaces.
         // Test individual finger roots and distal pivots instead of relying on
         // requested wrist targets, which can exceed the arm's reach.
+        // The pop-up lets go at the top of the toss and catches the thighs.
+        if (form && popFree(throwPhase(key, u, beat.length, form)) > 0) continue;
         for (const i of [0, 1]) {
           const pad = pose.grips?.[i];
-          if (!pad || pad.weight < 0.99) throw Error(`Missing grip ${model} ${key} ${offense} ${i}`);
+          if (!pad || pad.weight < 0.99) throw Error(`Missing grip ${model} ${label} ${offense} ${i}`);
           const hand = (j) => rest[j].clone().applyMatrix4(matrices[j]);
           const palm = hand(7 + 6 * i).lerp(hand(23 + 15 * i), 0.7);
           const gap = (point) => Math.abs(point.distanceTo(pad.center) - pad.radius);
           let closest = gap(palm);
           for (let j = 17 + 15 * i; j < 32 + 15 * i; j += 3)
             closest = Math.min(closest, gap(hand(j)), gap(hand(j + 2)));
-          if (k >= 48) note("grip surface gap", closest, [model, key, offense, i, u.toFixed(3)].join(" "));
+          if (k >= 48) note("grip surface gap", closest, [model, label, offense, i, u.toFixed(3)].join(" "));
         }
         anchor ??= actual;
         for (const j of [10, 16])
           note(
             "lift foot slide",
             actual[j].distanceTo(anchor[j]),
-            [model, key, offense, j, u.toFixed(3)].join(" "),
+            [model, label, offense, j, u.toFixed(3)].join(" "),
           );
+      }
+      if (form === "popup") {
+        // Capsules around the receiver's legs against the attacker's arms,
+        // legs and trunk. The forearm rests on the thigh it holds, so stop
+        // a hand's width short of each wrist.
+        const capsule = (P, a, b, n, keep = n) =>
+          Array.from({ length: keep + 1 }, (_, s) => P[a].clone().lerp(P[b], s / n));
+        for (let k = Math.ceil(0.2 * hz * beat.length); k <= 0.8 * hz * beat.length; k++) {
+          const u = k / hz / beat.length;
+          const f = { ...run.at(beat.start + u * beat.length), beat, u };
+          const pair = activePoses(m0, tracks, rigs, f, M);
+          const A = ring(pair[offense], offense, rigs[offense].scale);
+          const B = ring(pair[1 - offense], 1 - offense, rigs[1 - offense].scale);
+          const legs = [
+            [8, 9, 0.075],
+            [9, 10, 0.055],
+            [14, 15, 0.075],
+            [15, 16, 0.055],
+          ].map(([a, b, r]) => [capsule(B, a, b, 8), r]);
+          const torso = rigs[offense].scale.x * 0.06 + 0.088;
+          const parts = [
+            [capsule(A, 5, 6, 8), 0.05],
+            [capsule(A, 6, 7, 8, 7), 0.042],
+            [capsule(A, 11, 12, 8), 0.05],
+            [capsule(A, 12, 13, 8, 7), 0.042],
+            [capsule(A, 8, 9, 8), 0.08],
+            [capsule(A, 9, 10, 8), 0.058],
+            [capsule(A, 14, 15, 8), 0.08],
+            [capsule(A, 15, 16, 8), 0.058],
+            [[A[0], A[2], A[2].clone().lerp(A[3], 0.63)], torso],
+            [[A[3]], 0.102],
+            [[A[4]], 0.123],
+          ];
+          let depth = -Infinity;
+          for (const [P, r] of legs)
+            for (const [Q, s] of parts)
+              for (const x of P) for (const y of Q) depth = Math.max(depth, r + s - x.distanceTo(y));
+          note("pop-up leg overlap", depth, [model, offense, u.toFixed(3)].join(" "));
+        }
       }
       const receiver = 1 - offense;
       for (const variant of [-1, 1]) {
@@ -245,7 +289,7 @@ for (const model of ["male", "female"]) {
           const p = activePoses(m0, tracks, rigs, f, M)[receiver];
           return ring(p, receiver, rigs[receiver].scale);
         };
-        const where = [model, key, offense, variant].join(" ");
+        const where = [model, label, offense, variant].join(" ");
         const wrist = variant > 0 ? 7 : 13;
         const ankle = variant > 0 ? 10 : 16;
         const backKnee = variant > 0 ? 15 : 9;
@@ -262,15 +306,22 @@ for (const model of ["male", "female"]) {
   // or a ripple travelling up through the fingers. Check both hands against
   // the live triangles, including the delayed slap and the mirrored pose.
   const deck = canvasDeck();
-  for (const key of ["powerbomb", "chokeslam", "suplex", "rebound", "dropkick"]) {
+  for (const [key, form] of [
+    ["powerbomb"],
+    ["powerbomb", "popup"],
+    ["chokeslam"],
+    ["suplex"],
+    ["rebound"],
+    ["dropkick"],
+  ]) {
     const source = run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
     for (const offense of [0, 1])
       for (const variant of [-1, 1]) {
-        const beat = { ...source, offense, variant };
+        const beat = { ...source, offense, variant, ...(form && { form }) };
         const frame = (dt) => ({ ...run.at(beat.start), beat, u: beat.landing + dt / beat.length });
         const hit = landing(m0, frame(0), M);
         const loads = footprints(hit, activePoses(m0, tracks, rigs, hit.frame, M), rigs);
-        const where = [model, key, offense, variant].join(" ");
+        const where = [model, form ? key + " " + form : key, offense, variant].join(" ");
         let nearest = Infinity;
         for (let k = 0; k <= 0.6 * hz; k++) {
           const f = frame(k / hz);
@@ -329,6 +380,17 @@ for (const model of ["male", "female"]) {
         );
       if (beat?.walk === side)
         inspect("entrance", (t) => entrance(run.at(at + t), 0, rigs[side].scale), 0, 6.99);
+      if (beat?.key === "powerbomb")
+        for (const offense of [0, 1]) {
+          const pop = { ...beat, offense, form: "popup" };
+          inspect(
+            "powerbomb popup " + offense + " " + side,
+            (t) =>
+              activePoses(m0, tracks, rigs, { ...run.at(t + at), beat: pop, u: t / pop.length }, M)[side],
+            0,
+            beat.length - 1 / hz,
+          );
+        }
     }
   }
   for (const [move, finish, tags] of [
@@ -368,6 +430,9 @@ const limits = {
   "support foot slide": 0.02,
   "lift foot slide": 0.005,
   "grip surface gap": 0.04,
+  // Brushing contact: the forearm on the thigh it holds, the thighs on the
+  // shoulders and the knees passing the attacker's thighs on the jump.
+  "pop-up leg overlap": 0.04,
   "posted wrist height": 0.08,
   "posted wrist slide": 0.01,
   "recovery boot slide": 0.03,
