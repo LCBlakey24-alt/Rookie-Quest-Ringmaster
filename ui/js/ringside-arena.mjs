@@ -9,6 +9,7 @@ import { surface, venue } from "./ringside-venue.mjs";
 import { contactShadows } from "./ringside-shadows.mjs";
 import { broadcastFocus } from "./ringside-focus.mjs";
 import { sweat } from "./ringside-show.mjs";
+import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 
@@ -351,6 +352,7 @@ export function arena(show) {
     ref = refereeCast(show.refereeName);
   const shadows = contactShadows(scene);
   const film = broadcastFocus(renderer, scene);
+  const shade = keyShadows(renderer, scene);
   const axis = new T.Vector3();
   const subject = new T.Vector3();
   const spot = new T.Vector3();
@@ -429,9 +431,6 @@ export function arena(show) {
               ? pair[side]
               : positions(m, side, tracks[side], t, M, member, actor.body.scale);
       if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height);
-      // The official works the match too, but never as hard.
-      const tired = (m.teams[side]?.[member]?.fatigue ?? 20) / 100;
-      actor.light(width === 1280 ? 1 : 0, sweat(sample, m.minutes, tired) * (ref ? 0.3 : 1));
       actor.update(p, walk || practice ? 0 : side, clock, !practice && !walk && !ref && member === active);
       const { position } = actor.body;
       if (practice || (!ref && member === active)) action.push(position);
@@ -602,6 +601,16 @@ export function arena(show) {
     camera.getWorldDirection(axis);
     subject.copy(action[0]);
     if (action[1]) subject.lerp(action[1], 0.5);
+    // Show lighting, sweat and the key's cast shadows, around the action.
+    const lights = width === 1280;
+    const shadow = lights ? shade(cast, subject) : null;
+    cast.forEach((actor, i) => {
+      const official = i === cast.length - 1,
+        side = official ? 0 : +(i >= partnerCount);
+      const tired = (m.teams[side]?.[i % partnerCount]?.fatigue ?? 20) / 100;
+      // The official works the match too, but never as hard.
+      actor.light(+lights, sweat(sample, m.minutes, tired) * (official ? 0.3 : 1), shadow);
+    });
     const focus = subject.sub(camera.position).dot(axis);
     // A follow spot stays on whoever is on the ramp.
     if (walk) spot.set(action[0].x, action[0].z, 2.6);

@@ -110,11 +110,84 @@ test("every part of a wrestler takes the show light and the sweat", async (t) =>
   const parts = actor.body.children;
   assert.ok(parts.length >= 4);
   // The creation form never calls light(), so it keeps its studio look.
-  for (const part of parts) assert.deepEqual(part.material.uniforms.stage.value.toArray(), [0, 0]);
+  for (const part of parts) assert.deepEqual(part.material.uniforms.stage.value.toArray(), [0, 0, 0]);
   actor.light(1, 0.6);
   for (const part of parts) {
-    assert.deepEqual(part.material.uniforms.stage.value.toArray(), [1, 0.6]);
-    assert.match(part.material.fragmentShader, /uniform vec2 stage;/);
+    assert.deepEqual(part.material.uniforms.stage.value.toArray(), [1, 0.6, 0]);
+    assert.match(part.material.fragmentShader, /uniform vec3 stage;/);
+  }
+  actor.dispose();
+});
+
+test("the key light's view is centred on the action and matches the athlete shader", async () => {
+  const { Vector3, Vector4 } = await import("../../ui/vendor/three/three.module.min.js");
+  const { key, reach, texels, lamp, lampView } = await import("../../ui/js/ringside-keylight.mjs");
+  const source = fs.readFileSync("ui/js/ringside-model.mjs", "utf8");
+  // The shadows fall away from the same lamp that lights the skin.
+  const [, x, y, z] = source.match(/vec3 L=normalize\(vec3\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\)\);/);
+  const shader = new Vector3(+x, +y, +z).normalize();
+  assert.ok(shader.distanceTo(key) < 1e-9);
+  assert.ok(Math.abs(key.length() - 1) < 1e-12 && key.y > 0.6, "the key comes from above");
+  const centre = new Vector3(0.8, 0.9, -1.1);
+  const matrix = lampView(lamp(), centre);
+  const clip = (point) => new Vector4(point.x, point.y, point.z, 1).applyMatrix4(matrix);
+  const middle = clip(centre);
+  assert.ok(Math.abs(middle.x) < 1e-9 && Math.abs(middle.y) < 1e-9 && Math.abs(middle.w - 1) < 1e-12);
+  assert.ok(Math.abs(middle.z) < 0.2, "the action sits mid-way through the map's depth");
+  // Nearer the lamp is nearer in the map, and straight up the beam stays put.
+  const raised = clip(centre.clone().addScaledVector(key, 1));
+  assert.ok(raised.z < middle.z - 0.1 && Math.abs(raised.x) < 1e-9 && Math.abs(raised.y) < 1e-9);
+  // The square covers `reach` metres either side, across the beam.
+  const across = new Vector3().crossVectors(key, new Vector3(0, 1, 0)).normalize();
+  const edge = clip(centre.clone().addScaledVector(across, reach));
+  assert.ok(Math.abs(Math.hypot(edge.x, edge.y) - 1) < 1e-9);
+  // Both wrestlers of a hold fit, at half a centimetre a texel or finer.
+  assert.ok(reach >= 2.2 && (2 * reach) / texels < 0.0055);
+  assert.match(source, new RegExp("q\\.xy\\*\\$\\{texels\\}\\."));
+});
+
+test("every part of a wrestler casts a shadow and the skin, boots and gear receive one", async (t) => {
+  const { TextureLoader, Matrix4, DepthTexture } = await import("../../ui/vendor/three/three.module.min.js");
+  const { wrestler } = await import("../../ui/js/ringside-model.mjs");
+  const { castLayer } = await import("../../ui/js/ringside-keylight.mjs");
+  t.mock.method(TextureLoader.prototype, "loadAsync", async () => null);
+  t.mock.method(globalThis, "fetch", async (file) => new Response(fs.readFileSync("ui/" + file)));
+  const look = {
+    frame: "female",
+    hair: "Short",
+    build: "Lean",
+    skin: "#bd714a",
+    gear: "#00afbf",
+    attire: "Sash",
+  };
+  const actor = await wrestler({ uid: "RM002", look });
+  const parts = actor.body.children;
+  for (const part of parts) {
+    const { cast, lit } = part.userData;
+    assert.equal(part.material, lit);
+    assert.ok(part.layers.isEnabled(castLayer) && part.layers.isEnabled(0));
+    // The silhouette uses the same skeleton, expression and gear as the picture.
+    assert.equal(cast.uniforms, lit.uniforms);
+    assert.equal(cast.vertexShader, lit.vertexShader);
+    assert.deepEqual(cast.defines, lit.defines);
+    assert.doesNotMatch(cast.fragmentShader, /shadowMap/);
+  }
+  const receivers = parts.filter(({ material }) =>
+    ["BODY", "BOOTS", "GEAR"].some((name) => material.defines[name]),
+  );
+  assert.equal(receivers.length, 3);
+  const shadow = { map: new DepthTexture(4, 4), matrix: new Matrix4().makeTranslation(1, 2, 3) };
+  actor.light(1, 0.4, shadow);
+  for (const { material } of receivers) {
+    assert.equal(material.uniforms.shadowMap.value, shadow.map);
+    assert.deepEqual(material.uniforms.toLight.value.toArray(), shadow.matrix.toArray());
+    assert.ok(material.uniforms.stage.value.z > 0.5 && material.uniforms.stage.value.z < 1);
+  }
+  // The low-resolution path and the Studio pass no map.
+  actor.light(0, 0.4);
+  for (const { material } of receivers) {
+    assert.equal(material.uniforms.shadowMap.value, null);
+    assert.equal(material.uniforms.stage.value.z, 0);
   }
   actor.dispose();
 });
