@@ -1,7 +1,7 @@
 // Seconds for each stage, ending at the scheduled mat cue.
 export const throws = {
   suplex: { drive: 0.747, brace: 0.46, drop: 0.714 },
-  powerbomb: { drive: 0.68, brace: 0.53, drop: 0.452 },
+  powerbomb: { drive: 0.95, brace: 0.53, drop: 0.452 },
   chokeslam: { drive: 0.68, brace: 0.37, drop: 0.426 },
 };
 

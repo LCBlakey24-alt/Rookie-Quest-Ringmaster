@@ -239,32 +239,55 @@ function carry(a, b, key, t, form) {
       gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, windowAt(t, 0.375, 0.43, 0.514, 0.572));
     }
   } else if (key === "powerbomb") {
-    // The receiver folds forward. Clear the hip creases on the way out
-    // and scoop under the thighs from below, independent of chest pitch.
-    const near = across.clone().cross(up).normalize();
-    const spread = (0.167 + 0.091 * lifting) * b.scale.x + 0.092 * arc;
+    // Standing headscissors. The arms reach over the bent receiver's back
+    // and lock round the belly. Defined on the receiver's body, the lock
+    // stays a belly-to-back waistlock while the receiver is upside down.
+    // As the legs come over, the palms move to the outside of the thighs
+    // and hold them on the shoulders until the release.
+    const seat = smooth(t, 0.395, 0.44),
+      drive = smooth(t, 0.47, 0.55);
+    // The receiver holds the backs of the lifter's thighs until the flip,
+    // then rides the shoulder caps.
+    const hug = windowAt(t, 0.17, 0.25, 0.322, 0.35);
+    const ride = windowAt(t, 0.405, 0.445, 0.514, 0.572);
     for (const i of [0, 1]) {
       const d = i ? 1 : -1;
-      const thigh = b.origin
+      const waist = b.origin.clone().lerp(b.waist, 0.62 - 0.2 * seat);
+      const belly = waist
         .clone()
-        .addScaledVector(across, d * spread)
-        .addScaledVector(near, 0.181 - 0.088 * lifting)
-        .addScaledVector(up, 0.044 - 0.176 * lifting);
-      const leg = b.hips[1 - i].clone().lerp(b.knees[1 - i], 0.27 * lifting);
-      const support = leg
+        .addScaledVector(front, 0.17 * b.scale.x + 0.03)
+        .addScaledVector(across, d * 0.075 * b.scale.x);
+      const bone = b.hips[1 - i].clone().lerp(b.knees[1 - i], 0.06 + 0.21 * seat - 0.2 * drive);
+      const axis = b.knees[1 - i]
         .clone()
-        .addScaledVector(up, -0.14)
-        .addScaledVector(across, d * 0.062);
-      thigh.lerp(support, lifting * lifting);
-      // Follow the broad waist first, then cup the narrower, moving thigh.
-      const center = b.origin
+        .sub(b.hips[1 - i])
+        .normalize();
+      const out = across.clone().multiplyScalar(d);
+      out.addScaledVector(axis, -out.dot(axis)).normalize();
+      const side = bone
         .clone()
-        .lerp(b.waist, 0.23)
-        .addScaledVector(across, d * 0.071)
-        .lerp(leg, lifting);
-      gripSurface(a, i, thigh, center, 0.148 - 0.044 * lifting, grip);
+        .addScaledVector(out, 0.128 * b.scale.x * (1 - 0.4 * drive))
+        .addScaledVector(up, 0.045 * seat - 0.11 * drive);
+      // Reach round the outside of the waist before locking under the belly.
+      // Slide round the flank, outside the hips, on the way to the thigh.
+      const wrap = 0.17 * (1 - smooth(t, 0.235, 0.29)) + 0.14 * Math.sin(Math.PI * seat);
+      const hold = belly.lerp(side, seat).addScaledVector(across, d * wrap);
+      gripSurface(a, i, hold, waist.lerp(bone, seat), 0.15 - 0.03 * seat, grip);
+      if (hug) {
+        const leg = a.hips[i].clone().lerp(a.knees[i], 0.55);
+        const outward = a.hips[i]
+          .clone()
+          .sub(a.hips[1 - i])
+          .setY(0)
+          .normalize();
+        const behind = a.origin.clone().sub(b.origin).setY(0).normalize();
+        const back = leg.clone().addScaledVector(outward, 0.075).addScaledVector(behind, 0.085);
+        gripSurface(b, 1 - i, back, leg, 0.1, hug);
+        // Elbows out, so the forearms come round the outside of the legs.
+        b.p.elbows[1 - i].lerp(new Vector3(d * 0.9, -0.3, -0.45), hug);
+      }
       const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
-      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, grip);
+      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, ride);
     }
   } else if (key === "chokeslam") {
     // Set the high hand against the upper chest and brace the outside hip.

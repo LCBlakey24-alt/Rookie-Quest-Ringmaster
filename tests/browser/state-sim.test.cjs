@@ -2708,7 +2708,7 @@ test("the paired solver tracks different heights, preserves misses and is indepe
         assert.ok(clearance > 0.3, key + " head clearance " + clearance + " at " + u);
       }
       const before = (sec) => read(sample(beat.landing - sec / beat.length));
-      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.66, 0.98], chokeslam: [1.48, 0.8] }[key];
+      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.93, 0.98], chokeslam: [1.48, 0.8] }[key];
       const crouch = before(low),
         top = before(high);
       for (const j of [9, 15]) {
