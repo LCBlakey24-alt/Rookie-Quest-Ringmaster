@@ -1,0 +1,161 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+// Anatomical limits on solved joints: a whole match for both pairings, plus
+// every throw replayed from each side and in both powerbomb forms. Knees and
+// elbows are hinges that bend one way; hips keep their rotation and swing.
+const window = {};
+vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
+const M = window.RingsideMatch;
+const match = {
+  teams: [
+    [{ uid: "one", look: { style: "Powerhouse" }, fatigue: 30 }],
+    [{ uid: "two", look: { style: "Striker" }, fatigue: 55 }],
+  ],
+  minutes: 3,
+  move: "kick",
+  winner: 0,
+  finish: "Pin",
+};
+const pairings = [
+  [
+    ["male", 1.14, 1],
+    ["female", 0.92, 0.93],
+  ],
+  [
+    ["female", 0.92, 0.93],
+    ["male", 1.14, 1],
+  ],
+];
+const deg = 180 / Math.PI;
+
+test("knees and elbows bend one way only, and hips stay inside their range", async () => {
+  const { Matrix4, Vector3, Quaternion } = await import("../../ui/vendor/three/three.module.min.js");
+  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
+  const { poseRig, flexion, rotation, hipExcess } = await import("../../ui/js/ringside-pose.mjs");
+  const run = M.program(match, true);
+  const tracks = [M.timeline(match, 0), M.timeline(match, 1)];
+  const source = (key) => run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
+  const down = new Vector3(0, -1, 0);
+  const ortho = (v, axis) => v.clone().addScaledVector(axis, -v.dot(axis)).normalize();
+  const signed = (from, to, axis) => Math.atan2(from.clone().cross(to).dot(axis), from.dot(to)) * deg;
+
+  // Rest geometry of each limb: the way its kneecap or elbow point faces.
+  function limbs(rest) {
+    const out = [];
+    for (const i of [0, 1])
+      for (const leg of [false, true]) {
+        const j = 5 + i * 6 + (leg ? 3 : 0);
+        const upper = rest[j + 1].clone().sub(rest[j]);
+        const axis = rest[j + 2].clone().sub(rest[j]).normalize();
+        const front = leg ? ortho(new Vector3(0, 0, 1), upper.clone().normalize()) : ortho(upper, axis);
+        const { centre } = rotation[leg ? "hip" : "shoulder"];
+        const d = i ? -1 : 1;
+        const c = new Vector3(centre[0] * d, centre[1], centre[2]).normalize();
+        const neutral = new Vector3(leg ? 1 : -1, 0, 0).applyQuaternion(
+          new Quaternion().setFromUnitVectors(down, c),
+        );
+        out.push({ i, leg, j, d, front, c, neutral });
+      }
+    return out;
+  }
+
+  const worst = {};
+  const note = (metric, value, where) => {
+    if (!(metric in worst) || value > worst[metric][0]) worst[metric] = [value, where];
+  };
+  let armFrames = 0,
+    armOutside = 0;
+
+  function inspect(rigs, pair, where) {
+    pair.forEach((p, side) => {
+      const { joints, limbs: rig } = rigs[side];
+      const m = joints.map(() => new Matrix4());
+      poseRig(m, joints, p);
+      const P = joints.map((v, k) => v.clone().applyMatrix4(m[k]));
+      for (const { i, leg, j, d, front, c, neutral } of rig) {
+        const label = `${where} side ${side} ${leg ? "leg" : "arm"}${i}`;
+        const upper = P[j + 1].clone().sub(P[j]).normalize();
+        const lower = P[j + 2]
+          .clone()
+          .sub(P[j + 1])
+          .normalize();
+        const axis = P[j + 2].clone().sub(P[j]).normalize();
+        const flex = upper.angleTo(lower) * deg;
+        note(leg ? "knee flexion" : "elbow flexion", flex - (leg ? flexion.knee : flexion.elbow), label);
+        const parent = new Quaternion().setFromRotationMatrix(m[leg ? 0 : 2]).invert();
+        const local = upper.clone().applyQuaternion(parent);
+        if (leg) note("hip swing past range", hipExcess(local, d) * deg, label);
+        if (flex < 20) continue;
+        // The joint bends away from its kneecap or elbow point, which the
+        // skin carries round with the upper bone.
+        const bend = ortho(P[j + 1].clone().sub(P[j]), axis);
+        const mesh = ortho(
+          front.clone().applyQuaternion(new Quaternion().setFromRotationMatrix(m[j])),
+          upper,
+        );
+        note(leg ? "knee hinge error" : "elbow hinge error", Math.abs(signed(mesh, bend, upper)), label);
+        // Rotation of the thigh or upper arm against the solver's reference.
+        const reference = ortho(
+          neutral.clone().applyQuaternion(new Quaternion().setFromUnitVectors(c, local)),
+          local,
+        );
+        const hinge = bend.clone().cross(axis).normalize().applyQuaternion(parent);
+        const turn = d * signed(reference, hinge, local);
+        const { inward, outward } = rotation[leg ? "hip" : "shoulder"];
+        if (leg) {
+          note("hip rotation inward past range", turn - inward, label);
+          note("hip rotation outward past range", -turn - outward, label);
+        } else {
+          armFrames++;
+          if (turn > inward + 5 || turn < -outward - 5) armOutside++;
+        }
+      }
+    });
+  }
+
+  for (const pairing of pairings) {
+    const rigs = pairing.map(([name, bulk, height]) => {
+      const joints = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
+      return { joints, scale: new Vector3(bulk, height, 1), limbs: limbs(joints) };
+    });
+    const names = pairing.map((r) => r[0]).join("/");
+    for (let k = 0; k < run.duration * 15; k++) {
+      const frame = run.at(k / 15);
+      inspect(rigs, activePoses(match, tracks, rigs, frame, M), `${names} t=${(k / 15).toFixed(2)}`);
+    }
+    for (const [key, form] of [["suplex"], ["powerbomb"], ["powerbomb", "popup"], ["chokeslam"]])
+      for (const offense of [0, 1]) {
+        const beat = { ...source(key), offense, ...(form && { form }) };
+        for (let u = 0; u <= 1; u += 1 / 120) {
+          const frame = { ...run.at(beat.start + u * beat.length), beat, u };
+          inspect(
+            rigs,
+            activePoses(match, tracks, rigs, frame, M),
+            `${names} ${key}${form ? " " + form : ""} off${offense} u=${u.toFixed(3)}`,
+          );
+        }
+      }
+  }
+
+  const limits = {
+    "knee flexion": 0.5,
+    "elbow flexion": 0.5,
+    "knee hinge error": 1,
+    "elbow hinge error": 1,
+    "hip swing past range": 1,
+    "hip rotation inward past range": 3,
+    "hip rotation outward past range": 3,
+  };
+  for (const [metric, limit] of Object.entries(limits)) {
+    const [value, where] = worst[metric];
+    assert.ok(value <= limit, `${metric} ${value.toFixed(1)}° at ${where} exceeds ${limit}°`);
+  }
+  // The shoulder limit is soft: it turns the elbow back toward the range
+  // only as far as it can without the elbow jumping between frames, so some
+  // holds stay outside it. This guards against more of them, 4.3% now.
+  const share = armOutside / armFrames;
+  assert.ok(share < 0.05, `${(100 * share).toFixed(1)}% of bent-arm frames lie past the shoulder range`);
+});

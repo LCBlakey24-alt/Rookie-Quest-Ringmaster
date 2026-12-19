@@ -1094,7 +1094,9 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
     } else if (!lead) {
       // A bent torso must not pull the receiver's boots off the mat.
       // Hold both soles in ring space until the actual upward drive. The
-      // headscissors receiver jumps as the lifter drives.
+      // headscissors receiver jumps as the lifter drives. Bent that far
+      // over, the soles stand back from the hips, side by side, so the
+      // knees bend forwards without passing the hip's flexion range.
       const brace = kneels
         ? envelope(t, 0.141, 0.247, 0.325, 0.352)
         : envelope(t, 0.141, 0.247, 0.325, 0.392);
@@ -1102,7 +1104,7 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       const goal = v(
         d * 0.196 + (p.z - lane) / scale.x,
         soleDepth - p.y,
-        (kneels ? -0.4 : -0.31) - p.x + d * 0.073,
+        (kneels ? -0.6 : -0.31) - p.x + (kneels ? 0 : d * 0.073),
       );
       shoe.lerp(goal, brace);
       p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
@@ -1219,7 +1221,7 @@ function nearFall(lead, { beat, u }, M, scale) {
       foot = p.feet[i];
     hand.lerp(lead ? v(d * 0.215, 0.193, 0.521) : v(d * 0.278, 0.285, 0.367), tackle);
     p.elbows[i].x += d * 0.85 * flatWeight;
-    p.knees[i].x += d * 0.32 * flatWeight;
+    p.knees[i].x += d * 0.12 * flatWeight;
     if (lead) {
       foot.lerp(v(d * 0.229, -0.837, 0.214), flatWeight);
       hand.lerp(v(d * 0.294, 0.536, 0.299), flatWeight);
@@ -1832,7 +1834,61 @@ export function official(m, t, M, sample, scale = { x: 1, y: 1 }, pair) {
 // Flexion measured from straight. Preserve bone lengths, including when a
 // requested target is too close to the socket or lies beneath the canvas.
 export const flexion = { elbow: 145, knee: 135 };
-function hinge(a, target, pole, u, l, reach, leg, floor, sign) {
+// Hip and shoulder rotation: the turn of the thigh or upper arm about its
+// own length, in degrees, inward and outward of a neutral reference. The
+// reference is carried by the shortest swing from a centre direction that
+// every reachable pose stays well away from the opposite of. The hip uses
+// the clinical 45° each way. The shoulder centre lies in front of the
+// scapular plane, where the window spans both the overhead and the arm-at-
+// the-side ranges while still blocking a reversed elbow. Fade is how far
+// from the middle of the range, in degrees, the pull back lets go; it sits
+// short of half a turn so a limb bent exactly backwards turns back outward.
+// See docs/RINGSIDE.md.
+export const rotation = {
+  hip: { centre: [0, -1, 0], inward: 45, outward: 45, fade: 150 },
+  shoulder: { centre: [0.5, -0.5, 0.7], inward: 155, outward: 95, fade: 160 },
+};
+// How far the thigh swings, in the pelvis frame: flexion and extension in
+// the side view, abduction and adduction out of that plane. Measured out
+// of the plane, the abduction limit also covers a straddle with the hip bent.
+export const hipSwing = { flexion: 130, extension: 30, abduction: 50, adduction: 30 };
+const radians = (x) => (x * Math.PI) / 180;
+// Radians beyond the hip's swing range for a unit thigh direction.
+export function hipExcess(thigh, d) {
+  const flex = Math.atan2(thigh.z, -thigh.y);
+  const out = Math.asin(Math.max(-1, Math.min(1, thigh.x * d)));
+  return (
+    Math.max(0, flex - radians(hipSwing.flexion), -radians(hipSwing.extension) - flex) +
+    Math.max(0, out - radians(hipSwing.abduction), -radians(hipSwing.adduction) - out)
+  );
+}
+
+// A boot raised past the hip's flexion range: a kicker leans the pelvis
+// back to reach head height. The capture keeps the spine bend but not
+// this tilt. Lean by the shortfall, on a standing leg only, assuming the
+// knee rises above the hip-to-boot line as it does in a chambered kick.
+const leanCap = 0.8;
+function kickLean(b, p) {
+  // Fade each condition in over a short band, so the lean never pops on.
+  const upright = 1 - smooth(Math.abs(p.pitch), 0.25, 0.35);
+  if (!upright) return 0;
+  let lean = 0;
+  for (const i of [0, 1]) {
+    const hip = b[8 + i * 6];
+    const standing = smooth(hip.y - p.feet[1 - i].y, 0.5, 0.6);
+    const reach = p.feet[i].clone().sub(hip);
+    const raised = smooth(reach.y, -0.35, -0.25);
+    if (!standing || !raised) continue;
+    const u = b[9 + i * 6].distanceTo(hip),
+      l = b[10 + i * 6].distanceTo(b[9 + i * 6]);
+    const length = Math.min(reach.length(), u + l);
+    const above = Math.acos(Math.max(-1, Math.min(1, (length * length + u * u - l * l) / (2 * length * u))));
+    const flex = Math.atan2(reach.z, -reach.y) + above;
+    lean = Math.max(lean, standing * raised * (flex - radians(hipSwing.flexion - 4)));
+  }
+  return upright * Math.min(leanCap, lean);
+}
+function hinge(a, target, pole, u, l, reach, leg, floor, sign, limit) {
   const axis = target.clone();
   axis.y = Math.max(axis.y, floor + (leg ? 0.043 : 0.055));
   axis.sub(a);
@@ -1861,8 +1917,182 @@ function hinge(a, target, pole, u, l, reach, leg, floor, sign) {
       .multiplyScalar(c)
       .addScaledVector(side, Math.sqrt(1 - c * c));
   }
+  // The same circle holds every anatomical choice too: turning the bend
+  // about the limb keeps the hand or foot exactly on its target.
+  if (limit) limit(perp, axis, offset / u, radius / u, (q) => Math.max(0, clear - radius * q.y));
   mid.addScaledVector(perp, radius);
-  return [mid, a.clone().addScaledVector(axis, length)];
+  return [mid, a.clone().addScaledVector(axis, length), perp, axis];
+}
+
+// Rest frames for the joint layer. Each knee or elbow is a hinge whose axis
+// is fixed in both of its bones, so the kneecap and the point of the elbow
+// always face the way the joint bends.
+const anatomy = new WeakMap();
+const frame = (along, across) => {
+  const y = across.clone().addScaledVector(along, -across.dot(along)).normalize();
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(along, y, along.clone().cross(y)));
+};
+function joints(b) {
+  let rig = anatomy.get(b);
+  if (rig) return rig;
+  rig = [];
+  for (const i of [0, 1])
+    for (const leg of [false, true]) {
+      const j = 5 + i * 6 + (leg ? 3 : 0),
+        d = i ? -1 : 1;
+      const upper = b[j + 1].clone().sub(b[j]).normalize();
+      const lower = b[j + 2]
+        .clone()
+        .sub(b[j + 1])
+        .normalize();
+      const axis = b[j + 2].clone().sub(b[j]).normalize();
+      // The kneecap faces forward. The rest arm is bent, so its own bend
+      // gives the point of the elbow.
+      const front = leg ? v(0, 0, 1) : b[j + 1].clone().sub(b[j]);
+      const hingeAxis = front.addScaledVector(axis, -front.dot(axis)).normalize().cross(axis).normalize();
+      const { centre, inward, outward, fade } = rotation[leg ? "hip" : "shoulder"];
+      const c = v(centre[0] * d, centre[1], centre[2]).normalize();
+      // The neutral hinge at the centre: an upright thigh with the kneecap
+      // forward, or a hanging arm with the forearm forward, carried there.
+      const neutral = v(leg ? 1 : -1, 0, 0).applyQuaternion(
+        new Quaternion().setFromUnitVectors(v(0, -1, 0), c),
+      );
+      rig.push({
+        upper: frame(upper, hingeAxis).invert(),
+        lower: frame(lower, hingeAxis).invert(),
+        centre: c,
+        neutral,
+        inward: radians(inward),
+        outward: radians(outward),
+        middle: radians((inward - outward) / 2),
+        half: radians((inward + outward) / 2),
+        fade: radians(fade),
+        d,
+        leg,
+      });
+    }
+  anatomy.set(b, rig);
+  return rig;
+}
+
+// Twist of a hinge axis about the bone, inward positive, in the parent frame.
+const swing = new Quaternion();
+function twist(joint, bone, hingeAxis) {
+  swing.setFromUnitVectors(joint.centre, bone);
+  const reference = joint.neutral.clone().applyQuaternion(swing);
+  reference.addScaledVector(bone, -reference.dot(bone)).normalize();
+  const cross = reference.clone().cross(hingeAxis);
+  return joint.d * Math.atan2(cross.dot(bone), reference.dot(hingeAxis));
+}
+
+// Turn the bend about the limb into the hip or shoulder's range. A legal
+// pose is left untouched. Otherwise take a few damped Gauss-Newton steps
+// from the requested turn, weighing the twist past the range, the thigh
+// past its swing cone and any sinking into the mat against how far the bend
+// moves. Every step is a smooth function of the pose, so the bend glides
+// with the animation instead of jumping to a distant legal turn, and where
+// turning barely changes the twist the requested bend is kept.
+const turnSteps = 10,
+  turnDamping = 0.15,
+  turnCost = { leg: 0.02, arm: 1 };
+// The twist past the range, signed by the shorter way back. Half a turn
+// from the range neither way is shorter, so the pull fades to nothing
+// there instead of flipping sides between frames. The fade point is set
+// off the exact reverse, where a flipped pole puts a limb, so that a limb
+// bent exactly backwards still turns back consistently one way.
+function twistPull(t, joint) {
+  let x = t - joint.middle;
+  // Bring x into (fade - 2pi, fade], then measure the excess on its side.
+  x -= 2 * Math.PI * (Math.floor((x - joint.fade) / (2 * Math.PI)) + 1);
+  const over = Math.abs(x) - joint.half;
+  if (over <= 0) return 0;
+  const room = (x > 0 ? joint.fade : 2 * Math.PI - joint.fade) - joint.half;
+  const s = Math.min(1, over / room);
+  // Slope 1 at the edge of the range, easing to 0 at the fade point: a
+  // quarter cosine for the hip, its square for the shoulder, whose poses
+  // reach the fade point more often and so let go of it sooner.
+  const shape = joint.leg
+    ? (2 / Math.PI) * Math.sin((Math.PI * s) / 2)
+    : s / 2 + Math.sin(Math.PI * s) / (2 * Math.PI);
+  return Math.sign(x) * room * shape;
+}
+function limitTurn(joint, parent) {
+  const inverse = parent.clone().invert();
+  return (perp, axis, cosine, sine, sunk) => {
+    const side = axis.clone().cross(perp);
+    const start = perp.clone();
+    const trial = new Vector3(),
+      bone = new Vector3(),
+      bend = new Vector3();
+    const floor = sunk(start) + 1e-4;
+    const residual = (angle, out) => {
+      trial.copy(start).multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle));
+      bone.copy(axis).multiplyScalar(cosine).addScaledVector(trial, sine).applyQuaternion(inverse);
+      bend.copy(trial).cross(axis).normalize().applyQuaternion(inverse);
+      out[0] = twistPull(twist(joint, bone, bend), joint);
+      out[1] = joint.leg ? hipExcess(bone.normalize(), joint.d) : 0;
+      out[2] = 4 * Math.max(0, sunk(trial) - floor);
+      return out;
+    };
+    const r = [0, 0, 0],
+      ahead = [0, 0, 0],
+      behind = [0, 0, 0];
+    if (!residual(0, r).some((x) => x)) return;
+    const h = 0.01,
+      cost = joint.leg ? turnCost.leg : turnCost.arm;
+    let angle = 0;
+    for (let n = 0; n < turnSteps; n++) {
+      residual(angle, r);
+      residual(angle + h, ahead);
+      residual(angle - h, behind);
+      let jr = cost * angle,
+        jj = cost + turnDamping;
+      for (let k = 0; k < 3; k++) {
+        const slope = (ahead[k] - behind[k]) / (2 * h);
+        jr += slope * r[k];
+        jj += slope * slope;
+      }
+      angle -= Math.max(-0.35, Math.min(0.35, jr / jj));
+    }
+    perp.copy(start).multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle));
+  };
+}
+
+// When no turn of the knee keeps the thigh inside the hip's range, the
+// boot target itself is out of reach: swing the whole leg, bent as solved,
+// about the hip to the edge of the range. The boot falls short of the
+// target instead of the hip dislocating. Updates perp and axis in place.
+const hipCentre = v(0, -0.64, 0.77);
+function reachable(joint, base, start, mid, tip, perp, axis) {
+  const inverse = base.clone().invert();
+  const thigh = mid.clone().sub(start).normalize().applyQuaternion(inverse);
+  if (!hipExcess(thigh, joint.d)) return [mid, tip];
+  const centre = hipCentre
+    .clone()
+    .setX(0.17 * joint.d)
+    .normalize();
+  const pivot = thigh.clone().cross(centre);
+  if (pivot.lengthSq() < 1e-10) return [mid, tip];
+  pivot.normalize();
+  const span = thigh.angleTo(centre);
+  const turn = new Quaternion();
+  let lo = 0,
+    hi = span;
+  for (let n = 0; n < 16; n++) {
+    const angle = (lo + hi) / 2;
+    turn.setFromAxisAngle(pivot, angle);
+    if (hipExcess(thigh.clone().applyQuaternion(turn), joint.d)) lo = angle;
+    else hi = angle;
+  }
+  // Back to the rig frame: the pivot was found in the pelvis frame.
+  turn.setFromAxisAngle(pivot.applyQuaternion(base), hi);
+  perp.applyQuaternion(turn);
+  axis.applyQuaternion(turn);
+  return [
+    mid.sub(start).applyQuaternion(turn).add(start),
+    tip.sub(start).applyQuaternion(turn).add(start),
+    true,
+  ];
 }
 
 export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
@@ -1871,7 +2101,8 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
     m[i].makeRotationFromQuaternion(q).setPosition(shift);
   };
   const follow = (i, j, q) => place(i, b[i].clone().applyMatrix4(m[j]), q);
-  const base = rot(p.pitch);
+  const lean = torsoOnly ? 0 : kickLean(b, p);
+  const base = rot(p.pitch - lean);
   const turn = (f) => base.clone().multiply(rot(f * p.spine, f * p.twist));
   place(0, v(0, 0, 0), base);
   follow(1, 0, turn(0.55));
@@ -1879,6 +2110,8 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
   follow(3, 2, turn(0.66));
   follow(4, 3, base.clone().multiply(rot(0.095 + p.spine * 0.1 + p.nod + (p.gaze || 0), p.look)));
   if (torsoOnly) return;
+  const rig = joints(b);
+  const chest = turn(1);
   for (const [i, d] of [
     [0, 1],
     [1, -1],
@@ -1886,17 +2119,23 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
     for (const leg of [false, true]) {
       if (legsOnly && !leg) continue;
       const j = 5 + i * 6 + (leg ? 3 : 0);
+      const joint = rig[i * 2 + (leg ? 1 : 0)];
       const upper = b[j + 1].clone().sub(b[j]),
         lower = b[j + 2].clone().sub(b[j + 1]);
       const start = b[j].clone().applyMatrix4(m[leg ? 0 : 2]);
-      const desired = leg && base.clone().multiply(rot(p.shoe[i], p.toe[i]));
-      const target = leg ? p.feet[i].clone() : p.hands[i];
+      // A kicker's lean tilts the pelvis, not the authored sole angle.
+      const desired = leg && (lean ? rot(p.pitch) : base).clone().multiply(rot(p.shoe[i], p.toe[i]));
+      const target = leg ? p.feet[i].clone() : p.hands[i].clone();
+      // The guard follows the leaning trunk part of the way: the arms
+      // reach forward for balance as the kicker sits back.
+      if (!leg && lean) target.applyAxisAngle(v(1, 0, 0), -0.5 * lean);
       const floor = (p.canvasFloor?.(target.x, target.z) ?? p.floor ?? 0) - p.y;
       if (leg) target.y = Math.max(target.y, bootFloor(p, target, d, desired));
       const u = upper.length(),
         l = lower.length();
       const limit = ((leg ? flexion.knee : flexion.elbow) * Math.PI) / 180;
       const reach = Math.sqrt(u * u + l * l + 2 * u * l * Math.cos(limit));
+      const turnLimit = limitTurn(joint, leg ? base : chest);
       const solve = () =>
         hinge(
           start,
@@ -1908,28 +2147,29 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
           leg,
           floor,
           d,
+          turnLimit,
         );
-      let [mid, tip] = solve();
-      function point(from, to) {
-        const q = new Quaternion().setFromUnitVectors(local(from.clone(), base).normalize(), to.normalize());
-        return q.multiply(base);
-      }
-      // Transport the forearm and hand through the elbow plane. A
-      // shortest-arc rotation alone loses the twist axis on a reversed arm.
-      function armFrame(u, l) {
-        l.normalize();
-        const normal = u.cross(l).normalize();
-        return new Quaternion().setFromRotationMatrix(
-          new Matrix4().makeBasis(l, normal, l.clone().cross(normal)),
-        );
-      }
+      let [mid, tip, perp, axis] = solve();
+      // A boot out of the hip's reach falls short. Aim at where it fell and
+      // solve again, so the knee's turn is limited about the new line too.
+      const settle = () => {
+        if (!reachable(joint, base, start, mid, tip, perp, axis)[2]) return;
+        target.copy(tip);
+        [mid, tip, perp, axis] = solve();
+        [mid, tip] = reachable(joint, base, start, mid, tip, perp, axis);
+      };
+      if (leg) settle();
+      // Both bones turn with the hinge, so neither can bend sideways or
+      // backwards against the other.
+      const bone = (from, to, rest) =>
+        frame(to.clone().sub(from).normalize(), perp.clone().cross(axis)).multiply(rest);
       let lowerRot, end;
       if (leg) {
         // Bound rotation relative to the shin. If that constraint tips a
         // sole into the mat, solve the leg again rather than stretching it.
         const iterations = 10;
         for (let pass = 0; pass < iterations; pass++) {
-          lowerRot = point(lower, tip.clone().sub(mid));
+          lowerRot = bone(mid, tip, joint.lower);
           const delta = lowerRot.angleTo(desired);
           end = lowerRot.clone().slerp(desired, Math.min(1, 0.87 / Math.max(0.0001, delta)));
           const clear = bootFloor(p, tip, d, end) - tip.y;
@@ -1947,15 +2187,14 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
             target.x = start.x + factor * dx;
             target.z = start.z + factor * dz;
           }
-          [mid, tip] = solve();
+          [mid, tip, perp, axis] = solve();
+          settle();
         }
       } else {
-        lowerRot = armFrame(mid.clone().sub(start), tip.clone().sub(mid)).multiply(
-          armFrame(upper.clone(), lower).invert(),
-        );
+        lowerRot = bone(mid, tip, joint.lower);
         end = lowerRot;
       }
-      place(j, start, point(upper, mid.clone().sub(start)));
+      place(j, start, bone(start, mid, joint.upper));
       place(j + 1, mid, lowerRot);
       place(j + 2, tip, end);
     }
