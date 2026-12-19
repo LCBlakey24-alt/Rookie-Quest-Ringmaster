@@ -6,7 +6,8 @@ const vm = require("node:vm");
 // Anatomical limits on solved joints: a whole match for both pairings, plus
 // every throw replayed from each side and in every powerbomb form, including
 // the viewer-only standing pop-up. Knees and elbows are hinges that bend one
-// way; hips keep their rotation and swing.
+// way; hips keep their rotation and swing; forearms turn the hand only as far
+// as a real forearm can.
 const window = {};
 vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
 const M = window.RingsideMatch;
@@ -32,10 +33,11 @@ const pairings = [
 ];
 const deg = 180 / Math.PI;
 
-test("knees and elbows bend one way only, and hips stay inside their range", async () => {
+test("knees and elbows bend one way only, and hips and forearms stay inside their range", async () => {
   const { Matrix4, Vector3, Quaternion } = await import("../../ui/vendor/three/three.module.min.js");
   const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
   const { poseRig, flexion, rotation, hipExcess } = await import("../../ui/js/ringside-pose.mjs");
+  const { forearm } = await import("../../ui/js/ringside-hands.mjs");
   const run = M.program(match, true);
   const tracks = [M.timeline(match, 0), M.timeline(match, 1)];
   const source = (key) => run.chapters.map((c) => run.at(c.at).beat).find((b) => b?.key === key);
@@ -63,6 +65,15 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
     return out;
   }
 
+  // Each hand's axis from the wrist to the middle knuckle, about which the
+  // forearm turns it. Pronation, palm towards the floor, is positive.
+  function hands(rest) {
+    return [0, 1].map((i) => {
+      const wrist = 7 + 6 * i;
+      return { i, wrist, s: i ? -1 : 1, forward: rest[23 + 15 * i].clone().sub(rest[wrist]).normalize() };
+    });
+  }
+
   const worst = {};
   const note = (metric, value, where) => {
     if (!(metric in worst) || value > worst[metric][0]) worst[metric] = [value, where];
@@ -73,6 +84,11 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
     downOutside = 0;
   // Moves whose free hand used to need a turned-out arm at the side.
   const freeHand = { frames: 0, worst: 0, where: "" };
+  // The pinned wrestler's hands, laid out overhead on the canvas.
+  const pinned = { frames: 0, worst: 0, where: "" };
+  // Hands the forearm's backstop had to stop.
+  let handFrames = 0,
+    stopped = 0;
 
   function inspect(rigs, pair, where, key) {
     pair.forEach((p, side) => {
@@ -80,6 +96,26 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
       const m = joints.map(() => new Matrix4());
       poseRig(m, joints, p);
       const P = joints.map((v, k) => v.clone().applyMatrix4(m[k]));
+      for (const { i, wrist, s, forward } of rigs[side].hands) {
+        const label = `${where} side ${side} hand${i}`;
+        const turn = new Quaternion()
+          .setFromRotationMatrix(m[wrist - 1])
+          .invert()
+          .multiply(new Quaternion().setFromRotationMatrix(m[wrist]));
+        let angle = 2 * Math.atan2(turn.x * forward.x + turn.y * forward.y + turn.z * forward.z, turn.w);
+        if (angle > Math.PI) angle -= 2 * Math.PI;
+        if (angle < -Math.PI) angle += 2 * Math.PI;
+        const pronation = s * angle * deg;
+        note("forearm pronation", pronation, label);
+        note("forearm supination", -pronation, label);
+        handFrames++;
+        if (Math.abs(pronation) > Math.min(forearm.pronation, forearm.supination) - 0.5) stopped++;
+        if (p.pinRest > 0.9) {
+          pinned.frames++;
+          if (Math.abs(pronation) > pinned.worst)
+            Object.assign(pinned, { worst: Math.abs(pronation), where: label });
+        }
+      }
       for (const { i, leg, j, d, front, c, neutral } of rig) {
         const label = `${where} side ${side} ${leg ? "leg" : "arm"}${i}`;
         const upper = P[j + 1].clone().sub(P[j]).normalize();
@@ -135,7 +171,7 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
   for (const pairing of pairings) {
     const rigs = pairing.map(([name, bulk, height]) => {
       const joints = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
-      return { joints, scale: new Vector3(bulk, height, 1), limbs: limbs(joints) };
+      return { joints, scale: new Vector3(bulk, height, 1), limbs: limbs(joints), hands: hands(joints) };
     });
     const names = pairing.map((r) => r[0]).join("/");
     for (let k = 0; k < run.duration * 15; k++) {
@@ -195,4 +231,17 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
   // The free hand rests in front of the hip, not out behind it.
   assert.ok(freeHand.frames > 100, "the fixture has an elbow pull and a wrist spin");
   assert.ok(freeHand.worst <= 5, `free arm ${freeHand.worst.toFixed(1)}° past range at ${freeHand.where}`);
+  // The rig has no forearm twist bone, so a turned hand pinches the wrist.
+  // A palm laid flat overhead in the pin needed 157° of pronation; it now
+  // rolls onto its back. The hand code stops any other turn at the forearm's
+  // range, for 0.2% of hand frames now: as the arms slap the mat on a back
+  // landing and as the pinned arms come back down.
+  for (const way of ["pronation", "supination"]) {
+    const [value, where] = worst["forearm " + way];
+    const limit = forearm[way] + 0.5;
+    assert.ok(value <= limit, `forearm ${way} ${value.toFixed(1)}° at ${where} exceeds ${limit}°`);
+  }
+  assert.ok(stopped / handFrames < 0.004, `${stopped} of ${handFrames} hands stopped at the forearm's range`);
+  assert.ok(pinned.frames > 100, "the fixture lays the pinned wrestler's arms out overhead");
+  assert.ok(pinned.worst < 40, `pinned hand turned ${pinned.worst.toFixed(1)}° at ${pinned.where}`);
 });

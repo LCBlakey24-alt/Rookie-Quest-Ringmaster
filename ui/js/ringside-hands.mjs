@@ -12,6 +12,21 @@ function smooth(x) {
   return t * t * (3 - 2 * t);
 }
 
+// How far the forearm turns the hand from its neutral, thumb up, in
+// degrees: pronation turns the palm down, supination turns it up. The rig
+// has no forearm twist bone, so any turn shows at the wrist, and the skin
+// there pinches into a narrow neck well before half a turn.
+export const forearm = { pronation: 80, supination: 80 };
+// A palm laid flat on the canvas rolls onto its back over this span of
+// requested turn, so the forearm never has to go past its range.
+const roll = { from: 60 * radians, span: 95 * radians };
+
+// Turn of a rotation about one of its own axes, from -pi to pi.
+function twistOf(q, axis) {
+  const angle = 2 * Math.atan2(q.x * axis.x + q.y * axis.y + q.z * axis.z, q.w);
+  return angle > Math.PI ? angle - 2 * Math.PI : angle < -Math.PI ? angle + 2 * Math.PI : angle;
+}
+
 function calibrate(rest, i) {
   const s = i ? -1 : 1;
   const wrist = 7 + 6 * i,
@@ -123,6 +138,7 @@ export function poseHands(m, rest, p) {
     cache.set(rest, rig);
   }
   const spin = new Quaternion(),
+    turn = new Quaternion(),
     delta = new Matrix4(),
     shift = new Vector3();
   // A local rotation about a bind pivot followed by the parent's transform.
@@ -140,6 +156,7 @@ export function poseHands(m, rest, p) {
     // the leg hook needs to keep that grip clear of the mat.
     const reach = 0.15 + 0.165 * smooth(-Math.sin(p.pitch));
     const brace = 1 - smooth((height - 0.19) / reach);
+    let over = 0;
     spin.setFromAxisAngle(forward, s * p.roll[i]);
     const surface = p.grips?.[i];
     const touch = surface ? surface.weight * (1 - brace) : 0;
@@ -163,10 +180,25 @@ export function poseHands(m, rest, p) {
         new Matrix4().makeBasis(f, normal, f.clone().cross(normal)),
       );
       const base = new Quaternion().setFromRotationMatrix(m[wrist]);
-      spin.slerp(base.invert().multiply(orient).multiply(palmFrame), brace);
+      const target = base.invert().multiply(orient).multiply(palmFrame);
+      // With the forearm laid out overhead, a flat palm would need more
+      // turn than the forearm has. The hand rolls onto its back instead,
+      // further the more turn the palm would need.
+      const turned = s * twistOf(target, forward);
+      over =
+        (p.pinRest ?? 0) *
+        (smooth((turned - roll.from) / roll.span) - smooth((-turned - roll.from) / roll.span));
+      if (over) target.multiply(turn.setFromAxisAngle(forward, -s * Math.PI * over));
+      spin.slerp(target, brace);
+      over = Math.abs(over) * brace;
     }
+    // Nothing else may turn the hand past the forearm's range.
+    const turned = (s * twistOf(spin, forward)) / radians;
+    const kept = Math.min(forearm.pronation, Math.max(-forearm.supination, turned));
+    if (kept !== turned) spin.multiply(turn.setFromAxisAngle(forward, s * (kept - turned) * radians));
     rotate(wrist, wrist, spin);
-    const curl = p.curl[i] * (1 - brace);
+    // A hand resting on its back relaxes into a loose curl.
+    const curl = p.curl[i] * (1 - brace) + 0.3 * over;
     let flex = curl;
     for (const { index, parent, finger, poses } of joints) {
       if (touch && parent === wrist) {
