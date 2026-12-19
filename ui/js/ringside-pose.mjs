@@ -884,6 +884,13 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
         hand.lerp(release, drive);
       }
       p.elbows[i].x += d * (0.45 * lift + 0.35 * drive);
+      // In a suplex the opponent hangs along the near flank. Keep that elbow
+      // tucked down and back at the hip during the lift, not out into their
+      // ribs, then turn it in under their waist as they pass overhead.
+      if (suplex && !i) {
+        const pole = v(-0.25, -0.75, -0.6).lerp(v(-0.6, -0.4, -0.6), smooth(t, 0.33, 0.41));
+        p.elbows[0].lerp(pole, envelope(t, 0.22, 0.319, 0.56, 0.6));
+      }
       // The chokeslam crouch opens the knees wide around the falling legs.
       if (!bomb && !suplex) p.knees[i].x += d * 0.6 * drive;
       // While the arms are open the elbows point out and back, under the
@@ -946,7 +953,11 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
         airborne,
       );
       hand.lerp(v(d * 0.283, 0.251, 0.377), lift);
-      p.knees[i].x += d * airborne * 0.39;
+      // On the classic powerbomb the knees spread wide as the hips come up,
+      // so they rise either side of the lifter's head instead of through
+      // the chest on their way over the shoulders. They close again
+      // before the drive down, clear of the kneeling lifter's thighs.
+      p.knees[i].x += d * airborne * (bomb ? 0.39 + 0.61 * (1 - smooth(t, 0.5, 0.56)) : 0.39);
     }
     if (down || rise || astride || fly) {
       // The first heel kicks high. The other leg follows later and
@@ -970,10 +981,17 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
 
       // Both palms slap wide on the powerbomb. One arm floats out
       // after a suplex or draws across the chest after a chokeslam.
+      // The suplex receiver's inner arm falls close along the body,
+      // past the lifter's head, instead of sweeping out across it.
       const palm = envelope(elapsed, 0.026 + lag, 0.165 + lag, 0.2 + lag, 0.43 + lag);
       const reach = envelope(elapsed, -0.046, 0.234, 0.388, 0.829);
+      const inner = suplex && !lead && !i;
       hand.lerp(
-        v(0.492 * d, 0.156, -0.058 + 0.074 * palm - 0.031 * envelope(elapsed, -0.101, 0.01, 0.044, 0.143)),
+        v(
+          (inner ? 0.197 : 0.492) * d,
+          inner ? 0.036 : 0.156,
+          -0.058 + 0.074 * palm - 0.031 * envelope(elapsed, -0.101, 0.01, 0.044, 0.143),
+        ),
         down,
       );
       if (bomb) hand.x += d * 0.131 * down * envelope(elapsed, -0.098, 0.022, 0.049, 0.499);

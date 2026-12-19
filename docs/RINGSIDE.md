@@ -356,9 +356,60 @@ In **Full match**, open **Moves / practice** and pick **Powerbomb** in a match w
 
 The keyframes were authored on two male rigs of the same height. While the receiver is seated, the contact pass raises or lowers them to suit the attacker's actual shoulder height. The female rig's shoulders sit 5.2 cm higher above the pelvis than the male rig's. `tests/browser/popup-powerbomb.test.cjs` checks four pairings: heavy on lean, lean on heavy, a short female attacker under a tall heavy receiver and a tall heavy attacker carrying a short lean female receiver. It requires the seated hips at least 5 cm above the attacker's shoulder line with the knees bent and the trunk upright, the receiver still in the air just before the marker and on the mat at it, the attacker's knees above 30 cm at impact, and planted boots from the catch to the release. It also checks per-frame joint steps against the motion audit's limits and the receiver's legs against the attacker's arms, legs and trunk. The same test switches the choice off in a copy of the programme and compares the two.
 
-`npm run test:motion` replays the fixture's powerbomb in both forms for both rigs and both sides. It checks grips, boot slide, landing and canvas contact and the receiver's leg overlap. The worst leg overlap is 3.1 cm, where the forearm rests on the thigh it holds. Measured the same way on the classic powerbomb, the receiver's thigh passes 10–11 cm into the lifter's arm on the lift and the shins pass up to 12 cm into the kneeling lifter's thighs during and after the landing.
+`npm run test:motion` replays the fixture's powerbomb in both forms for both rigs and both sides. It checks grips, boot slide, landing and canvas contact and the receiver's leg overlap. The worst leg overlap is 3.1 cm, where the forearm rests on the thigh it holds. Measured the same way on the classic powerbomb, the receiver's thigh passes 11 cm into the lifter's holding arm at the top of the lift and the legs pass up to 9 cm into the kneeling lifter just before the landing.
 
-Known limits: contact uses capsules around the bones, so brushing contact of up to 4 cm shows where a forearm holds a thigh, where the thighs sit on the shoulders and where the knees pass the attacker's thighs on the jump. Only builds from lean to heavy and the two rig heights have been checked. The receiver's run starts from wherever the previous exchange leaves them. There is no sit-out variant. The classic powerbomb still has the overlap described above.
+Known limits: contact uses capsules around the bones, so brushing contact of up to 4 cm shows where a forearm holds a thigh, where the thighs sit on the shoulders and where the knees pass the attacker's thighs on the jump. Only builds from lean to heavy and the two rig heights have been checked. The receiver's run starts from wherever the previous exchange leaves them. There is no sit-out variant. The classic powerbomb still has the overlap described above and in [Throw technique and clipping](#throw-technique-and-clipping).
+
+### Throw technique and clipping
+
+The tie-up and the three slams were compared with written descriptions of how each is worked and taken safely. The sources are listed at the end of this section. The changes are poses only. The clock, chapters, sounds, captions, results and saves are unchanged, and ragdoll physics plays no part.
+
+In **Full match**, open **Moves / practice** and pick each move. Watch from the side in **Orbit** at 0.25×, then in **Broadcast** at 1×.
+
+| Move | What to look for |
+| --- | --- |
+| Lock-up and arm control | Each wrestler steps slightly away from their collar arm, so the heads pass ear to ear instead of pressing face into face. |
+| Any back landing | Powerbombs, the chokeslam, the suplex, the clothesline, the dropkick and the finishing slams all end the same way. Both arms spread to about 45° and the palms slap flat as the back lands. The chin stays tucked. After a chokeslam the protective hand still goes back to the throat. |
+| Vertical suplex | The receiver hangs down the lifter's near side. The lifter keeps that elbow tucked low and back at the hip during the hoist, then turns it in under the receiver's waist as they pass overhead. The receiver's draped arm rides over the outside of the lifter's near shoulder instead of through the chest. On the way down, the receiver's inner arm falls close along their own body instead of sweeping across the lifter's head. |
+| Classic powerbomb | As the hips come up, the receiver's knees spread wide and pass either side of the lifter's head. They close again before the drive down. The receiver lands astride the kneeling lifter with a boot either side of the hips. |
+| Chokeslam | The receiver keeps the legs together and long through the drop. They fall between the lifter's opened knees and slap flat. The first knee then bends up instead of kicking into the lifter. |
+| Selling after a landing | A hand clutching the chest or ribs rests on the hunched trunk. It used to be placed on the upright body, so it sank into the chest as the wrestler bent over. |
+
+`tests/browser/move-realism.test.cjs` checks four pairings in the three-minute fixture: heavy on lean, lean on heavy, a female attacker on a heavy male, and a heavy male on a lean female. Every side and mirror is sampled.
+
+| Check | Requirement |
+| --- | --- |
+| Back landing, 0.02 s after each slam | Each wrist is more than 55 cm out from the line of the spine and less than 10 cm above the canvas, with the chin tucked. The chokeslam's protective hand is exempt. |
+| Classic powerbomb, 0.1 s after landing | The receiver's boots are on opposite sides of the lifter's pelvis, each more than 40 cm out, and more than 80 cm apart. |
+| Chokeslam, 0.15–0.05 s before landing | The receiver's ankles are less than 20 cm apart. |
+| Vertical suplex, 27–34.5% of the exchange | The lifter's near upper arm and forearm stay more than 10 cm from the line of the receiver's spine. The closest point was 0.2 cm. It is now 13.8 cm. |
+| Classic powerbomb, 44–52% of the exchange | The receiver's thighs stay more than 18 cm from the line of the lifter's spine. The closest point was 12.3 cm. It is now 22.3 cm. |
+| Lock-up, 25–75% of the exchange | The two heads stay more than 30 cm apart. |
+
+All six tests fail on `896c8eb`. The suplex and classic powerbomb checks also fail on `46fd9f1`, the commit before this pass.
+
+The worst overlap in each move was measured with a capsule survey that is not part of the repository. It samples at 30 Hz across two fixtures, both rigs, light and heavy builds and both sides. Each figure is the furthest any limb passes into the other wrestler's body.
+
+| Move | `896c8eb` | Now | Where the worst overlap is now |
+| --- | ---: | ---: | --- |
+| Vertical suplex | 16.8 cm | 11.1 cm | The lifter's near forearm round the receiver's waist during the hoist |
+| Classic powerbomb | 16.7 cm | 15.8 cm | The lifter's scoop forearm through the receiver's waist as the lift starts |
+| Chokeslam | 14.0 cm | 11.4 cm | The lifter's throat-grip forearm beside the receiver's jaw at the top |
+| Lock-up | 11.6 cm | 8.1 cm | The two forearms crossing in the tie-up |
+
+The audit's pop-up leg measurement, applied to the classic powerbomb, gives 11.2 cm at the top of the lift, unchanged, and 9.1 cm just before the landing. `npm run test:motion` stays within every per-frame step limit. The largest finger step is 0.1115 against the 0.115 limit, on the female suplex.
+
+Known limits:
+
+- For 2–3 frames as the suplex receiver turns over the top, about 53% of the throw, their waist sweeps up to 15 cm through the lifter's palm at the waistband. The body turns about 10 cm a frame there, faster than the arm can follow.
+- As the suplex receiver lets go mid-fall, the draped forearm passes 1–10 cm from the centre of the lifter's head for about five frames, as before.
+- The classic powerbomb setup stands the receiver beside the lifter instead of bent forward with the head between the lifter's thighs. The scoop arm is at full stretch, so it passes about 15 cm through the receiver's waist at the start of the lift. The thigh still rests 11 cm into the holding arm at the top. A re-authored setup is needed to remove both.
+- A forearm across a wrestler's own body in a setup or selling pose can pass 15–16 cm into their own trunk. A general self-collision pass was tried and removed because it made elbows and fingers jump between frames.
+- The survey also counts a palm resting on the belly as 13–16 cm of overlap with the wearer's trunk. Renders of those frames show the hand on the surface.
+- Only the chest and rib clutches follow the hunched trunk. The hand that goes to the lower back was not changed and can still pass into the flank on the way.
+- Only the four pairings and the three-minute fixture above were tested, in headless software WebGL rather than on a graphics card.
+
+Technique references: [Professional wrestling throws](https://en.wikipedia.org/wiki/Professional_wrestling_throws) for the suplex, powerbomb and chokeslam; [Bump (professional wrestling)](https://en.wikipedia.org/wiki/Bump_(professional_wrestling)) for the arm slap and chin tuck; [Professional wrestling holds](https://en.wikipedia.org/wiki/Professional_wrestling_holds) for the collar-and-elbow tie-up.
 
 ### How to check a change
 

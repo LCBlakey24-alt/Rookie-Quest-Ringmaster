@@ -310,6 +310,10 @@ function carry(a, b, key, t, form) {
     gripSurface(a, 1, shoulder, b.shoulders[0], 0.1, grip);
     gripSurface(b, 0, wrap, pad, 0.082, grip);
     b.p.elbows[0].x += 0.49 * grip;
+    // While inverted, the draped elbow rides up over the outside of the
+    // lifter's near shoulder. Pointing it out from the receiver's own side
+    // would drive the upper arm through the lifter's chest.
+    b.p.elbows[0].lerp(new Vector3(-0.85, 0.47, -0.5), windowAt(t, 0.3, 0.35, 0.43, 0.47));
   }
 }
 
