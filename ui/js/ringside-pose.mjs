@@ -1259,10 +1259,13 @@ function perform(side, frame, M, scale) {
       gap -= step * envelope(dt, -0.54, -0.04, 0.033, 0.41);
       if (s !== side) gap += 0.13 * envelope(dt, 0, 0.24, 0.3, 0.57);
     }
+    // Lock up ear to ear. Each steps to the side away from their collar
+    // arm so the heads pass beside each other instead of meeting.
+    const ear = tie ? -0.1 * envelope(r, 0.079, 0.21, 0.787, 0.89) : 0;
     return {
       x: -gap * Math.cos(sway) + sign * 0.126 * Math.sin(3 * Math.PI * r),
       y: 0.925 - 0.056 * tired - (tie ? 0.063 : 0),
-      z: gap * Math.sin(sway),
+      z: gap * Math.sin(sway) + ear,
       yaw: sway,
     };
   }
@@ -1519,12 +1522,20 @@ function sell(p, { level, peak, favour, d, since }) {
   // How hard the landing was picks the spot, so the hand travels there
   // once as the hurt comes on and never swaps targets on the way.
   const clutch = smooth(peak, 0.22, 0.52);
-  const hold =
+  // Rest the palm on the skin of the hunched trunk. A spot fixed to the
+  // upright body would end up inside the chest once it bends forward.
+  const lean = rot(0.9 * p.spine, 0.9 * p.twist);
+  const pivot = v(0, 0.17, 0);
+  const hold = (
     favour === "back"
       ? v(d * 0.168, 0.165, -0.118)
       : favour === "chest"
-        ? v(d * 0.052, 0.462, 0.148)
-        : v(-d * 0.045, 0.268, 0.192);
+        ? v(d * 0.052, 0.462, 0.235)
+        : v(-d * 0.045, 0.268, 0.215)
+  )
+    .sub(pivot)
+    .applyQuaternion(lean)
+    .add(pivot);
   const share = level / peak;
   p.hands[i].lerp(v(d * 0.2, 0.3, 0.36).lerp(hold, clutch), share * mix(peak, 1, clutch));
   p.hands[1 - i].lerp(v(-d * 0.218, 0.168, 0.262), 0.85 * level);
