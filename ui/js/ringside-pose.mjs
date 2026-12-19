@@ -545,70 +545,166 @@ function blendPose(p, q, w, scale) {
   }
   return p;
 }
-function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
+// Pelvis and ankle heights for a kneel on tucked toes, rig metres.
+const kneelHeight = 0.525,
+  kneelAnkle = 0.16;
+// Pop-up powerbomb, on the classic clock from throwPhase. The opponent backs
+// off two steps and runs in. The attacker steps up once, sets, and stays on
+// the spot. The opponent plants, is popped above the shoulders, and settles
+// on them. From the high seat both follow the classic drop and recovery,
+// moved with the attacker, who drives them down from a squat and stays up.
+const popAttacker = [
+  [0, -0.94, 0.92],
+  [0.08, -0.92, 0.915],
+  [0.17, -0.7, 0.885, 0, 0.17],
+  [0.22, -0.63, 0.848, 0, 0.2],
+  [0.25, -0.62, 0.835, 0, 0.18],
+  // Absorb the arrival, then drive up through the legs and arms.
+  [0.285, -0.615, 0.772, 0, 0.2],
+  [0.33, -0.61, 0.84, 0, 0.1],
+  [0.385, -0.615, 0.94, 0, -0.07],
+  [0.42, -0.62, 0.905, 0, -0.14],
+  [0.44, -0.62, 0.915, 0, -0.12],
+  [0.471, -0.625, 0.905, 0, -0.146],
+  [0.49, -0.62, 0.932, 0, -0.112],
+  [0.55, -0.71, 0.865, 0, 0.36],
+  [0.62, -0.813, 0.59, 0, 0.61],
+  [0.69, -0.92, 0.615, 0, 0.47],
+  [0.77, -0.95, 0.784, 0, 0.34],
+  [0.85, -0.95, 0.913, 0, 0.176],
+  [0.94, -0.945, 0.913],
+  [1, -0.94, 0.92],
+];
+const popReceiver = [
+  [0, -0.94, 0.92],
+  [0.04, -0.95, 0.92],
+  [0.12, -1.38, 0.91, -0.04, 0.12],
+  [0.155, -1.43, 0.885, 0.12, 0.2],
+  [0.2, -0.96, 0.9, 0.2, 0.22],
+  [0.235, -0.42, 0.905, 0.14, 0.16],
+  // Plant both boots at arm's length and sink. The toss sends the hips up
+  // in front of the attacker, who lets go at the top. The knees tuck high,
+  // pass over the shoulders, and the hips come down on to them.
+  [0.255, -0.17, 0.86, 0, 0.06],
+  [0.27, -0.13, 0.8, -0.02, 0.08],
+  [0.285, -0.11, 0.79, -0.02, 0.06],
+  [0.32, -0.04, 1.06, -0.04, 0.04],
+  [0.34, 0.04, 1.32, -0.06, 0.04],
+  [0.358, 0.1, 1.56, -0.07, 0.04],
+  [0.38, 0.14, 1.77, -0.05, 0.05],
+  [0.4, 0.2, 1.84, -0.02, 0.07],
+  [0.42, 0.29, 1.76, 0.04, 0.1],
+  [0.44, 0.345, 1.594, 0.071, 0.12],
+  [0.471, 0.335, 1.542, 0.098, 0.088],
+  [0.49, 0.342, 1.586, 0.05, 0.079],
+  [0.55, 0.06, 1.273, -0.72, 0],
+  [0.598, -0.05, 0.66, -1.38, 0],
+  [0.62, -0.077, 0.149, -1.571, 0],
+  [0.636, -0.077, 0.195, -1.571, 0],
+  [0.69, -0.077, 0.151, -1.571, 0],
+  [0.77, -0.263, 0.265, -0.943, 0.426],
+  [0.88, -0.46, 0.565, -0.191, 0.51],
+  [0.964, -0.52, 0.91, 0, 0.16],
+  [1, -0.56, 0.92, 0, 0.12],
+];
+// The pop-up attacker's hands are off the opponent at the top of the toss.
+export const popFree = (t) => envelope(t, 0.35, 0.372, 0.405, 0.432);
+function carry({ key: kind, length, variant, landing, form }, lead, u, pose, scale) {
   const suplex = kind === "suplex",
     bomb = kind === "powerbomb";
-  const plan = lead
-    ? [
-        [0, -0.94, 0.92],
-        [0.16, -0.52, 0.92],
-        [0.25, -0.28, 0.85, 0, 0.36],
-        [0.295, -0.263, 0.808, 0, 0.425],
-        [0.325, -0.245, 0.639, 0, 0.55],
-        // Drive with the legs first. Unfold the spine as the hips rise.
-        [0.364, -0.225, 0.772, 0, 0.449],
-        [0.426, -0.17, 0.947, 0, -0.08],
-        [0.471, -0.155, 0.904, 0, -0.146],
-        [0.49, -0.15, 0.932, 0, -0.112],
-        [0.55, suplex ? -0.204 : -0.24, suplex ? 0.75 : 0.865, suplex ? -0.68 : 0, suplex ? -0.09 : 0.36],
-        [0.62, suplex ? -0.25 : -0.343, suplex ? 0.16 : 0.59, suplex ? -Math.PI / 2 : 0, suplex ? 0 : 0.61],
-        [0.69, suplex ? -0.25 : -0.46, suplex ? 0.16 : 0.615, suplex ? -Math.PI / 2 : 0, suplex ? 0 : 0.47],
-        // Only the suplex sends the attacker down onto their back.
-        suplex ? [0.77, -0.55, 0.36, -0.65, 0.53] : [0.77, -0.536, 0.784, 0, 0.34],
-        suplex ? [0.85, -0.84, 0.56, 0, 0.42] : [0.85, -0.779, 0.913, 0, 0.176],
-        [0.94, -0.95, 0.913],
-        [1, -0.94, 0.92],
-      ]
-    : [
-        [0, -0.94, 0.92],
-        [0.16, -0.54, 0.93],
-        [0.25, -0.35, 0.925, suplex || bomb ? 0.37 : 0, 0.19],
-        [0.325, -0.32, 0.91, suplex || bomb ? 0.83 : 0, 0.24],
-        [0.38, -0.29, 1.213, suplex ? 1.79 : bomb ? 0.48 : -0.12, 0.18],
-        [
-          0.44,
-          bomb ? -0.125 : suplex ? -0.198 : -0.286,
-          suplex ? 2.04 : bomb ? 1.594 : 1.446,
-          suplex ? 2.99 : bomb ? 0.071 : -0.123,
-          0.12,
-        ],
-        [
-          0.471,
-          bomb ? -0.135 : suplex ? -0.19 : -0.286,
-          suplex ? 1.987 : bomb ? 1.542 : 1.401,
-          suplex ? 3.05 : bomb ? 0.098 : -0.169,
-          0.088,
-        ],
-        [
-          0.49,
-          bomb ? -0.128 : suplex ? -0.18 : -0.286,
-          suplex ? 2.009 : bomb ? 1.586 : 1.459,
-          suplex ? 3.12 : bomb ? 0.05 : -0.16,
-          0.079,
-        ],
-        [0.55, suplex ? 0.635 : -0.41, suplex ? 1.69 : 1.273, suplex ? 4.031 : -0.72, 0],
-        [0.598, suplex ? 1.478 : -0.52, 0.66, suplex ? 4.56 : -1.38, 0],
-        [0.62, suplex ? 1.71 : -0.547, 0.149, suplex ? 4.712 : -1.571, 0],
-        [0.636, suplex ? 1.71 : -0.547, 0.195, suplex ? 4.712 : -1.571, 0],
-        [0.69, suplex ? 1.71 : -0.547, 0.151, suplex ? 4.712 : -1.571, 0],
-        [0.77, suplex ? 1.5 : -0.733, 0.265, suplex ? 5.24 : -0.943, 0.426],
-        [0.88, suplex ? 1.29 : -0.93, 0.565, suplex ? 6.06 : -0.191, 0.51],
-        [0.964, suplex ? 1.16 : -0.965, 0.91, suplex ? Math.PI * 2 : 0, 0.16],
-        [1, suplex ? 1.16 : -0.94, 0.92, suplex ? Math.PI * 2 : 0, 0.12],
-      ];
+  // Only the classic powerbomb finishes on the knees.
+  const pop = bomb && form === "popup",
+    kneels = bomb && !pop;
+  const plan = pop
+    ? lead
+      ? popAttacker
+      : popReceiver
+    : lead
+      ? [
+          [0, -0.94, 0.92],
+          [0.16, -0.52, 0.92],
+          [0.25, -0.28, 0.85, 0, 0.36],
+          [0.295, -0.263, 0.808, 0, 0.425],
+          [0.325, -0.245, 0.639, 0, 0.55],
+          // Drive with the legs first. Unfold the spine as the hips rise.
+          [0.364, -0.225, 0.772, 0, 0.449],
+          [0.426, -0.17, 0.947, 0, -0.08],
+          [0.471, -0.155, 0.904, 0, -0.146],
+          [0.49, -0.15, 0.932, 0, -0.112],
+          [
+            0.55,
+            suplex ? -0.204 : -0.24,
+            suplex ? 0.75 : bomb ? 0.84 : 0.865,
+            suplex ? -0.68 : 0,
+            suplex ? -0.09 : bomb ? 0.42 : 0.36,
+          ],
+          // The powerbomb follows the slam all the way down onto both knees.
+          [
+            0.62,
+            suplex ? -0.25 : bomb ? -0.37 : -0.343,
+            suplex ? 0.16 : bomb ? kneelHeight : 0.59,
+            suplex ? -Math.PI / 2 : bomb ? 0.12 : 0,
+            suplex ? 0 : bomb ? 0.5 : 0.61,
+          ],
+          [
+            0.69,
+            suplex ? -0.25 : bomb ? -0.4 : -0.46,
+            suplex ? 0.16 : bomb ? kneelHeight + 0.01 : 0.615,
+            suplex ? -Math.PI / 2 : bomb ? 0.06 : 0,
+            suplex ? 0 : bomb ? 0.4 : 0.47,
+          ],
+          // Only the suplex sends the attacker down onto their back.
+          suplex
+            ? [0.77, -0.55, 0.36, -0.65, 0.53]
+            : bomb
+              ? [0.77, -0.47, 0.64, 0, 0.36]
+              : [0.77, -0.536, 0.784, 0, 0.34],
+          suplex
+            ? [0.85, -0.84, 0.56, 0, 0.42]
+            : [0.85, bomb ? -0.72 : -0.779, bomb ? 0.89 : 0.913, 0, 0.176],
+          [0.94, -0.95, 0.913],
+          [1, -0.94, 0.92],
+        ]
+      : [
+          [0, -0.94, 0.92],
+          [0.16, -0.54, 0.93],
+          [0.25, -0.35, 0.925, suplex || bomb ? 0.37 : 0, 0.19],
+          [0.325, -0.32, 0.91, suplex || bomb ? 0.83 : 0, 0.24],
+          [0.38, -0.29, 1.213, suplex ? 1.79 : bomb ? 0.48 : -0.12, 0.18],
+          [
+            0.44,
+            bomb ? -0.125 : suplex ? -0.198 : -0.286,
+            suplex ? 2.04 : bomb ? 1.594 : 1.446,
+            suplex ? 2.99 : bomb ? 0.071 : -0.123,
+            0.12,
+          ],
+          [
+            0.471,
+            bomb ? -0.135 : suplex ? -0.19 : -0.286,
+            suplex ? 1.987 : bomb ? 1.542 : 1.401,
+            suplex ? 3.05 : bomb ? 0.098 : -0.169,
+            0.088,
+          ],
+          [
+            0.49,
+            bomb ? -0.128 : suplex ? -0.18 : -0.286,
+            suplex ? 2.009 : bomb ? 1.586 : 1.459,
+            suplex ? 3.12 : bomb ? 0.05 : -0.16,
+            0.079,
+          ],
+          [0.55, suplex ? 0.635 : -0.41, suplex ? 1.69 : 1.273, suplex ? 4.031 : -0.72, 0],
+          [0.598, suplex ? 1.478 : -0.52, 0.66, suplex ? 4.56 : -1.38, 0],
+          [0.62, suplex ? 1.71 : -0.547, 0.149, suplex ? 4.712 : -1.571, 0],
+          [0.636, suplex ? 1.71 : -0.547, 0.195, suplex ? 4.712 : -1.571, 0],
+          [0.69, suplex ? 1.71 : -0.547, 0.151, suplex ? 4.712 : -1.571, 0],
+          [0.77, suplex ? 1.5 : -0.733, 0.265, suplex ? 5.24 : -0.943, 0.426],
+          [0.88, suplex ? 1.29 : -0.93, 0.565, suplex ? 6.06 : -0.191, 0.51],
+          [0.964, suplex ? 1.16 : -0.965, 0.91, suplex ? Math.PI * 2 : 0, 0.16],
+          [1, suplex ? 1.16 : -0.94, 0.92, suplex ? Math.PI * 2 : 0, 0.12],
+        ];
   // The suplex changes ends. Both wrestlers circle back around one
   // another during recovery so they cannot pass through each other.
-  const t = throwPhase(kind, u, length);
+  const t = throwPhase(kind, u, length, form);
   const track = plan.map(([at, x, y, pitch = 0, spine = 0.11]) => [
     at,
     x,
@@ -617,15 +713,17 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
     // the shoulders only once the receiver's hips have cleared the head.
     suplex
       ? 0.188 * envelope(at, 0.135, 0.235, 0.88, 1)
-      : bomb
-        ? 0.186 * envelope(at, 0.137, 0.233, 0.366, 0.44)
-        : 0.113 * envelope(at, 0.12, 0.247, 0.33, 0.46),
+      : pop
+        ? 0
+        : bomb
+          ? 0.186 * envelope(at, 0.137, 0.233, 0.366, 0.44)
+          : 0.113 * envelope(at, 0.12, 0.247, 0.33, 0.46),
     pitch,
     spine,
     0,
   ]);
   const at = (r) => {
-    const a = pose(track, throwPhase(kind, r, length));
+    const a = pose(track, throwPhase(kind, r, length, form));
     if (suplex) {
       // Rise on opposite lanes. Both turn toward the other wrestler,
       // then follow the arc back to their corners without crossing at centre.
@@ -639,7 +737,24 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
     return a;
   };
   const p = { ...stance(), ...at(u) };
-  footwork(p, (sec) => at(sec / length), length * u, scale);
+  // The runner takes quicker steps and swings both arms against the legs.
+  const sprint = pop && !lead;
+  footwork(
+    p,
+    (sec) => at(sec / length),
+    length * u,
+    scale,
+    sprint ? { gait: { step: 0.23, swing: 0.89 } } : {},
+  );
+  if (sprint)
+    travel(
+      p,
+      (sec) => at(sec / length),
+      length * u,
+      (length * u) / 0.23,
+      0,
+      envelope(t, 0.15, 0.18, 0.24, 0.262),
+    );
   const elapsed = (u - landing) * length;
   const onBack = !lead || suplex;
   // The mat interrupts the descent. A spline through the resting pose
@@ -651,7 +766,13 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
     const fall = mix(high, lead ? 0.16 : 0.149, r * (0.16 + 0.84 * r));
     p.y = mix(p.y, fall, smooth(r, 0, 0.19));
   }
-  if (!onBack) p.y -= 0.049 * envelope(elapsed, -0.051, 0.057, 0.072, 0.342);
+  // The attacker drops with the opponent. Their knees meet the canvas
+  // on the same frame as the opponent's back, never ahead of it.
+  if (lead && kneels && t >= 0.49 && t < 0.62) {
+    const r = (t - 0.49) / 0.13;
+    p.y = mix(p.y, mix(0.932, kneelHeight, r * (0.16 + 0.84 * r)), smooth(r, 0, 0.25));
+  }
+  if (!onBack) p.y -= (kneels ? 0.022 : 0.049) * envelope(elapsed, -0.051, 0.057, 0.072, 0.342);
   const hit = envelope(elapsed, -0.03, 0.019, 0.026, 0.096);
   const rebound = envelope(elapsed, 0.028, 0.123, 0.139, 0.322);
   if (onBack && t >= 0.62 && t < 0.69) {
@@ -661,10 +782,19 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
   }
   const lift = envelope(t, 0.22, 0.319, 0.49, 0.592);
   const down = onBack ? envelope(t, 0.55, 0.619, 0.716, 0.841) : 0;
+  // The pop-up receiver keeps the legs splayed until just before the mat.
+  const astride = pop && !lead ? envelope(t, 0.585, 0.625, 0.716, 0.841) : 0;
   const rise = onBack ? envelope(t, 0.681, 0.765, 0.82, 0.941) : 0;
   const drive = lead && !suplex ? envelope(t, 0.525, 0.617, 0.675, 0.801) : 0;
-  const plant = smooth(suplex ? u / 0.79 : u, 0.2, 0.319);
-  const load = lead ? plant * (1 - smooth(t, suplex ? 0.49 : 0.672, suplex ? 0.573 : 0.755)) : 0;
+  // The pop-up attacker is set before the runner arrives.
+  const plant = pop ? smooth(t, 0.215, 0.25) : smooth(suplex ? u / 0.79 : u, 0.2, 0.319);
+  const load = lead
+    ? plant * (1 - smooth(t, suplex ? 0.49 : kneels ? 0.548 : 0.672, suplex ? 0.573 : kneels ? 0.603 : 0.755))
+    : 0;
+  // Knees reach the canvas with the opponent's back. The front boot comes
+  // through first to rise from a half kneel, the other knee stays down.
+  const kneel = lead && kneels ? envelope(t, 0.565, 0.619, 0.7, 0.79) : 0;
+  const halfKneel = lead && kneels ? envelope(t, 0.69, 0.745, 0.79, 0.86) : 0;
   const base = rot(p.pitch);
   p.twist *= 1 - Math.max(lift, down);
   p.nod = 0.24 * down + 0.126 * rise + (onBack ? 0.139 * hit - 0.062 * rebound : 0);
@@ -701,15 +831,21 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
     const d = i ? -1 : 1,
       hand = p.hands[i],
       shoe = p.feet[i];
-    const catchWeight = envelope(t, 0.219, 0.285, 0.503, 0.577);
+    const catchWeight = pop ? envelope(t, 0.24, 0.27, 0.553, 0.612) : envelope(t, 0.219, 0.285, 0.503, 0.577);
     grasp(p, i, envelope(t, 0.124, 0.2, 0.681, 0.85), catchWeight, lead ? lift : 0.43 * catchWeight);
     if (lead) {
       // Brace through the lift. The hips drive upwards between planted boots.
-      const lane = suplex ? 0.188 : bomb ? 0.093 : 0.0565;
+      const lane = pop ? 0 : suplex ? 0.188 : bomb ? 0.093 : 0.0565;
       const across = d * (suplex ? 0.247 : 0.285) + (p.z - lane) / scale.x;
-      shoe.lerp(v(across, soleDepth - p.y, -0.155 - p.x + d * 0.063), load);
+      shoe.lerp(v(across, soleDepth - p.y, (pop ? -0.625 : -0.155) - p.x + d * 0.063), load);
       p.shoe[i] *= 1 - load;
       p.toe[i] = mix(p.toe[i], d * 0.21, load);
+      if (pop) {
+        // Hands open in front of the hips while the runner comes in.
+        const ready = envelope(t, 0.1, 0.19, 0.25, 0.3);
+        hand.lerp(v(d * 0.245, 0.27, 0.37), ready);
+        grasp(p, i, ready, 0, p.tension[i]);
+      }
       const extension = smooth(t, 0.32, 0.44);
       const height = suplex ? 0.834 : bomb ? 0.688 : i ? 0.996 : 0.522;
       hand.lerp(
@@ -721,17 +857,76 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
         lift,
       );
       hand.z += 0.19 * envelope(t, 0.486, 0.55, 0.59, 0.64);
+      if (pop) {
+        // Let go at the top of the toss and open the arms wide so the legs
+        // can come over the shoulders. The thighs are caught on landing.
+        const open = popFree(t);
+        hand.lerp(v(d * 0.62, 0.48, 0.12), open);
+        grasp(p, i, open, 0, p.tension[i] * (1 - open));
+      }
       // Follow the throw down outside the falling legs, then return to guard.
       if (drive) {
-        const release = bomb
-          ? v(d * 0.394, -0.023, 0.605 + d * 0.047)
-          : i
-            ? v(-0.239, -0.041, 0.742)
-            : v(0.482, 0.125, 0.367);
+        // The pop-up hands let go under the thighs and lift clear inside
+        // the splayed legs as they fall away.
+        const release = pop
+          ? v(d * 0.34, 0.24, 0.4)
+          : bomb
+            ? v(d * 0.394, -0.023, 0.605 + d * 0.047)
+            : i
+              ? v(-0.239, -0.041, 0.742)
+              : v(0.482, 0.125, 0.367);
         hand.lerp(release, drive);
       }
       p.elbows[i].x += d * (0.45 * lift + 0.35 * drive);
+      // While the arms are open the elbows point out and back, under the
+      // knees as they pass over the shoulders. Holding the thighs and on the
+      // drive they tuck down inside the splayed legs.
+      if (pop) {
+        p.elbows[i].lerp(v(d * 0.75, -0.3, -0.3), envelope(t, 0.33, 0.38, 0.41, 0.45));
+        p.elbows[i].lerp(v(d * 0.3, -0.9, 0.45), envelope(t, 0.41, 0.46, 0.7, 0.8));
+      }
       if (!bomb && !suplex && i) hand.x += 0.138 * lift;
+      if (kneel || halfKneel) {
+        // Tuck the toes under and keep both hands pressing the thighs down.
+        const front = d === -variant;
+        const tucked = v(d * 0.168, kneelAnkle - p.y, -0.42 - 0.03 * d * variant);
+        const step = v(d * 0.2, soleDepth - p.y, 0.36);
+        shoe.lerp(tucked, kneel);
+        if (front) shoe.lerp(step, halfKneel);
+        p.shoe[i] = mix(p.shoe[i], front ? mix(1.45, 0, halfKneel) : 1.45, kneel);
+        p.toe[i] = mix(p.toe[i], 0, kneel);
+        p.knees[i].lerp(v(d * 0.12, 0, 1), kneel);
+        hand.lerp(v(d * 0.3, -0.19, 0.5), kneel * (1 - smooth(t, 0.66, 0.74)));
+      }
+    } else if (pop) {
+      // Legs trail close together under the hips on the way up, inside
+      // the attacker's arms. Past the shoulder line they come up between
+      // the arms, either side of the head, and fold over the shoulders.
+      const flight = smooth(t, 0.29, 0.335);
+      const over = smooth(t, 0.357, 0.398);
+      // On the drive the knees splay round the attacker's arms.
+      const splay = smooth(t, 0.47, 0.56);
+      shoe.lerp(v(d * 0.1, -0.78, -0.24), flight * (1 - over));
+      shoe.lerp(v(d * 0.28, -0.45, 0.52), flight * over);
+      // Heels tuck under the thighs while the knees pass over the shoulders,
+      // then the shins unfold down the attacker's back.
+      shoe.lerp(v(d * 0.2, -0.36, 0.16), flight * envelope(t, 0.355, 0.378, 0.405, 0.44));
+      // The shins swing back over the arms before they hang down the back.
+      shoe.lerp(v(d * 0.3, -0.12, 0.72), flight * envelope(t, 0.395, 0.425, 0.44, 0.475));
+      // Pump the arms harder against the legs on the run in.
+      const run = envelope(t, 0.16, 0.185, 0.232, 0.252);
+      const pump = d * Math.cos((Math.PI * length * u) / 0.23) * run;
+      hand.z += 0.13 * pump;
+      hand.y += 0.045 * pump;
+      // Arms swing back into the sink and up with the jump. They come down
+      // on to the shoulders only once the hips are above them.
+      hand.lerp(v(d * 0.32, 0.02, -0.18), envelope(t, 0.248, 0.272, 0.28, 0.312));
+      hand.lerp(v(d * 0.38, 0.68, 0.22), envelope(t, 0.28, 0.345, 0.37, 0.43));
+      p.elbows[i].x += d * 0.3 * envelope(t, 0.26, 0.3, 0.36, 0.42);
+      hand.lerp(v(d * 0.283, 0.251, 0.377), envelope(t, 0.39, 0.44, 0.49, 0.592));
+      shoe.x += d * 0.2 * splay;
+      p.knees[i].x += d * (flight * 0.14 * over + 0.3 * splay);
+      p.knees[i].lerp(v(d * 0.2, 0.45, 1), flight * 4 * over * (1 - over));
     } else {
       const airborne = envelope(t, 0.31, 0.415, 0.565, 0.622);
       shoe.lerp(
@@ -755,7 +950,8 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
       const swing = lead ? 0.218 : bomb ? 0.638 : suplex ? 0.379 : 0.517;
       const kick = bounce * (first ? 1 : bomb ? 0.794 : 0.637);
       const width = 0.182 + (bomb ? 0.069 : 0.034) * kick;
-      shoe.lerp(v(width * d, -0.895 + tuck * kick, -0.05 + swing * kick), down);
+      if (pop) shoe.lerp(v(d * (0.5 + 0.03 * kick), -0.52 + 0.08 * kick, -0.03 + 0.2 * kick), astride);
+      else shoe.lerp(v(width * d, -0.895 + tuck * kick, -0.05 + swing * kick), down);
       p.shoe[i] += down * kick * 0.26;
       p.knees[i].x += d * (bomb ? 0.352 : 0.207) * down * kick;
 
@@ -807,7 +1003,14 @@ function carry({ key: kind, length, variant, landing }, lead, u, pose, scale) {
       p.knees[i].x += d * 0.28 * squat;
       if (!front) p.knees[i].lerp(v(d * 0.226, -1.438, 0.82), fold * squat);
     }
-    if (!lead) {
+    if (!lead && pop) {
+      // Both boots stay planted through the sink until the legs extend.
+      const brace = envelope(t, 0.248, 0.262, 0.298, 0.318);
+      const goal = v(d * 0.15 + p.z / scale.x, soleDepth - p.y, -0.11 - p.x + d * 0.04);
+      shoe.lerp(goal, brace);
+      p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
+      p.toe[i] = mix(p.toe[i], 0.12 * d, brace);
+    } else if (!lead) {
       // A bent torso must not pull the receiver's boots off the mat.
       // Hold both soles in ring space until the actual upward drive.
       const brace = envelope(t, 0.141, 0.247, 0.325, 0.392);

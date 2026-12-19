@@ -2744,9 +2744,15 @@ test("the paired solver tracks different heights, preserves misses and is indepe
       if (key !== "suplex") {
         const lift = read(sample(0.48))[0];
         const impact = read(sample(0.62))[0];
-        const rise = read(sample(0.77))[0];
+        // The classic powerbomb drives down on to both knees and comes up
+        // through a half kneel. Its boots stay planted under load until the
+        // kneel begins.
+        const rise = read(sample(key === "powerbomb" ? 0.85 : 0.77))[0];
+        const planted = key === "powerbomb" ? read(sample(0.59))[0] : impact;
         for (const foot of [10, 16])
-          assert.ok(impact[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+          assert.ok(planted[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+        if (key === "powerbomb")
+          for (const knee of [9, 15]) assert.ok(impact[knee].y < 0.2, "powerbomb lands without kneeling");
         for (const wrist of [7, 13])
           assert.ok(impact[wrist].y < impact[2].y, key + " returned to guard before impact");
         assert.ok(rise[0].y > impact[0].y + 0.12, key + " attacker fell backwards");

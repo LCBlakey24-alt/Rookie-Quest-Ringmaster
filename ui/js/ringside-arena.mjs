@@ -508,7 +508,7 @@ export function arena(show) {
         const s = beat.offense ? -1 : 1;
         if (high) {
           const suplex = beat.key === "suplex";
-          const r = throwPhase(beat.key, sample.u, beat.length);
+          const r = throwPhase(beat.key, sample.u, beat.length, beat.form);
           const dt = (sample.u - beat.landing) * beat.length;
           // Hold the wide composition through release. Let the wrestlers
           // fall through the frame before following them onto the mat.

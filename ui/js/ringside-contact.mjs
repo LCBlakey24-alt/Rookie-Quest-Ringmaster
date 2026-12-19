@@ -8,7 +8,7 @@ import { lineContact } from "./ringside-clothesline.mjs";
 import { fitPinSupport } from "./ringside-canvas.mjs";
 import { fitCover } from "./ringside-pins.mjs";
 import { gripSurface } from "./ringside-hands.mjs";
-import { positions, exchange, poseRig } from "./ringside-pose.mjs";
+import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 
 const up = new Vector3(0, 1, 0);
@@ -82,6 +82,8 @@ function body(p, { scale, joints }, side) {
     bounds,
     move,
     reach,
+    // Height of the shoulders above the pelvis in the rest pose, unscaled.
+    shoulderRest: joints[5].y,
     get knees() {
       return fittedKnees();
     },
@@ -175,24 +177,68 @@ function follow(a, b, w) {
   a.p.gaze = w * Math.max(-0.447, Math.min(0.453, angle - 0.095));
 }
 
-function carry(a, b, key, t) {
+function carry(a, b, key, t, form) {
+  const pop = key === "powerbomb" && form === "popup";
+  // On a pop-up both watch each other from the start of the run.
   if (key !== "suplex") {
-    follow(a, b, windowAt(t, 0.292, 0.409, 0.78, 0.977));
-    follow(b, a, windowAt(t, 0.347, 0.423, 0.501, 0.567));
+    follow(a, b, windowAt(t, pop ? 0.08 : 0.292, pop ? 0.18 : 0.409, 0.78, 0.977));
+    follow(b, a, windowAt(t, pop ? 0.13 : 0.347, pop ? 0.2 : 0.423, 0.501, 0.567));
   }
   // Tuck before the wrist crosses the bend axis and let the elbow
   // unfold after the hand has let go. Cutting this at release pops the
   // elbow even if the wrist itself has a continuous trajectory.
   if (key === "suplex") b.p.elbows[0].x -= 0.57 * windowAt(t, 0.455, 0.516, 0.552, 0.608);
-  const grip = windowAt(t, 0.161, 0.259, 0.514, 0.572);
+  // The pop-up catch meets the runner's hips as both boots plant.
+  // It holds the thighs through most of the drive down and lets go late.
+  const grip = pop ? windowAt(t, 0.232, 0.268, 0.553, 0.612) : windowAt(t, 0.161, 0.259, 0.514, 0.572);
+  // The toss lets go at the top. Only the receiver's palms reach for the
+  // shoulders while the legs come over.
+  const held = pop ? grip * (1 - popFree(t)) : grip;
   if (!grip) return;
-  const lifting = smooth(t, 0.322, 0.429);
+  const lifting = pop ? smooth(t, 0.3, 0.405) : smooth(t, 0.322, 0.429);
   // The IK goals are wrist pivots. Leave room between the pivot and the
   // skeleton for the receiver's soft tissue and the heel of the hand.
   const across = b.shoulders[0].clone().sub(b.shoulders[1]).normalize();
   const front = across.clone().cross(b.neck.clone().sub(b.waist)).normalize();
   const arc = Math.sin(Math.PI * lifting);
-  if (key === "powerbomb") {
+  if (pop) {
+    // The keyframes seat the runner on a full-size male rig's shoulders.
+    // Raise or lower the runner for the attacker's actual shoulder height.
+    const seat = windowAt(t, 0.33, 0.4, 0.53, 0.6);
+    const rise = a.p.y * (a.scale.y - 1) + a.shoulderRest * a.scale.y - 0.499 - b.p.y * (b.scale.y - 1);
+    if (seat && rise) b.move(up.clone().multiplyScalar(rise * seat));
+    // Non-physical anchors only. Palms meet the waist and move to the outside
+    // of the hips for the toss. They let go while the knees come over the
+    // head, then take the outside of the thighs on the shoulders and slide
+    // under them on the drive. The receiver's palms ride the shoulder caps.
+    const toss = smooth(t, 0.285, 0.335),
+      wrap = smooth(t, 0.372, 0.43),
+      drive = smooth(t, 0.47, 0.55);
+    for (const i of [0, 1]) {
+      const d = i ? 1 : -1;
+      const waist = b.origin.clone().lerp(b.waist, 0.42);
+      const flank = waist
+        .clone()
+        .addScaledVector(across, d * (0.178 * b.scale.x + 0.035))
+        .addScaledVector(front, 0.03);
+      // Hold the outside of the thighs on the shoulders. On the drive the
+      // hands slide under them towards the hips, inside the splayed legs.
+      const bone = b.hips[1 - i].clone().lerp(b.knees[1 - i], 0.06 + 0.5 * wrap - 0.28 * drive);
+      const axis = b.knees[1 - i]
+        .clone()
+        .sub(b.hips[1 - i])
+        .normalize();
+      const out = across.clone().multiplyScalar(d);
+      out.addScaledVector(axis, -out.dot(axis)).normalize();
+      const side = bone
+        .clone()
+        .addScaledVector(out, 0.112 * b.scale.x * (1 - 0.5 * drive))
+        .addScaledVector(up, 0.045 * wrap - 0.11 * drive);
+      gripSurface(a, i, flank.lerp(side, toss), waist.lerp(bone, toss), 0.17 - 0.052 * toss, held);
+      const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
+      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, windowAt(t, 0.375, 0.43, 0.514, 0.572));
+    }
+  } else if (key === "powerbomb") {
     // The receiver folds forward. Clear the hip creases on the way out
     // and scoop under the thighs from below, independent of chest pitch.
     const near = across.clone().cross(up).normalize();
@@ -370,7 +416,7 @@ export function contact(poses, rigs, frame, m, M) {
     receiver.reach(receiver.p.hands[1], hand, w);
     lead.reach(lead.p.hands[1], hand.clone().lerp(receiver.shoulders[1], 0.39), w);
   } else if (["powerbomb", "suplex", "chokeslam"].includes(key)) {
-    carry(lead, receiver, key, throwPhase(key, u, beat.length));
+    carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
   for (const [at, side, type, miss] of beat.hits)
     strike(actors[side], actors[1 - side], (u - at) * beat.length, type, miss, key === "body");

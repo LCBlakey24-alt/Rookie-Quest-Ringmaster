@@ -197,7 +197,7 @@ In **Full match**, choose **Moves / practice** and look in **Timeline**. Try **B
 | --- | --- |
 | Jab, cross or kick | The supporting ankle steadies as the strike reaches the other wrestler. A jab and a cross turn the head in different directions. A body shot brings the guard down. A missed cross still passes over a duck. |
 | Lock-up and forearm control | Hands follow the opponent’s shoulders or the shared grip as the wrestlers shift their weight. |
-| Powerbomb and chokeslam | The lifter braces with both feet apart. Watch the eyes follow the lift, the hands drive down, then the hips rise as the receiver’s legs settle. |
+| Powerbomb and chokeslam | The lifter braces with both feet apart. Watch the eyes follow the lift, the hands drive down, then the hips rise as the receiver’s legs settle. On the classic powerbomb the lifter drives down on to both knees at the landing and comes back up through a half kneel. The chokeslam lifter stays on their feet. |
 | Vertical suplex | Both wrestlers go down. After the receiver lands on the far side, each takes a different path back to guard. |
 | Overhead slam finish | The heads pass on opposite sides. The guiding hand lets go before the arm folds. |
 
@@ -339,6 +339,26 @@ How much of a landing shows depends only on the match clock, the move, the wrest
 Run `npm test`. `tests/browser/handover.test.cjs` checks the neighbouring exchanges on each frame, the walking distance, continuity at 60 Hz across every boundary, planted boots, replay from a seek, the size and length of the hunch against fatigue, and that strikes, landings and counts fall outside the handover. Four of its seven tests fail on `896c8eb`.
 
 Known limits: the first exchange after the opening, the two around the tag or circling, and the last before the finish still ease to the shared stance. A wrestler can carry up to half a metre of a get-up's own travel before turning towards the next spot. The worst sampled case is a suplex into an arm drag. An attacker with nowhere to go waits in guard for about 1.5 seconds with only breathing and sway. A powerbomb, chokeslam or clothesline lands late in its exchange, so the hunch shows for one to two seconds before the next hold takes the hands. There is no limp and no change to the choice or speed of the next move. In the TV cut an exchange can open with a wrestler still favouring a move from an omitted stretch. The hand on the back or chest has no collision check and can clip gear or hair.
+
+### Pop-up powerbomb
+
+A powerbomb whose receiver fights as a high flyer, luchador or striker becomes a pop-up. The choice reads the receiver's style from the roster, so it uses no seeded draw. The programme's chapters, sounds, clock and captions are identical with the pop-up switched on or off, and results, saves and commentary do not change. Both wrestlers play one authored clip on the exchange's own clock. Ragdoll physics plays no part in it.
+
+In **Full match**, open **Moves / practice** and pick **Powerbomb** in a match with an agile receiver. Watch it from the side in **Orbit** and from **Broadcast** at 0.25×, then at 1×. The share of the exchange is given for each beat.
+
+| Beat | What to look for |
+| --- | --- |
+| Approach, 0–25% | The receiver backs off, then runs in with opposite arm and leg swing and planted footfalls. The attacker stays on the spot, turns to face the run and opens the hands in front of the hips. |
+| Pop, 25–45% | Both boots plant at arm's length. The attacker sinks, takes the hips and throws the receiver straight up, then lets go and opens both arms wide. The receiver tucks both knees high over the attacker's head. |
+| Top, 45–55% | The legs come down either side of the head. The shins swing back over the arms and hang down the attacker's back. The receiver sits upright on the shoulders with both knees bent. The attacker holds the outside of the thighs with both feet planted. The hands are rig anchors, not a simulated grip. |
+| Drop and impact, 55–62% | The attacker drives down into a deep squat. The hands slide under the thighs and the receiver's legs splay round the attacker's arms. The hands let go just before the mat and lift clear inside the legs. The receiver lands face up and astride the attacker's legs. The mat sound and the camera bump fire at 62%, the same landing marker as the classic powerbomb. |
+| Recovery, 82–100% | The attacker stands back up. The receiver settles and rises away. There is no second impact cue and no snap into the next exchange. A cover comes only when the programme schedules one as its own exchange. |
+
+The keyframes were authored on two male rigs of the same height. While the receiver is seated, the contact pass raises or lowers them to suit the attacker's actual shoulder height. The female rig's shoulders sit 5.2 cm higher above the pelvis than the male rig's. `tests/browser/popup-powerbomb.test.cjs` checks four pairings: heavy on lean, lean on heavy, a short female attacker under a tall heavy receiver and a tall heavy attacker carrying a short lean female receiver. It requires the seated hips at least 5 cm above the attacker's shoulder line with the knees bent and the trunk upright, the receiver still in the air just before the marker and on the mat at it, the attacker's knees above 30 cm at impact, and planted boots from the catch to the release. It also checks per-frame joint steps against the motion audit's limits and the receiver's legs against the attacker's arms, legs and trunk. The same test switches the choice off in a copy of the programme and compares the two.
+
+`npm run test:motion` replays the fixture's powerbomb in both forms for both rigs and both sides. It checks grips, boot slide, landing and canvas contact and the receiver's leg overlap. The worst leg overlap is 3.1 cm, where the forearm rests on the thigh it holds. Measured the same way on the classic powerbomb, the receiver's thigh passes 10–11 cm into the lifter's arm on the lift and the shins pass up to 12 cm into the kneeling lifter's thighs during and after the landing.
+
+Known limits: contact uses capsules around the bones, so brushing contact of up to 4 cm shows where a forearm holds a thigh, where the thighs sit on the shoulders and where the knees pass the attacker's thighs on the jump. Only builds from lean to heavy and the two rig heights have been checked. The receiver's run starts from wherever the previous exchange leaves them. There is no sit-out variant. The classic powerbomb still has the overlap described above.
 
 ### How to check a change
 

@@ -622,6 +622,10 @@
         else cue(start + 0.51 * total, "crowd", { heat: ai?.heat ?? 0.3 + progress * 0.33 });
         const title = titles[key];
         add(start, title);
+        // An agile opponent charges in and is popped up into the powerbomb.
+        // Read from the roster, so no seeded draw or later beat changes.
+        const popup =
+          key === "powerbomb" && /fly|lucha|aerial|strik/i.test(m.teams[1 - offense][active].look.style);
         append(start, total, anchor, {
           key,
           offense,
@@ -632,6 +636,7 @@
           attempt,
           variant: pick(2) ? 1 : -1,
           title,
+          ...(popup && { form: "popup" }),
         });
       }
       add(15.44 + shift, "Finish sequence");
