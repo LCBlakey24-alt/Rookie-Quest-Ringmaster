@@ -185,6 +185,9 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
       const weight = leg ? 0.62 : controlled ? 0.28 : down ? 0.46 : kind === "clothesline" ? 0.36 : 0.68;
       // Avoid reaching through the torso on an unusually deep fold.
       const excursion = q.sub(target).clampLength(0, leg ? 0.43 : 0.38);
+      // The chokeslam lifter crouches over the legs, so they slap down
+      // flat between the lifter's knees instead of swinging up.
+      if (leg && kind === "chokeslam") excursion.y = Math.min(excursion.y, 0.04);
       target.addScaledVector(excursion, loose * weight * free);
     }
   }

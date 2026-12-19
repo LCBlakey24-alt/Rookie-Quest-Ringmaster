@@ -782,8 +782,14 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
   }
   const lift = envelope(t, 0.22, 0.319, 0.49, 0.592);
   const down = onBack ? envelope(t, 0.55, 0.619, 0.716, 0.841) : 0;
-  // The pop-up receiver keeps the legs splayed until just before the mat.
-  const astride = pop && !lead ? envelope(t, 0.585, 0.625, 0.716, 0.841) : 0;
+  // A powerbomb ends with the lifter between the legs that were on the
+  // shoulders, so they land astride. The pop-up receiver keeps the legs
+  // splayed until just before the mat.
+  const astride =
+    suplex || lead || !bomb ? 0 : envelope(t, pop ? 0.585 : 0.56, pop ? 0.625 : 0.619, 0.716, 0.841);
+  // A chokeslam receiver keeps the legs together and long, so they fall
+  // between the crouching lifter's knees.
+  const fly = suplex || bomb || lead ? 0 : envelope(t, 0.47, 0.52, 0.6, 0.64);
   const rise = onBack ? envelope(t, 0.681, 0.765, 0.82, 0.941) : 0;
   const drive = lead && !suplex ? envelope(t, 0.525, 0.617, 0.675, 0.801) : 0;
   // The pop-up attacker is set before the runner arrives.
@@ -878,6 +884,8 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
         hand.lerp(release, drive);
       }
       p.elbows[i].x += d * (0.45 * lift + 0.35 * drive);
+      // The chokeslam crouch opens the knees wide around the falling legs.
+      if (!bomb && !suplex) p.knees[i].x += d * 0.6 * drive;
       // While the arms are open the elbows point out and back, under the
       // knees as they pass over the shoulders. Holding the thighs and on the
       // drive they tuck down inside the splayed legs.
@@ -940,18 +948,23 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       hand.lerp(v(d * 0.283, 0.251, 0.377), lift);
       p.knees[i].x += d * airborne * 0.39;
     }
-    if (down || rise) {
+    if (down || rise || astride || fly) {
       // The first heel kicks high. The other leg follows later and
       // unwinds more slowly. Mirror the sequence on seeded variants.
       const first = d === side;
       const lag = first ? 0 : 0.064;
       const bounce = envelope(elapsed, bomb ? -0.166 : -0.102, 0.121 + lag, 0.167 + lag, 0.574 + 2 * lag);
-      const tuck = lead ? 0.088 : bomb ? 0.352 : suplex ? 0.19 : 0.276;
-      const swing = lead ? 0.218 : bomb ? 0.638 : suplex ? 0.379 : 0.517;
-      const kick = bounce * (first ? 1 : bomb ? 0.794 : 0.637);
-      const width = 0.182 + (bomb ? 0.069 : 0.034) * kick;
-      if (pop) shoe.lerp(v(d * (0.5 + 0.03 * kick), -0.52 + 0.08 * kick, -0.03 + 0.2 * kick), astride);
+      // Under the chokeslam lifter's crouch the knee bends up and the heel
+      // draws in towards the hips instead of swinging up straight.
+      const tuck = lead ? 0.088 : bomb ? 0.352 : suplex ? 0.19 : 0.5;
+      const swing = lead ? 0.218 : bomb ? 0.638 : suplex ? 0.379 : 0.25;
+      const kick =
+        bounce * (first ? 1 : bomb ? 0.794 : 0.637) * (lead || bomb || suplex ? 1 : first ? 0.8 : 0.3);
+      const width = (lead || bomb || suplex ? 0.182 : 0.07) + (bomb ? 0.069 : 0.034) * kick;
+      if (bomb && !lead)
+        shoe.lerp(v(d * (0.5 + 0.03 * kick), -0.52 + 0.08 * kick, -0.03 + 0.2 * kick), astride);
       else shoe.lerp(v(width * d, -0.895 + tuck * kick, -0.05 + swing * kick), down);
+      if (fly) shoe.lerp(v(d * 0.06, -0.86, -0.1), fly);
       p.shoe[i] += down * kick * 0.26;
       p.knees[i].x += d * (bomb ? 0.352 : 0.207) * down * kick;
 

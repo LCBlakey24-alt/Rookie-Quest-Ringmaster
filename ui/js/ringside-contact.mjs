@@ -1,6 +1,6 @@
 // Resolve paired contacts from this instant only. All distances are metres
 // in ring space until a goal is transformed back into a scaled rig.
-import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
+import { Euler, Matrix4, Quaternion, Vector3 } from "../vendor/three/three.module.min.js";
 import { reactToImpact } from "./ringside-ragdoll.mjs";
 import { clearBody, clearKnees } from "./ringside-collision.mjs";
 import { kickContact } from "./ringside-dropkick.mjs";
@@ -322,12 +322,72 @@ export function activePoses(m, tracks, rigs, frame, M, member = 0) {
   return poses;
 }
 
+// Take a back landing the way wrestlers are trained to. The chin tucks
+// on the way down, and both arms open to about 45 degrees from the trunk
+// so the palms slap the canvas with the back and spread the load. The
+// slap lands on the booked mat cue and adds no sound or timing of its own.
+const slapping = {
+  powerbomb: [0, 1],
+  chokeslam: [0, 1],
+  suplex: [0, 1],
+  rebound: [0, 1],
+  dropkick: [0.8, 1],
+};
+function backBump(poses, frame, m, M) {
+  const { beat } = frame;
+  let dt, key, offense;
+  if (beat) {
+    if (beat.landing == null || !slapping[beat.key]) return;
+    ({ key, offense } = beat);
+    dt = (frame.u - beat.landing) * beat.length;
+  } else {
+    // The high kick, the overhead slam and the clothesline before the dive.
+    if (M.decision(m) || !["kick", "power", "aerial"].includes(m.move)) return;
+    const first = m.move === "aerial";
+    key = "rebound";
+    offense = m.winner;
+    dt = frame.t - (first ? 16.71 : 20.25);
+  }
+  const open = smooth(dt, -0.26, -0.01) * (1 - smooth(dt, 0.2, 0.52));
+  const tuck = smooth(dt, -0.3, -0.06) * (1 - smooth(dt, 0.24, 0.62));
+  // The fingers open well ahead of the slap so the palm lands flat.
+  const relax = smooth(dt, -0.45, -0.02) * (1 - smooth(dt, 0.2, 0.52));
+  // On contact the palms meet the canvas even if the back lands sloped,
+  // then lift off it a little as the canvas recoils. Wait for the back,
+  // so the hands never reach the canvas before it.
+  const flat = smooth(dt, -0.12, 0) * (1 - smooth(dt, 0.04, 0.14));
+  if (!relax && !tuck) return;
+  for (const [side, p] of poses.entries()) {
+    const share = slapping[key][side === offense ? 0 : 1];
+    if (!share) continue;
+    // Hand goals are pelvis-relative in world directions. Lay the arms
+    // out in the body's own frame, so they open with the fall and do not
+    // reach for the canvas early: out to the side, towards the feet and a
+    // little behind the back.
+    const base = new Quaternion().setFromEuler(new Euler(p.pitch, 0, 0, "YXZ"));
+    const mat = (p.floor || 0) - p.y;
+    const press = flat * (1 - smooth(-mat, 0.17, 0.3));
+    for (const i of [0, 1]) {
+      const d = i ? -1 : 1;
+      // After a chokeslam the protective hand goes back to the throat.
+      if (key === "chokeslam" && side !== offense && d !== (beat.variant || (side ? -1 : 1))) continue;
+      const slap = new Vector3(d * 0.664, 0.17, -0.04).applyQuaternion(base);
+      slap.y = Math.min(slap.y, slap.y + (mat + 0.062 - slap.y) * press);
+      p.hands[i].lerp(slap, open * share);
+      p.elbows[i].lerp(new Vector3(d * 0.6, -0.35, -0.7), open * share);
+      p.curl[i] *= 1 - relax * share;
+    }
+    p.nod += 0.32 * tuck * share;
+  }
+}
+
 function pairedPose(m, tracks, rigs, frame, M, member) {
   const poses = rigs.map(({ scale }, side) => {
     const rest = positions(m, side, tracks[side], frame.t, M, member, scale);
     return frame.beat?.key ? exchange(rest, side, frame, M, scale) : rest;
   });
   contact(poses, rigs, frame, m, M);
+  backBump(poses, frame, m, M);
   // The lower spine sits 29 mm nearer the pelvis axis in the flatter
   // bind pose. Match the back to the canvas while keeping both palm
   // targets in place. Let the shoulders take over on the first recoil.
