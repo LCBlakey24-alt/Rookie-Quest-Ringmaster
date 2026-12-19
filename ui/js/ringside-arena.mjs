@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { canvasWidth, canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
+import { canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
 import { rampHeight } from "./ringside-footwork.mjs";
@@ -12,6 +12,7 @@ import { sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { ringKit } from "./ringside-ring.mjs";
+import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -109,12 +110,10 @@ function ring(scene, show) {
     return obj;
   }
   const box = (w, h, d, ...args) => add(new T.BoxGeometry(w, h, d), ...args);
-  // The vertical skirt stays rigid. Leave the top open for the sprung deck.
+  // The padded lip round the deck stays rigid; the sprung deck meets it at
+  // the pinned edge and the skirt hangs from under it.
   const canvas = canvasDeck();
-  const skirt = new T.BoxGeometry(canvasWidth, 0.12, canvasWidth);
-  const faces = skirt.index.array;
-  skirt.setIndex([...faces.slice(0, 12), ...faces.slice(18)]);
-  add(skirt, new T.MeshLambertMaterial({ color: 0x334257 }), 0, -0.06, 0, Math.PI / 4);
+  add(...kit.lip, 0, 0, 0, Math.PI / 4);
   add(
     canvas.geometry,
     new T.MeshPhongMaterial({ map: mat, vertexColors: true, shininess: 12, specular: 0x171c21 }),
@@ -123,7 +122,10 @@ function ring(scene, show) {
     0,
   );
   add(...kit.floor, 0, -1.02, 0);
-  box(5.378, 0.92, 5.378, base, 0, -0.563, 0, Math.PI / 4);
+  add(...kit.mats, 0, 0, 0);
+  // Narrower than the skirt by its inward swing, so the cloth never enters it.
+  box(hang.base * 2, 0.92, hang.base * 2, base, 0, -0.563, 0, Math.PI / 4);
+  const skirt = apronCloth(kit.apron, add);
   const walls = [],
     nearPost = [],
     ropes = [],
@@ -135,7 +137,6 @@ function ring(scene, show) {
       a = angle + Math.PI / 4,
       u = Math.sin(a),
       v = Math.cos(a);
-    add(...kit.apron, u * 2.712, -0.554, v * 2.712, a);
     const post = add(...kit.post, x * 3.54, 0, z * 3.54, angle);
     if (i === 0) nearPost.push(post);
     const wire = new T.MeshBasicMaterial({
@@ -188,6 +189,7 @@ function ring(scene, show) {
     cloth,
     canvas,
     stretch: (...params) => tension(ropes, corners, ...params),
+    skirt,
     adapt(camera, ringside, clearCorner) {
       for (const { mesh, solid, faded } of foreground) mesh.material = clearCorner ? faded : solid;
       for (const { rope, solid, faded } of ropes) {
@@ -361,7 +363,8 @@ export function arena(show) {
     generation = 0,
     pressure = null,
     tracks,
-    impacts;
+    impacts,
+    finishes;
   const M = window.RingsideMatch;
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
   async function prepare(m) {
@@ -378,6 +381,7 @@ export function arena(show) {
     tracks = [0, 1].map((side) => M.timeline(m, side));
     pressure = null;
     impacts = M.impacts(m);
+    finishes = impacts.filter((at) => at === 16.71 || at === 20.25);
     ready = m;
     return true;
   }
@@ -464,6 +468,9 @@ export function arena(show) {
     );
     house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample);
     set.stretch(action, m, t, sample);
+    // The skirt swings after each landing. Its slow flutter in the hall's
+    // air is ambient motion, so it follows the reduced-motion setting.
+    set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
     let clearCorner = false;
     const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
     const directed = mode === "broadcast" || mode === "impact";

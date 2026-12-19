@@ -111,7 +111,7 @@ Choose **Booking → Venue and event artwork → Arena tier** before the show. T
 
 The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings. Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and 1,926 spectators, and the stadium from 24 rows and 3,240. Both now start with rows of folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, so the upper tiers read as a dim mass behind the lit ring.
 
-Every room also has a ringside crew. A commentary desk of three sits on the far left side of the ring and the timekeeper and announcer on the far right, with a bell. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion disables flashes and ambient crowd and stage movement.
+Every room also has a ringside crew. A commentary desk of three sits on the far left side of the ring and the timekeeper and announcer on the far right, with a bell. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, padded floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion disables flashes and ambient crowd and stage movement.
 
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 
@@ -262,6 +262,38 @@ The printed deck uses a grid of 80 by 80 cells with fixed edges. Each landing lo
 Run `npm test` to check shoulder separation with planted feet, the mirrored recoveries, the timing and position of the dent, edge anchoring, surface interpolation and replay. Run `npm run test:motion` for the solved grip distances, weighted hand vertices and boot outlines against the flexing deck. The grip check samples the closest point on each hand during the last fifth of the lift before release. It allows 4 cm to the approximate grip surface. During a landing the nearest hand must come within 1.5 cm of the deck in the first 50 ms.
 
 The underlying throws combine authored motion, contact corrections and the receiver’s simulated follow-through. The deck uses a damped wave model. Fingers and limbs can still overlap during pickups, upside-down transitions and covers. Knee steering eases off as the body tips over. The checks cover the sampled rigs and actions only.
+
+### Ring skirt, lip and floor mats
+
+Choose **Arena** or **Hard cam** to see the ring as a whole. Watch the entrances to see it from the ramp.
+
+- **Lip.** The canvas now wraps over a padded lip, 3 cm in radius, round the edge of the deck. It replaces the flat 12 cm band. The lip turns smoothly at each corner, and the skirt's top edge tucks in under it.
+- **Skirt.** The skirt is four separate cloths that hang from a line of eyelets.
+  - After each landing the hem swings out and back. It swings at 4.1 rad/s, the natural rate of a hanging sheet 85 cm long, then dies away within 3.2 seconds.
+  - The side nearest the fall swings furthest. A faster ripple runs along the skirt from the point nearest the landing.
+  - A throw that ended the previous exchange keeps swinging the cloth across the hand-over. The finishing slams also move it.
+  - A slow draught moves the cloth slightly at all times. Reduced motion turns the draught off but keeps the swing after landings, as it does for the deck and ropes.
+  - The match clock drives the motion, so pausing and seeking show the same folds as normal playback.
+- **Mats.** Padded mats, 2.5 cm thick, now surround the ring on the floor. There are four panels a side and a square at each corner. Each mat rolls over at its edge and has a stitched welt, with a dark seam between panels. There is no mat where the ramp meets the floor: the corner square there is left out and the two panels beside it stop short. The steel steps stand on the mats. The hall floor around them is now plain painted concrete instead of the checked pattern that stood in for mats.
+- **Base.** The ring's base is 8 cm narrower. The cloth can then swing inward without passing into it.
+
+Run `npm test` for `tests/browser/ring-apron.test.cjs`. It checks:
+
+- the skirt hangs still with no landing, and its line of eyelets never moves;
+- a landing swings the hem out and back at least three times, the side facing the fall furthest;
+- the motion is below 12% of its peak after 2.4 s and gone at 3.2 s;
+- under the heaviest pairs of landings anywhere in the ring, the cloth stays out of the base, off the mats and above them;
+- exchange landings, carried-over landings and the finishing slams each swing the skirt, and the entrances do not;
+- the mats cover the whole band round the ring, with no overlaps, apart from the foot of the ramp. No mat corner lies on the 3.6 m runway's foot;
+- the skirt's top edge is under the lip.
+
+Known limits.
+
+- The skirt is a fitted model of a hanging curtain, not a cloth simulation. Nothing collides with it, and it has no folds beyond its baked pleats. No wrestler ever leaves the ring or lands on the apron, so nothing touches it.
+- The swing uses the receiver's current position, not where the fall happened, so a receiver who rolls away moves the strongest part of the swing with them.
+- The swing is a few centimetres at most. It reads clearly only in a close view. In **Broadcast** and **Ringside** the skirt is low in the picture or under the score strip, and the **Orbit** camera cannot drop low enough to look at it.
+- The mats are flat. They do not dent under the steps or sag at the seams.
+- The cost of redrawing the cloth each frame was not measured on a graphics card.
 
 ### Impact timing
 
@@ -580,8 +612,8 @@ Venues share the same ring size and ramp alignment. Different shows change the b
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
 - `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
-- `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts and elbow motion. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
+- `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion and the ring skirt and mats. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 
 ## Model sources and rebuilding
