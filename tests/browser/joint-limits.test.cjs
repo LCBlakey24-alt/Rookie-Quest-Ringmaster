@@ -4,8 +4,9 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 // Anatomical limits on solved joints: a whole match for both pairings, plus
-// every throw replayed from each side and in both powerbomb forms. Knees and
-// elbows are hinges that bend one way; hips keep their rotation and swing.
+// every throw replayed from each side and in every powerbomb form, including
+// the viewer-only standing pop-up. Knees and elbows are hinges that bend one
+// way; hips keep their rotation and swing.
 const window = {};
 vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
 const M = window.RingsideMatch;
@@ -126,7 +127,13 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
       const frame = run.at(k / 15);
       inspect(rigs, activePoses(match, tracks, rigs, frame, M), `${names} t=${(k / 15).toFixed(2)}`);
     }
-    for (const [key, form] of [["suplex"], ["powerbomb"], ["powerbomb", "popup"], ["chokeslam"]])
+    for (const [key, form] of [
+      ["suplex"],
+      ["powerbomb"],
+      ["powerbomb", "popup"],
+      ["powerbomb", "standing"],
+      ["chokeslam"],
+    ])
       for (const offense of [0, 1]) {
         const beat = { ...source(key), offense, ...(form && { form }) };
         for (let u = 0; u <= 1; u += 1 / 120) {

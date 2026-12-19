@@ -211,7 +211,8 @@ function follow(a, b, w) {
 }
 
 function carry(a, b, key, t, form) {
-  const pop = key === "powerbomb" && form === "popup";
+  // The viewer-only standing pop-up holds and seats like the run-in.
+  const pop = key === "powerbomb" && (form === "popup" || form === "standing");
   // On a pop-up both watch each other from the start of the run.
   if (key !== "suplex") {
     follow(a, b, windowAt(t, pop ? 0.08 : 0.292, pop ? 0.18 : 0.409, 0.78, 0.977));

@@ -607,6 +607,19 @@ const popReceiver = [
   [0.964, -0.52, 0.91, 0, 0.16],
   [1, -0.56, 0.92, 0, 0.12],
 ];
+// Standing pop-up, shown only in the opt-in viewer. Matches never choose it.
+// Authored from written descriptions of the technique, not from video. The
+// opponent walks in at a stroll, with no back-off and no run. The attacker
+// takes them at the waist, tosses them straight up and catches them on the
+// shoulders, then goes on with the same toss, seat and drive as the run-in.
+const standReceiver = [
+  [0, -0.94, 0.92],
+  [0.06, -0.93, 0.92, 0.04, 0.14],
+  [0.17, -0.55, 0.915, 0.08, 0.18],
+  [0.215, -0.24, 0.91, 0.06, 0.14],
+  [0.24, -0.18, 0.895, 0.02, 0.1],
+  ...popReceiver.filter(([at]) => at >= 0.255),
+];
 // The pop-up attacker's hands are off the opponent at the top of the toss.
 export const popFree = (t) => envelope(t, 0.35, 0.372, 0.405, 0.432);
 // Classic powerbomb from a standing headscissors. The lifter stands with the
@@ -671,13 +684,17 @@ const bombReceiver = [
 function carry({ key: kind, length, variant, landing, form }, lead, u, pose, scale) {
   const suplex = kind === "suplex",
     bomb = kind === "powerbomb";
-  // Only the classic powerbomb finishes on the knees.
-  const pop = bomb && form === "popup",
+  // Only the classic powerbomb finishes on the knees. The standing pop-up
+  // differs from the run-in only until the toss.
+  const standing = bomb && form === "standing",
+    pop = bomb && (form === "popup" || standing),
     kneels = bomb && !pop;
   const plan = pop
     ? lead
       ? popAttacker
-      : popReceiver
+      : standing
+        ? standReceiver
+        : popReceiver
     : kneels
       ? lead
         ? bombLifter
@@ -768,7 +785,7 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
   };
   const p = { ...stance(), ...at(u) };
   // The runner takes quicker steps and swings both arms against the legs.
-  const sprint = pop && !lead;
+  const sprint = pop && !lead && !standing;
   footwork(
     p,
     (sec) => at(sec / length),
@@ -971,7 +988,7 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       // The shins swing back over the arms before they hang down the back.
       shoe.lerp(v(d * 0.3, -0.12, 0.72), flight * envelope(t, 0.395, 0.425, 0.44, 0.475));
       // Pump the arms harder against the legs on the run in.
-      const run = envelope(t, 0.16, 0.185, 0.232, 0.252);
+      const run = standing ? 0 : envelope(t, 0.16, 0.185, 0.232, 0.252);
       const pump = d * Math.cos((Math.PI * length * u) / 0.23) * run;
       hand.z += 0.13 * pump;
       hand.y += 0.045 * pump;
