@@ -1002,7 +1002,8 @@ function shortArmKnee(lead, { beat, u }, scale) {
   return p;
 }
 
-export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
+// The move on its own clock, before the handover at either end.
+function perform(side, frame, M, scale) {
   const { beat: b, u } = frame;
   const { offense, key, hits, fatigue, variant, length } = b;
   const lead = side === offense,
@@ -1012,14 +1013,11 @@ export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
   // Keep the shared grip inside the shorter arm span. Convert it from
   // ring coordinates into each wrestler's scaled local coordinates.
   const halfSpan = (gap) => (key === "turn" ? Math.min(0.558, gap * 0.414) : gap * 0.394);
-  const weight = envelope(u, 0, 0.12, 0.88, 1);
-  if (!weight) return rest;
-  if (key === "wristlock") return blendPose(rest, wristlock(lead, frame, scale), weight, scale);
-  if (key === "cover") return blendPose(rest, nearFall(lead, frame, M, scale), weight, scale);
-  if (key === "knee") return blendPose(rest, shortArmKnee(lead, frame, scale), weight, scale);
-  if (key === "dropkick") return blendPose(rest, dropkick(stance(), lead, frame, scale), weight, scale);
-  if (["suplex", "powerbomb", "chokeslam"].includes(key))
-    return blendPose(rest, carry(b, lead, u, M.pose, scale), weight, scale);
+  if (key === "wristlock") return wristlock(lead, frame, scale);
+  if (key === "cover") return nearFall(lead, frame, M, scale);
+  if (key === "knee") return shortArmKnee(lead, frame, scale);
+  if (key === "dropkick") return dropkick(stance(), lead, frame, scale);
+  if (["suplex", "powerbomb", "chokeslam"].includes(key)) return carry(b, lead, u, M.pose, scale);
   const phase = (r) => smooth(r, 0.154, 0.805);
   function at(r) {
     const x = phase(r);
@@ -1121,9 +1119,218 @@ export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
       }
     }
   }
-  const mixed = blendPose(rest, p, weight, scale);
-  mixed.exertion = tired * weight;
-  return mixed;
+  p.exertion = tired;
+  return p;
+}
+
+// Each exchange fades in from, and back out to, a guard over this share
+// of its length. Contacts and grips all fall inside the remainder.
+const edge = 0.12;
+
+// Back-to-back exchanges never return to the shared opening stance. Walk
+// from where the last move's action left this wrestler to where the next
+// one's begins, skipping each move's own trip out to a neutral corner.
+// The route and its footfalls are measured from the boundary itself, so
+// both sides of it, and any seek, reconstruct the same guard.
+function handover(side, frame, M, scale) {
+  const { beat, u, prev, next } = frame;
+  const leaving = u > 0.5;
+  const other = leaving ? next : prev;
+  if (!other?.key) return null;
+  const [a, b] = leaving ? [beat, other] : [other, beat];
+  const sec = leaving ? (u - 1) * beat.length : u * beat.length;
+  const before = edge * a.length,
+    after = edge * b.length;
+  const settled = (of, at) => perform(side, { ...frame, beat: of, u: at, prev: null, next: null }, M, scale);
+  const from = settled(a, 1 - edge),
+    to = settled(b, edge);
+  const turn = to.yaw - Math.round((to.yaw - from.yaw) / (2 * Math.PI)) * 2 * Math.PI;
+  const route = (r) => ({
+    x: mix(from.x, to.x, r),
+    z: mix(from.z, to.z, r),
+    yaw: mix(from.yaw, turn, r),
+  });
+  const at = (sec + before) / (before + after);
+  const progress = smooth(at, 0, 1);
+  const tired = mix(a.fatigue[side], b.fatigue[side], progress);
+  // Keep breathing and shifting weight through the boundary. A guard that
+  // holds one sample of the opening reads as a reset between moves.
+  const clock = b.start + sec;
+  const p = { ...stance(), ...route(progress) };
+  p.y = 0.925 - 0.056 * tired + 0.006 * Math.sin(2.6 * clock + side);
+  // Take one deliberate step with each boot for every 45 cm, starting
+  // with the boot nearer the way of travel. Each print is fixed in the
+  // ring, so the pelvis passes over a planted boot, not a sliding one.
+  const dx = to.x - from.x,
+    dz = to.z - from.z;
+  const heading = (from.yaw + turn) / 2;
+  const forward = dx * Math.cos(heading) - dz * Math.sin(heading),
+    lateral = -dx * Math.sin(heading) - dz * Math.cos(heading);
+  const first = forward + lateral >= 0 ? 0 : 1;
+  const travel = Math.hypot(dx, dz) + 0.3 * Math.abs(turn - from.yaw);
+  const strides = Math.max(1, Math.ceil(travel / 0.45));
+  const slot = 0.76 / (2 * strides);
+  const swing = Math.min(slot, 0.5 / (before + after));
+  const sin = Math.sin(p.yaw),
+    cos = Math.cos(p.yaw);
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    const print = (r) => {
+      const { x, z, yaw } = route(r);
+      const across = d * 0.175 * scale.x,
+        lead = d * 0.158;
+      return {
+        x: x - Math.sin(yaw) * across + Math.cos(yaw) * lead,
+        z: z - Math.cos(yaw) * across - Math.sin(yaw) * lead,
+        yaw,
+      };
+    };
+    // Which of this boot's steps is under way, and how far through it.
+    const order = i === first ? 0 : 1;
+    let done = 0,
+      phase = 0;
+    for (let k = 0; k < strides; k++) {
+      const middle = 0.12 + (2 * k + order + 0.5) * slot;
+      const r = (at - middle) / swing + 0.5;
+      if (r >= 1) done = k + 1;
+      else if (r > 0) {
+        done = k;
+        phase = r;
+      }
+    }
+    const here = print(done / strides),
+      there = print(Math.min(1, (done + 1) / strides));
+    const glide = phase * phase * (3 - 2 * phase);
+    const reach = Math.hypot(there.x - here.x, there.z - here.z) + 0.3 * Math.abs(there.yaw - here.yaw);
+    const arc = Math.sin(Math.PI * phase) ** 2 * smooth(reach, 0.012, 0.06);
+    const x = mix(here.x, there.x, glide) - p.x,
+      z = mix(here.z, there.z, glide) - p.z;
+    const angle = mix(here.yaw, there.yaw, glide) - p.yaw;
+    p.feet[i].set(
+      (-sin * x - cos * z) / scale.x,
+      soleDepth + arc * (0.034 + 0.05 * Math.min(1, reach / 0.4)),
+      cos * x - sin * z,
+    );
+    p.toe[i] = d * 0.12 + Math.atan2(Math.sin(angle) / scale.x, Math.cos(angle));
+    p.shoe[i] = 0.3 * arc * Math.cos(Math.PI * phase) * Math.sign(forward || 1);
+    p.twist += d * arc * 0.05;
+  }
+  // Let the pelvis give on a long stride before a knee runs out of reach.
+  for (const [i, f] of p.feet.entries()) {
+    const limit = f.y + Math.sqrt(Math.max(0, 0.914 ** 2 - (f.x - (i ? -0.13 : 0.13)) ** 2 - f.z ** 2));
+    p.y -= Math.max(0, p.y - limit);
+  }
+  for (const foot of p.feet) foot.y -= p.y;
+  p.look = 0.05 * Math.sin(2.3 * clock + side);
+  p.twist += 0.045 * Math.sin(3.1 * clock + 2 * side);
+  p.spine += 0.127 * tired + 0.02 * Math.cos(2.6 * clock + side);
+  p.nod += 0.13 * tired;
+  for (const i of [0, 1])
+    p.hands[i].y += 0.02 * Math.sin(3.4 * clock + 2 * i + side) - tired * (i ? 0.114 : 0.128);
+  return { pose: p, effort: tired };
+}
+
+// Who goes down in each move and how hard, for the attacker and the
+// receiver, on a scale where a powerbomb is one. The last entry is what
+// the wrestler favours once back on their feet.
+const bumps = {
+  powerbomb: [0, 1, "back"],
+  chokeslam: [0, 0.95, "back"],
+  suplex: [0.4, 0.9, "back"],
+  rebound: [0, 0.8, "chest"],
+  dropkick: [0.2, 0.75, "chest"],
+  cover: [0, 0.55, "back"],
+  knee: [0, 0.5, "ribs"],
+};
+function bump(beat, side) {
+  const entry = bumps[beat.key];
+  const level = entry?.[side === beat.offense ? 0 : 1];
+  if (!level) return null;
+  // A near fall is felt from the kickout. The knee doubles its target over
+  // on its own clock, so favour the ribs from where that fold lets go.
+  const at = beat.key === "cover" ? beat.attempt.escape : beat.key === "knee" ? 0.68 : beat.landing;
+  return { level, at, favour: entry[2] };
+}
+
+// How much of the last landing this wrestler still shows, from zero to
+// one. It lasts longer on a tired wrestler, applies only once they are
+// upright again and leaves both hands free before the next move's grips.
+// The match clock alone decides it, so a seek shows the same wrestler.
+export function selling(p, side, frame, weight = 1) {
+  const { beat, u, prev } = frame;
+  let source = beat,
+    hurt = bump(beat, side),
+    since,
+    share = 1;
+  if (hurt && u >= hurt.at) {
+    since = (u - hurt.at) * beat.length;
+    // With no exchange to hand over to, straighten up with the fade into
+    // the shared tag or finish, which has its own choreography.
+    if (u > 0.5 && !frame.next?.key) share = weight;
+  } else {
+    hurt = prev?.key && weight < 1 ? bump(prev, side) : null;
+    if (!hurt) return null;
+    source = prev;
+    since = (1 - hurt.at) * prev.length + u * beat.length;
+    share = 1 - weight;
+  }
+  const wear = source.fatigue[side];
+  const hold = 2.6 + 2.4 * wear,
+    fade = 2.4 + 2.6 * wear;
+  const upright = smooth(p.y, 0.68, 0.86) * (1 - smooth(Math.abs(Math.sin(p.pitch)), 0.1, 0.42));
+  const felt = smooth(since, 0, 0.5) * (1 - smooth(since, hold, hold + fade));
+  const peak = hurt.level * (0.62 + 0.38 * wear);
+  const level = peak * felt * share * upright;
+  if (!(level >= 0.001)) return null;
+  // Favour the side away from the arm that pushed up off the canvas.
+  const d = (source.variant || 1) * (side === source.offense ? 1 : -1);
+  return { level, peak, favour: hurt.favour, d, since };
+}
+
+function sell(p, { level, peak, favour, d, since }) {
+  const i = d > 0 ? 0 : 1;
+  const breath = Math.sin(since * 5.2);
+  // Hunch over the planted boots. Lowering the pelvis alone would lift them.
+  const sink = 0.03 * level;
+  p.y -= sink;
+  for (const foot of p.feet) foot.y += sink;
+  p.spine += (0.25 + 0.022 * breath) * level;
+  p.nod += 0.16 * level;
+  p.twist += d * 0.09 * level;
+  p.look -= d * 0.07 * level;
+  // A light knock only drops the guard. A heavy one brings a hand to the
+  // small of the back, the collarbone or the ribs while the other hangs.
+  // How hard the landing was picks the spot, so the hand travels there
+  // once as the hurt comes on and never swaps targets on the way.
+  const clutch = smooth(peak, 0.22, 0.52);
+  const hold =
+    favour === "back"
+      ? v(d * 0.168, 0.165, -0.118)
+      : favour === "chest"
+        ? v(d * 0.052, 0.462, 0.148)
+        : v(-d * 0.045, 0.268, 0.192);
+  const share = level / peak;
+  p.hands[i].lerp(v(d * 0.2, 0.3, 0.36).lerp(hold, clutch), share * mix(peak, 1, clutch));
+  p.hands[1 - i].lerp(v(-d * 0.218, 0.168, 0.262), 0.85 * level);
+  p.elbows[i].lerp(favour === "back" ? v(d, -0.22, -0.6) : v(d * 0.8, -0.8, 0.1), share * clutch);
+  for (const j of [0, 1]) p.curl[j] = mix(p.curl[j], j === i ? 0.2 : 0.34, level);
+  p.exertion = Math.max(p.exertion || 0, level);
+  p.sell = level;
+}
+
+export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
+  const weight = envelope(frame.u, 0, edge, 1 - edge, 1);
+  const link = weight < 1 ? handover(side, frame, M, scale) : null;
+  let p = link ? link.pose : rest;
+  if (weight) {
+    const move = perform(side, frame, M, scale);
+    p = blendPose(p, move, weight, scale);
+    if (move.exertion != null) p.exertion = move.exertion * weight;
+  }
+  if (link) p.exertion = (p.exertion || 0) + link.effort * (1 - weight);
+  const hurt = selling(p, side, frame, weight);
+  if (hurt) sell(p, hurt);
+  return p;
 }
 
 // The ramp is pitched down towards the near end. The model's +Z is forward.

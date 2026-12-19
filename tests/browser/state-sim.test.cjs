@@ -2679,7 +2679,14 @@ test("the paired solver tracks different heights, preserves misses and is indepe
     const fallen = atMat[1 - side];
     assert.ok(fallen[4].y < 0.31 && fallen[0].y < 0.18);
     assert.ok(read(run.at(land + 0.14))[1 - side][10].y > fallen[10].y + 0.132, "boots settle too soon");
-    assert.ok(read(run.at(line.start + 0.9 * line.length))[1 - side][0].y > 0.77);
+    // Winded, the receiver stays down for a second, rises where the fall
+    // ended and is standing in time to hand over to the next exchange.
+    const hips = (time) => read(run.at(time))[1 - side][0];
+    assert.ok(hips(land + 1).y < 0.3, "pops straight back up");
+    const rising = hips(line.start + 0.9 * line.length);
+    assert.ok(rising.y > 0.38, "still flat late in the exchange");
+    assert.ok(Math.hypot(rising.x - fallen[0].x, rising.z - fallen[0].z) < 0.12, "glides while kneeling");
+    assert.ok(hips(line.start + 0.97 * line.length).y > 0.77, "not up for the handover");
     assert.deepEqual(read(run.at(strike)), atHit);
     // Clearance is measured between the animated skull pivots throughout recovery too.
     for (const key of ["suplex", "powerbomb", "chokeslam"]) {

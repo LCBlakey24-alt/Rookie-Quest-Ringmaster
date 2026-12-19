@@ -244,7 +244,7 @@ In **Full match**, open **Moves / practice** and use **Timeline**. Start at 1× 
 
 Times run from the start of the final downward phase to mat contact. For the three timeline throws, build `da03ea8` spent 13% of the throw clock on that phase. In this match each exchange lasts 8.617 seconds and the suplex uses 79% of the exchange before circling back. The new clock reserves time in seconds for the drive, brace and fall. Longer exchanges put the extra time into the setup. The airborne path accelerates until contact, followed by brief compression and a smaller recoil. These timings are animation choices, not measurements from a paired capture.
 
-**Running clothesline** replaces the cross after a rope rebound. The runner passes to one side and sweeps an arm across the upper chest. The receiver tips back, hits the canvas 0.356 seconds after the strike, kicks the legs up and recovers through a seated position. The strike and fall have separate sounds. In **Jab and cross**, follow the rear fist by the cheek while the lead fist goes out and back.
+**Running clothesline** replaces the cross after a rope rebound. The runner passes to one side and sweeps an arm across the upper chest. The receiver tips back, hits the canvas 0.356 seconds after the strike, kicks the legs up and recovers through a seated position. They stay down for a second, sit up, kneel and stand [where they fell](#between-moves-and-getting-up). The strike and fall have separate sounds. In **Jab and cross**, follow the rear fist by the cheek while the lead fist goes out and back.
 
 The tests sample the solved arm against the chest, check knee extension and guard height, and compare drop speeds in two-minute and thirteen-minute bouts. The motion audit checks the attacker's ankles through the end of the brace. Grip targets allow space for skin around each joint. Some hands can still hover or clip, especially during pickup and when the two bodies differ in size. The paired throws use authored movement paths, joint limits and collision corrections.
 
@@ -279,6 +279,36 @@ The historical comparison below shows the maximum movement of either attacking a
 | Vertical suplex | Under 0.1 mm | Under 0.1 mm |
 
 The movement audit also samples the sole perimeter independently of the leg solver at 60 Hz. It flags sole penetration over 0.5 mm or gaps under both feet over 2 mm on the ramp. These checks cover the sampled poses. Slides during climbs, large turns and falls can still occur. The steps use the existing motion curves with authored timing and contact constraints.
+
+### Between moves and getting up
+
+In **Full match**, open **Moves / practice**, pick **Powerbomb** or **Running clothesline** under **Timeline** and let it play into the next exchange. Use **Ringside** or **Orbit** at 0.5×.
+
+| Moment | What to look for |
+| --- | --- |
+| The last second of a throw | The receiver stands up bent forward. After a powerbomb, chokeslam or suplex one hand goes to the lower back and the other arm hangs. A clothesline or dropkick brings a hand to the chest. A short-arm knee leaves a hand on the ribs. |
+| Running clothesline | The receiver stays down about half a second longer, more when tired, and rises on the spot where they fell. |
+| Dropkick or suplex | Both go down. The wrestler who took the move favours it more than the one who threw it. |
+| Into the next exchange | Each wrestler walks from where the last move left them to where the next one starts. Each boot takes one lifted step for every 45 cm. The hunch eases and both hands are free before the next grip. |
+| Tired wrestlers | The hunch is deeper and lasts longer. Compare the same throw early and late in a long match. |
+
+Before this change every exchange blended to and from one frozen stance. Between two moves both wrestlers walked out to that reset spot, stopped and walked back in. A frame of the full programme now also names the exchange before and after it when the two are back to back. The handover aims from each wrestler's position at 88% of the last exchange to their position at 12% of the next. Its route and footfalls are measured from the boundary, so a seek from either side rebuilds the same pose.
+
+The table below gives the extra distance each pelvis travels between those two points beyond the straight line. Both builds were sampled at 60 Hz with `896c8eb` as the earlier one.
+
+| Fixture | Joined exchanges | Mean extra, before → after | Worst extra, before → after |
+| --- | ---: | ---: | ---: |
+| 5 minutes, Striker and Technician | 30 | 0.53 → 0.08 m | 1.39 → 0.52 m |
+| 3 minutes, Powerhouse and Striker | 16 | 0.47 → 0.09 m | 1.07 → 0.45 m |
+| 13 minutes, High flyer and Powerhouse | 86 | 0.53 → 0.10 m | 1.57 → 0.52 m |
+
+In the three-minute fixture the clothesline receiver used to leave the mat 0.73 seconds after landing, slide 59 cm forward on one knee and stand at 1.17 seconds. They now leave the mat at 1.23 seconds and stand at 1.90 seconds without the slide. The other get-ups keep their timing.
+
+How much of a landing shows depends only on the match clock, the move, the wrestler's fatigue and whether they are upright. It builds over half a second, holds for 2.6 to 5 seconds and fades over the next 2.4 to 5 seconds. Fatigue sets the length. The layer waits until the wrestler is standing. It is a pose over the top of the scripted move. It changes no timing, cue, result, score or save. The programme's clock, chapters, sounds and captions matched `896c8eb` exactly across 32 sampled programmes.
+
+Run `npm test`. `tests/browser/handover.test.cjs` checks the neighbouring exchanges on each frame, the walking distance, continuity at 60 Hz across every boundary, planted boots, replay from a seek, the size and length of the hunch against fatigue, and that strikes, landings and counts fall outside the handover. Four of its seven tests fail on `896c8eb`.
+
+Known limits: the first exchange after the opening, the two around the tag or circling, and the last before the finish still ease to the shared stance. A wrestler can carry up to half a metre of a get-up's own travel before turning towards the next spot. The worst sampled case is a suplex into an arm drag. An attacker with nowhere to go waits in guard for about 1.5 seconds with only breathing and sway. A powerbomb, chokeslam or clothesline lands late in its exchange, so the hunch shows for one to two seconds before the next hold takes the hands. There is no limp and no change to the choice or speed of the next move. In the TV cut an exchange can open with a wrestler still favouring a move from an omitted stretch. The hand on the back or chest has no collision check and can clip gear or hair.
 
 ### How to check a change
 
@@ -373,14 +403,14 @@ python3 tools/pack_motion.py "$motion"
 
 This is a browser prototype. The wrestlers use two body meshes with five groups of facial targets and a shared selection of skin textures, hairstyles and outfits. Jaw, cheeks, nose, mouth and under-eye shapes vary with the wrestler's identity. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
 
-Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
+Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
 
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
 - `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect before the overlay.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn.
 - `npm test` checks results, compatibility, poses, movement curves, partner continuity, facial identity, referee counts and elbow motion. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 
