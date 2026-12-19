@@ -68,9 +68,13 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
     if (!(metric in worst) || value > worst[metric][0]) worst[metric] = [value, where];
   };
   let armFrames = 0,
-    armOutside = 0;
+    armOutside = 0,
+    downFrames = 0,
+    downOutside = 0;
+  // Moves whose free hand used to need a turned-out arm at the side.
+  const freeHand = { frames: 0, worst: 0, where: "" };
 
-  function inspect(rigs, pair, where) {
+  function inspect(rigs, pair, where, key) {
     pair.forEach((p, side) => {
       const { joints, limbs: rig } = rigs[side];
       const m = joints.map(() => new Matrix4());
@@ -111,7 +115,18 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
           note("hip rotation outward past range", -turn - outward, label);
         } else {
           armFrames++;
-          if (turn > inward + 5 || turn < -outward - 5) armOutside++;
+          const past = Math.max(turn - inward, -turn - outward);
+          if (past > 5) armOutside++;
+          // With the upper arm within 45° of hanging, the single reference
+          // matches a real shoulder's range closely.
+          if (-local.y > Math.cos(Math.PI / 4)) {
+            downFrames++;
+            if (past > 5) downOutside++;
+          }
+          if (key === "drag" || key === "turn") {
+            freeHand.frames++;
+            if (past > freeHand.worst) Object.assign(freeHand, { worst: past, where: label });
+          }
         }
       }
     });
@@ -125,7 +140,12 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
     const names = pairing.map((r) => r[0]).join("/");
     for (let k = 0; k < run.duration * 15; k++) {
       const frame = run.at(k / 15);
-      inspect(rigs, activePoses(match, tracks, rigs, frame, M), `${names} t=${(k / 15).toFixed(2)}`);
+      inspect(
+        rigs,
+        activePoses(match, tracks, rigs, frame, M),
+        `${names} t=${(k / 15).toFixed(2)}`,
+        frame.beat?.key,
+      );
     }
     for (const [key, form] of [
       ["suplex"],
@@ -162,7 +182,17 @@ test("knees and elbows bend one way only, and hips stay inside their range", asy
   }
   // The shoulder limit is soft: it turns the elbow back toward the range
   // only as far as it can without the elbow jumping between frames, so some
-  // holds stay outside it. This guards against more of them, 4.3% now.
+  // raised-arm holds stay outside it. 1.1% now, 4.1% before the free hand
+  // of the elbow pull and wrist spin moved in front of the hip.
   const share = armOutside / armFrames;
-  assert.ok(share < 0.05, `${(100 * share).toFixed(1)}% of bent-arm frames lie past the shoulder range`);
+  assert.ok(share < 0.015, `${(100 * share).toFixed(1)}% of bent-arm frames lie past the shoulder range`);
+  // Arms at the side: 0.2% now, 4.2% before.
+  const atSide = downOutside / downFrames;
+  assert.ok(
+    atSide < 0.005,
+    `${(100 * atSide).toFixed(2)}% of bent arms at the side lie past the shoulder range`,
+  );
+  // The free hand rests in front of the hip, not out behind it.
+  assert.ok(freeHand.frames > 100, "the fixture has an elbow pull and a wrist spin");
+  assert.ok(freeHand.worst <= 5, `free arm ${freeHand.worst.toFixed(1)}° past range at ${freeHand.where}`);
 });

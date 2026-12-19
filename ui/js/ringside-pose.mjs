@@ -1396,7 +1396,10 @@ function perform(side, frame, M, scale) {
     p.hands[arm].lerp(target, grip);
     grasp(p, arm, grip, envelope(u, 0.19, 0.267, 0.754, 0.838));
     p.spine += 0.12 * grip;
-    p.hands[1 - arm].lerp(v((arm ? 1 : -1) * 0.438, 0.208, -0.15), grip);
+    // The free hand rests out in front of the hip. Held behind the hip with
+    // the elbow at the side, the forearm would point out and back, which
+    // needs more outward turn than a shoulder has.
+    p.hands[1 - arm].lerp(v((arm ? 1 : -1) * 0.438, 0.208, 0.08), grip);
   } else if (key === "clinch" || key === "hold") {
     const lock = key === "hold";
     for (const i of [0, 1]) grasp(p, i, grip, envelope(u, 0.193, 0.26, 0.738, 0.84));
