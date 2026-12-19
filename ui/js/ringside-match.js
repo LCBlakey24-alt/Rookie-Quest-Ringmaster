@@ -687,10 +687,15 @@
         } else if (beat.key === "wristlock" && u >= 0.36) label = "Reaching for the ropes";
       }
       const style = attempt?.coverStyle ?? (pin(m) ? coverStyle(m) : undefined);
+      // Back-to-back exchanges hand over to one another. The opening, tag
+      // and finish keep their own settled stance on either side.
+      const joined = (a, b) => (a?.key && b?.key && Math.abs(a.start + a.length - b.start) < 1e-6 ? 1 : 0);
       const frame = {
         t,
         time,
         beat,
+        prev: joined(spans[lo - 2], beat) ? spans[lo - 2] : null,
+        next: joined(beat, spans[lo]) ? spans[lo] : null,
         u,
         label,
         call,
