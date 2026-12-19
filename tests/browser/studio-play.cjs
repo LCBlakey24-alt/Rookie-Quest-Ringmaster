@@ -247,7 +247,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await seek(5.1);
     assert.equal(await action(), strike);
     assert.equal(await page.getAttribute("#ringside canvas", "data-venue-tier"), "fieldhouse");
-    assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "634");
+    assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "740");
     assert.ok(Number(await page.getAttribute("#ringside canvas", "data-detailed")) >= 2);
     assert.ok(await page.isDisabled('#chapter option[value="replay"]'));
     assert.equal(await page.getAttribute("#ringside canvas", "data-shot"), "lock");

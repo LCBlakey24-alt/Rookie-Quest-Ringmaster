@@ -13,9 +13,9 @@ async function audience(t, motion) {
     delete globalThis.window;
     delete globalThis.document;
   });
-  return (rows) => {
+  return (rows, floor = 0) => {
     const scene = new Scene();
-    const crowd = spectators(scene, { rows });
+    const crowd = spectators(scene, { rows, floor });
     const fans = scene.children.filter((m) => m.geometry.attributes.part);
     const board = scene.children.find((m) => m.material.defines?.POSTER);
     const lights = scene.children.filter((m) => m.isPoints);
@@ -25,22 +25,29 @@ async function audience(t, motion) {
 
 test("venue rows preserve the ramp and stage and put each supporter sign in its owner's hands", async (t) => {
   const build = await audience(t, true);
-  for (const [rows, count] of [
-    [3, 154],
-    [6, 368],
-    [9, 634],
-    [12, 990],
-    [18, 1926],
-    [24, 3240],
+  for (const [rows, count, floor] of [
+    [3, 176],
+    [6, 436],
+    [9, 740],
+    [12, 1116],
+    [18, 2152],
+    [24, 3612],
+    [30, 5454, 4],
+    [40, 9196, 6],
   ]) {
-    const { crowd, fans, board, lights, standRow, inSection, uniforms } = build(rows);
+    const { crowd, fans, board, lights, standRow, inSection, uniforms } = build(rows, floor);
     assert.equal(crowd.count, count);
     assert.ok(fans.length <= 48);
     assert.equal(lights.length, 1);
     assert.equal(board.material.uniforms.time, uniforms.time);
     assert.equal(board.material.uniforms.roar, uniforms.roar);
     const owners = new Set();
-    const layout = Array.from({ length: rows }, (_, row) => standRow(row));
+    const layout = Array.from({ length: rows }, (_, row) => standRow(row, floor));
+    // Floor rows stay flat. The bowl starts higher and further out behind them.
+    if (floor) {
+      assert.ok(layout.slice(0, floor).every((r) => r.flat && r.y === -1.03));
+      assert.ok(layout[floor].y > -0.1 && layout[floor].radius > layout[floor - 1].radius + 1);
+    }
     for (const { geometry } of fans) {
       const { seat, tint } = geometry.attributes;
       assert.equal(seat.count, geometry.instanceCount);
@@ -90,7 +97,7 @@ test("reactions follow contacts and escapes and reproduce the same pose on seeki
 test("reduced motion removes the flashes and freezes ambient animation", async (t) => {
   const build = await audience(t, false);
   const { crowd, lights, uniforms } = build();
-  assert.equal(crowd.count, 1926);
+  assert.equal(crowd.count, 2152);
   assert.equal(lights.length, 0);
   crowd.animate(10, 0.5, { u: 0.68, beat: { key: "suplex", length: 5, landing: 0.6 } });
   assert.equal(uniforms.time.value, 0);

@@ -1,14 +1,38 @@
 import * as T from "../vendor/three/three.module.min.js";
 
-// Steps and seats share this layout. Every ninth row starts a new tier
-// with a concourse and fascia below it.
-export function standRow(row) {
-  const tier = Math.floor(row / 9);
-  return { radius: 7.05 + row * 0.795 + tier * 1.18, y: -1.03 + row * 0.473 + tier * 1.03 };
+// Steps and seats share this layout. Big rooms put `floor` rows of
+// chairs on the flat arena floor, then the bowl rises behind a front wall.
+// Every ninth row of the bowl starts a new tier with a concourse and
+// fascia below it.
+export function standRow(row, floor = 0) {
+  if (row < floor) return { radius: 7.05 + row * 0.66, y: -1.03, flat: true };
+  const step = row - floor,
+    tier = Math.floor(step / 9);
+  const front = floor ? floor * 0.66 + 1.1 : 0;
+  return {
+    radius: 7.05 + front + step * 0.795 + tier * 1.18,
+    y: -1.03 + (floor ? 1 : 0) + step * 0.473 + tier * 1.03,
+  };
 }
 
 export function inSection(x, z) {
   return z >= 0 || Math.abs(x) >= (z < -10 ? 10.2 : 2.06);
+}
+
+// The seats of one row in one of the 24 sections, each facing the ring.
+// The crowd and the floor chairs read the same list.
+export function sectorSeats(sector, row, floor = 0) {
+  const { radius, y } = standRow(row, floor);
+  // Arena seats are about half a metre wide.
+  const total = Math.floor(((radius * Math.PI) / 12 - 0.39) / 0.52);
+  const seats = [];
+  for (let k = 0; k < total; k++) {
+    const angle = ((sector + ((k + 0.5) / total) * 0.86 + 0.07) * Math.PI) / 12;
+    const x = Math.sin(angle) * radius,
+      z = Math.cos(angle) * radius;
+    if (inSection(x, z)) seats.push({ x, y, z, angle, k, total });
+  }
+  return seats;
 }
 
 // A spectator is one mesh. Tag each vertex by material and moving body part,
@@ -190,9 +214,15 @@ void main(){
  float seed=wave*72.;
  float mood=fract(seed*5.385);
  float energy=smoothstep(.13,1.04,.22+.33*sin(seed)+roar*(.56+.66*mood));
+#ifdef STAFF
+ energy*=.12;
+#endif
  float beat=time*(3.8+wave*2.9)+seed;
  float jump=max(0.,sin(beat))*.097*energy*motion;
  float stand=smoothstep(.04,.59,energy+.27*mood);
+#ifdef STAFF
+ stand=STAFF;
+#endif
  float nod=.056*sin(time*2.3+seed)*motion;
  float sit=(1.-stand)*.366;
  float boardAngle=2.157+.138*energy+.076*sin(beat*.73)*motion;
@@ -361,7 +391,7 @@ function response(heat, sample) {
   return heat;
 }
 
-export function spectators(scene, { rows = 18, colour = "#d4af37" } = {}) {
+export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } = {}) {
   let seed = 19;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const front = fan(false),
@@ -390,19 +420,15 @@ export function spectators(scene, { rows = 18, colour = "#d4af37" } = {}) {
     times = [],
     cards = [];
   let count = 0;
+  // The floor and the first rows of the bowl use the detailed figure.
+  const split = Math.min(rows, Math.max(4, floor + 2));
   for (const geo of [front, rear])
     for (let sector = 0; sector < 24; sector++) {
       const seats = [],
         colors = [],
         bounds = new T.Box3();
-      for (let r = geo === front ? 0 : 4; r < (geo === front ? Math.min(rows, 4) : rows); r++) {
-        const { radius, y } = standRow(r);
-        const total = Math.floor(((radius * Math.PI) / 12 - 0.39) / 0.577);
-        for (let k = 0; k < total; k++) {
-          const angle = ((sector + ((k + 0.5) / total) * 0.86 + 0.07) * Math.PI) / 12;
-          const x = Math.sin(angle) * radius,
-            z = Math.cos(angle) * radius;
-          if (!inSection(x, z)) continue;
+      for (let r = geo === front ? 0 : split; r < (geo === front ? split : rows); r++) {
+        for (const { x, y, z, angle, k, total } of sectorSeats(sector, r, floor)) {
           const shirt = shirts[Math.floor(random() * shirts.length)];
           const seat = [x, y, z, angle + 0.2 * (random() - 0.5) + Math.PI];
           // One board to a group, avoiding the aisles and front barrier.
@@ -462,10 +488,40 @@ export function spectators(scene, { rows = 18, colour = "#d4af37" } = {}) {
   }
   return {
     count,
+    figure: front,
+    material: mat,
     animate(t, heat, sample) {
       if (!motion) return;
       uniforms.time.value = t;
       uniforms.roar.value = response(heat, sample);
     },
   };
+}
+
+// Commentators and ringside crew use the crowd's figure and light, but stay
+// in place: seated behind a desk or standing at their post. Each person is
+// { x, y, z, facing, shirt, look } with look a fraction that picks the face.
+export function staff(scene, crowd, people, standing) {
+  if (!people.length) return null;
+  const g = new T.InstancedBufferGeometry();
+  g.setIndex(crowd.figure.index);
+  for (const key of Object.keys(crowd.figure.attributes)) g.setAttribute(key, crowd.figure.attributes[key]);
+  const seats = people.flatMap((p) => [p.x, p.y, p.z, p.facing]);
+  const tints = people.flatMap((p) => {
+    const c = new T.Color(p.shirt).convertLinearToSRGB();
+    return [c.r, c.g, c.b, p.look];
+  });
+  g.setAttribute("seat", new T.InstancedBufferAttribute(new Float32Array(seats), 4));
+  g.setAttribute("tint", new T.InstancedBufferAttribute(new Float32Array(tints), 4));
+  g.instanceCount = people.length;
+  const bounds = new T.Box3();
+  for (const p of people) bounds.expandByPoint(new T.Vector3(p.x, p.y + 0.9, p.z));
+  g.boundingSphere = bounds.expandByScalar(1.2).getBoundingSphere(new T.Sphere());
+  const material = crowd.material.clone();
+  material.uniforms = crowd.material.uniforms;
+  material.defines = { STAFF: standing ? "1." : "0." };
+  const mesh = new T.Mesh(g, material);
+  mesh.name = standing ? "Ringside crew" : "Commentary team";
+  scene.add(mesh);
+  return mesh;
 }

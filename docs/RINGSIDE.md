@@ -100,16 +100,18 @@ For a repeatable check, run `node --test tests/browser/{strike,ringside-lens,rin
 
 Choose **Booking → Venue and event artwork → Arena tier** before the show. The seats below are rendered spectators. The business simulation calculates ticket sales separately.
 
-| Venue | Rows | Spectators |
-| --- | ---: | ---: |
-| Training school | 3 | 154 |
-| Community hall | 6 | 368 |
-| Regional fieldhouse | 9 | 634 |
-| Civic theatre | 12 | 990 |
-| Broadcast arena | 18 | 1,926 |
-| National stadium | 24 | 3,240 |
+| Venue | Rows | Floor rows | Spectators |
+| --- | ---: | ---: | ---: |
+| Training school | 3 | 0 | 176 |
+| Community hall | 6 | 0 | 436 |
+| Regional fieldhouse | 9 | 0 | 740 |
+| Civic theatre | 12 | 0 | 1,116 |
+| Broadcast arena | 30 | 4 | 5,454 |
+| National stadium | 40 | 6 | 9,196 |
 
-The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings. Use **Arena** to see the ring steps, floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion disables flashes and ambient crowd and stage movement.
+The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings. Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and 1,926 spectators, and the stadium from 24 rows and 3,240. Both now start with rows of folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, so the upper tiers read as a dim mass behind the lit ring.
+
+Every room also has a ringside crew. A commentary desk of three sits on the far left side of the ring and the timekeeper and announcer on the far right, with a bell. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion disables flashes and ambient crowd and stage movement.
 
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 

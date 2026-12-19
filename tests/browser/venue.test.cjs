@@ -44,8 +44,8 @@ test("booked rooms scale from training school to stadium with a clear wide shot"
     hall: 6,
     fieldhouse: 9,
     theatre: 12,
-    arena: 18,
-    stadium: 24,
+    arena: 30,
+    stadium: 40,
   })) {
     const { house, scene } = build({ venueTier: tier, image: "school" });
     assert.equal(house.tier, tier);
@@ -65,6 +65,44 @@ test("booked rooms scale from training school to stadium with a clear wide shot"
   }
   assert.equal(build({ image: "theatre" }).house.tier, "theatre");
   assert.equal(build({ image: "data:image/webp;base64,", venueTier: "__proto__" }).house.tier, "arena");
+});
+
+test("big rooms seat fans on the floor and keep the ringside crew clear of the ramp and the ring", async (t) => {
+  const { build } = await setup(t);
+  for (const [tier, floorFans] of [
+    ["school", false],
+    ["arena", true],
+    ["stadium", true],
+  ]) {
+    const { scene } = build({ venueTier: tier });
+    const seats = scene.children
+      .filter((obj) => obj.geometry?.attributes.part && obj.geometry.attributes.seat)
+      .flatMap((obj) => {
+        const { seat } = obj.geometry.attributes;
+        return Array.from({ length: seat.count }, (_, i) => [
+          seat.getX(i),
+          seat.getY(i),
+          seat.getZ(i),
+          obj.name,
+        ]);
+      });
+    const crew = seats.filter(([, , , name]) => name);
+    const fans = seats.filter(([, , , name]) => !name);
+    // A commentary desk of three, a timekeeper and announcer, two camera
+    // operators and two security staff.
+    assert.equal(crew.filter(([, , , n]) => n === "Commentary team").length, 5);
+    assert.equal(crew.filter(([, , , n]) => n === "Ringside crew").length, 4);
+    for (const [x, y, z] of crew) {
+      const r = Math.hypot(x, z);
+      assert.ok(r > 4.4 && r < 6.2, tier + " crew between the apron and the barricade");
+      assert.ok(Math.abs(x) > 2.3 || z > -3, tier + " crew clear of the ramp");
+      assert.ok(Math.abs(y + 1.03) < 1e-6, tier + " crew on the floor");
+    }
+    // Floor seats sit inside the first riser of the bowl, on the flat floor.
+    const floor = fans.filter(([x, y, z]) => Math.abs(y + 1.03) < 1e-6 && Math.hypot(x, z) > 7.5);
+    assert.equal(floor.length > 150, floorFans, tier + " floor seats");
+    for (const [x, , z] of fans) assert.ok(Math.hypot(x, z) > 6.9, tier + " fans behind the barricade");
+  }
 });
 
 test("entrance lamps stay on the ramp, seek exactly, and respect reduced motion", async (t) => {
