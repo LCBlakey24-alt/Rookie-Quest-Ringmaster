@@ -84,6 +84,10 @@ function body(p, { scale, joints }, side) {
     reach,
     // Height of the shoulders above the pelvis in the rest pose, unscaled.
     shoulderRest: joints[5].y,
+    // Ring-space offsets in the rig's own unscaled frame, where the arm
+    // solver works, and each arm's full length in that frame.
+    local: (delta) => vector(delta.clone()),
+    arms: [5, 11].map((j) => joints[j + 1].distanceTo(joints[j]) + joints[j + 2].distanceTo(joints[j + 1])),
     get knees() {
       return fittedKnees();
     },
@@ -122,7 +126,7 @@ function separate(a, b) {
 
 // Keep the end of the glove or boot at the surface of its target. Let
 // captured wind-up and follow-through take over away from contact.
-function strike(a, b, dt, type, miss, bodyShot) {
+function strike(a, b, dt, type, miss, bodyShot, gapAtImpact) {
   if (type === "knee" || miss) return;
   const loaded = windowAt(dt, -0.46, -0.22, 0.08, 0.43);
   if (!loaded) return;
@@ -133,7 +137,7 @@ function strike(a, b, dt, type, miss, bodyShot) {
   const axis = a.origin.clone().sub(b.origin).setY(0).normalize();
   // Split the extra clearance between both roots so the arm can
   // extend and the fist meets the cheek. Keep planted boots fixed.
-  const distance = kick ? (low ? 0.087 : 0) : low ? 0.13 : 0.082;
+  const distance = kick ? (low ? 0.087 : 0) : low ? 0.13 : (gapAtImpact?.() ?? punchGap(a, b, i, axis));
   a.move(axis.clone().multiplyScalar(loaded * distance * 0.57));
   b.move(axis.clone().multiplyScalar(-loaded * distance * 0.43));
   const weight = kick
@@ -155,6 +159,35 @@ function strike(a, b, dt, type, miss, bodyShot) {
     a.p.shoe[1] += (-1.62 - a.p.shoe[1]) * weight;
     a.p.toe[1] *= 1 - weight;
   }
+}
+
+// A punch lands with the elbow almost locked and in line behind the fist.
+// Size the gap for this pair of builds. A fixed gap bends a big rig's
+// arm into an uppercut against a small rig and overstretches it the other
+// way round. Find the separation along the line of attack that puts the
+// wrist goal at 98.5% of the arm's length from its shoulder.
+function punchGap(a, b, i, axis) {
+  const goal = b.head.clone().addScaledVector(axis, 0.263).addScaledVector(up, -0.034);
+  const r = a.local(goal.sub(a.shoulders[i]));
+  const along = a.local(axis);
+  const n = along.length();
+  along.divideScalar(n);
+  const depth = r.dot(along),
+    side = r.lengthSq() - depth * depth;
+  const arm = 0.985 * a.arms[i];
+  const gap = arm * arm > side ? (depth + Math.sqrt(arm * arm - side)) / n : 0.2;
+  return Math.max(0.03, Math.min(0.2, gap));
+}
+
+// The gap is measured once, on the poses at the instant of impact, and
+// held for the whole strike. Measuring each frame would push the roots
+// apart as the shoulder drives forward and as the head snaps back.
+function impactGap(sample, rigs, frame, side, type) {
+  const actors = sample(frame).map((p, i) => body(p, rigs[i], i));
+  separate(actors[0], actors[1]);
+  const a = actors[side],
+    b = actors[1 - side];
+  return punchGap(a, b, type === "jab" ? 0 : 1, a.origin.clone().sub(b.origin).setY(0).normalize());
 }
 
 function tie(a, b, w) {
@@ -409,11 +442,13 @@ function backBump(poses, frame, m, M) {
 }
 
 function pairedPose(m, tracks, rigs, frame, M, member) {
-  const poses = rigs.map(({ scale }, side) => {
-    const rest = positions(m, side, tracks[side], frame.t, M, member, scale);
-    return frame.beat?.key ? exchange(rest, side, frame, M, scale) : rest;
-  });
-  contact(poses, rigs, frame, m, M);
+  const sample = (f) =>
+    rigs.map(({ scale }, side) => {
+      const rest = positions(m, side, tracks[side], f.t, M, member, scale);
+      return f.beat?.key ? exchange(rest, side, f, M, scale) : rest;
+    });
+  const poses = sample(frame);
+  contact(poses, rigs, frame, m, M, sample);
   backBump(poses, frame, m, M);
   // The lower spine sits 29 mm nearer the pelvis axis in the flatter
   // bind pose. Match the back to the canvas while keeping both palm
@@ -439,7 +474,7 @@ function pairedPose(m, tracks, rigs, frame, M, member) {
   return poses;
 }
 
-export function contact(poses, rigs, frame, m, M) {
+export function contact(poses, rigs, frame, m, M, sample) {
   const { t, beat, u } = frame;
   const actors = poses.map((p, i) => body(p, rigs[i], i));
   const [a, b] = actors;
@@ -467,7 +502,10 @@ export function contact(poses, rigs, frame, m, M) {
       tie(a, b, lock);
       tie(b, a, lock);
     }
-    for (const [at, side, type] of M.events(m)) strike(actors[side], actors[1 - side], t - at, type);
+    for (const [at, side, type] of M.events(m)) {
+      const gap = sample && (() => impactGap(sample, rigs, { ...frame, t: at }, side, type));
+      strike(actors[side], actors[1 - side], t - at, type, false, false, gap);
+    }
     if (!M.decision(m) && m.move === "power" && t > 16.6 && t < 20.1) {
       const w = windowAt(t, 16.62, 17.208, 19.45, 19.818);
       const driver = actors[m.winner],
@@ -505,6 +543,9 @@ export function contact(poses, rigs, frame, m, M) {
   } else if (["powerbomb", "suplex", "chokeslam"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
-  for (const [at, side, type, miss] of beat.hits)
-    strike(actors[side], actors[1 - side], (u - at) * beat.length, type, miss, key === "body");
+  for (const [at, side, type, miss] of beat.hits) {
+    const impact = { ...frame, u: at, t: t + (at - u) * beat.length };
+    const gap = sample && (() => impactGap(sample, rigs, impact, side, type));
+    strike(actors[side], actors[1 - side], (u - at) * beat.length, type, miss, key === "body", gap);
+  }
 }

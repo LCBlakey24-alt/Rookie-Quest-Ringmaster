@@ -9,7 +9,7 @@ const M = window.RingsideMatch;
 const m = { teams: [[{ fatigue: 13 }], [{ fatigue: 45 }]], move: "kick", winner: 0, finish: "Pin" };
 const tracks = [M.timeline(m, 0), M.timeline(m, 1)];
 
-test("strikes meet the receiving surface on cue, then pull clear with the other hand up", async () => {
+test("strikes meet the receiving surface on cue with a straight arm, then pull clear with the other hand up", async () => {
   const { Vector3, Matrix4 } = await import("../../ui/vendor/three/three.module.min.js");
   const { poseRig } = await import("../../ui/js/ringside-pose.mjs");
   const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
@@ -41,7 +41,7 @@ test("strikes meet the receiving surface on cue, then pull clear with the other 
           .applyMatrix4(matrices[j]),
       );
     }
-    function extent(axis, select) {
+    function extent(axis, select, out) {
       let front = -Infinity;
       for (let i = 0; i < mesh.readUInt32LE(0); i++) {
         const off = 4 + i * 24;
@@ -52,7 +52,15 @@ test("strikes meet the receiving surface on cue, then pull clear with the other 
           const weight = mesh[off + 20 + k] / 255;
           if (weight) posed.addScaledVector(v.clone().applyMatrix4(matrices[mesh[off + 16 + k]]), weight);
         }
-        front = Math.max(front, world(posed).dot(axis));
+        const at = world(posed);
+        if (out) {
+          out.low = Math.min(out.low ?? Infinity, at.y);
+          out.high = Math.max(out.high ?? -Infinity, at.y);
+        }
+        if (at.dot(axis) > front) {
+          front = at.dot(axis);
+          if (out) out.front = at;
+        }
       }
       return front;
     }
@@ -69,13 +77,26 @@ test("strikes meet the receiving surface on cue, then pull clear with the other 
         const a = pair[s],
           b = pair[1 - s];
         const dir = b.point(0).sub(a.point(0)).setY(0).normalize();
+        const fist = {},
+          face = {};
         const strike = boot
           ? Math.max(...soleOutline.map(([x, z]) => a.point(16, -x, -soleDepth, z).dot(dir)))
-          : a.extent(dir, (j) => (jab ? j === 7 || (j >= 17 && j < 32) : j === 13 || j >= 32));
-        const overlap = strike + b.extent(dir.negate(), (j) => (type === "kick" ? j < 4 : j === 4));
+          : a.extent(dir, (j) => (jab ? j === 7 || (j >= 17 && j < 32) : j === 13 || j >= 32), fist);
+        const overlap = strike + b.extent(dir.negate(), (j) => (type === "kick" ? j < 4 : j === 4), face);
         if (dt === 0) {
           assert.ok(overlap >= -0.015 && overlap < 0.039, type + " depth " + overlap);
           assert.ok(a.point(4).y - a.point(jab ? 13 : 7).y < 0.23, type + " lost guard");
+          if (!boot) {
+            // A jab or cross lands with the elbow almost straight, whatever
+            // the two builds, and the knuckles meet the nose or cheekbone.
+            const j = jab ? 5 : 11;
+            const upper = a.point(j + 1).sub(a.point(j)),
+              lower = a.point(j + 2).sub(a.point(j + 1));
+            const elbow = 180 - (upper.angleTo(lower) * 180) / Math.PI;
+            assert.ok(elbow > 152 && elbow < 168, type + " elbow " + elbow.toFixed(1));
+            const height = (fist.front.y - face.low) / (face.high - face.low);
+            assert.ok(height > 0.2 && height < 0.5, type + " lands at " + height.toFixed(2) + " of the head");
+          }
         } else assert.ok(overlap < -0.02, type + " still touching at " + dt);
       }
     }
