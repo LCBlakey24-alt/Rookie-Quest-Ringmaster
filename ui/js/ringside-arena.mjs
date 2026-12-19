@@ -13,6 +13,7 @@ import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
+import { stageCue } from "./ringside-stagefx.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -466,7 +467,17 @@ export function arena(show) {
       ...impacts.map((at) => ease(t, at - 0.11, at + 0.25) * (1 - ease(t, at + 0.27, at + 1.36)) * 0.69),
       ease(t, 17.4, 20.27) * (1 - ease(t, 24.6, 26)),
     );
-    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample);
+    // Entrance colour, pyro, haze and strobes, and the lights on the finish.
+    const cue = stageCue(m, sample, t, {
+      motion: allowShake,
+      colour: show.colour,
+      finishes: practice ? [] : finishes,
+    });
+    if (cue.aim) {
+      const { x, z } = action[0] ?? { x: 0, z: 0 };
+      Object.assign(cue.aim, { x, z, y: rampHeight(z) + 1 });
+    }
+    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue);
     set.stretch(action, m, t, sample);
     // The skirt swings after each landing. Its slow flutter in the hall's
     // air is ambient motion, so it follows the reduced-motion setting.
@@ -621,7 +632,7 @@ export function arena(show) {
     const focus = subject.sub(camera.position).dot(axis);
     // A follow spot stays on whoever is on the ramp.
     if (walk) spot.set(action[0].x, action[0].z, 2.6);
-    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null);
+    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null, cue.strobe);
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }

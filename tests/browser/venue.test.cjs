@@ -19,6 +19,7 @@ async function setup(t) {
     lineTo() {},
     stroke() {},
     createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
   };
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => {
