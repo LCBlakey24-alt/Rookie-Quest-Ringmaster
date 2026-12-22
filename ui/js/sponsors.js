@@ -114,6 +114,11 @@
   }
   const ringFor = (week) => byId(read().ring[week]);
 
+  // The brand whose name was on the ring at a settled show, from what the show
+  // saved. Null if nobody bought it, or the brand is no longer on the list.
+  const onRing = (settled) =>
+    byId((Array.isArray(settled?.lines) ? settled.lines : []).find((line) => line?.placement === "ring")?.sponsorId);
+
   // Puts a sponsor's name on the ring for a date that has not run, or clears it with "".
   function setRing(week, id) {
     week = Number(week);
@@ -216,6 +221,7 @@
     byId,
     available,
     ringFor,
+    onRing,
     setRing,
     bookingProblems,
     quote,

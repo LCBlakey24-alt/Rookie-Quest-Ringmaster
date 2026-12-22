@@ -15,7 +15,7 @@ import { ringsideLens } from "./ringside-lens.mjs";
 import { isFlip } from "./ringside-flips.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
-import { openingEntrance, screenCue, stageCue, wideEntrance } from "./ringside-stagefx.mjs";
+import { openingBell, openingEntrance, screenCue, stageCue, wideEntrance } from "./ringside-stagefx.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -199,6 +199,7 @@ function ring(scene, show) {
     canvas,
     stretch: (...params) => tension(ropes, corners, ...params),
     skirt,
+    sponsor: kit.sponsor,
     adapt(camera, ringside, clearCorner) {
       for (const { mesh, solid, faded } of foreground) mesh.material = clearCorner ? faded : solid;
       for (const { rope, solid, faded } of ropes) {
@@ -240,11 +241,7 @@ function direct(camera, m, t, action, c, M, style, screenTop) {
     aim = 1.03,
     distance = Math.max(4.02, 2.91 + 0.799 * gap);
   if (t < 4.34) {
-    const push = ease(t, 1.45, 4.59);
-    distance = 15.18 - 8.92 * push;
-    angle = 0.284 - 0.23 * push;
-    height = 5.18 - 2.8 * push;
-    aim = 2.57 - 1.47 * push;
+    ({ distance, angle, height, aim } = openingBell(t, M.opening.hold));
   } else if (t > 15.29 && t < 16.48) {
     angle = -0.39 + 0.133 * Math.sin(t * 1.24);
     height = 1.365;
@@ -410,6 +407,7 @@ export function arena(show) {
     screen.dataset.venueTier = house.tier;
     screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
+    screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;
     const action = [];
     const beat = sample?.beat,

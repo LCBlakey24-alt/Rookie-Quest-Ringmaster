@@ -27,7 +27,12 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     const current=()=>page.evaluate(()=>RingmasterProductionInventory.preview());
     const action=(id,name)=>page.locator(`[data-module="${id}"] [data-module-action="${name}"]`);
     const snapshot=()=>page.evaluate(()=>RingmasterState.exportPrototypeSave().keys);
-    const watchModules=async(expected,label)=>{
+    // Record what the broadcast strip writes, without changing the picture.
+    await page.addInitScript(()=>{
+      const write=CanvasRenderingContext2D.prototype.fillText;window.__written=[];
+      CanvasRenderingContext2D.prototype.fillText=function(text,...rest){if(this.canvas.closest?.("#ringside"))window.__written.push(String(text));return write.call(this,text,...rest)};
+    });
+    const watchModules=async(expected,label,sponsor="")=>{
       const before=await snapshot();
       await page.click("#playMatches");
       await page.waitForSelector('#ringside[open] canvas[data-scene="cards"]');
@@ -48,6 +53,24 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       });
       assert.ok(varied>40,"3D canvas isn't blank");
       if(process.env.PRODUCTION_SCREENSHOTS)await page.screenshot({path:process.env.PRODUCTION_SCREENSHOTS+"/"+label+".png",fullPage:true});
+      // The opening bell shows the whole ring. The side facing the camera
+      // carries the ring sponsor's cloth, or the promotion's navy.
+      assert.equal(await canvas.getAttribute("data-ring-sponsor"),sponsor?.id||"",label+" ring sponsor");
+      await page.selectOption("#angle","broadcast");
+      await page.evaluate(()=>{window.__written.length=0});
+      await page.locator("#timecode").evaluate(el=>{el.value=15.8;el.dispatchEvent(new Event("input"))});
+      assert.equal(await canvas.getAttribute("data-shot"),"broadcast");
+      const bell=await canvas.evaluate(c=>{
+        const d=c.getContext("2d").getImageData(560,430,330,60).data,sum=[0,0,0];
+        for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)sum[k]+=d[i+k];
+        return {cloth:sum.map(v=>v/(d.length/4)),written:window.__written};
+      });
+      const credits=bell.written.filter(text=>text.startsWith("RING SPONSOR"));
+      assert.equal(credits.length,sponsor?1:0,label+" credit");
+      if(sponsor)assert.ok(credits[0].endsWith(sponsor.name.toUpperCase()),credits[0]);
+      const [red,,blue]=bell.cloth;
+      assert.ok(sponsor?red>blue*1.25:blue>red*1.1,label+" apron cloth "+bell.cloth.map(Math.round));
+      if(process.env.PRODUCTION_SCREENSHOTS)await page.screenshot({path:process.env.PRODUCTION_SCREENSHOTS+"/"+label+"-bell.png"});
       await page.click("#returnReport");
       assert.deepEqual(await snapshot(),before,"viewing did not alter save");
       console.log("Actual 3D",label,expected);
@@ -125,12 +148,18 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.ok(await page.isDisabled("#advanceWeek"));
     assert.deepEqual(await snapshot(),invalid);
     await go(board);await page.selectOption("#venueChoice","home");
+    // Sell the ring too. The board previews the artwork, and only while it is sold.
+    assert.equal(await page.locator("#ringPreview").count(),0);
+    await page.selectOption("#ringSponsor","copperline");
+    const copperline=await page.evaluate(()=>RingmasterSponsors.byId("copperline"));
+    assert.equal(await page.getAttribute("#ringPreview","data-sponsor"),"copperline");
+    await page.waitForFunction(()=>{const c=document.getElementById("ringPreview");const [r,,b,a]=c.getContext("2d").getImageData(c.width/2,40,1,1).data;return a===255&&r>b});
     assert.ok(await page.isEnabled("#runShow"));
     await go(report);
     const secondLive=await page.evaluate(()=>window.__moduleManifest);
     assert.equal(secondLive.venueTier,"fieldhouse");
     assert.equal(secondLive.hireCost,7300);
-    await watchModules("stage-lamps,ramp-lights,main-screen,side-banners,fence","week-two-live");
+    await watchModules("stage-lamps,ramp-lights,main-screen,side-banners,fence","week-two-live",copperline);
     assert.equal(await page.locator('[data-ledger="module-hire"]').getAttribute("data-amount"),"-7300");
     const secondBefore=await cash();
     await page.click("#advanceWeek");await page.waitForURL("**/campaign_dashboard.html");
@@ -140,17 +169,20 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(second.ledger.filter(r=>r.id==="module-hire").length,1);
     assert.equal(await cash(),secondBefore+second.fallout.cash);
     await go(production);assert.equal((await current()).items.length,0);
+    assert.equal(second.sponsors.lines.filter(l=>l.placement==="ring").length,1,"the ring is paid for once");
+    // A later deal must not repaint an old show's ring.
+    await go(board);await page.selectOption("#ringSponsor","brightwell");
     const archiveBefore=await snapshot();
     await go(report+"?view=last&week=1");
     assert.deepEqual(await page.evaluate(()=>window.__moduleManifest),live);
     await watchModules("ramp-lights","week-one-archive");
     await go(report+"?view=last&week=2");
     assert.deepEqual(await page.evaluate(()=>window.__moduleManifest),secondLive);
-    await watchModules("stage-lamps,ramp-lights,main-screen,side-banners,fence","week-two-archive");
+    await watchModules("stage-lamps,ramp-lights,main-screen,side-banners,fence","week-two-archive",copperline);
     assert.equal(await page.locator('[data-ledger="module-hire"]').getAttribute("data-amount"),"-7300");
     await page.reload();
     assert.deepEqual(await snapshot(),archiveBefore);
     assert.deepEqual(errors,[]);
-    console.log("PASS: hall eligibility, cancel and buy, superseded hire, owned reuse, GM reload, exact ledger settlement, invalid venue rejection and frozen archived playback manifests");
+    console.log("PASS: hall eligibility, cancel and buy, superseded hire, owned reuse, GM reload, exact ledger settlement, invalid venue rejection, frozen archived playback manifests, and the ring sponsor on the apron live and archived");
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

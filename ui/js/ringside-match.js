@@ -4,6 +4,9 @@
     T = window.RingmasterTalent,
     A = window.RingsideArt;
   const duration = 27;
+  // The opening shot follows the 1.5 second title card. It holds on the whole
+  // ring, then pushes in. A ring sponsor is credited for two seconds of it.
+  const opening = Object.freeze({ hold: 2.6, credit: 3.45 });
   // Shared by the entrance pose and the audio track. Each step spends
   // its final fraction in double support before the opposite foot lifts.
   const gait = Object.freeze({ start: 1.74, step: 0.293, swing: 0.89 });
@@ -766,6 +769,7 @@
     tagAt,
     count,
     bell,
+    opening,
     closing,
     events,
     impacts,

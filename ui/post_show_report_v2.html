@@ -552,7 +552,7 @@
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           const saved=State.studio().shows.find(s=>s.id===report.showDesign);
-          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,archive:true}});
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),archive:true}});
           RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
@@ -1109,7 +1109,7 @@
           skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
-        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name,productionModules:moduleManifest},stopReveal});
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult)},stopReveal});
         RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);

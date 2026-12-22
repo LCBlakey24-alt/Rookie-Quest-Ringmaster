@@ -231,6 +231,13 @@
       }
       if (cut > 0) return [call.slice(0, cut), call.slice(cut + 1)];
     }
+    // Credit the sponsor that bought the apron while the opening shot shows it.
+    // The match's own billing follows as the camera pushes in.
+    function ringCredit(t) {
+      if (!canvas.dataset.ringSponsor || canvas.dataset.camera !== "ring" || t >= M.opening.credit) return "";
+      return "Ring sponsor  ·  " + show.ringSponsor.name;
+    }
+
     // Read control and energy from this frame, including on a backward seek.
     function liveStrip(m, t, sample) {
       const { desk } = sample;
@@ -260,7 +267,7 @@
           text("IN CONTROL", x + dir * 82, 598, 17, navy, "center", 147, true);
         }
       }
-      const title = card ? m.label || "Match" : sample.label;
+      const title = card ? m.label || "Match" : ringCredit(t) || sample.label;
       text(title.toUpperCase(), 640, 632, 22, gold, "center", 504, true);
       const lines = splitCall(desk.line, "900 23px Arial, sans-serif", 508);
       if (lines) {
@@ -369,7 +376,7 @@
         }
       const onCard = canvas.dataset.camera === "cards" && !entering && !result;
       text(
-        (entering ? "Making their way to the ring" : m.label || "Match").toUpperCase(),
+        (entering ? "Making their way to the ring" : ringCredit(t) || m.label || "Match").toUpperCase(),
         640,
         onCard ? 665 : 647,
         onCard ? 22 : 17,

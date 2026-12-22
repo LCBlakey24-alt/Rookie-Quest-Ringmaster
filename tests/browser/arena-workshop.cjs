@@ -19,8 +19,16 @@ for(const sides of [4,5,6]){
   assert.equal(await page.locator("#cost").innerText(),"$15,000");
   await shot(page,"ringmaster-ring-"+sides);
 }
+// A sponsor takes every other apron panel; the choice is free and is exported.
+const picture=()=>page.locator("#arena-canvas").screenshot();
+const plain=await picture();
+assert.equal(await page.locator("#apron-art option").count(),41);
+await page.locator("#apron-art").selectOption("redline");await page.waitForTimeout(160);
+assert.ok((await page.locator("#preview-summary").innerText()).includes("Redline Auto Parts on 3 apron panels"));
+assert.equal(await page.locator("#cost").innerText(),"$15,000");
+assert.notDeepEqual(await picture(),plain,"the panels change");await shot(page,"ringmaster-ring-sponsor");
 await page.locator('[data-angle="stage"]').click();await page.waitForTimeout(200);await shot(page,"ringmaster-arena-stage");
-const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
+const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.apronSponsor,"redline");assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
 await page.locator("#venue").selectOption("school");assert.equal(await page.locator("#cost").innerText(),"$600");assert.equal(await page.locator('input[value="over-ring"]').isDisabled(),true);assert.equal(await page.locator('input[value="main-screen"]').isDisabled(),true);assert.equal(await page.locator("#ring-shape").inputValue(),"6");
 await page.locator("#preset").selectOption("underground");assert.equal(await page.locator("#cost").innerText(),"$1,300");
 await page.locator('[data-angle="arena"]').click();await page.waitForTimeout(250);await shot(page,"ringmaster-arena-underground");
@@ -29,6 +37,6 @@ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.i
 const fallback=await browser.newPage({viewport:{width:360,height:800}});
 await fallback.addInitScript(()=>{const old=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type.startsWith("webgl"))return null;return old.call(this,type,...args)}});
 await fallback.goto(base+"arena_workshop.html");await fallback.locator("#fallback").waitFor();await fallback.locator("#preset").selectOption("broadcast");assert.equal(await fallback.locator("#cost").innerText(),"$1,500");await fallback.locator("#ring-shape").selectOption("5");assert.ok((await fallback.locator("#preview-summary").innerText()).includes("5-sided ring"));
-console.log("desktop/stage view, all three ring shapes, budget, JSON export, tier locks, underground, 360px no horizontal scroll, no save writes, WebGL fallback passed");
+console.log("desktop/stage view, all three ring shapes, apron artwork, budget, JSON export, tier locks, underground, 360px no horizontal scroll, no save writes, WebGL fallback passed");
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

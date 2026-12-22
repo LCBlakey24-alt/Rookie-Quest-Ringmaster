@@ -82,6 +82,20 @@ export function openingEntrance(s, side, motion, top) {
   };
 }
 
+// The broadcast camera at the opening bell. Until `hold` it stays on the whole
+// ring, set high enough in the picture for both near sides of the apron to
+// clear the name strip, then it pushes in to the wrestlers. Distance and height
+// are in metres, `angle` is round the ring from the end facing the stage.
+export function openingBell(t, hold) {
+  const push = smooth(t, hold, 4.59);
+  return {
+    distance: 12.4 - 6.14 * push,
+    angle: 0.4 - 0.346 * push,
+    height: 4.3 - 1.92 * push,
+    aim: -0.1 + 1.2 * push,
+  };
+}
+
 // What the hired screens show: the team on the ramp through its entrance, then
 // the winners once the bell has gone. `sweep` is the light passing over the
 // art, from nought to one across the entrance.

@@ -88,9 +88,9 @@ export function skirtOffset(x, free, u, v, t, events, draught = 0) {
   return [out, (out * out) / (2 * Math.max(0.05, skirt.drop * free))];
 }
 
-// Four skirts, one per side, sharing the printed apron material. `add`
-// places a mesh as the ring builder does.
-export function apronCloth([geometry, material], add) {
+// Four skirts, one per side, each with its own print. `add` places a mesh as
+// the ring builder does.
+export function apronCloth([geometry, prints], add) {
   const sides = [];
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4,
@@ -99,7 +99,7 @@ export function apronCloth([geometry, material], add) {
     const g = geometry.clone();
     g.attributes.position.setUsage(DynamicDrawUsage);
     g.attributes.normal.setUsage(DynamicDrawUsage);
-    add(g, material, u * skirt.offset, skirt.top - skirt.drop / 2, v * skirt.offset, a);
+    add(g, prints[i], u * skirt.offset, skirt.top - skirt.drop / 2, v * skirt.offset, a);
     const rest = g.attributes.position.array.slice();
     const { uv } = g.attributes;
     const free = Float32Array.from({ length: uv.count }, (_, k) => 1 - uv.getY(k));

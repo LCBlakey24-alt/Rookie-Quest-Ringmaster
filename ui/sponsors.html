@@ -14,6 +14,7 @@
       .sponsor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
       .sponsor-card { border-left: 6px solid var(--brand); padding: 16px; }
       .sponsor-card h2 { margin: 0 0 2px; font-size: 18px; }
+      .sponsor-card canvas { display: block; width: 100%; height: auto; margin: 0 0 12px; border-radius: 3px; }
       .sponsor-card .cat { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
       .sponsor-card .tag { font-style: italic; margin: 10px 0; }
       .sponsor-card .terms { color: var(--muted); font-size: 13px; }
@@ -28,7 +29,8 @@
         Brands that will pay to be on your show. Put one on a segment or on the
         ring from the booking board. They pay when the show settles, by the
         crowd that came. Family brands pay half for dirty finishes and
-        dangerous matches, and a show with every slot sold costs fan trust.
+        dangerous matches, and a show with every slot sold costs fan trust. Each
+        card shows the artwork that hangs on the ring apron in 3D matches.
       </p>
       <p class="small" id="sponsorSummary" role="status"></p>
       <div class="sponsor-grid" id="sponsorGrid"></div>
@@ -48,6 +50,7 @@
           .map((s) => {
             const unlocked = open.includes(s);
             return `<article class="panel sponsor-card" data-sponsor="${e(s.id)}" data-open="${unlocked}" style="--brand:${e(s.colour)}">
+              <canvas width="576" height="84" aria-hidden="true"></canvas>
               <div class="cat">${e(s.category)}${s.family ? " · family brand" : ""}</div>
               <h2>${e(s.name)}</h2>
               <p class="tag">“${e(s.tagline)}”</p>
@@ -57,6 +60,13 @@
           })
           .join("");
         RingmasterMotion.stagger(document.querySelectorAll(".sponsor-card"), 20);
+        import("./js/ringside-apronart.mjs").then(({ hasArt, printPanel }) => {
+          for (const canvas of document.querySelectorAll(".sponsor-card canvas")) {
+            const sponsor = Sponsors.byId(canvas.parentElement.dataset.sponsor);
+            if (hasArt(sponsor)) printPanel(canvas, { sponsor });
+            else canvas.remove();
+          }
+        });
       })();
     </script>
   </body>
