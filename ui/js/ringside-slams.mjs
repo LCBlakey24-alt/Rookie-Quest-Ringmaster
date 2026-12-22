@@ -984,6 +984,7 @@ function view(actor, mirrored) {
         .addScaledVector(flat, left)
         .add(v(0, height, 0)),
     shoulder: (i) => actor.shoulders[k(i)],
+    thigh: (i, along) => actor.hips[k(i)].clone().lerp(actor.knees[k(i)], along),
     hand: (i, at, w) => actor.reach(p.hands[k(i)], at, w),
     foot: (i, at, w) => actor.reach(p.feet[k(i)], at, w),
     grip: (i, at, centre, radius, w) => gripSurface(actor, k(i), at, centre, radius, w),
@@ -1200,7 +1201,7 @@ function cutterGrips(a, b, t) {
         .clone()
         .addScaledVector(b.front, 0.17 * b.actor.scale.x + 0.03)
         .addScaledVector(b.across, d * 0.075 * b.actor.scale.x);
-      const thigh = b.actor.hips[1 - i].clone().lerp(b.actor.knees[1 - i], 0.16);
+      const thigh = b.thigh(1 - i, 0.16);
       const palm = thigh
         .clone()
         .addScaledVector(b.across, d * 0.06)

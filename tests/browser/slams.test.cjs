@@ -135,13 +135,14 @@ async function stage() {
           joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
           scale: new Vector3(girth, height, 1),
         }));
-        const poses = (dt) => {
+        const poses = (dt, variant = beat.variant) => {
           const u = beat.landing + dt / beat.length;
-          return activePoses(m, tracks, rigs, { ...run.at(beat.start + u * beat.length), beat, u }, M);
+          const frame = { ...run.at(beat.start + u * beat.length), beat: { ...beat, variant }, u };
+          return activePoses(m, tracks, rigs, frame, M);
         };
         // Pivots of both wrestlers in ring metres.
-        const pair = (dt) => {
-          const out = poses(dt).map((p, side) => {
+        const pair = (dt, variant) => {
+          const out = poses(dt, variant).map((p, side) => {
             const { joints, scale } = rigs[side];
             const matrices = joints.map(() => new Matrix4());
             poseRig(matrices, joints, p);
@@ -224,6 +225,27 @@ test("a pop-up cutter throws the opponent overhead and puts both of them down, h
       assert.ok(reach < 0.3, `${label}: hand ${reach.toFixed(3)} from the head`);
     }
   }
+});
+
+test("the exchange worked the other way round is its mirror image, hand for hand", async () => {
+  const each = await stage();
+  const swap = [0, 1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 5, 6, 7, 8, 9, 10];
+  for (const form of added)
+    for (const { label, beat, pair } of each(form)) {
+      // After its landing a spinebuster gets up with the classic recovery,
+      // which leads with the same leg from either corner.
+      const until = form === "spinebuster" ? 0 : 2.1;
+      for (let dt = -4.2; dt <= until; dt += 0.05) {
+        const [one, other] = [1, -1].map((side) => pair(dt, side * beat.variant));
+        for (const who of ["lead", "opponent"])
+          for (const [i, q] of one[who].entries()) {
+            const twin = other[who][swap[i]].clone();
+            twin.z *= -1;
+            const off = q.distanceTo(twin);
+            assert.ok(off < 0.001, `${label}: ${who} ${i} is ${off.toFixed(3)} out at ${dt.toFixed(2)}`);
+          }
+      }
+    }
 });
 
 test("nobody jumps between frames, and a seek in any order gives the same pose", async () => {
