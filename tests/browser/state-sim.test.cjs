@@ -1912,6 +1912,12 @@ test("module fit is evaluated against current booked venue; invalid imported pla
   assert.equal(I.preview().hireCost,0,"oversized modules are never charged or activated");
   I.remove("side-banners");
   assert.equal(I.preview().problems.length,0);
+  // Stage lights fit the smallest booked venue and add up with the rest.
+  const lit=I.hire("stage-lamps");
+  assert.equal(lit.hireCost,600);assert.equal(lit.rating,0.3);
+  assert.equal(I.hire("ramp-lights").hireCost,1500);
+  assert.equal(I.preview().rating,0.8);
+  I.remove("stage-lamps");I.remove("ramp-lights");
   C.setPlan(1,{venue:"home"});
   I.buy("side-banners");
   const stable=S.exportPrototypeSave(), raw=JSON.stringify(stable.keys);

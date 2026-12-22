@@ -158,7 +158,9 @@ Book a singles match, choose **Watch live → Try 3D → I’ll risk it** and se
 3. The pyro fires 1.28 seconds in, as before, and suits how the wrestler works. Powerhouses and brawlers get six gerbs, columns of sparks about five metres high at the front of the stage with a glowing core. High flyers and luchadors get a waterfall of sparks from under the entrance header, behind them. Strikers and kickers get eight comets in their colour, crossing from the side pylons. Everyone else keeps the fan of fountains. Each spark is drawn as a head and a short streak back along its path, like a spark in flight on a broadcast camera, and it cools as it flies.
 4. There are **no strobes, camera-flash overlays or impact exposure changes**, even at normal motion. The local particle glow smoothly rises and falls, while the camera exposure remains fixed and the crowd phone lights stay steady. The entrance colour fades out over the last 1.1 seconds.
 5. From 0.3 to 1.2 seconds, the truss beams nearest the stage swing round onto the wrestler and follow them down the ramp, with a little drift left in. Beams more than 13 m from the wrestler keep their sweep, so no beam lies flat across the lens.
-6. The action and sound mark a slam, not a lighting flash. After the bell the hall takes the winner’s colour over 0.9 seconds. A match with no winner keeps its lights.
+6. **Moving-head stage lights** hired or bought in Production & Sponsors add two beams from the ends of the portal header. They cross on the wrestler in the same colour for the pose and follow the walk. They matter most in the community hall, which has no moving beams of its own. [Supplemental production modules](PRODUCTION_INVENTORY.md) has the price and limits.
+7. On **Arena** the camera backs away ahead of the wrestler and cranes up over the ring, so it clears the corner posts, the ropes and a cage. It used to fly through both posts on the centre line.
+8. The action and sound mark a slam, not a lighting flash. After the bell the hall takes the winner’s colour over 0.9 seconds. A match with no winner keeps its lights.
 
 Reduced motion turns off the pyro, haze drift, spectator phone lights and moving beams. The lamps, beams, haze and video wall still change colour gradually. Everything is worked out from the match clock and the two wrestlers, so a seek lands on the same lights as playback. Exchanges and **Moves / practice** leave the stage alone.
 
@@ -170,6 +172,7 @@ To check a change, run `node --test tests/browser/stage-fx.test.cjs`. It checks:
 - a bounded local particle-glow envelope, steady crowd lights, and the removal of the broad flash shader control;
 - that each pyro style lights nothing before it fires and after it burns out, with gerbs at the front of the stage and the waterfall under the header, in front of the screen;
 - that the beams near the stage find the wrestler and the far ones keep their sweep;
+- in `tests/browser/venue.test.cjs`, that hired stage lights hang from the header clear of the doorway and banners in every booked room, ease in brightness, never turn more than 3 degrees in a frame, meet the wrestler in their colour and stand still with reduced motion, and that the wide camera stays above the posts and cage;
 - that no beam lies flatter than 60 degrees from straight down anywhere along the path from the top of the ramp to the ring steps, in all four rooms with moving lights;
 - that reduced motion keeps the colours and stills the pyro, haze and beams.
 

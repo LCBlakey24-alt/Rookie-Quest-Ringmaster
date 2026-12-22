@@ -13,7 +13,7 @@ import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
-import { stageCue } from "./ringside-stagefx.mjs";
+import { stageCue, wideEntrance } from "./ringside-stagefx.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -503,13 +503,14 @@ export function arena(show) {
       // Track the runway, not each bounce of the hips. Leave the boots above
       // the lower third as the camera swings around to show the passing leg.
       const wide = screen.dataset.angle === "arena";
-      const dist = wide ? 10 : 5.94 - (m.tags ? 0.86 : 1.37) * ease(sample.u, 0.18, 0.63);
-      const angle = wide ? 0 : (beat.walk ? -1 : 1) * 0.41 * ease(sample.u, 0.32, 0.82);
+      const dist = 5.94 - (m.tags ? 0.86 : 1.37) * ease(sample.u, 0.18, 0.63);
+      const angle = (beat.walk ? -1 : 1) * 0.41 * ease(sample.u, 0.32, 0.82);
       const z = action[0].z,
         ground = rampHeight(z);
       camera.near = 0.075;
       camera.updateProjectionMatrix();
-      camera.position.set(Math.sin(angle) * dist, ground + 1.27, z + Math.cos(angle) * dist);
+      if (wide) camera.position.set(...wideEntrance(z, ground));
+      else camera.position.set(Math.sin(angle) * dist, ground + 1.27, z + Math.cos(angle) * dist);
       camera.lookAt(0, ground + 0.95, z);
     } else {
       const close =

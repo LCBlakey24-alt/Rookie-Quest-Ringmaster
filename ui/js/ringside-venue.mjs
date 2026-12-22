@@ -1,5 +1,6 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { ramp, rampHeight } from "./ringside-footwork.mjs";
+import { lampAim } from "./ringside-stagefx.mjs";
 import { OPTIONS, available } from "./arena-kit.mjs";
 import { inSection, sectorSeats, spectators, staff, standRow } from "./ringside-crowd.mjs";
 const tau = 2 * Math.PI;
@@ -844,16 +845,88 @@ export function productionModuleIds(show, tier) {
     item && (item.mode === "owned" || item.mode === "hire")
   ).map(item => item.id));
   return OPTIONS.filter(option =>
-    (option.id === "ramp-lights" || option.id === "side-banners") &&
-    ids.has(option.id) && available(tier, option)
+    MATCH_MODULES.has(option.id) && ids.has(option.id) && available(tier, option)
   ).map(option => option.id);
 }
+// Workshop parts with a place in the match scene. The rest are still only
+// drawn by the Workshop.
+const MATCH_MODULES = new Set(["stage-lamps", "ramp-lights", "side-banners"]);
 
-// Supplemental modules are static, steady-lit and use the same two catalog
-// IDs as Arena Workshop. Each body is mounted to the existing ramp or stage
-// flat, outside the walk lane. This is art, not physical rigging guidance.
+// A shaft of lit air, brightest at the lamp and along its own axis.
+function shaft(uniforms) {
+  return new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+    vertexShader: `varying float h;varying vec3 n,v;void main(){
+      h=uv.y;n=normalMatrix*normal; vec4 eye=modelViewMatrix*vec4(position,1.);
+      v=eye.xyz;gl_Position=projectionMatrix*eye;}`,
+    fragmentShader: `uniform vec3 tint;uniform float glow;varying float h;varying vec3 n,v;void main(){
+     float f=abs(dot(normalize(n),normalize(v)));
+     gl_FragColor=vec4(tint,f*h*h*glow);}`,
+  });
+}
+
+// Two moving heads hang from the ends of the portal header, above the side
+// banners and inside the wings. They take the entrance colour and follow the
+// walk. Brightness only ever eases with the stage wash.
+function stageLamps(scene, room, box, metal, dark) {
+  const rack = new T.Group();
+  rack.name = "Supplemental stage lights";
+  const warm = new T.Color(1, 0.9, 0.72);
+  const beam = { tint: { value: warm.clone() }, glow: { value: 0 } };
+  const air = shaft(beam);
+  const cone = new T.CylinderGeometry(0.1, 0.92, 11, 20, 1, true).translate(0, -5.5, 0);
+  const glass = new T.MeshBasicMaterial({ color: 0xffffff });
+  glass.userData.selfLit = true;
+  const heads = [];
+  for (const side of [-1, 1]) {
+    const fixture = new T.Group();
+    fixture.name = "Supplemental stage light " + (side < 0 ? "left" : "right");
+    fixture.position.set(side * (room.portalWidth / 2 - 0.42), 3.22, -16.12);
+    // The arm runs back into the header, the base hangs from the arm and the
+    // yoke holds the head on both sides.
+    box(fixture, [0, 0.33, -0.17], [0.14, 0.1, 0.46], dark);
+    box(fixture, [0, 0.25, 0], [0.32, 0.1, 0.3], metal);
+    const yoke = new T.Group();
+    for (const d of [-1, 1]) box(yoke, [d * 0.17, 0.08, 0], [0.04, 0.28, 0.12], metal);
+    fixture.add(yoke);
+    const head = new T.Group();
+    head.name = "Moving head";
+    box(head, [0, 0, 0], [0.26, 0.34, 0.26], dark);
+    box(head, [0, -0.18, 0], [0.22, 0.03, 0.22], glass).name = "Steady stage light lens";
+    const light = new T.Mesh(cone, air);
+    light.name = "Stage light beam";
+    light.position.y = -0.2;
+    head.add(light);
+    fixture.add(head);
+    rack.add(fixture);
+    heads.push({ fixture, yoke, head });
+  }
+  scene.add(rack);
+  const colour = new T.Color();
+  return (t, cue, motion) => {
+    const wash = cue.colour ? cue.wash : 0;
+    beam.tint.value.copy(warm);
+    if (cue.colour) beam.tint.value.lerp(colour.setRGB(...cue.colour), wash);
+    beam.glow.value = 0.1 + 0.27 * wash;
+    glass.color.copy(beam.tint.value).lerp(colour.setRGB(1, 1, 1), 0.35).multiplyScalar(0.55 + 0.45 * wash);
+    for (const { fixture, yoke, head } of heads) {
+      const { yaw, pitch } = lampAim(fixture.position, cue.aim, t, motion);
+      yoke.rotation.y = yaw;
+      head.rotation.set(pitch, yaw, 0, "YXZ");
+    }
+  };
+}
+
+// Supplemental modules are steady-lit and share their catalog IDs with
+// Arena Workshop. Each body is mounted to the existing ramp or stage, outside
+// the walk lane. This is art, not physical rigging guidance. Returns the
+// update for parts that move, if any are in use.
 function supplementalProduction(scene, room, show, ids) {
-  if (!ids.length) return;
+  if (!ids.length) return null;
   const metal = new T.MeshBasicMaterial({color: 0x334054});
   const dark = new T.MeshBasicMaterial({color: 0x101722});
   const gold = new T.MeshBasicMaterial({color: 0xcdb579});
@@ -906,6 +979,7 @@ function supplementalProduction(scene, room, show, ids) {
     }
     scene.add(rack);
   }
+  return ids.includes("stage-lamps") ? stageLamps(scene, room, box, metal, dark) : null;
 }
 
 function truss(scene, room, set) {
@@ -915,19 +989,7 @@ function truss(scene, room, set) {
   // share the same sector transform, including the smaller local halls.
   const beams = [];
   const cone = new T.ConeGeometry(1.64, 10, 14, 1, true);
-  const haze = new T.ShaderMaterial({
-    uniforms: { tint: { value: new T.Color(0.41, 0.68, 1) }, glow: { value: 0.304 } },
-    transparent: true,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-    side: T.DoubleSide,
-    vertexShader: `varying float h;varying vec3 n,v;void main(){
-      h=uv.y;n=normalMatrix*normal; vec4 eye=modelViewMatrix*vec4(position,1.);
-      v=eye.xyz;gl_Position=projectionMatrix*eye;}`,
-    fragmentShader: `uniform vec3 tint;uniform float glow;varying float h;varying vec3 n,v;void main(){
-     float f=abs(dot(normalize(n),normalize(v)));
-     gl_FragColor=vec4(tint,f*h*h*glow);}`,
-  });
+  const haze = shaft({ tint: { value: new T.Color(0.41, 0.68, 1) }, glow: { value: 0.304 } });
   const sectors = 10 + 2 * wings,
     ringRadius = 6.1 + wings * 0.86;
   const width = ringRadius * 2 * Math.tan(Math.PI / sectors);
@@ -1062,7 +1124,7 @@ export function venue(scene, show) {
   runway(scene, room, set);
   entrance(scene, room, set, show);
   const productionModules = productionModuleIds(show, tier);
-  supplementalProduction(scene, room, show, productionModules);
+  const lamps = supplementalProduction(scene, room, show, productionModules);
   const { beams, haze: beam } = truss(scene, room, set);
   ringside(scene, set, audience);
   const { lights, glow } = set.finish(show, tier);
@@ -1107,6 +1169,7 @@ export function venue(scene, show) {
         if (tint) screen.material.color.lerp(lamp.setRGB(...tint), 0.4 * fx.wash);
       }
       if (!motion) t = 0;
+      lamps?.(t, fx, motion);
       const litEdges = walk && fx.wash > 0;
       if (litEdges || edgeWash) {
         lit.copy(gold);
