@@ -7,6 +7,9 @@ import { bodyDetail } from "./ringside-detail.mjs";
 import { castLayer, texels } from "./ringside-keylight.mjs";
 import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
+import { skinPixels, spreadSkin } from "./ringside-skin.mjs";
+import { sculptFor } from "./ringside-sculpt.mjs";
+import { wearFragment, wears, wearUniforms, wearVertex } from "./ringside-wear.mjs";
 
 const base = "../assets/ringside/";
 const loader = new T.TextureLoader();
@@ -103,6 +106,11 @@ uniform float eyeLine, kind, mask;
 #if defined(BODY) || defined(BOOTS)
 attribute vec4 weights, joints;
 #endif
+#if defined(BODY) && !defined(SCULPT)
+attribute vec4 tone;
+varying vec4 hue;
+${wearUniforms}
+#endif
 varying vec3 bind, n, world;
 varying vec2 tc;
 void main(){
@@ -130,6 +138,10 @@ void main(){
     float squeeze=position.x>0.?load.x:load.y;
     float muscle=1.-smoothstep(.04,.122,length(vec3(abs(position.x),position.yz)-vec3(.48,.26,.123)));
     shaped+=normal*(squeeze*(.005*muscle+.003*bicep));
+    #ifndef SCULPT
+    hue=tone;
+    ${wearVertex}
+    #endif
   #else
     if(kind==4.){
       float ends=1.-smoothstep(-.29,-.068,position.y-eyeLine);
@@ -137,6 +149,7 @@ void main(){
     }
   #endif
   float face=position.y-eyeLine;
+  #ifndef SCULPT
   if(face>-.13&&position.z>.078){
     float x=abs(position.x);
     float eye=1.-smoothstep(.011,.027,abs(x-.035));
@@ -171,6 +184,7 @@ void main(){
       }
     #endif
   }
+  #endif
   vec4 here=modelMatrix*bone*vec4(shaped,1.);
   // normalMatrix accounts for the build's non-uniform scale. Return
   // to world space for the arena lights, which do not orbit with the camera.
@@ -194,6 +208,13 @@ uniform sampler2D shadowMap;
 uniform mat4 toLight;
 varying vec3 bind,n,world;
 varying vec2 tc;
+uniform vec3 hairTone, browTone, beardTone;
+uniform float hairLevel;
+#if defined(BODY) && !defined(SCULPT)
+varying vec4 hue;
+uniform vec4 warpaint;
+${wearUniforms}
+#endif
 // The share of the key that reaches a point, from the lamp's depth map.
 // A two-texel window slides over the nine texels around the point and
 // each counts by its overlap, so the edge is smooth and does not step
@@ -219,6 +240,9 @@ vec3 relief(vec3 N, vec2 slope) {
   float scale=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-18));
   return normalize(N+(T*slope.x+B*slope.y)*scale);
 }
+#endif
+#if defined(BODY) && !defined(SCULPT)
+${wearFragment}
 #endif
 float band(float v,float r){return 1.-smoothstep(r,r+max(.0008,fwidth(v)),abs(v));}
 void main(){
@@ -267,6 +291,16 @@ void main(){
     c*=1.-.48*band(sin(192.*bind.z+114.*abs(bind.x)),.24);
   }
   sheen=tc.x<0.?.13:.54;
+  #elif defined(SCULPT)
+  // Everything is painted on one map. Skin is told from cloth by its hue, so
+  // only skin takes the softer light and the sweat.
+  float ruddy=c.g/max(c.r,.004), sallow=c.b/max(c.g,.004);
+  skin=smoothstep(.42,.54,ruddy)*(1.-smoothstep(.9,.97,ruddy))*smoothstep(.56,.68,sallow)*
+       (1.-smoothstep(.94,1.,sallow))*smoothstep(.1,.2,c.r);
+  N=relief(N,(tile.rg*2.-1.)*mix(.07,.12,skin));
+  c*=1.+.05*skin*(tile.b-.675);
+  sheen=mix(.3,.12,skin);
+  detail=.5;
   #elif defined(BODY)
   float x=abs(bind.x), y=bind.y,z=bind.z;
   float face=y-eyeLine;
@@ -275,7 +309,19 @@ void main(){
   // The packed diffuse maps end at different heights below the chin.
   // Extend the last painted skin tone into the scoop, even across UV seams.
   float neckFill=x>.20 ? 0. : 1.-smoothstep(-.17,-.14,face);
-  c=mix(tex.rgb,neckline,neckFill)*complexion;
+  bool suited=wear<.5||kind==5.;
+  if(suited)c=mix(tex.rgb,neckline,neckFill)*complexion;
+  else{
+    // Trust the painted map only where a whole triangle has paint under it.
+    float whole=hue.a>.995?1.:smoothstep(.5,1.,hue.a)*smoothstep(.07,.13,max(tex.r,max(tex.g,tex.b)));
+    if(z<.075||face<-.15){
+      // Bare paper and dark seam lines were hidden by the singlet's collar.
+      float light=dot(tex.rgb,vec3(.33))/max(dot(hue.rgb,vec3(.33)),.004);
+      whole*=smoothstep(.45,.75,light)*(1.-smoothstep(.58,.72,tex.b/max(tex.r,.004)));
+      whole*=1.-neckFill;
+    }
+    c=mix(hue.rgb,tex.rgb,whole)*complexion;
+  }
   // Keep the exposed skin and its response separate from the ring gear.
   skin=1.;
   float lid=0.;
@@ -330,10 +376,24 @@ void main(){
       float jaw=max(moustache*.82,smoothstep(-.009,.016,hairline));
       jaw*=smoothstep(.008,.014,length((q+vec2(0.,.005))*vec2(.39,1.)))*smoothstep(.068,.103,z);
       jaw*=smoothstep(-.159,-.122,face);
-      vec3 hairTone=vec3(beard)*vec3(1.26,.74,.48);
-      c=mix(c,hairTone,clamp(jaw*(.79+.68*grain),0.,1.));
+      if(hairLevel>0.){
+        // Lay separate hairs over a thinner, uneven edge.
+        float strand=texture2D(surfaceTile,bind.xy*vec2(7.3,1.5)+bind.z*vec2(6.1,.4)).a;
+        float fine=texture2D(surfaceTile,bind.xy*vec2(17.,3.7)+bind.z*vec2(13.,1.1)).a;
+        float cover=smoothstep(-.016,.021,hairline-.012*x/.07+.016*(strand-.5));
+        cover=max(cover,moustache*.9)*smoothstep(.008,.014,length((q+vec2(0.,.005))*vec2(.39,1.)));
+        cover*=smoothstep(.062,.108,z)*smoothstep(-.166,-.126,face);
+        float body=mix(.42+.3*fine,.8+.45*(strand-.5),beard*beard*beard);
+        c=mix(c,beardTone*(.2+.86*strand+.72*fine),clamp(cover*body*(.55+.45*beard)*1.12,0.,1.));
+      }else c=mix(c,beardTone,clamp(jaw*(.79+.68*grain),0.,1.));
     }
   }else if((y>.045&&arm>.288)||x>.47){
+    if(elbowPad(bind)>.5){
+      skin=0.;
+      float out_=length(vec3(x,y,z)-elbow);
+      c=out_>.05?accent:ink*1.4*(.93+.1*detail);
+      sheen=.24;
+    }
     // Wrap the wrist perpendicular to the forearm. Leave the moving
     // fingers exposed and keep the fabric fixed in bind space.
     float along=dot(vec3(x,y,z)-wrist,forearm);
@@ -343,6 +403,9 @@ void main(){
       if(band(along+.087,.005)+band(along-.055,.004)>.5)c=ink;
       if(band(along+.067,.004)>.5)c=accent;
     }
+  }else if(!suited){
+    float covered=dress(bind,ink,c,sheen,detail);
+    skin=1.-covered;
   }else{
     skin=0.;
     sheen=.36;
@@ -424,6 +487,14 @@ void main(){
     c*=.95+.084*detail+.033*rib;
   }
 
+  if(warpaint.a>.5&&skin>.5&&z>.06&&face>-.12&&face<.075){
+    // Greasepaint: a ragged band across the eyes, or three slashes on a cheek.
+    float rough=.35*(texture2D(surfaceTile,tc*vec2(5.,1.3)).a-.5);
+    float smear=warpaint.a<1.5
+      ?1.-smoothstep(-.12,.12,abs(face-.006)/(.023+.012*smoothstep(.02,.06,x))-1.+rough)
+      :span(bind.x,.026,.066,.004)*(1.-smoothstep(.16,.24,abs(fract((face+.36*bind.x)*62.)-.5)+rough*.2))*span(face,-.062,-.018,.004);
+    c=mix(c,warpaint.rgb*(.75+.4*detail),.86*smear*step(.0,z-.06));
+  }
   // The atlas gives the face more texels than the arms. Let broad
   // variations in blood tone survive the close-up grain fading away.
   float tone=texture2D(surfaceTile,tc*.73).a-.5;
@@ -436,6 +507,16 @@ void main(){
               *(1.-smoothstep(-.133,-.095,face))*smoothstep(.0,.115,z);
   c*=1.-.25*underChin;
   N=relief(N,(tile.rg*2.-1.)*mix(.084,.143,skin));
+  if(!suited){
+    // Press the muscle lines into bare skin and let a little shade settle in.
+    float line=anatomy(bind)*skin*(1.-smoothstep(.29,.325,arm))*(1.-smoothstep(-.17,-.13,face));
+    N=pressed(N,-.001*line);
+    c*=1.-.072*line;
+    if(eyeLine<.8&&skin>.5&&z>.05){
+      float areola=length(vec2(x-.108,(y-.392)*1.12));
+      c*=mix(vec3(1.),vec3(.72,.56,.52),1.-smoothstep(.0095,.0135,areola));
+    }
+  }
   sheen=mix(sheen,(.119+.068*tone+.049*pigment+.034*pores)*(1.-.72*lid*expression.x),skin);
   detail=mix(detail,.5,skin);
   #else
@@ -457,13 +538,21 @@ void main(){
       sheen=.04;
     }
     if(kind==6.){
-      c=mix(vec3(.17,.114,.084),tex.rgb,.59+.17*detail);
+      if(hairLevel>0.)c=mix(browTone*1.12,tex.rgb,.14+.12*detail);
+      else c=mix(vec3(.17,.114,.084),tex.rgb,.59+.17*detail);
       sheen=.03;
     }
     if(kind==4.){
-      if(costume==1.)c=vec3(1.,.073,.16)*(.095+1.3*tex.r);
-      else if(costume==2.)c=vec3(1.,.94,.71)*(.36+1.7*tex.r);
-      else c*=vec3(.65,.59,.57);
+      if(hairLevel<=0.){
+        if(costume==1.)c=vec3(1.,.073,.16)*(.095+1.3*tex.r);
+        else if(costume==2.)c=vec3(1.,.94,.71)*(.36+1.7*tex.r);
+        else c*=vec3(.65,.59,.57);
+      }else{
+        // Keep the painted strands and give them the wrestler's own colour.
+        float strand=dot(tex.rgb,vec3(.3,.59,.11))/hairLevel;
+        vec3 dye=mix(vec3(dot(hairTone,vec3(.3,.59,.11))),hairTone,.84)*.66;
+        c=dye*(.34+.66*min(strand,2.4));
+      }
       float grain=texture2D(surfaceTile,tc*vec2(4.,.46)).a;
       c*=.84+.32*grain;
       strands=.52+.48*grain;
@@ -629,6 +718,17 @@ export async function wrestler(actor) {
     8: ["#0d7d89", "#eb9036", "#0d7d89", 0],
   };
   const costume = ["rush", "frost", "summit"].indexOf(a.photo) + 1;
+  const chosen = a.official ? 0 : Math.max(0, wears.indexOf(a.wear));
+  // The female body always wears a singlet or a top.
+  const wear = model === "female" && chosen ? wears.indexOf("Top and tights") : chosen;
+  // How dark each hair sheet is painted, so any colour can be laid over it.
+  const levels = { short01: 0.105, short04: 0.139, long01: 0.131, afro01: 0.034 };
+  const dyed = /^#[0-9a-f]{6}$/i.test(a.hairColour || "");
+  // Studio photo sets and looks from before facial hair had a setting.
+  const legacy = id === 7 ? 0.34 : id === 3 ? 0.29 : id === 4 || costume === 3 ? 0.06 : 0;
+  const shadow = ["None", "Stubble", "Full"].indexOf(a.beard);
+  const brow = rgb(dyed ? a.brow || a.hairColour : "#2b1d15");
+  const [stripe, stripeColour] = a.paint || [];
   const [primary, accent, tape, kind] = outfits[id] || [
     a.gear,
     a.accent || "#f6f3e3",
@@ -642,17 +742,22 @@ export async function wrestler(actor) {
   const neck =
     model === "male" ? (dark ? [78, 48, 34] : [223, 167, 133]) : dark ? [100, 60, 42] : [217, 176, 148];
   const neckline = new T.Vector3(...neck).multiplyScalar(1 / 255);
+  // Women carry less definition, and only at the midriff and thighs.
+  const brawn = ({ Lean: 1, Heavy: 0.34 }[a.build] ?? 0.86) * (model === "female" ? 0.55 : 1);
   const parts = ["", "low-poly", "eyebrow005", ...(hair ? [hair] : [])];
   const joints = asset(model + ".json", async () =>
     (await (await read(model + ".json")).json()).map((p) => new T.Vector3(...p)),
   );
+  const sculpted = await sculptFor(actor, await joints);
   const meshes = await Promise.all(
-    parts.map(async (part) => {
-      const [geo, map, pivots] = await Promise.all([
-        geometry(model + (part ? "-" + part : ""), !part),
-        texture(part || model + (dark ? "-dark" : "-light")),
-        joints,
-      ]);
+    (sculpted ? [""] : parts).map(async (part) => {
+      const [geo, map, pivots] = sculpted
+        ? [sculpted.geometry, sculpted.map, await joints]
+        : await Promise.all([
+            geometry(model + (part ? "-" + part : ""), !part),
+            texture(part || model + (dark ? "-dark" : "-light")),
+            joints,
+          ]);
       const wrist = pivots[7],
         forearm = wrist.clone().sub(pivots[6]).normalize();
       const uniforms = {
@@ -676,24 +781,40 @@ export async function wrestler(actor) {
         mask: Number(a.hair === "Mask"),
         costume,
         attire: a.official ? 0 : ["Sash", "Fringe"].indexOf(a.attire) + 1,
-        beard: id === 7 ? 0.34 : id === 3 ? 0.29 : id === 4 || costume === 3 ? 0.06 : 0,
+        beard: shadow < 0 ? Number(legacy > 0) : model === "male" ? [0, 0.62, 1][shadow] : 0,
+        beardTone: shadow < 0 ? new T.Color(legacy * 1.26, legacy * 0.74, legacy * 0.48) : brow,
+        whiskers: shadow === 2 && model === "male" && a.hair !== "Mask" ? 1 : 0,
+        hairTone: rgb(dyed ? a.hairColour : "#2b1d15"),
+        browTone: brow,
+        hairLevel: dyed ? levels[hair] || 0.1 : 0,
+        warpaint: new T.Vector4(...rgb(stripeColour || "#000000"), ["band", "slash"].indexOf(stripe) + 1),
+        wear,
+        brawn,
+        pads: a.pads ?? 0,
+        elbow: pivots[6],
         kind: part ? (part === hair ? 4 : part === "eyebrow005" ? 6 : 3) : a.official ? 5 : kind,
       };
       const mat = new T.ShaderMaterial({
-        defines: part ? {} : { BODY: 1 },
+        defines: sculpted ? { BODY: 1, SCULPT: 1 } : part ? {} : { BODY: 1 },
         uniforms: Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }])),
         vertexShader,
         fragmentShader,
         side: T.DoubleSide,
       });
-      const mesh = new T.Mesh(part ? geo : await sculpt(geo, model, features), mat);
+      const shape = part || sculpted ? geo : await sculpt(geo, model, features);
+      if (!part && !sculpted && wear && map?.image)
+        shape.setAttribute(
+          "tone",
+          await asset(model + dark + "-tone", async () => spreadSkin(geo, skinPixels(map.image))),
+        );
+      const mesh = new T.Mesh(shape, mat);
       mesh.frustumCulled = false;
       return mesh;
     }),
   );
   const pivots = await joints;
-  const detail = bodyDetail(meshes[0], model);
-  const gear = !a.official && waistGear(a.attire, model, meshes[0].geometry);
+  const detail = sculpted ? { set() {}, dispose() {} } : bodyDetail(meshes[0], model);
+  const gear = !sculpted && !a.official && waistGear(a.attire, model, meshes[0].geometry);
   const bootsMaterial = new T.ShaderMaterial({
     defines: { BOOTS: 1 },
     uniforms: meshes[0].material.uniforms,
@@ -703,7 +824,9 @@ export async function wrestler(actor) {
   });
   const pair = new T.Mesh(await asset(model + "-boots", async () => boots(pivots)), bootsMaterial);
   pair.frustumCulled = false;
-  body.add(...meshes, pair);
+  body.add(...meshes);
+  // A sculpt brings its own boots.
+  if (!sculpted) body.add(pair);
   if (gear) {
     const fabric = new T.Mesh(
       gear.geometry,
@@ -731,7 +854,8 @@ export async function wrestler(actor) {
       side: T.DoubleSide,
     });
   }
-  const bulk = buildWidth(a);
+  // A sculpt is already as broad as it should be.
+  const bulk = sculpted ? 1 : buildWidth(a);
   body.scale.set(bulk, model === "female" ? 0.93 : 1, 1);
   function drape(pose, t, opponent) {
     if (gear) gear.update(palette, pivots, pose, t, body, opponent);

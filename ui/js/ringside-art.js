@@ -6,6 +6,8 @@
   const skins = ["#774636", "#ac6344", "#de9263", "#edb786", "#91573f", "#653730"];
   const colours = ["#ee463e", "#26c7cd", "#f3b53c", "#9249eb", "#368dfa", "#ed4f93", "#57cf89", "#e97925"];
   const haircuts = ["Crest", "Crop", "Long", "Shaved", "Mask"];
+  const wears = ["Singlet", "Trunks", "Tights", "Shorts", "Top and tights"];
+  const beards = ["None", "Stubble", "Full"];
   // Keep the in-ring gear aligned with each photo. Unpictured talent keep the seeded look.
   // Each row contains a skin palette index, gear, hair, build and optional founder style.
   const photographed = {
@@ -54,6 +56,68 @@
     RM043: [1, "#718094", "Crest", "Athletic"],
     RM044: [1, "#b42237", "Crest", "Lean"],
   };
+  // The same photos, read by eye: ring wear, hair colour, facial hair, then the
+  // colour of the brows and beard where the hair is dyed or grey, and face paint.
+  const styled = {
+    RM001: ["Tights", "#1e1819", "Stubble"],
+    RM002: ["Singlet", "#8c3f1f", "None"],
+    RM003: ["Trunks", "#6f6b68", "Full", "#aaa6a0"],
+    RM004: ["Trunks", "#1d1816", "Full"],
+    RM005: ["Shorts", "#211b19", "Stubble"],
+    RM006: ["Singlet", "#251f2c", "None"],
+    RM007: ["Singlet", "#8f4a22", "Full"],
+    RM008: ["Top and tights", "#2a1f1c", "None", "#2a1f1c", "slash", "#c8662c"],
+    RM009: ["Trunks", "#d5b777", "None", "#3b2a22"],
+    RM010: ["Singlet", "#8f8e90", "None", "#3a3231"],
+    RM011: ["Tights", "#dccfae", "None", "#8a6b48", "band", "#1f6f78"],
+    RM012: ["Tights", "#d2b67c", "Stubble", "#7d5c38"],
+    RM013: ["Tights", "#d8caa6", "Stubble", "#2b211d"],
+    RM014: ["Top and tights", "#1f1a1b", "None"],
+    RM015: ["Singlet", "#d9ba7b", "Stubble", "#5a4130"],
+    RM016: ["Trunks", "#38261d", "None"],
+    RM017: ["Tights", "#201a19", "Full"],
+    RM018: ["Singlet", "#4c2f20", "None"],
+    RM019: ["Trunks", "#d6c9a8", "Stubble", "#2d221e"],
+    RM020: ["Trunks", "#7c321a", "Stubble"],
+    RM021: ["Tights", "#b8955f", "None", "#3a2820", "band", "#3f5fc4"],
+    RM022: ["Top and tights", "#cfb285", "None", "#7c5c3b"],
+    RM023: ["Trunks", "#1d1816", "Full"],
+    RM024: ["Shorts", "#93908d", "Stubble", "#38302d"],
+    RM025: ["Top and tights", "#3e251a", "None"],
+    RM026: ["Singlet", "#a29b92", "None", "#6b5646"],
+    RM027: ["Trunks", "#3c261b", "Stubble"],
+    RM028: ["Tights", "#8b3d1d", "Stubble"],
+    RM029: ["Singlet", "#1e1918", "Full"],
+    RM030: ["Top and tights", "#9c9a99", "None", "#3a2d29"],
+    RM031: ["Shorts", "#d0ac64", "Full", "#8f6838"],
+    RM032: ["Singlet", "#3f281d", "None"],
+    RM033: ["Tights", "#1b1718", "Stubble", "#1b1718", "band", "#8f1f2a"],
+    RM034: ["Trunks", "#1d1819", "None"],
+    RM035: ["Singlet", "#a5a09b", "None", "#2f2725"],
+    RM036: ["Singlet", "#221b1b", "None"],
+    RM037: ["Top and tights", "#dacb9f", "None", "#8b6c45"],
+    RM038: ["Top and tights", "#6f2817", "None"],
+    RM039: ["Singlet", "#38251c", "None"],
+    RM040: ["Trunks", "#5b4736", "None"],
+    RM041: ["Singlet", "#d3b57e", "None", "#5a4130"],
+    RM042: ["Singlet", "#d8bf8c", "None", "#4a3527"],
+    RM043: ["Singlet", "#1f1918", "Stubble"],
+    RM044: ["Tights", "#1c1717", "None"],
+  };
+  // What each style tends to wrestle in, out of ten.
+  function wearFor(style, frame, roll) {
+    if (frame === "female") return roll < 5 ? "Singlet" : "Top and tights";
+    const [trunks, tights, shorts] = /power|monster|brawl/i.test(style)
+      ? [5, 1, 2]
+      : /fly|lucha|showboat/i.test(style)
+        ? [2, 6, 0]
+        : /strik/i.test(style)
+          ? [2, 2, 5]
+          : [4, 2, 1];
+    if (roll < trunks) return "Trunks";
+    if (roll < trunks + tights) return "Tights";
+    return roll < trunks + tights + shorts ? "Shorts" : "Singlet";
+  }
   // The directory calls a masked fighter "Lucha libre", while Studio uses "Luchador".
   function attireFor(style) {
     if (/lucha|showboat/i.test(style)) return "Sash";
@@ -67,7 +131,21 @@
   function appearance(id, role = "") {
     if (Object.hasOwn(photographed, id)) {
       const [s, gear, hair, build, style = role] = photographed[id];
-      return { skin: skins[s], gear, hair, build, style, uniform: true, attire: attireFor(style) };
+      const [wear, hairColour, beard, brow = hairColour, paint, paintColour] = styled[id];
+      return {
+        skin: skins[s],
+        gear,
+        hair,
+        build,
+        style,
+        uniform: true,
+        attire: attireFor(style),
+        wear,
+        hairColour,
+        beard,
+        brow,
+        paint: paint && [paint, paintColour],
+      };
     }
     // Consecutive casting IDs used to share nearly every feature. Mix the ID
     // before choosing the body and hair, without touching the match simulation.
@@ -75,21 +153,30 @@
     for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
     h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
     const draft = portraitPalette(id);
+    // A bearded portrait gets the body that can carry the beard into the ring.
+    const frame = !draft?.bearded && h % 5 < 2 ? "female" : "male";
+    // A second mix, so these choices do not follow the ones above.
+    const kit = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
     return {
       skin: draft?.skin || skins[h % skins.length],
       gear: draft?.gear || colours[(h >>> 6) % colours.length],
       accent: draft?.accent || white,
       pattern: (h >>> 10) % 3,
-      frame: h % 5 < 2 ? "female" : "male",
+      frame,
       hair: /lucha/i.test(role) ? "Mask" : haircuts[(h >>> 24) % haircuts.length],
       build: buildFor(role, (h >>> 16) % 10),
       attire: attireFor(role),
       style: role,
       uniform: true,
+      wear: wearFor(role, frame, (kit >>> 8) % 10),
+      hairColour: draft?.hairColour || hairTones[(kit >>> 4) % 2],
+      beard: draft?.bearded ? "Full" : "None",
+      pads: (kit >>> 16) % 4,
     };
   }
   // Three digits per permanent ID from RM045. The swatches index skin, shirt and
-  // piping sampled from the actual portraits. Refresh with node tools/scan-scouting-looks.cjs.
+  // piping sampled from the actual portraits, then one digit for the hair colour,
+  // plus six with a beard. Refresh with node tools/scan-scouting-looks.cjs.
   const draftPalette = [
     ["#754c3e", "#8c5c45", "#ac7350", "#cb956d", "#e7af87", "#efc7a1"],
     ["#354c66", "#43486d", "#774465", "#8b483f", "#2c6660"],
@@ -129,12 +216,27 @@
     "201332243441110041422441213221412521533331022313330510021132100443203133200300010042503413",
     "000310030501113330332431140503513040242100010241141431411231421433330341403503",
   ].join("");
+  const hairTones = ["#201b22", "#402c2b", "#7a3b2e", "#ba8a58", "#dcd3b3", "#443a46"];
+  const draftHair = [
+    "2440339801410316311a0390a0928022430a444a3b2518522212342441541342b1235521875111132102424313",
+    "23a1a560b0621bb04456424a1121b2b0b002241aa10426053661b41b12340a20851b50040525638455b1151a13",
+    "17055111053b9a0762094389524b62833a08002454202035354801434300336045343405332295271222190311",
+    "a50050244b17a28303232054ab29144012121270100312318063a289525619b23734324a973581431330472002",
+    "4146485054316595523746320050550243230a40942511423a20492b595a110aa9b01960541225851179284465",
+    "27424123918332548a41031b2a00150613276551241a372001953001a5b033423202951a230873a585297426b6",
+    "b03b430a49431756357212065243111454b0480a036b6913731361125034322211528a27533354022248023703",
+    "0350324570502131575145724713733032b5b42560455b1551349143000537620b623325851542505438080230",
+    "14703111240024325162200445572b144495411151654a214013222135481b537353521b63804542530a454463",
+    "331b217a53a27575a24573642203506a244234934080101b552934052a563928523921304748046215a7473211",
+    "33559b19b124a1812223443695b16285b01730025708210436834aa0",
+  ].join("");
   function portraitPalette(id) {
     if (!/^RM[0-9]{3,4}$/.test(id)) return;
     const offset = (Number(id.slice(2)) - 45) * 3;
     if (offset < 0 || offset >= draftCodes.length) return;
     const [skin, gear, accent] = draftPalette.map((palette, i) => palette[draftCodes[offset + i]]);
-    return { skin, gear, accent };
+    const code = parseInt(draftHair[offset / 3], 12);
+    return { skin, gear, accent, hairColour: hairTones[code % 6], bearded: code > 5 };
   }
   function shade(hex, v) {
     const n = parseInt(hex.slice(1), 16);
@@ -187,7 +289,11 @@
     const face = look.hair,
       mask = face === "Mask",
       long = face === "Long",
-      uniform = look.uniform || look.photo || look.attire;
+      bare = ["Trunks", "Tights", "Shorts"].includes(look.wear) && look.frame !== "female",
+      uniform = !bare && (look.uniform || look.photo || look.attire),
+      hairColour = look.hairColour || "#181726",
+      // Before facial hair was a choice, short and shaved heads were drawn with a beard.
+      beard = look.beard || (face === "Crop" || face === "Shaved" ? "Full" : "None");
     const lean = pose.lean || 0,
       bulk = wide ** 0.7;
     c.save();
@@ -231,7 +337,7 @@
     function leg(side, foot) {
       const a = [side * 18 * wide, 1],
         k = joint(a, foot, 70, 1);
-      if (uniform) suit(a, k, 22 * bulk, 15 * bulk);
+      if (uniform || look.wear === "Tights" || look.wear === "Shorts") suit(a, k, 22 * bulk, 15 * bulk);
       else muscle(a, k, 22 * bulk, 15 * bulk, side > 0 ? skin : shadow, side > 0 ? light : skin, shadow);
       suit(k, foot, 15 * bulk, 11 * bulk);
       c.save();
@@ -270,7 +376,7 @@
     if (long) {
       poly(
         [12, -166, -13, -169, -38, -147, -48, -116, -74, -89, -53, -91, -59, -72, -24, -87, 0, -111],
-        "#251d32",
+        look.hairColour || "#251d32",
       );
       poly([-21, -141, -38, -113, -56, -99, -34, -110, -13, -128], gear, null);
     }
@@ -292,7 +398,7 @@
       poly([-38, -93, 10, -69, 40, -89, 38, -70, 10, -51, -37, -76], trim, null);
       poly([-38, -94, 10, -70, 40, -90, 40, -81, 10, -60, -38, -85], white, null);
       poly([-35, -71, -21, -60, -12, -23, -26, -23], trim, null);
-    } else if (long || mask) {
+    } else if (!bare && (long || mask)) {
       poly([-35, -102, -20, -110, 12, -74, 28, -110, 39, -100, 41, -76, 30, -54, -30, -54, -43, -78], trim);
       poly([-35, -99, 8, -80, 34, -96, 37, -82, 9, -61, -32, -70], gear, null);
       poly([-26, -75, 11, -64, 35, -80, 20, -63, 6, -58], white, null);
@@ -369,11 +475,11 @@
           -14,
           2,
         ],
-        "#181726",
+        hairColour,
       );
       poly(
         [-20, -24, 4, face === "Crest" ? -45 : -32, -1, -23, 22, -31, 7, -19],
-        face === "Crest" ? gear : "#524154",
+        look.hairColour ? shade(hairColour, 1.45) : face === "Crest" ? gear : "#524154",
         null,
       );
     } else {
@@ -390,11 +496,25 @@
     poly([15, -4, 28, -10, 28, -5, 15, 0], ink, null);
     poly([12, 1, 19, 10, 10, 9], mask ? trim : shadow, null);
     poly([2, 19, 13, 15, 23, 17, 11, 18], ink, ink, 1.4);
-    if (face === "Crop" || face === "Shaved")
-      poly([-18, 0, -3, 17, 6, 23, 23, 22, 17, 34, 3, 34, -16, 21], "#231c26", null);
+    if (beard !== "None" && !mask) {
+      c.globalAlpha = beard === "Full" ? 1 : 0.4;
+      poly([-18, 0, -3, 17, 6, 23, 23, 22, 17, 34, 3, 34, -16, 21], look.hairColour || "#231c26", null);
+      c.globalAlpha = 1;
+    }
     c.restore();
     arm(-1, pose.near || [8, -80]);
     c.restore();
   }
-  window.RingsideArt = Object.freeze({ draw, appearance, attireFor, colours, skins, haircuts, paint, shade });
+  window.RingsideArt = Object.freeze({
+    wears,
+    beards,
+    draw,
+    appearance,
+    attireFor,
+    colours,
+    skins,
+    haircuts,
+    paint,
+    shade,
+  });
 })();

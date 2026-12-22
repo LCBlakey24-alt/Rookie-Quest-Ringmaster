@@ -162,6 +162,23 @@ Known limits. This is a lighting and surface pass on the existing models, and th
 
 On machines without WebGL 2, the fallback plays cards and captions. Previously created photographic inserts remain available in the fallback for the original Tempest vs Victor Kane and Raven Blade vs J. Strike singles matches, and L. Cross vs Victor Kane in a cage. A finish photo requires the matching move and winner. In 3D the action continues without photo freezes.
 
+### Hair, beards and ring wear
+
+A wrestler in the 3D match now looks more like their portrait. To see it, book **Brick Hollow vs. Gus Marlow**, or **Kit Sable vs. Milo Crane**, and compare the ring with the pictures on the match cards.
+
+- **Hair, brows and beards.** The 44 wrestlers with photographs carry the hair and brow colour read from their picture, and stubble or a full beard where the picture has one. Kit Sable has a painted cheek, and three others a band of paint across the eyes. The 956 with drawn portraits take the hair colour and beard sampled from the drawing by `tools/scan-scouting-looks.cjs`. A bearded portrait always gets the male body, which changed the body of some of those wrestlers.
+- **Ring wear.** Everyone used to wear a singlet. There are now five kinds: singlet, trunks, tights, shorts, and a top with tights. Trunks and shorts come with knee pads, and some of the drawn wrestlers have elbow pads. The female body always wears a singlet or a top. Photographed wrestlers wear what suits their picture, which mostly stops at the chest, so the lower half is a guess. The rest are dressed from their style and permanent ID.
+- **Bare skin.** The skin pictures only cover the head, arms and shoulders. `ringside-skin.mjs` spreads the nearest painted colour over the rest of the body, once for each body and skin picture. Muscle lines are pressed into the surface by the shader, less on a heavy build.
+- **Creases.** Skin folds in shade used to turn black, most visibly between the shoulder blades and under an arm. They now stop at a dark red-brown.
+
+**Creation Studio → Wrestler** has matching choices for **Hair colour**, **Facial hair** and **Ring wear**. Designs saved before this have none of the three and keep the hair and singlet they were signed with.
+
+The look is worked out when a match is shown and is not stored in the report, so an archived show also displays the new hair and gear. Results, timing and saved shows are unchanged.
+
+Known limits. The two bodies still share two faces with small variations, so a wrestler is recognisable by colour, beard and gear, not by face. Hair has four shapes, and a braid or an undercut in the picture becomes the nearest one. There are no tattoos, jewellery, jackets or robes. Gear is painted on the skin with a few millimetres of thickness, so shorts do not swing. Muscle lines do not change as a muscle tightens. Beards are a raised patch with painted strands, and look flat in the closest shots. All of this was checked in headless software WebGL, not on a graphics card.
+
+To check a change, run `node --test tests/browser/{ring-wear,looks}.test.cjs` in Bash. With the server running, `node tests/browser/studio-play.cjs` also compares the chest, hair and jaw on the rendered ring model before and after a change of gear.
+
 ### Entrance pyro, haze and finish lights
 
 Book a singles match, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**. Watch both entrances on **Broadcast**, then again on **Arena** for the whole stage.
@@ -763,16 +780,47 @@ This is a browser prototype. The wrestlers use two body meshes with five groups 
 
 Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
 
+### What the 3D view still lacks
+
+In order of how much each one hurts the picture, from 37 match frames and the full roster of 44 photographed wrestlers, reviewed on 22 December 2026:
+
+1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included.
+2. **Champions.** A title holder does not carry the belt to the ring, and nobody is handed one after a title change.
+3. **The end of the match.** The winner kneels and the picture cuts to a card. There is no raised arm, corner pose or reaction from the loser.
+4. **The crowd and the hall.** Away from the ring they read as one dark mass, and the stage lights do not change the light on the seats.
+5. **Entrances.** No jackets, robes or props. Behind the wrestler is a black curtain, and the shots are framed the same way in every venue.
+6. **Hands.** A few moves still snap a hand round by more than 50° in one frame.
+7. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
+8. **Use of the space.** Nobody leaves the ring, fights at ringside or uses the barricade.
+9. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
+10. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
+
+Tattoos, cloth that swings on shorts, and sweat that drips are smaller items after these.
+
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
 - `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 
 ## Model sources and rebuilding
+
+### Optional sculpted wrestlers
+
+A wrestler can have a complete model of their own. **None are included in this repository**, and no page sets one up. `ringside-sculpt.mjs` reads `window.RingmasterSculpts`, a map from a permanent wrestler ID, or a studio photo set, to a file:
+
+```js
+window.RingmasterSculpts = { RM007: "../assets/ringside/sculpts/rm007.glb" };
+```
+
+The file must be one uncompressed GLB with a single textured mesh, bound to the same 47 joints in the same order and within 2 mm of the positions in `assets/ringside/male.json` or `female.json`. The moves then drive it without retargeting. A sculpt replaces the body, hair, boots and waist gear, keeps its own proportions, and takes the ring's light, shadows and sweat. A missing, cut off, damaged or differently rigged file leaves that wrestler with the standard body, and the referee never uses one.
+
+A sculpt's face does not move: it has no blink, wince or jaw. Before adding a file, record where it came from and confirm that its licence allows it to be published here.
+
+### Included assets
 
 The asset files in `assets/ringside` are ready to use. The arena and three action sheets were generated for this project. Keep the two-by-two sheet order when replacing them. The Tempest tie-up uses the existing Midnight Circuit banner. The local copy of [Three.js 0.180.0](https://www.npmjs.com/package/three/v/0.180.0) includes its [MIT license](../ui/vendor/three/LICENSE). Its two minified modules come from the package's `build` directory.
 

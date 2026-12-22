@@ -22,6 +22,18 @@
   fill("style", S.studioStyles);
   fill("hair", A.haircuts);
   fill("attire", S.studioAttire);
+  fill("beard", S.studioBeards);
+  // Offer only what the chosen body model can wear, and keep the choice if it can.
+  function dressing() {
+    const list = S.studioWear[$("frame").value],
+      chosen = $("wear").value;
+    fill("wear", list);
+    $("wear").value = list.includes(chosen) ? chosen : list[0];
+    const smooth = $("frame").value === "female";
+    if (smooth) $("beard").value = "None";
+    $("beard").disabled = smooth;
+    $("hairColour").disabled = $("hair").value === "Mask";
+  }
   $("hair").value = "Mask";
   for (const key of ["arena", "stadium", "fieldhouse", "hall", "school", "theatre"])
     $("arena").add(new Option(key[0].toUpperCase() + key.slice(1), key));
@@ -31,9 +43,31 @@
   $("slot").add(new Option("All pay-per-views", "special"));
   const photoLooks = {
     tempest: { gear: "#00afbf", skin: "#bd714a", hair: "Mask", build: "Athletic", style: "Luchador" },
-    rush: { gear: "#eb193b", skin: "#844531", hair: "Long", build: "Athletic", style: "Technician" },
-    summit: { gear: "#d3a14a", skin: "#99593b", hair: "Shaved", build: "Heavy", style: "Powerhouse" },
-    frost: { gear: "#276cea", skin: "#e9ac80", hair: "Crest", build: "Lean", style: "Striker" },
+    rush: {
+      gear: "#eb193b",
+      skin: "#844531",
+      hair: "Long",
+      build: "Athletic",
+      style: "Technician",
+      hairColour: "#b3122a",
+    },
+    summit: {
+      gear: "#d3a14a",
+      skin: "#99593b",
+      hair: "Shaved",
+      build: "Heavy",
+      style: "Powerhouse",
+      hairColour: "#1d1716",
+      beard: "Full",
+    },
+    frost: {
+      gear: "#276cea",
+      skin: "#e9ac80",
+      hair: "Crest",
+      build: "Lean",
+      style: "Striker",
+      hairColour: "#dcd3b3",
+    },
   };
   let photo = "",
     modelView = false;
@@ -56,8 +90,11 @@
     photo = key;
     modelView = false;
     if (key) {
-      for (const [field, value] of Object.entries(photoLooks[key])) $(field).value = value;
+      const look = { wear: "Singlet", beard: "None", hairColour: "#2b1d15", ...photoLooks[key] };
       $("frame").value = key === "rush" ? "female" : "male";
+      dressing();
+      for (const [field, value] of Object.entries(look)) $(field).value = value;
+      dressing();
       $("attire").value = A.attireFor(photoLooks[key].style);
       $("pressPhoto").src = "../assets/portraits/figures/" + key + ".webp";
       delete designs.portrait;
@@ -131,10 +168,20 @@
   }
   function options() {
     const o = Object.fromEntries(
-      ["frame", "hair", "skin", "build", "gear", "attire", "style", "personality", "alignment"].map((k) => [
-        k,
-        $(k).value,
-      ]),
+      [
+        "frame",
+        "hair",
+        "hairColour",
+        "beard",
+        "skin",
+        "build",
+        "wear",
+        "gear",
+        "attire",
+        "style",
+        "personality",
+        "alignment",
+      ].map((k) => [k, $(k).value]),
     );
     return { ...o, name: $("ringName").value.trim(), rating: Number($("rating").value) };
   }
@@ -145,8 +192,11 @@
     const key = JSON.stringify([
       look.frame,
       look.hair,
+      look.hairColour,
+      look.beard,
       look.skin,
       look.build,
+      look.wear,
       look.gear,
       look.attire,
       look.photo,
@@ -206,7 +256,9 @@
     $("mug").src = photo ? head(photo) : designs.portrait || face.toDataURL("image/webp", 0.86);
     $("billed").textContent = o.name || "Your wrestler";
     $("role").textContent = [o.style, o.alignment, o.personality].join(" · ");
-    $("kit").textContent = o.build + " build · " + o.attire + " gear";
+    $("kit").textContent = [o.build + " build", o.wear, o.attire === "Classic" ? "" : o.attire]
+      .filter(Boolean)
+      .join(" · ");
     $("fee").textContent = money(fee) + " signing fee";
     $("wage").textContent = money(contract.wage) + " per week for " + contract.weeksLeft + " weeks";
     $("sign").textContent =
@@ -303,7 +355,13 @@
   };
   $("clearSlot").onclick = () => schedule("");
   $("talentForm").oninput = (e) => {
-    if (["frame", "build", "skin", "gear", "attire", "hair"].includes(e.target.id)) modelView = true;
+    if (
+      ["frame", "build", "skin", "gear", "attire", "wear", "hair", "hairColour", "beard"].includes(
+        e.target.id,
+      )
+    )
+      modelView = true;
+    dressing();
     draw();
   };
   $("talentForm").onsubmit = async (e) => {

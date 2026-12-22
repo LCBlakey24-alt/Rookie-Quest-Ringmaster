@@ -656,6 +656,13 @@
   // Only these bundled photo sets may be attached to a created identity.
   const studioPhotos = Object.freeze(["tempest", "rush", "summit", "frost"]);
   const studioAttire = Object.freeze(["Classic", "Sash", "Fringe"]);
+  // How the ring model is dressed. Designs from before these were choices have
+  // none of the three fields, and keep the singlet and hair they were signed with.
+  const studioWear = Object.freeze({
+    male: Object.freeze(["Singlet", "Trunks", "Tights", "Shorts", "Top and tights"]),
+    female: Object.freeze(["Singlet", "Top and tights"]),
+  });
+  const studioBeards = Object.freeze(["None", "Stubble", "Full"]);
   const studioStyles = Object.freeze([
     "High flyer",
     "Luchador",
@@ -705,6 +712,10 @@
           !colour(w.gear) ||
           (w.attire !== undefined && !studioAttire.includes(w.attire)) ||
           (w.accent !== undefined && !colour(w.accent)) ||
+          (w.wear !== undefined && !studioWear[w.frame === "female" ? "female" : "male"].includes(w.wear)) ||
+          (w.beard !== undefined && !studioBeards.includes(w.beard)) ||
+          (w.beard !== undefined && w.beard !== "None" && w.frame === "female") ||
+          (w.hairColour !== undefined && !colour(w.hairColour)) ||
           !colour(w.skin) ||
           !["Mask", "Crest", "Long", "Shaved", "Crop"].includes(w.hair) ||
           (w.frame !== undefined && !["male", "female"].includes(w.frame)) ||
@@ -1049,7 +1060,7 @@
     holders,
     startCampaign,
     validateSave,
-    studio, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, scheduledShow, showArtwork,
+    studio, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,
     PRODUCTION_MODULES,

@@ -127,6 +127,15 @@ function refine(base) {
   g.setAttribute("uv", new BufferAttribute(coords, 2));
   g.setAttribute("joints", new BufferAttribute(bones, 4));
   g.setAttribute("weights", new BufferAttribute(skin, 4));
+  const { tone } = base.attributes;
+  if (tone) {
+    const hues = new Uint8Array(4 * count);
+    hues.set(tone.array);
+    for (let i = position.count, k = 0; i < count; i++, k += 2)
+      for (let j = 0; j < 4; j++)
+        hues[4 * i + j] = (tone.array[4 * edges[k] + j] + tone.array[4 * edges[k + 1] + j]) / 2;
+    g.setAttribute("tone", new BufferAttribute(hues, 4, true));
+  }
   return g;
 }
 
