@@ -1,5 +1,5 @@
-// Viewer-only experiment on the parked full-body solver. Never imported by
-// match playback, booking, or settlement. After an unheld contact the
+// Viewer-only comparison of one scripted landing with the full-body solver.
+// Never imported by match playback, booking, or settlement. After an unheld contact the
 // receiver blends into the simulated motion, then back into the same poses.
 import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
 import { activePoses } from "./ringside-contact.mjs";
@@ -78,7 +78,8 @@ export function makePreview(M, rigs, meshes) {
   const cue=beat.start+beat.landing*beat.length;
   if(!program.sounds.some(s=>s.sound==="slam"&&Math.abs(s.at-cue)<1e-6)) throw Error("Fixture landing sound is missing");
   const span={from:cue-0.45,to:cue+1.45,cue,releaseEnd:cue+fallPlan.tail.dropkick,receiver};
-  const sample=(f)=>activePoses(m,tracks,rigs,f,M);
+  // Match playback now uses the same solver. Compare against the script.
+  const sample=(f)=>activePoses(m,tracks,rigs,{...f,scriptedLandings:true},M);
 
   function compare(time, mode="guarded") {
     const t=Math.max(span.from,Math.min(span.to,time)), frame=program.at(t);
@@ -100,7 +101,8 @@ export function makePreview(M, rigs, meshes) {
         // are above the surface. Apply only the required vertical support,
         // never dragging the free body below the authored baseline.
         corrected=raw;
-        for(let pass=0;pass<3;pass++) {
+        // A lifted trunk leaves planted limbs behind, so this takes a few goes.
+        for(let pass=0;pass<8;pass++) {
           const push=Math.max(0,Math.min(0,baseline)-corrected);
           if(push<1e-5) break;
           lift+=push;

@@ -329,7 +329,7 @@ for (const model of ["male", "female"]) {
           const pair = activePoses(m0, tracks, rigs, f, M);
           for (const [side, p] of pair.entries()) {
             const { scale } = rigs[side];
-            followCanvas(p, scale, side, deck.height);
+            followCanvas(p, scale, side, deck.height, rigs[side].joints);
             poseRig(matrices, rest, p);
             for (const i of [0, 1]) {
               const gap = skinFloor(i, p.y, p.canvasFloor) * scale.y;

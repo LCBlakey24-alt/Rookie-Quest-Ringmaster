@@ -153,7 +153,8 @@ export function canvasDeck() {
 
 // Move the torso with its support. Solve the hands and boots against the
 // local height under each one, leaving limbs clear of the mat free to swing.
-export function followCanvas(p, scale, side, height) {
+// Pass the bind joints as well to seat a limp back on the moving fabric.
+export function followCanvas(p, scale, side, height, joints) {
   const sign = side ? -1 : 1;
   const angle = p.yaw + (sign * Math.PI) / 2;
   const sin = Math.sin(angle),
@@ -173,6 +174,88 @@ export function followCanvas(p, scale, side, height) {
   p.y += offset;
   p.floor = offset;
   p.canvasFloor = floor;
+  if (p.limp > 0 && joints) {
+    seatBack(p, joints, floor);
+    liftHands(p, joints, floor);
+  }
+}
+
+// A limp hand hangs from its wrist at whatever angle the forearm fell, so a
+// clear wrist is no promise that the fingers are clear. Pose the fingers and
+// lift the wrist by as much as the lowest of them would dig in.
+const pads = Array.from({ length: 47 }, () => new Matrix4());
+export function liftHands(p, joints, floor = () => 0) {
+  const ease = smooth(p.limp / 0.25);
+  const at = new Vector3(),
+    last = new Vector3();
+  for (let pass = 0; pass < 3; pass++) {
+    if (Math.min(p.hands[0].y, p.hands[1].y) + p.y > 0.32) return;
+    poseRig(pads, joints, p);
+    let moved = 0;
+    for (const i of [0, 1]) {
+      // The heel of the palm first, then every knuckle.
+      const wrist = 7 + 6 * i;
+      at.copy(joints[wrist]).applyMatrix4(pads[wrist]);
+      let deep = Math.max(0, floor(at.x, at.z) + 0.049 - at.y - p.y);
+      for (let finger = 0; finger < 5; finger++) {
+        for (let part = 0; part < 3; part++) {
+          const j = 17 + 15 * i + 3 * finger + part;
+          at.copy(joints[j]).applyMatrix4(pads[j]);
+          const thick = finger === 0 || part === 0 ? 0.024 : 0.017;
+          deep = Math.max(deep, floor(at.x, at.z) + thick - at.y - p.y);
+          // The pad reaches on past the last knuckle.
+          if (part === 2) {
+            at.addScaledVector(last.subVectors(at, last), 0.85);
+            deep = Math.max(deep, floor(at.x, at.z) + (finger ? 0.014 : 0.021) - at.y - p.y);
+          }
+          last.copy(at);
+        }
+      }
+      p.hands[i].y += ease * deep;
+      moved = Math.max(moved, deep);
+    }
+    if (moved < 0.0005) return;
+  }
+}
+
+// The rearmost skin of each body in its bind pose, over the hips and the
+// shoulder blades. The bodies differ by up to 5 cm behind the hips.
+const back = [
+  [
+    [0.071, 0.012, -0.103],
+    [0.09, -0.042, -0.097],
+    [0.091, 0.47, -0.118],
+  ],
+  [
+    [0.081, 0.013, -0.151],
+    [0.07, -0.053, -0.139],
+    [0.108, 0.512, -0.136],
+  ],
+];
+
+// A thrown wrestler falls against a flat deck, but the drawn canvas springs
+// back under the shoulder blades before it settles. Rest the hips on it,
+// then raise the shoulders about them. Only ever lifts a sunken back.
+function seatBack(p, joints, floor) {
+  const [hip, seat, blade] = back[joints[1].z > -0.04 ? 0 : 1];
+  const torso = Array.from({ length: 5 }, () => new Matrix4());
+  const at = new Vector3();
+  const sunk = (j, [x, y, z]) => {
+    let depth = 0;
+    for (const s of [-1, 1]) {
+      at.set(s * x, y, z).applyMatrix4(torso[j]);
+      depth = Math.max(depth, floor(at.x, at.z) - at.y - p.y);
+    }
+    return depth;
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    poseRig(torso, joints, p, true);
+    const lift = p.limp * Math.max(sunk(0, hip), sunk(0, seat));
+    const raise = Math.max(0, p.limp * sunk(2, blade) - lift);
+    p.y += lift;
+    for (const v of [...p.feet, ...p.hands]) v.y -= lift;
+    p.pitch -= (Math.sign(p.pitch) * raise) / blade[1];
+  }
 }
 
 // A back bump lands on two supports, the pelvis and shoulder blades.

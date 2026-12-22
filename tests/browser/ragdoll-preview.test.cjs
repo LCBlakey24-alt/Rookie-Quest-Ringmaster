@@ -34,16 +34,22 @@ test("one viewer-only receiver owns a detached landing after contact, and return
   for(const dt of [-.45,-.1,-.00001,0,.72,.73,1.45]){
     const r=at(dt);assert.equal(r.weight,0);assert.deepEqual(r.physical,r.authored);
   }
-  // Unguarded fit makes an immediate visible ~19 cm deviation.
+  // The solver carries the booked body right up to the contact, so even
+  // without the lab's guard nothing jumps when the physics takes over.
   const raw=difference(at(.00001,"raw"));
   const softened=difference(at(.00001));
-  assert.ok(raw>.1,raw);
+  assert.ok(raw<.0002,raw);
   assert.ok(softened<.0001,softened);
   assert.ok(difference(at(1/60))<.013);
   const active=at(.2);
   assert.ok(active.weight>.99 && difference(active)>.2,"new visible settle is not just a copy");
   assert.deepEqual(active.physical[1-span.receiver],active.authored[1-span.receiver],"other actor did not move");
-  assert.ok(difference(at(.7))<.004);
+  // The settled legs lie well away from the script, so what is left over
+  // shrinks frame by frame. The last frame before the recovery takes over
+  // is under a centimetre out, slower than half a metre a second.
+  const left=[.6,.64,.68,.7,.71].map(dt=>difference(at(dt)));
+  for(let i=1;i<left.length;i++) assert.ok(left[i]<left[i-1],left);
+  assert.ok(difference(at(.72-1/60))<.0085,left);
   assert.ok(at(.6).weight<.4);
 });
 

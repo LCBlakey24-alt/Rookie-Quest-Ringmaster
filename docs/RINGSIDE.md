@@ -177,7 +177,7 @@ Known limits. The pyro is particles and streaks, not smoke or fire, and casts on
 
 ## Review the movement
 
-For a separate, opt-in experiment with the parked full-body solver, open the [Ringside physics lab](RAGDOLL_PREVIEW.md). It is not a match mode and never changes the match programme.
+To compare one landing with and without the full-body solver side by side, open the [Ringside physics lab](RAGDOLL_PREVIEW.md). It is not a match mode and never changes the match programme. [Landing physics](#landing-physics) covers what the match view does.
 
 Select **Full match** in the player. The first two chapters are the entrances. Each lasts seven seconds and has a pose selected from the wrestler's identity, an instrumental sting, and stage lights, haze and pyro in the wrestler's colour ([Entrance pyro, haze and finish lights](#entrance-pyro-haze-and-finish-lights)). At 00:15.50 the bell starts the match clock. A camera cut moves the performers from the ramp to their starting positions. Broadcast tracks the entrances automatically. Choose **Arena** for a wider view.
 
@@ -249,11 +249,39 @@ Use **Full match** and **Broadcast**. In the 13-minute Brick Atlas and Raven Bla
 | 02:47.25–02:48.10 | The clothesline produces an upper-body reaction followed by a separate response on the mat. |
 | 09:53.47 | In the near fall the covering wrestler turns around the supporting shoulder so the hooked knee has room to rise past the hips. |
 
-The receiver uses a partial active ragdoll. Each sample reconstructs the solved pose at contact and one sixtieth of a second earlier. Each free arm or leg uses two linked masses constrained to the original bone lengths. The simulation advances in steps of at most 1/120 second under gravity with damping, joint limits and floor contact. The build of each wrestler, direction of the blow and speed coming into the mat influence the response. The regular arm and leg solver blends the simulated endpoint back into the recovery and fits the hand and boot to the local surface. The neck follows a separate damped rotation and the face responds to the impact clock.
+Strikes use a partial active ragdoll, and so do landings with **Landings: scripted** selected or a cover to follow. Every other landing uses the full body in [Landing physics](#landing-physics). Each sample reconstructs the solved pose at contact and one sixtieth of a second earlier. Each free arm or leg uses two linked masses constrained to the original bone lengths. The simulation advances in steps of at most 1/120 second under gravity with damping, joint limits and floor contact. The build of each wrestler, direction of the blow and speed coming into the mat influence the response. The regular arm and leg solver blends the simulated endpoint back into the recovery and fits the hand and boot to the local surface. The neck follows a separate damped rotation and the face responds to the impact clock.
 
-The performer stays in control of the pelvis, planted feet, protective arm, wrist lock and pin position. A fall follows its planned path. The simulation has no effect on results, injury rolls, championship changes or saves. A full-body collapse, rope entanglement and collisions between every skin vertex remain outside this model. Overlap is still possible, particularly between limbs during inversion and the transition into a cover.
+The performer stays in control of the pelvis, planted feet, protective arm, wrist lock and pin position. A fall follows its planned path down to the canvas. The simulation has no effect on results, injury rolls, championship changes or saves. Rope entanglement and collisions between every skin vertex remain outside this model. Overlap is still possible, particularly between limbs during inversion and the transition into a cover.
 
 Run `npm test` to check the difference between two incoming speeds, hit versus miss, receiver selection, hold protection, return to guard, replay and pin clearance. `npm run test:motion` also checks the height and slide of the posted wrist, movement of the planted boot and height of the trailing knee on both variants of the throw recoveries. Use the same match clock when comparing camera angles.
+
+### Landing physics
+
+**Status: experimental, on by default in 3D.** To compare, open **Moves / practice** and choose **Landings: physics · use scripted** at the end of the list. The same entry switches back. The choice lasts until the player closes and changes only the picture.
+
+Full match, 0.25× speed and **Ringside** show it best. Go to a vertical suplex, chokeslam, powerbomb, running clothesline or standing dropkick and step through the half second after the back lands.
+
+| | Before | Now |
+| --- | --- | --- |
+| Back | Rose 5–7 cm off the canvas about a tenth of a second after landing and hung there. | Stays on the canvas as it dips and springs back, on average within 2.4 cm for the first 0.4 seconds. |
+| Legs | Lifted together to 35–40 cm and hung for about 0.3 seconds. | Swing on about the hips at different speeds, then fall under gravity. Only the clothesline still throws both boots that high, because it takes the feet away. |
+| Dropkick receiver's hands | Dropped 6 cm in a single frame as the back landed. | Come down with the fall. |
+
+The booking owns the whole throw, and the moment and place the back meets the canvas. From that frame the wrestler is 18 linked masses which keep the speed they landed with. The trunk stops and the legs swing on, further from a harder drop and for a lighter wrestler. Knees and elbows stop at the rig's own joint limits, limbs stay outside both bodies, and the deck gives under the shoulders exactly as the drawn canvas does. Muscle tone then returns over 0.3 seconds and hands the wrestler back to the authored recovery, 0.5–0.8 seconds after the contact.
+
+The solver runs at a fixed 240 Hz from the contact, so a seek, a reverse step or a replay rebuilds the same fall. It never owns a hold, a lift, a cover, a count or the short finishing sequence. A fall that leads straight into a cover keeps its scripted landing.
+
+`tests/browser/landing-physics.test.cjs` checks, for five moves:
+
+- the pose is identical to the script up to the contact, once the tail ends, and throughout every cover and finish;
+- no joint moves more than 3 mm at either handover, or faster than 11 m/s during the fall;
+- backward seeks and a cold cache rebuild the same pose exactly, and the match, chapters, sounds, clock and result are untouched;
+- the skin of the back stays between 0.8 cm into and 2.5 cm above the moving canvas, on three pairings of heavy, light, male and female rigs, and the hands stay out of it;
+- the boots stop rising within 0.3 seconds, never travel as one plank, and no knee folds forwards.
+
+`npm run test:motion` applies its existing limits to the hands, boots and joints of the new landings. In Node on the development container a frame inside a fall costs about 0.5 ms against 0.1 ms scripted, and the first seek into the middle of a fall about 20 ms once. It has not been timed on a real graphics card or a console.
+
+Known limits: a boot can still pass close to a standing attacker's shins after a clothesline, hair and cloth are not part of the body the solver sees, and the last booked finish of each match is still scripted.
 
 ### Dropkick and top-rope splash
 

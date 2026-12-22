@@ -181,12 +181,12 @@ export function poseHands(m, rest, p) {
       );
       const base = new Quaternion().setFromRotationMatrix(m[wrist]);
       const target = base.invert().multiply(orient).multiply(palmFrame);
-      // With the forearm laid out overhead, a flat palm would need more
-      // turn than the forearm has. The hand rolls onto its back instead,
-      // further the more turn the palm would need.
+      // With the forearm laid out overhead, or wherever a limp arm falls, a
+      // flat palm may need more turn than the forearm has. The hand rolls
+      // onto its back instead, further the more turn the palm would need.
       const turned = s * twistOf(target, forward);
       over =
-        (p.pinRest ?? 0) *
+        Math.max(p.pinRest ?? 0, p.limp ?? 0) *
         (smooth((turned - roll.from) / roll.span) - smooth((-turned - roll.from) / roll.span));
       if (over) target.multiply(turn.setFromAxisAngle(forward, -s * Math.PI * over));
       spin.slerp(target, brace);

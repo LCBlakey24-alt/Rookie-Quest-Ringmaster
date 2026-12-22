@@ -4,6 +4,7 @@
 import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
 import { poseRig, flexion } from "./ringside-pose.mjs";
 import { landing } from "./ringside-canvas.mjs";
+import { falling, ragdoll } from "./ringside-fall.mjs";
 
 const step = 1 / 120;
 const interval = 1 / 60;
@@ -130,6 +131,10 @@ function skeleton(p, { joints }) {
 }
 
 export function reactToImpact(poses, rigs, m, frame, M, sample) {
+  // A drop nobody controls is a whole-body ragdoll, from the mat until the
+  // recovery. It replaces the limb swing and the nod below.
+  const fall = frame.scriptedLandings ? null : falling(frame);
+  const limp = fall ? ragdoll(poses, rigs, fall, m, frame, sample) : null;
   const hit = impact(m, frame, M);
   if (!hit || hit.dt < 1e-7) return;
   const { down, kind, dt, duration, receiver } = hit;
@@ -151,6 +156,7 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
   // a back bump. Hits to the body fold forward instead of snapping back.
   const neck = force * Math.exp(-7.8 * dt) * Math.sin(22 * dt) * release;
   p.look += side * neck * (down ? 0.47 : body ? 0.09 : 0.39);
+  if (limp?.[receiver] > 0) return;
   p.nod += neck * (down ? 0.097 : body ? 0.145 : -0.18);
   p.twist += side * neck * (controlled ? 0.026 : down ? 0.069 : 0.17);
 
@@ -169,7 +175,10 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
     prior = reference(-interval);
   const speed = Math.max(0, ((prior[0].y - start[0].y) * scale.y) / interval);
   const drive = force * (down ? clamp(speed / 5.4, 0.64, 1.18) : 1);
-  const loose = ease(dt / (down ? 0.094 : 0.056)) * release;
+  // Arms flung by a hit have to be back for the slap. The landing starts a
+  // reaction of its own, so anything left of this one would vanish there.
+  const airborne = !down && beat?.landing != null ? (beat.landing - frame.u) * beat.length : 1;
+  const loose = ease(dt / (down ? 0.094 : 0.056)) * release * ease(airborne / 0.13);
   for (const i of [0, 1]) {
     for (const leg of [false, true]) {
       if (leg && (!down || controlled)) continue;

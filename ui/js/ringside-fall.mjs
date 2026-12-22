@@ -1,13 +1,14 @@
-// Full-body ragdoll for a drop and its landing. The booking still decides
-// where and when the back meets the canvas. From shortly before that cue
-// the limbs and neck lose their tone, and from the cue itself the whole
-// body is a set of linked masses on the mat. Muscle tone then returns and
-// hands the wrestler back to the authored recovery.
+// Full-body ragdoll for a landing. The booking owns the whole throw, and
+// decides where and when the back meets the canvas. From that contact the
+// body is a set of linked masses that keeps the speed it landed with and
+// comes to rest on the mat. Muscle tone then returns and hands the wrestler
+// back to the authored recovery.
 //
 // Everything is solved on a fixed 240 Hz clock from the same start, so a
 // seek, a replay or a second viewer rebuilds exactly the same fall.
 import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
 import { poseRig, flexion } from "./ringside-pose.mjs";
+import { liftHands } from "./ringside-canvas.mjs";
 
 const hz = 60;
 const substeps = 4;
@@ -21,15 +22,25 @@ const smooth = (x, a, b) => {
 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// Seconds either side of the scheduled mat cue. The limbs start to give
-// first. The trunk stays on the booked path until one frame before it lands.
+// Seconds from the scheduled mat cue. Two booked frames before it give the
+// speed of every part at contact. Nothing on screen changes before the cue.
 export const fallPlan = {
-  start: -0.4,
-  release: -1 / hz,
+  start: -2 / hz,
   // When the authored recovery owns the body again, by move and by role.
   tail: { suplex: 0.8, powerbomb: 0.8, chokeslam: 0.8, rebound: 0.55, dropkick: 0.72, dropkickLead: 0.5 },
   // Both wrestlers go down on these.
   both: ["suplex", "dropkick"],
+  // The trunk stops first and the legs swing on about the hips. Speeds of
+  // the boots at contact in m/s for a hard landing, the trailing leg and
+  // then the other one, so the two never come down as one plank. A clothesline
+  // takes the feet away, so both boots fly.
+  swing: {
+    suplex: [2, 0.8],
+    powerbomb: [2.2, 0.5],
+    chokeslam: [3.8, 0.3],
+    rebound: [4.8, 4.8],
+    dropkick: [2.2, 1.1],
+  },
 };
 const lead = Math.round(-fallPlan.start * hz);
 
@@ -130,7 +141,7 @@ export function falling(frame) {
   const { beat, u } = frame;
   if (!beat || beat.landing == null || beat.attempt || !(beat.key in fallPlan.tail)) return null;
   const dt = (u - beat.landing) * beat.length;
-  if (dt <= fallPlan.start || dt >= fallPlan.tail[beat.key]) return null;
+  if (dt <= 0 || dt >= fallPlan.tail[beat.key]) return null;
   const receiver = 1 - beat.offense;
   const sides = fallPlan.both.includes(beat.key) ? [receiver, beat.offense] : [receiver];
   return { dt, kind: beat.key, receiver, sides, beat };
@@ -226,24 +237,26 @@ function build(key, side, kind, leading, beat, rigs, sample, frame) {
   const v = new Float64Array(count * 3);
   for (let i = 0; i < count * 3; i++) v[i] = (auth[1][i] - auth[0][i]) * hz;
   state[0] = Float64Array.from(x);
-  // When each part lets go. A struck wrestler is loose from the blow, a
-  // thrown one once the grips open, and the one who jumped after the kick.
-  const struck = beat.hits?.length ? (beat.hits[0][0] - beat.landing) * beat.length : null;
-  const thrown = kind === "suplex" || kind === "powerbomb" || kind === "chokeslam";
-  const free = thrown
-    ? { arm: -0.2, thigh: kind === "chokeslam" ? -0.32 : -0.2, shin: kind === "suplex" ? -0.26 : -0.4 }
-    : { arm: struck + 0.03, thigh: struck + (leading ? 0.1 : 0.03), shin: struck + (leading ? 0.1 : 0.03) };
+  // A harder drop swings the legs further. A light body is thrown about
+  // more than a heavy one by the same lift.
+  const { scale } = rigs[side];
+  const speed = Math.max(0, (auth[lead - 1][1] - auth[lead][1]) * hz * scale.y);
+  const force = clamp(Math.sqrt(rigs[other].scale.x / (scale.x * scale.y)), 0.83, 1.18);
+  const drive = force * clamp(speed / 5.4, 0.64, 1.18);
+  const trailing = beat.variant || (side ? -1 : 1);
+  const kick = legs.map((_, i) => drive * fallPlan.swing[kind][(i ? -1 : 1) === trailing ? 0 : 1]);
   const entry = { key, side, kind, tail, last, auth, foe, state, radius, frameOf };
   let done = 0;
   entry.reach = (k) => {
     k = Math.min(k, last);
     for (; done < k; done++) {
       read(done + 1);
-      advance(x, v, auth[done], auth[done + 1], foe[done], foe[done + 1], radius, (done - lead) / hz, free, {
+      advance(x, v, auth[done], auth[done + 1], foe[done], foe[done + 1], radius, (done - lead) / hz, kick, {
         tail,
         scaleY: rigs[side].scale.y,
         girth: 1,
         foeGirth: 0.5 + 0.5 * rigs[other].scale.x,
+        clutch: kind === "chokeslam" ? arms[trailing > 0 ? 1 : 0][2] : -1,
       });
       state[done + 1] = Float64Array.from(x);
     }
@@ -333,14 +346,15 @@ const rate = (lambda) => 1 - Math.exp(-lambda * h);
 // Tone in 1/s: how quickly a part is pulled back to the authored shape.
 // It only comes part of the way back. The handover to the recovery is a
 // blend of poses, which cannot push a blocked limb through an opponent.
-function tone(dt, from, tail, floor) {
-  const going = 1 - smooth(dt, from, Math.max(from + 0.08, -0.03));
+function tone(dt, tail, floor, hold = 0.08) {
+  const going = 1 - smooth(dt, 0, hold);
   return floor + (160 - floor) * going * going + 5 * smooth(dt, tail - 0.4, tail);
 }
 
 // The deck is sprung. It gives under the body and throws it back up a
 // moment later, the same dip the canvas mesh shows. Seen from the deck,
-// that is an extra push on everything resting on it.
+// that is an extra push on everything near it. A leg in the air is not
+// carried by the deck and feels gravity alone, as followCanvas draws it.
 export const deck = { depth: 0.139, rate: 24, decay: 8.8, share: 0.5 };
 function deckPush(t) {
   if (t <= 0 || t > 0.6) return 0;
@@ -350,8 +364,11 @@ function deckPush(t) {
   );
 }
 
+// How near the canvas a trunk pivot counts as lying on it, and how much
+// of a limb's pull it then feels.
+const pinned = { reach: 0.012, share: 0.25 };
 const neckDamping = 30;
-const neckBrace = (dt, after) => 60 * (1 - smooth(after, 0.08, 0.25)) * smooth(dt, -0.16, -0.1);
+const neckBrace = (dt) => 60 * (1 - smooth(dt, 0.08, 0.25));
 // Wrist pivot to fingertips, and the fingertips' clearance, rig metres.
 const hand = { reach: 0.17, clear: 0.025 };
 const inverse = new Float64Array(count);
@@ -448,53 +465,72 @@ const probes = [
   [15, 16, size.shin, true],
 ];
 
-function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
-  const { tail, scaleY, girth, foeGirth } = body;
-  const release = fallPlan.release;
+// The trunk stops dead and each leg turns on about its hip as one piece. The
+// hips keep the way they had along the mat.
+function swingLegs(x, v, kick) {
+  basis(x, 0, 1, 8, 14, basisS);
+  const [ax, ay, az] = basisS;
+  legs.forEach(([hip, knee, ankle], i) => {
+    const turn = kick[i] / Math.max(0.5, distance(x, hip, ankle));
+    for (const j of [knee, ankle]) {
+      const rx = x[j * 3] - x[hip * 3],
+        ry = x[j * 3 + 1] - x[hip * 3 + 1],
+        rz = x[j * 3 + 2] - x[hip * 3 + 2];
+      v[j * 3] = v[hip * 3] - turn * (ay * rz - az * ry);
+      v[j * 3 + 1] = -turn * (az * rx - ax * rz);
+      v[j * 3 + 2] = v[hip * 3 + 2] - turn * (ax * ry - ay * rx);
+    }
+  });
+}
+
+function advance(x, v, a0, a1, f0, f1, radius, from, kick, body) {
+  const { tail, scaleY, girth, foeGirth, clutch } = body;
   for (let step = 0; step < substeps; step++) {
     const f = (step + 1) / substeps;
     const dt = from + f / hz;
     for (let i = 0; i < count * 3; i++) target[i] = a0[i] + (a1[i] - a0[i]) * f;
     for (let i = 0; i < 17 * 3; i++) rival[i] = f0[i] + (f1[i] - f0[i]) * f;
-    const booked = dt <= release + 1e-9;
-    const sprung = deckPush(dt - h / 2);
     old.set(x);
-    // Integrate. Before the release the trunk is carried by the booking.
+    // Up to the contact every part is carried by the booking.
+    if (dt <= 1e-9) {
+      x.set(target);
+      for (let k = 0; k < count * 3; k++) v[k] = (x[k] - old[k]) / h;
+      continue;
+    }
+    if (dt <= h + 1e-9) swingLegs(x, v, kick);
+    const sprung = deckPush(dt - h / 2);
     for (let i = 0; i < count; i++) {
       const k = i * 3;
-      if (booked && isTrunk[i]) {
-        inverse[i] = 0;
-        x[k] = target[k];
-        x[k + 1] = target[k + 1];
-        x[k + 2] = target[k + 2];
-        continue;
-      }
-      inverse[i] = 1 / mass[i];
-      v[k + 1] += ((sprung - gravity) / scaleY) * h;
+      // A trunk lying on the canvas is held there by its own weight. A
+      // limb that is pushed aside turns at its joint and does not drag the
+      // hips or the shoulders round with it.
+      const lying = isTrunk[i] && x[k + 1] <= radius[i] + pinned.reach;
+      inverse[i] = (lying ? pinned.share : 1) / mass[i];
+      const near = 1 - smooth(x[k + 1], 0.125, 0.345);
+      v[k + 1] += ((sprung * near - gravity) / scaleY) * h;
       x[k] += v[k] * h;
       x[k + 1] += v[k + 1] * h;
       x[k + 2] += v[k + 2] * h;
     }
     // Muscle tone. Limbs hold their authored shape relative to the trunk
     // they hang from, with a strength that drops away into the fall.
-    const after = Math.max(0, dt);
     basis(target, 2, 3, 5, 11, basisA);
     basis(x, 2, 3, 5, 11, basisS);
     for (const [, elbow, wrist] of arms)
       for (const i of [elbow, wrist]) {
         // The arms stay live for the slap, then drop.
-        const lambda =
-          tone(dt, free.arm, tail, 1.5) + 70 * (1 - smooth(after, 0.04, 0.11)) * smooth(dt, -0.16, -0.1);
+        // A hand at the throat after a chokeslam stays there.
+        const lambda = (wrist === clutch ? 60 : 0) + tone(dt, tail, 1.5) + 70 * (1 - smooth(dt, 0.04, 0.11));
         reachOut[0] = reachOut[1] = reachOut[2] = 0;
         held(x, target, 2, i, reachOut);
         drift(x, i, reachOut, rate(lambda));
       }
-    if (!booked) {
+    {
       // A trained bump keeps the chin tucked. The neck braces for the
       // mat and gives only a little once the shoulders have stopped. The
       // rib cage alone cannot hold the head: its four points lie nearly in
       // one plane, so the neck needs tone of its own.
-      const neck = rate(tone(dt, free.arm, tail, 24) + neckBrace(dt, after));
+      const neck = rate(tone(dt, tail, 24) + neckBrace(dt));
       for (const [origin, i] of [
         [3, 4],
         [4, SKULL],
@@ -508,12 +544,12 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
     basis(x, 0, 1, 8, 14, basisS);
     for (const [, knee, ankle] of legs)
       for (const i of [knee, ankle]) {
-        const lambda = tone(dt, i === knee ? free.thigh : free.shin, tail, i === knee ? 1.5 : 1);
+        const lambda = tone(dt, tail, i === knee ? 1.5 : 1, 0.02);
         reachOut[0] = reachOut[1] = reachOut[2] = 0;
         held(x, target, 0, i, reachOut);
         drift(x, i, reachOut, rate(lambda));
       }
-    if (!booked) {
+    {
       // The booked line still owns where the body ends up. It steers the
       // trunk gently along the mat at once and lifts it only as tone returns.
       const along = rate(5 + 10 * smooth(dt, tail - 0.45, tail - 0.05));
@@ -546,7 +582,6 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
     rubbed.fill(0);
     for (let pass = 0; pass < 4; pass++) {
       for (const [i, j] of rigid) {
-        if (!inverse[i] && !inverse[j]) continue;
         const k = i * 3,
           l = j * 3;
         link(
@@ -574,7 +609,7 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
             link(x, root, tip, min, 1);
             inverse[root] *= 5;
           }
-          if (limbs === legs) straighten(x, root, mid, tip, lower);
+          if (limbs === legs) hinge(x, root, mid, tip);
         }
       // The hips only turn so far: a thigh cannot fold flat against the
       // belly, swing up beside the ribs or cross far over the other leg.
@@ -613,7 +648,7 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
       // The canvas.
       for (let i = 0; i < count; i++) {
         const k = i * 3 + 1;
-        if (!inverse[i] || x[k] >= radius[i]) continue;
+        if (x[k] >= radius[i]) continue;
         if (!struckAt[i]) struckAt[i] = Math.min(-1e-9, v[k]);
         x[k] = radius[i];
       }
@@ -623,7 +658,7 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
         const ke = e * 3 + 1,
           kw = w * 3 + 1;
         const dy = x[kw] - x[ke];
-        if (dy >= 0 || !inverse[w]) continue;
+        if (dy >= 0) continue;
         const q = hand.reach / Math.hypot(x[kw - 1] - x[ke - 1], dy, x[kw + 1] - x[ke + 1]);
         const short = hand.clear - (x[kw] + dy * q);
         if (short <= 0) continue;
@@ -639,12 +674,6 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
     // New velocities, with what the mat gives back and what it grips.
     for (let i = 0; i < count; i++) {
       const k = i * 3;
-      if (!inverse[i]) {
-        v[k] = (x[k] - old[k]) / h;
-        v[k + 1] = (x[k + 1] - old[k + 1]) / h;
-        v[k + 2] = (x[k + 2] - old[k + 2]) / h;
-        continue;
-      }
       const drag = Math.exp(-(isTrunk[i] ? 0.7 : rubbed[i] ? 24 : 2.1) * h);
       v[k] = ((x[k] - old[k]) / h) * drag;
       v[k + 1] = ((x[k + 1] - old[k + 1]) / h) * drag;
@@ -662,10 +691,11 @@ function advance(x, v, a0, a1, f0, f1, radius, from, free, body) {
       }
     }
     // The braced neck damps the head's swing about the shoulders, so the
-    // head follows the trunk instead of whipping on alone.
-    if (!booked) {
-      const keep = Math.exp(-(neckDamping + 2 * neckBrace(dt, Math.max(0, dt))) * h);
-      for (const i of [4, SKULL]) {
+    // head follows the trunk instead of whipping on alone. So does an arm
+    // that is held across the chest.
+    {
+      const keep = Math.exp(-(neckDamping + 2 * neckBrace(dt)) * h);
+      for (const i of clutch < 0 ? [4, SKULL] : [4, SKULL, clutch - 1, clutch]) {
         const k = i * 3;
         for (let c = 0; c < 3; c++) v[k + c] = v[9 + c] + (v[k + c] - v[9 + c]) * keep;
       }
@@ -708,30 +738,91 @@ function apart(x, i, j, gap) {
   link(x, i, j, gap, 1);
 }
 
-// The shin folds back about the pelvis' side-to-side axis. If it has
-// swung through the straight line, lay it back along the thigh.
-function straighten(x, hip, knee, ankle, lower) {
-  const tx = x[knee * 3] - x[hip * 3],
+// The knee is a hinge. With the thigh in its neutral turn the hinge lies
+// along the pelvis' side-to-side line, seen square to the thigh, and the
+// hip lets the thigh turn only so far either way of that. So the shin may
+// fold back, and swing out or in a little as it does, but it never folds
+// forwards. A leg that is all but straight is left alone: it has no bend to
+// read, and one lying on the canvas always sags a few degrees at the knee.
+//
+// The correction is the shortest way back into that range and is zero at
+// its edge, so a leg resting against the limit is not thrown about.
+export const kneeRange = { turn: 0.8, slack: 0.16, share: 0.5 };
+function hinge(x, hip, knee, ankle) {
+  let tx = x[knee * 3] - x[hip * 3],
     ty = x[knee * 3 + 1] - x[hip * 3 + 1],
     tz = x[knee * 3 + 2] - x[hip * 3 + 2];
+  const tn = Math.hypot(tx, ty, tz);
+  if (tn < 1e-6) return;
+  tx /= tn;
+  ty /= tn;
+  tz /= tn;
   const sx = x[ankle * 3] - x[knee * 3],
     sy = x[ankle * 3 + 1] - x[knee * 3 + 1],
     sz = x[ankle * 3 + 2] - x[knee * 3 + 2];
-  const cx = ty * sz - tz * sy,
-    cy = tz * sx - tx * sz,
-    cz = tx * sy - ty * sx;
-  const lx = x[8 * 3] - x[14 * 3],
-    ly = x[8 * 3 + 1] - x[14 * 3 + 1],
-    lz = x[8 * 3 + 2] - x[14 * 3 + 2];
-  const bend = cx * lx + cy * ly + cz * lz;
-  if (bend >= 0) return;
-  const n = Math.hypot(tx, ty, tz) || 1;
-  // Remove only the forward part of the bend, a little at a time.
-  const over = clamp(-bend / (Math.hypot(cx, cy, cz) * Math.hypot(lx, ly, lz) + 1e-9));
-  const w = 0.5 * over;
-  x[ankle * 3] += w * (x[knee * 3] + (tx / n) * lower - x[ankle * 3]);
-  x[ankle * 3 + 1] += w * (x[knee * 3 + 1] + (ty / n) * lower - x[ankle * 3 + 1]);
-  x[ankle * 3 + 2] += w * (x[knee * 3 + 2] + (tz / n) * lower - x[ankle * 3 + 2]);
+  const length = Math.hypot(sx, sy, sz);
+  if (length < 1e-6) return;
+  // The hinge axis at the neutral turn of the hip.
+  let ax = x[8 * 3] - x[14 * 3],
+    ay = x[8 * 3 + 1] - x[14 * 3 + 1],
+    az = x[8 * 3 + 2] - x[14 * 3 + 2];
+  const width = Math.hypot(ax, ay, az) || 1;
+  const d = ax * tx + ay * ty + az * tz;
+  ax -= d * tx;
+  ay -= d * ty;
+  az -= d * tz;
+  const an = Math.hypot(ax, ay, az);
+  // A thigh lying along the hip line gives no axis to read.
+  if (an < 0.2 * width) return;
+  ax /= an;
+  ay /= an;
+  az /= an;
+  // Backwards for this thigh: the way the heel goes when the knee folds.
+  const bx = ay * tz - az * ty,
+    by = az * tx - ax * tz,
+    bz = ax * ty - ay * tx;
+  const along = sx * tx + sy * ty + sz * tz;
+  const back = sx * bx + sy * by + sz * bz;
+  const out = sx * ax + sy * ay + sz * az;
+  const bent = Math.hypot(back, out);
+  const free = Math.sin(kneeRange.slack) * length;
+  if (bent <= free) return;
+  const turn = Math.atan2(out, back);
+  if (Math.abs(turn) <= kneeRange.turn) return;
+  // The nearest allowed bend: on the edge of the hip's turn, or barely
+  // bent at all, whichever is the shorter move.
+  const edge = Math.sign(turn) * kneeRange.turn;
+  const onEdge = bent * Math.cos(turn - edge);
+  let goBack, goOut;
+  if (onEdge > 0 && bent * Math.abs(Math.sin(turn - edge)) < bent - free) {
+    goBack = onEdge * Math.cos(edge);
+    goOut = onEdge * Math.sin(edge);
+  } else {
+    goBack = (back * free) / bent;
+    goOut = (out * free) / bent;
+  }
+  const kept =
+    Math.sqrt(Math.max(0, length * length - goBack * goBack - goOut * goOut)) * (along < 0 ? -1 : 1);
+  const w = kneeRange.share;
+  const k = ankle * 3;
+  const mx = w * (x[knee * 3] + kept * tx + goBack * bx + goOut * ax - x[k]),
+    my = w * (x[knee * 3 + 1] + kept * ty + goBack * by + goOut * ay - x[k + 1]),
+    mz = w * (x[knee * 3 + 2] + kept * tz + goBack * bz + goOut * az - x[k + 2]);
+  const move = Math.hypot(mx, my, mz);
+  if (move < 1e-12) return;
+  // A joint at its limit stops the shin. It does not throw it back: the
+  // move is taken out of the step, along with any speed into the limit.
+  const into = Math.min(
+    0,
+    ((x[k] - old[k]) * mx + (x[k + 1] - old[k + 1]) * my + (x[k + 2] - old[k + 2]) * mz) / move,
+  );
+  const carry = 1 + into / move;
+  x[k] += mx;
+  x[k + 1] += my;
+  x[k + 2] += mz;
+  old[k] += mx * carry;
+  old[k + 1] += my * carry;
+  old[k + 2] += mz * carry;
 }
 
 // --- cache and output ---------------------------------------------------
@@ -786,6 +877,18 @@ const angle = (y, z) => Math.atan2(z, y);
 const local = [];
 const world = new Vector3();
 
+// The solved fall behind a frame, for tests and tools: one set of pivots
+// per 1/60 s from fallPlan.start, in the fall's own frame and in unscaled
+// rig metres, beside the booked pivots and the canvas radius of each. Pass
+// the booked poses, before the ragdoll has been applied to them.
+export function solved(poses, rigs, fall, m, frame, sample, side) {
+  const booked = pivots(poses[side], rigs[side], []);
+  const entry = entryFor(side, fall, rigs, m, frame, sample, poses[side], booked[0]);
+  entry.reach(entry.last);
+  const { state, auth, radius, tail, last } = entry;
+  return { state, booked: auth, radius, tail, last, hz, start: fallPlan.start };
+}
+
 // Replace the booked limbs and trunk with the simulated ones for as long
 // as the fall lasts. Returns how much of each wrestler the physics owns.
 export function ragdoll(poses, rigs, fall, m, frame, sample, { weightScale = 1 } = {}) {
@@ -795,8 +898,7 @@ export function ragdoll(poses, rigs, fall, m, frame, sample, { weightScale = 1 }
       rig = rigs[side],
       { scale } = rig;
     const tail = tailOf(fall.kind, side === fall.beat.offense);
-    const weight =
-      smooth(fall.dt, fallPlan.start, fallPlan.start + 0.1) * (1 - smooth(fall.dt, tail - 0.3, tail)) * clamp(weightScale);
+    const weight = (1 - smooth(fall.dt, tail - 0.3, tail)) * clamp(weightScale);
     if (!(weight > 0)) continue;
     const s = side ? -1 : 1;
     const authored = pivots(p, rig, []);
@@ -822,6 +924,7 @@ export function ragdoll(poses, rigs, fall, m, frame, sample, { weightScale = 1 }
       (local[i] ??= new Vector3()).copy(world).applyAxisAngle(up, -theta).divide(scale);
     }
     apply(p, rig, s, authored, local, weight);
+    liftHands(p, rig.joints);
     owned[side] = weight;
   }
   return owned;
@@ -872,6 +975,7 @@ function apply(p, rig, s, authored, sim, w) {
   p.spine += w * spine;
   p.twist += w * twist;
   p.nod += w * nod;
+  p.limp = w;
 
   // Limbs reach for the simulated wrists and ankles, now relative to the
   // moved root. Bend each one towards where its elbow or knee fell.

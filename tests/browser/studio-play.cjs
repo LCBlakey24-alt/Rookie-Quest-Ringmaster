@@ -419,6 +419,27 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.notEqual(await action(), lift);
     await seek(Number(chapter) + 2);
     assert.equal(await action(), lift);
+    // The landing switch redraws a fall and nothing else: same moment, same
+    // caption, same save. During the lift both versions are one picture.
+    const landings = () => page.getAttribute("#ringside canvas", "data-landings");
+    const caption = () => page.textContent(".rm-announcement");
+    const redrawn = [];
+    for (const offset of [2, 4.1, 4.5, 4.9]) {
+      await seek(Number(chapter) + offset);
+      assert.equal(await landings(), "physics");
+      const physics = await action(), words = await caption(), clock = await page.inputValue("#timecode");
+      await page.selectOption("#chapter", "landings");
+      assert.equal(await landings(), "scripted");
+      assert.equal(await page.inputValue("#chapter"), "");
+      redrawn.push((await action()) !== physics);
+      assert.equal(await caption(), words);
+      assert.equal(await page.inputValue("#timecode"), clock);
+      await page.selectOption("#chapter", "landings");
+      assert.equal(await landings(), "physics");
+      assert.equal(await action(), physics);
+    }
+    assert.equal(redrawn[0], false, "the lift belongs to the script");
+    assert.ok(redrawn.includes(true), "the landing switch does nothing");
     await page.click("#finish");
     assert.match(await page.textContent(".rm-announcement"), /Ember Atlas wins/);
     assert.deepEqual(await fetchSave(), beforeFull);
