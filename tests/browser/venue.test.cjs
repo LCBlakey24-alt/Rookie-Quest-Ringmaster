@@ -512,3 +512,79 @@ test("the standing area keeps its fans behind the barriers, off the ramp, the st
     for (const [x, , z] of at) assert.ok(Math.abs(x) > 2.1 && z > ramp.edge + 0.3, "barrier clear of the ramp and stage");
   }
 });
+
+test("the stands are closed beside the stage and their aisles are lit in the larger rooms", async (t) => {
+  const { T, build } = await setup(t);
+  const { openingEntrance } = await import("../../ui/js/ringside-stagefx.mjs");
+  const { inSection, standRow } = await import("../../ui/js/ringside-crowd.mjs");
+  for (const venueTier of ["school", "hall", "fieldhouse", "theatre", "arena", "stadium"]) {
+    const { scene, house } = build({ venueTier });
+    const solid = [];
+    scene.traverse((o) => {
+      // Beams, haze and the crowd do not hide what is behind them.
+      if (o.isMesh && !o.geometry.isInstancedBufferGeometry && o.geometry.type !== "ConeGeometry")
+        solid.push(o);
+    });
+    // From the shot that opens each entrance, a line through the picture ends
+    // on the set, the stands or a wall, not outside the building.
+    const camera = new T.PerspectiveCamera(36, 16 / 9, 0.075, 66),
+      ray = new T.Raycaster();
+    for (const side of [0, 1]) {
+      const { from, aim } = openingEntrance(1.1, side, true, house.screenTop);
+      camera.position.set(...from);
+      camera.lookAt(...aim);
+      camera.updateMatrixWorld();
+      let out = 0;
+      for (let x = -0.98; x < 1; x += 0.056)
+        for (let y = 0.6; y > -0.7; y -= 0.056) {
+          ray.setFromCamera(new T.Vector2(x, y), camera);
+          if (!ray.intersectObjects(solid, false).length) out++;
+        }
+      assert.ok(out <= 3, `${venueTier} side ${side} shows outside at ${out} points`);
+    }
+    const lamps = scene.getObjectByName("Aisle lights");
+    assert.equal(!!lamps, house.rows >= 9, venueTier);
+    if (!lamps) continue;
+    assert.equal(lamps.material.userData.selfLit, true, "the house lights leave them on");
+    const m = new T.Matrix4(),
+      p = new T.Vector3();
+    const floor = { arena: 4, stadium: 6 }[venueTier] ?? 0;
+    const rows = Array.from({ length: house.rows }, (_, r) => standRow(r, floor));
+    assert.ok(lamps.count > 20 * (house.rows - floor));
+    for (let i = 0; i < lamps.count; i++) {
+      lamps.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      assert.ok(inSection(p.x, p.z), "clear of the ramp and stage");
+      // On a step's edge, within reach of the line between two sections.
+      const r = Math.hypot(p.x, p.z);
+      assert.ok(
+        rows.some(({ radius, y }) => Math.abs(radius - 0.42 - r) < 1e-4 && Math.abs(y - 0.09 - p.y) < 1e-4),
+      );
+      const across = ((Math.atan2(p.x, p.z) * 12) / Math.PI + 24) % 1;
+      assert.ok(Math.min(across, 1 - across) < 0.07, "in an aisle, not under a seat");
+    }
+  }
+});
+
+test("phones come up for an entrance with the stage light and go down with it", async (t) => {
+  const { build } = await setup(t);
+  const { scene, house } = build({ venueTier: "arena" });
+  const phones = scene.children.find((o) => o.isPoints && o.material.uniforms?.phones).material;
+  const cue = (wash) => ({ colour: [1, 0.2, 0.3], wash, haze: 0, pyro: null, aim: null });
+  const up = (sample, wash) => {
+    house.animate(3, 0.5, sample, cue(wash));
+    return phones.uniforms.phones.value;
+  };
+  for (const wash of [0, 0.25, 1, 0.4, 0]) assert.equal(up({ beat: { walk: 0 }, u: 0.3 }, wash), wash);
+  // The winner's colour is not an entrance, and nor is a match in progress.
+  assert.equal(up({}, 1), 0);
+  assert.equal(up({ beat: { key: "suplex" }, u: 0.3 }, 1), 0);
+  // Without the display pass, the crowd itself is drawn dimmer.
+  const { level } = phones.uniforms;
+  house.dimmed(false);
+  assert.ok(level.value > 0.4 && level.value < 0.7);
+  house.dimmed(true);
+  assert.equal(level.value, 1);
+  // Steady: neither the clock nor the noise of the crowd reaches them.
+  assert.doesNotMatch(phones.vertexShader + phones.fragmentShader, /time|roar|motion/);
+});

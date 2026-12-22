@@ -5,7 +5,7 @@
 // around the ring and grades the picture. No previous frame or random
 // sample is involved, even when visiting the same hit in Orbit.
 import * as T from "../vendor/three/three.module.min.js";
-import { show } from "./ringside-show.mjs";
+import { houseColour, pools, show } from "./ringside-show.mjs";
 
 const reconstruct = `
 uniform sampler2D depths;
@@ -68,7 +68,15 @@ uniform sampler2D feed, shade;
 uniform float focus, aperture;
 uniform mat4 toWorld;
 uniform vec3 stage;
-uniform vec4 spot;
+uniform vec4 spot, house;
+uniform float drift;
+// Soft pools from the audience lamps, as in poolLight().
+float poolLight(vec2 at){
+  float a=atan(at.x,at.y),r=length(at);
+  float one=.5+.5*cos(5.*a+.31*r+.23*drift),two=.5+.5*cos(7.*a-.24*r-.17*drift);
+  float near=1.-smoothstep(5.,${pools.reach.toFixed(3)},length(at-vec2(0.,${pools.stage.toFixed(3)})));
+  return mix(${pools.low.toFixed(3)},${pools.high.toFixed(3)},one*(.35+.65*two))*(1.+${pools.glow.toFixed(3)}*near);
+}
 float light(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 // Average the half-resolution shading over its dither tile. A tap from
 // the far side of a silhouette counts for little, so a wrestler does not
@@ -134,7 +142,8 @@ void main(){
     vec3 at=w.xyz/w.w;
     float lit=1.-smoothstep(stage.x,stage.y,length(at.xz));
     if(spot.z>0.) lit=mix(lit,max(lit,1.-smoothstep(.5*spot.z,1.7*spot.z,length(at.xz-spot.xy))),spot.w);
-    vec3 dim=c*stage.z*vec3(.84,.92,1.1);
+    // The audience lamps carry one colour across fans, seats and walls.
+    vec3 dim=mix(c,vec3(light(c)),house.w)*house.rgb*stage.z*poolLight(at.xz);
     c=mix(mix(dim,c,lit),c,glow);
     // A camera's response: firmer contrast, a little more colour and
     // darker corners. Applied to display values, as the scene is drawn.
@@ -193,6 +202,8 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     toWorld: { value: new T.Matrix4() },
     spot: { value: new T.Vector4() },
     stage: { value: new T.Vector3(show.pool, show.spill, house) },
+    house: { value: new T.Vector4(...houseColour([1, 1, 1]), 0) },
+    drift: { value: 0 },
     nearPlane: { value: 0 },
     farPlane: { value: 0 },
     focus: { value: 0 },
@@ -226,8 +237,10 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     prepared.add(m);
   }
   // followSpot is a world position, radius, and eased light amount,
-  // or nothing while the action is inside the ring. Exposure stays fixed.
-  return (camera, distance, width, strength, followSpot) => {
+  // or nothing while the action is inside the ring. `stands` is the light on
+  // the audience: its colour, how much of their own colour it hides, and how
+  // far the pools have drifted. Exposure stays fixed.
+  return (camera, distance, width, strength, followSpot, stands) => {
     scene.traverseVisible(prepare);
     // Devices on the existing adaptive low-resolution path skip the pass.
     if (width !== target.width) return renderer.render(scene, camera);
@@ -245,6 +258,10 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     uniforms.toWorld.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
     if (followSpot) uniforms.spot.value.copy(followSpot);
     else uniforms.spot.value.set(0, 0, 0, 0);
+    if (stands) {
+      uniforms.house.value.set(...stands.colour, stands.cover);
+      uniforms.drift.value = stands.drift;
+    }
     renderer.render(plane, view);
   };
 }

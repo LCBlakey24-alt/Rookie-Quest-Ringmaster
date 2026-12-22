@@ -197,7 +197,7 @@ function fan(distant) {
 const vertexShader = `
 attribute vec4 seat;
 attribute vec4 tint;
-uniform float time, roar, motion;
+uniform float time, roar, motion, level;
 #ifdef PIT
 uniform vec3 stage;
 #endif
@@ -238,7 +238,6 @@ void main(){
  float build=.9+.19*fract(24.7*seed);
  float scale=.9+fract(seed*11.4)*.154;
  float a=seat.w;
- float sweep=pow(max(0.,cos(a*5.+time*.67+length(seat.xz)*.42)),8.);
 #ifdef POSTER
   // Atlas rows run from top to bottom in the canvas.
   float tile=floor(tint.w)-1.;
@@ -246,7 +245,7 @@ void main(){
   vec2 hand=turn(boardAngle)*vec2(-.47,.32);
   p.xy=turn(.046*sin(beat*.75)*motion)*p.xy;
   p.yz+=vec2(1.31,0.)+hand+vec2(.165,-.014);
-  col=vec3(.71+.22*sweep);
+  col=vec3(.76);
 #else
  vec3 n=normal;
  float style=fract(seed*19.35);
@@ -312,19 +311,26 @@ void main(){
  } else if(part.y==1.) cloth=skin;
  else if(part.y==2.||part.y==5.) cloth=cap ? tint.rgb : hair;
  else if(part.y==4.) cloth=skin*.19;
- float key=max(0.,dot(normalize(n),normalize(vec3(-seat.x,8.,-seat.z))));
- float rim=max(0.,dot(normalize(n),normalize(vec3(1.,.65,-.7))));
- col=cloth*(.29+.68*key)*vec3(.87,.88,1.)+rim*rim*vec3(.066,.1,.181)+cloth*sweep*.27;
- col=mix(col,vec3(.031,.053,.101),smoothstep(5.,25.,length(seat.xz))*.81);
- col*=.44+.56*smoothstep(.02,1.31,position.y);
- col*=vec3(.478,.523,.653)+.205*sweep;
- col+=vec3(.069,.085,.133)*pow(rim,4.)*max(n.y,.0);
+ vec3 N=normalize(n);
+ float far=length(seat.xz);
+ vec2 away=seat.xz/far;
+ // Light off the ring falls on faces and chests, and thins with distance.
+ float key=max(0.,dot(N,normalize(vec3(-seat.x,7.-.6*seat.y,-seat.z))));
+ key*=mix(1.,.62,smoothstep(7.,26.,far));
+ // Lamps behind each block catch hair and shoulders, so a row stands clear
+ // of the row above it.
+ float rim=max(0.,dot(N,vec3(.42*away.x,.9,.42*away.y)));
+ col=cloth*(.26+.62*key)+mix(cloth,vec3(.8),part.y==2. ? .1 : .4)*rim*rim*.42;
+ // Knees and seats sit in the shade of the row in front.
+ col*=.34+.66*smoothstep(.1,1.31,position.y);
+ col=mix(col,vec3(.09,.105,.14),smoothstep(9.,34.,far)*.4);
 #ifdef PIT
  // Close to the stage: its light picks them out from the seats behind, and
  // takes the entrance colour on the side toward the ramp.
- col=col*1.7+cloth*stage*(.16+.5*max(0.,dot(normalize(n),normalize(vec3(-seat.x,3.,-2.5)))));
+ col=col*1.15+cloth*stage*(.16+.5*max(0.,dot(N,normalize(vec3(-seat.x,3.,-2.5)))));
 #endif
 #endif
+ col*=level;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
 const fragmentShader = `varying vec3 col;void main(){gl_FragColor=vec4(col,1.);}`;
@@ -416,6 +422,8 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     roar: { value: 0 },
     motion: { value: +motion },
     stage: { value: new T.Color(0, 0, 0) },
+    phones: { value: 0 },
+    level: { value: 1 },
   };
   const mat = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: T.DoubleSide });
   const shirts = [
@@ -477,7 +485,8 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     }
   signs(scene, uniforms, cards);
   if (motion) {
-    // Stable, low-intensity phone lights. No simulated camera flashes.
+    // Steady phone lights. More are held up through an entrance, and they
+    // come up and go down with the stage wash. No simulated camera flashes.
     const points = new T.BufferGeometry();
     points.setAttribute("position", new T.Float32BufferAttribute(phoneLights, 3));
     points.setAttribute("seed", new T.Float32BufferAttribute(times, 1));
@@ -486,18 +495,19 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
         points,
         new T.ShaderMaterial({
           uniforms,
-          transparent: true,
-          blending: T.AdditiveBlending,
-          depthWrite: false,
-          vertexShader: `attribute float seed; varying float light;
+          vertexShader: `attribute float seed; uniform float phones; varying float light;
       void main(){
-        light=.12+.08*fract(seed);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=clamp((13.+light*65.)/max(.1,gl_Position.w),1.,9.);
+        light=.2+.14*fract(seed)+phones*(.16+.42*fract(seed*3.7));
+        // Held up over the heads in front.
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(0.,.46*phones,0.),1.);
+        gl_PointSize=clamp((13.+light*52.)/max(.1,gl_Position.w),1.,7.);
       }`,
+          // A small lamp of its own. The spare channel of the feed marks it, so
+          // the house lights leave it alone, as they do a video wall.
           fragmentShader: `varying float light;void main(){
-        float glow=max(0.,1.-2.*length(gl_PointCoord-.5));
-        gl_FragColor=vec4(.62,.89,1.,glow*glow*light);
+        float r=length(gl_PointCoord-.5);
+        if(r>.5) discard;
+        gl_FragColor=vec4(vec3(.72,.9,1.)*light*(1.35-1.1*r),.5);
       }`,
         }),
       ),
@@ -509,6 +519,10 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     material: mat,
     // The colour of the light off the stage, for anyone standing beside it.
     stage: uniforms.stage.value,
+    // How many phones are up, from nought to one.
+    phones: uniforms.phones,
+    // The house light on the crowd when no display pass will dim the hall.
+    level: uniforms.level,
     animate(t, heat, sample) {
       if (!motion) return;
       uniforms.time.value = t;

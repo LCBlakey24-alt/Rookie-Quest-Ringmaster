@@ -24,6 +24,43 @@ export function houseLight(x, z, spot) {
   return show.house + (1 - show.house) * lit;
 }
 
+// The audience lamps hang in soft pools, so the stands are neither flat nor
+// black. The pools drift round the hall over tens of seconds. `turn` is the
+// match clock, or nought to hold them still. The screens and towers light the
+// seats beside the stage as well, up to `glow` more, out to `reach` metres.
+// The display pass applies the same formula to every pixel beyond the ring.
+export const pools = { low: 0.8, high: 1.4, glow: 0.5, reach: 17, stage: -14 };
+export function poolLight(x, z, turn = 0) {
+  const a = Math.atan2(x, z),
+    r = Math.hypot(x, z);
+  const one = 0.5 + 0.5 * Math.cos(5 * a + 0.31 * r + 0.23 * turn),
+    two = 0.5 + 0.5 * Math.cos(7 * a - 0.24 * r - 0.17 * turn);
+  const near = 1 - smooth(Math.hypot(x, z - pools.stage), 5, pools.reach);
+  return (pools.low + (pools.high - pools.low) * one * (0.35 + 0.65 * two)) * (1 + pools.glow * near);
+}
+
+const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const level = (rgb, to) => rgb.map((c) => (c * to) / luminance(rgb));
+// The colour of the light on the stands. It rests on the room's own lamps and
+// turns to the entrance or the winner's colour with the stage wash. A strong
+// colour looks brighter than white of the same luminance, so it is held lower.
+// The hall eases down into a colour and never flares up.
+export const houseLevel = { rest: 0.92, tint: 0.68 };
+export function houseColour(lamp, tint, wash = 0) {
+  const soften = (rgb, white) => rgb.map((c) => c + (1 - c) * white);
+  const rest = level(soften(lamp, 0.58), houseLevel.rest);
+  if (!tint || !(wash > 0)) return rest;
+  const lit = level(soften(tint, 0.24), houseLevel.tint);
+  return rest.map((c, i) => c + (lit[i] - c) * clamp(wash));
+}
+
+// The light on the stands for the display pass. `cover` is how far it hides
+// the colours of clothes and seats under its own.
+export function standsLight(lamp, cue, drift = 0) {
+  const wash = cue?.colour ? clamp(cue.wash) : 0;
+  return { colour: houseColour(lamp, cue?.colour, wash), cover: 0.2 + 0.35 * wash, drift };
+}
+
 // How wet a wrestler's skin is, from nought on the ramp to one. Sweat
 // builds with the minutes worked. A three-minute opener only raises a
 // shine and a quarter of an hour soaks both wrestlers. Someone who came

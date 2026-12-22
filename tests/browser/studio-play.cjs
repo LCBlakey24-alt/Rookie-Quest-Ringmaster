@@ -361,7 +361,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(await page.getAttribute("#ringside canvas", "data-detailed"), "0");
     assert.notEqual(await action(), strike);
     // House lights down. From the fixed wide camera the ring and the video
-    // wall carry the picture, and the stands on both sides sit far below.
+    // wall carry the picture. The stands on both sides sit well below them,
+    // but not so far that the crowd is lost.
     const level = (...box) =>
       page.locator("#ringside canvas").evaluate((c, box) => {
         const { data } = c.getContext("2d").getImageData(...box);
@@ -378,8 +379,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       [960, 300, 260, 200],
     ]) {
       const seats = await level(...box);
-      assert.ok(mat > 7 * seats, "ring " + mat + " against stands " + seats);
-      assert.ok(wall > 5.5 * seats, "video wall " + wall + " against stands " + seats);
+      assert.ok(mat > 3.8 * seats && mat < 7 * seats, "ring " + mat + " against stands " + seats);
+      assert.ok(wall > 3 * seats, "video wall " + wall + " against stands " + seats);
     }
     await page.selectOption("#angle", "overhead");
     const above = await action();
