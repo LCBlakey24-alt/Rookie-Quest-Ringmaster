@@ -405,9 +405,7 @@
       const left = shot.file ? 0 : (shot.cell % 2) * w,
         top = shot.file ? 0 : Math.floor(shot.cell / 2) * h;
       c.drawImage(photo, left + 3, top + 3, w - 6, h - 6, 0, 0, 1280, 720);
-      // A press flash separates the still from the moving camera.
-      const flash = Math.max(0, 1 - (t - shot.from) * 12);
-      if (flash) rect(0, 0, 1280, 720, "rgba(255,255,255," + 0.3 * flash + ")");
+      // Use a plain cut, without a full-frame press flash.
       return true;
     }
     let optedIn = false;

@@ -552,14 +552,15 @@
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           const saved=State.studio().shows.find(s=>s.id===report.showDesign);
-          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,archive:true}});
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,archive:true}});
           RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
         // An imported live GM show may predate format limits. Its card is
         // locked, so let it finish under the old counts. Capture this before
         // beginBroadcast creates a lock or settlement removes one.
-        const bookingRules = { checkFormats: !State.liveShow() };
+        const wasLocked = !!State.liveShow();
+        const bookingRules = { checkFormats: !wasLocked, checkEquipment: !wasLocked };
         const errors = Promotion.bookingProblems(State.getBookingCard(), bookingRules);
         if (!State.hasCampaign() || errors.length) {
           document.getElementById("advanceWeek").disabled = true;
@@ -602,10 +603,12 @@
         const profile = State.getBrandProfile(),
           staff = State.getStaffSetup(),
           week = State.getWeek();
+        // The calendar, not the saved card, decides what kind of show this week holds.
+        const showDate = RingmasterCalendar.dateFor(week);
         // Make sure the season in progress has its starting picture before tonight changes anything.
         RingmasterSeasons.current();
         try {
-          State.beginBroadcast();
+          State.beginBroadcast(showDate.venueTier);
         } catch (error) {
           document.getElementById("meta").textContent = error.message;
           document.getElementById("advanceWeek").disabled = true;
@@ -614,12 +617,11 @@
         const previewRevision = State.getRevision();
         const bookedCard = State.getBookingCard();
         let card = Promotion.resolve(bookedCard);
-        // The calendar, not the saved card, decides what kind of show this week holds.
-        const showDate = RingmasterCalendar.dateFor(week);
         if (Array.isArray(card))
           card = card.map((s) => ({
             ...s,
             eventFormat: showDate.type,
+            ...(!wasLocked ? { venueTier: showDate.venueTier } : {}),
             ppvEdition: showDate.special ? s.ppvEdition || profile?.country || "US" : null,
           }));
         const titles = State.getTitles(),
@@ -698,7 +700,8 @@
         const injuries = RingmasterRoster.injuriesFor(card, week, RingmasterRoster.load());
         const productionShow = Sim.productionShowEffects(card, production);
         const touring = Touring.benefits(State.getCampaignState(), card[0]?.eventFormat === "Pay-per-view");
-        const overall = Math.min(99, Math.round((Sim.averageScore(results) + touring.rating)*10)/10),
+        const moduleManifest = RingmasterProductionInventory.preview(showDate);
+        const overall = Math.min(99, Math.round((Sim.averageScore(results) + touring.rating + moduleManifest.rating)*10)/10),
           wrestlerScore = Sim.averageScore(results, (s) => s.type === "Match");
         const commentary = Sim.clamp(
           commentator.knowledge * 0.4 +
@@ -822,6 +825,10 @@
         });
         fallout.fanTrust += storyResults.filter((s) => s.chapter?.onTime).length * 2;
         const baseCash = fallout.cash;
+        fallout.cash -= moduleManifest.hireCost;
+        if (moduleManifest.items.length) fallout.notes.push(
+          "Production add-ons: " + moduleManifest.items.map(i => i.name + " (" + i.mode + ")").join(", ") +
+          " added " + moduleManifest.rating + " presentation points and cost $" + moduleManifest.hireCost.toLocaleString() + " in show hire.");
         const paidAd=Commercial.currentAd(State.getCampaignState(),week);
         if(paidAd){fallout.popularity+=paidAd.buzz;fallout.notes.push(paidAd.name+": $"+paidAd.cost.toLocaleString()+" prepaid advertising, +"+paidAd.buzz+" popularity.");}
         if(touring.rating) fallout.notes.push("Touring equipment added "+touring.rating+" presentation points (overall capped at 99).");
@@ -948,6 +955,7 @@
           tvResult && { id: "tv", label: "TV rights", amount: tvResult.fee, sub: tvResult.network },
           ppvCash && { id: "ppv", label: ppvCash > 0 ? "Pay-per-view buys" : "Pay-per-view shortfall", amount: ppvCash },
           productionNet && { id: "production", label: "Production", amount: productionNet, sub: `${production.crew.name}, ${production.equipment.name}` },
+          moduleManifest.hireCost && { id: "module-hire", label: "Extra module hire", amount: -moduleManifest.hireCost, sub: moduleManifest.items.filter(i=>i.mode==="hire").map(i=>i.name).join(", ") },
           onTheNight && { id: "incidents", label: "On the night", amount: onTheNight, sub: "medical bills, repairs and pre-show buzz" },
           { id: "hire", label: "Venue hire", amount: -gate.hireDue, sub: gate.depositPaid ? `deposit of $${gate.depositPaid.toLocaleString()} paid earlier` : "" },
           { id: "payroll", label: "Payroll", amount: -payroll.total, sub: `${payroll.count} wrestlers under contract` },
@@ -1101,7 +1109,7 @@
           skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
-        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name},stopReveal});
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name,productionModules:moduleManifest},stopReveal});
         RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);
@@ -1432,6 +1440,7 @@
               referee: refereeScore,
               productionNet,
               productionShow,
+              productionModules: moduleManifest,
               finishStats,
               matchTypeStats,
               titleResults,
@@ -1472,6 +1481,7 @@
               commentary,
               referee: refereeScore,
               productionNet,
+              productionModules: moduleManifest,
               finishStats,
               matchTypeStats,
               titleResults,
@@ -1496,12 +1506,15 @@
               scores: results.map((r) => r.score),
             });
             RingmasterTerritory.commit(week, overall);
+            // Budget promises/ignored inbox messages can change the bank on
+            // the finale itself. Resolve them before freezing the closing
+            // cash and next season's opening snapshot, not after.
+            RingmasterInbox.afterShow(week);
             // A finale files the season review once.
             RingmasterTv.commit(week, overall);
             const seasonReview = RingmasterSeasons.commit(week);
             // The owner's confidence moves once; a finale also brings the owner's verdict on the season.
             const ownerResult = RingmasterOwner.commit(week, { overall, net: fallout.cash }, seasonReview);
-            RingmasterInbox.afterShow(week);
             const financeAfter = RingmasterFinance.commit();
             State.clearPreShowIntel();
             State.clearBookingCard();

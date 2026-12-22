@@ -788,7 +788,7 @@ const world = new Vector3();
 
 // Replace the booked limbs and trunk with the simulated ones for as long
 // as the fall lasts. Returns how much of each wrestler the physics owns.
-export function ragdoll(poses, rigs, fall, m, frame, sample) {
+export function ragdoll(poses, rigs, fall, m, frame, sample, { weightScale = 1 } = {}) {
   const owned = [0, 0];
   for (const side of fall.sides) {
     const p = poses[side],
@@ -796,7 +796,7 @@ export function ragdoll(poses, rigs, fall, m, frame, sample) {
       { scale } = rig;
     const tail = tailOf(fall.kind, side === fall.beat.offense);
     const weight =
-      smooth(fall.dt, fallPlan.start, fallPlan.start + 0.1) * (1 - smooth(fall.dt, tail - 0.3, tail));
+      smooth(fall.dt, fallPlan.start, fallPlan.start + 0.1) * (1 - smooth(fall.dt, tail - 0.3, tail)) * clamp(weightScale);
     if (!(weight > 0)) continue;
     const s = side ? -1 : 1;
     const authored = pivots(p, rig, []);

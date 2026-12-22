@@ -28,21 +28,22 @@
     COUNTER_WITHIN = 10;
   const slug = (text) => String(text).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const brand = () => State.getBrandProfile()?.brand_name || "promotion";
+  const seed = () => State.getTerritorySeed();
 
   // Which wrestlers each rival opened the career with: a fixed draw from the
   // featured group, never the founders, never the same wrestler twice.
   let drawn = { brand: null, rosters: null };
   function openingRosters() {
-    if (drawn.brand === brand()) return drawn.rosters;
+    if (drawn.brand === seed()) return drawn.rosters;
     const order = [];
     for (let n = Talent.FOUNDER_COUNT + 1; n <= Talent.FOUNDER_COUNT + Talent.FEATURED_SIZE; n++)
-      order.push([Sim.seededValue(`${brand()}/pool/${n}`, 0, 99999), n]);
+      order.push([Sim.seededValue(`${seed()}/pool/${n}`, 0, 99999), n]);
     order.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const rosters = {};
     Calendar.RIVALS.forEach((name, i) => {
       rosters[slug(name)] = order.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE).map(([, n]) => Talent.idAt(n));
     });
-    drawn = { brand: brand(), rosters };
+    drawn = { brand: seed(), rosters };
     return rosters;
   }
 
@@ -51,7 +52,7 @@
     return Calendar.RIVALS.map((name) => ({
       id: slug(name),
       name,
-      popularity: Sim.seededValue(`${brand()}/world/${name}`, 45, 72),
+      popularity: Sim.seededValue(`${seed()}/world/${name}`, 45, 72),
       shows: 0,
       lastShow: null,
     }));
@@ -99,14 +100,14 @@
   // One rival's show for one week: a main event between two of its own, and a
   // rating from its standing plus the night's luck.
   function rivalShow(rival, week) {
-    const seed = `${brand()}/world/${rival.id}/week/${week}`,
-      rating = Sim.clamp(Math.round(52 + rival.popularity * 0.35 + Sim.seededValue(seed, -10, 10)), 30, 98),
+    const showSeed = `${seed()}/world/${rival.id}/week/${week}`,
+      rating = Sim.clamp(Math.round(52 + rival.popularity * 0.35 + Sim.seededValue(showSeed, -10, 10)), 30, 98),
       drift = rating >= 78 ? 1 : rating < 68 ? -1 : 0;
     let mainEvent = null;
     if (rival.roster.length >= 2) {
-      const a = Sim.seededValue(seed + "/a", 0, rival.roster.length - 1),
-        b = (a + 1 + Sim.seededValue(seed + "/b", 0, rival.roster.length - 2)) % rival.roster.length,
-        first = Sim.seededValue(seed + "/winner", 0, 1) === 0;
+      const a = Sim.seededValue(showSeed + "/a", 0, rival.roster.length - 1),
+        b = (a + 1 + Sim.seededValue(showSeed + "/b", 0, rival.roster.length - 2)) % rival.roster.length,
+        first = Sim.seededValue(showSeed + "/winner", 0, 1) === 0;
       mainEvent = { winner: rival.roster[first ? a : b], loser: rival.roster[first ? b : a] };
     }
     return { id: rival.id, name: rival.name, week, rating, mainEvent, popularityBefore: rival.popularity, popularity: Sim.clamp(rival.popularity + drift, 20, 95) };
@@ -208,7 +209,7 @@
       campaign = State.getCampaignState(),
       mine = State.getShowHistory()[0];
     return [
-      { id: "you", name: brand(), you: true, popularity: campaign.popularity, shows: State.getShowHistory().length, roster: State.getRoster().map((w) => Talent.idOf(w)).filter(Boolean), lastShow: mine ? { week: Number(mine.week), rating: Number(mine.overall) } : null },
+      { id: "you", name: brand(), you: true, popularity: campaign.popularity, shows: State.getLifetimeShowCount(), roster: State.getRoster().map((w) => Talent.idOf(w)).filter(Boolean), lastShow: mine ? { week: Number(mine.week), rating: Number(mine.overall) } : null },
       ...world.rivals.map((r) => ({ ...r, you: false })),
     ]
       .sort((a, b) => b.popularity - a.popularity || (a.you ? -1 : b.you ? 1 : a.name.localeCompare(b.name)))

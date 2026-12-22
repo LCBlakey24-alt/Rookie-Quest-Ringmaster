@@ -1,5 +1,6 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { ramp, rampHeight } from "./ringside-footwork.mjs";
+import { OPTIONS, available } from "./arena-kit.mjs";
 import { inSection, sectorSeats, spectators, staff, standRow } from "./ringside-crowd.mjs";
 const tau = 2 * Math.PI;
 // Stage fixtures within beamReach[0] m of the walker track them fully, and
@@ -152,13 +153,13 @@ function pyro(scene, room) {
   // The waterfall pours from under the portal header, behind the wrestler.
   const header = 3.38;
   const pylon = room.portalWidth / 2 + 0.4;
-  // How long each style burns, the colour and height of its flash, and how
+  // How long each style burns, the colour and height of its local glow, and how
   // long a streak each spark leaves.
   const styles = {
-    fountains: { burn: 2.35, flash: [1, 0.72, 0.39], y: 2, streak: 0.045 },
-    gerbs: { burn: 2.3, flash: [1, 0.62, 0.3], y: 3.2, streak: 0.06 },
-    cascade: { burn: 3.2, flash: [1, 0.9, 0.7], y: header - 0.4, streak: 0.06 },
-    comets: { burn: 2.1, flash: null, y: 1.6, streak: 0.05 },
+    fountains: { burn: 2.35, tint: [1, 0.72, 0.39], y: 2, streak: 0.045 },
+    gerbs: { burn: 2.3, tint: [1, 0.62, 0.3], y: 3.2, streak: 0.06 },
+    cascade: { burn: 3.2, tint: [1, 0.9, 0.7], y: header - 0.4, streak: 0.06 },
+    comets: { burn: 2.1, tint: null, y: 1.6, streak: 0.05 },
   };
   // Where spark i is `time` seconds after ignition, and how long it has been
   // alight, or null before it is lit or after it has gone out.
@@ -225,19 +226,21 @@ function pyro(scene, room) {
     return [1, 0.27 + r * 0.68, 0.055 + r * 0.45];
   }
   return function animate({ style, time }, tint) {
-    const { burn, flash, y, streak } = styles[style] ?? styles.fountains;
+    const { burn, tint: lampTint, y, streak } = styles[style] ?? styles.fountains;
     spray.visible = streaks.visible = time >= 0 && time < burn;
-    light.intensity = spray.visible ? 20 * Math.exp(-time * 1.97) : 0;
+    // Ease the local glow up/down. Never change the whole-scene exposure.
+    const envelope = smooth(time, 0, 0.4) * (1 - smooth(time, burn - 0.7, burn));
+    light.intensity = spray.visible ? 4 * envelope : 0;
     for (const glow of columns) {
       glow.visible = spray.visible && style === "gerbs";
       if (!glow.visible) continue;
       // The core climbs with the first sparks and fades as the gerb dies.
       const reach = time < 1 ? Math.max(0.05, 9.9 * time - 4.905 * time * time) : 5;
       glow.scale.set(0.6, reach, 1);
-      glow.material.opacity = 0.85 * Math.min(1, time / 0.15) * Math.min(1, (burn - time) / 0.7);
+      glow.material.opacity = 0.65 * envelope;
     }
     if (!spray.visible) return;
-    light.color.setRGB(...(flash ?? tint ?? [1, 0.72, 0.39]));
+    light.color.setRGB(...(lampTint ?? tint ?? [1, 0.72, 0.39]));
     light.position.y = y;
     for (let i = 0; i < count; i++) {
       const head = spark(style, i, time);
@@ -248,15 +251,11 @@ function pyro(scene, room) {
       }
       // A spark lit less than a streak ago trails back only to where it lit.
       const back = spark(style, i, time - streak) ?? spark(style, i, time - streak / 3) ?? head;
-      // Sparks cool as they fly, and each head flickers.
+      // Sparks cool as they fly. Fade their shared envelope, not flicker.
       const cool = 0.3 + 0.7 * Math.exp(-1.3 * head[3]);
-      const c = colour(style, i, tint).map((v) => v * cool);
-      const flicker = 0.7 + 0.3 * Math.sin(i * 12.9898 + time * 47);
+      const c = colour(style, i, tint).map((v) => v * cool * envelope);
       heads.set(head.slice(0, 3), i * 3);
-      headColour.set(
-        c.map((v) => v * flicker),
-        i * 3,
-      );
+      headColour.set(c, i * 3);
       trails.set(head.slice(0, 3), i * 6);
       trails.set(back.slice(0, 3), i * 6 + 3);
       trailColour.set(c, i * 6);
@@ -408,11 +407,10 @@ function halos(scene, lamps) {
   const g = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry());
   g.setAttribute("source", new T.InstancedBufferAttribute(new Float32Array(lamps), 4));
   g.instanceCount = lamps.length / 4;
-  // `tint` and `wash` colour the lamps' glow; `flash` is a strobe hit.
+  // `tint` and `wash` colour the lamps' steady glow.
   const uniforms = {
     tint: { value: new T.Color(0x5cb0ff) },
     wash: { value: 0 },
-    flash: { value: 0 },
   };
   const mat = new T.ShaderMaterial({
     uniforms,
@@ -426,12 +424,12 @@ function halos(scene, lamps) {
         eye.xy+=position.xy*source.w;
         gl_Position=projectionMatrix*eye;
       }`,
-    fragmentShader: `uniform vec3 tint;uniform float wash,flash;varying vec2 p;void main(){
+    fragmentShader: `uniform vec3 tint;uniform float wash;varying vec2 p;void main(){
       float r=length(p);
       float core=1.-smoothstep(.048,.122,r);
-      float halo=pow(max(0.,1.-r),4.-.7*flash);
-      vec3 glow=mix(mix(vec3(.36,.69,1.),tint,wash),vec3(1.),flash);
-      gl_FragColor=vec4(mix(glow,vec3(1.),core),core+(.7+.45*flash)*halo);
+      float halo=pow(max(0.,1.-r),4.);
+      vec3 glow=mix(vec3(.36,.69,1.),tint,wash);
+      gl_FragColor=vec4(mix(glow,vec3(1.),core),core+.7*halo);
     }`,
   });
   const glows = mesh(scene, g, mat, 0, 0, 0);
@@ -834,6 +832,82 @@ function entrance(scene, room, set, show) {
   }
 }
 
+// The booking/settlement layer owns the manifest. Renderer consumes only
+// recognized, eligible IDs for the exact date and booked venue. Old saves
+// have no manifest and retain their original venue geometry.
+export function productionModuleIds(show, tier) {
+  const manifest = show.productionModules;
+  if (manifest?.version !== 1 || manifest.venueTier !== tier ||
+      !Number.isSafeInteger(manifest.week) || manifest.week !== show.week ||
+      !Array.isArray(manifest.items)) return [];
+  const ids = new Set(manifest.items.filter(item =>
+    item && (item.mode === "owned" || item.mode === "hire")
+  ).map(item => item.id));
+  return OPTIONS.filter(option =>
+    (option.id === "ramp-lights" || option.id === "side-banners") &&
+    ids.has(option.id) && available(tier, option)
+  ).map(option => option.id);
+}
+
+// Supplemental modules are static, steady-lit and use the same two catalog
+// IDs as Arena Workshop. Each body is mounted to the existing ramp or stage
+// flat, outside the walk lane. This is art, not physical rigging guidance.
+function supplementalProduction(scene, room, show, ids) {
+  if (!ids.length) return;
+  const metal = new T.MeshBasicMaterial({color: 0x334054});
+  const dark = new T.MeshBasicMaterial({color: 0x101722});
+  const gold = new T.MeshBasicMaterial({color: 0xcdb579});
+  gold.userData.selfLit = true;
+  const boxGeo = new T.BoxGeometry(1,1,1);
+  const box = (parent, at, size, mat) => {
+    const obj = new T.Mesh(boxGeo, mat);
+    obj.position.set(...at); obj.scale.set(...size); parent.add(obj);
+    return obj;
+  };
+  if (ids.includes("ramp-lights")) {
+    const rack = new T.Group();rack.name = "Supplemental ramp lights";
+    for (const side of [-1,1]) for (let i=0;i<3;i++) {
+      const position = ramp.edge + (ramp.end-ramp.edge)*(i+0.5)/3;
+      const bar = new T.Group();
+      bar.name = "Supplemental ramp light "+(side<0?"left ":"right ")+(i+1);
+      bar.position.set(side*1.59,rampHeight(position)+0.075,position);
+      bar.rotation.x=ramp.pitch;
+      box(bar,[0,0,0],[.27,.10,.68],metal);
+      box(bar,[0,.061,0],[.18,.022,.60],gold).name = "Steady ramp light lens";
+      rack.add(bar);
+    }
+    scene.add(rack);
+  }
+  if (ids.includes("side-banners")) {
+    const rack = new T.Group();rack.name = "Supplemental portrait banners";
+    // A genuine 9:16 art surface (never stretch/crop the main video feed).
+    const map = surface(288,512,(c,w,h)=>{
+      c.fillStyle="#111a2b";c.fillRect(0,0,w,h);
+      c.fillStyle=show.colour||"#d4af37";c.fillRect(10,8,w-20,9);c.fillRect(10,h-17,w-20,9);
+      c.fillStyle="#242e42";c.fillRect(20,32,w-40,h-64);
+      c.fillStyle="#f3dfa2";c.textAlign="center";c.textBaseline="middle";
+      c.font="bold 27px Arial";c.fillText(String(show.name||"Ringmaster").toUpperCase(),w/2,h*.40,w*.80);
+      c.font="bold 52px Arial";c.fillText("LIVE",w/2,h*.59,w*.8);
+      c.font="bold 21px Arial";c.fillText("WEEK "+show.week,w/2,h*.74,w*.8);
+    });
+    const art = new T.MeshBasicMaterial({map,color:0xd7d9de});
+    art.userData.selfLit=true;
+    for (const side of [-1,1]){
+      // Mount on each side flat between the central portal column and outer
+      // pylon. The banner stays inside the entrance close-up rather than
+      // being hidden above the camera or covering the outer wing display.
+      const banner=new T.Group();banner.name="Supplemental portrait banner "+(side<0?"left":"right");
+      banner.position.set(side*(1.77+room.portalWidth/2)/2,1.99,-16.32);
+      box(banner,[0,0,0],[.91,1.60,.14],metal);
+      for(const y of [-.48,.48])box(banner,[0,y,-.25],[.17,.13,.40],dark);
+      const panel=new T.Mesh(new T.PlaneGeometry(.81,1.44),art);
+      panel.name="Steady portrait display";panel.position.z=.074;banner.add(panel);
+      rack.add(banner);
+    }
+    scene.add(rack);
+  }
+}
+
 function truss(scene, room, set) {
   const { rig, roof, wings, rows } = room;
   const { box, flare } = set;
@@ -987,6 +1061,8 @@ export function venue(scene, show) {
   barricades(set, room.accent);
   runway(scene, room, set);
   entrance(scene, room, set, show);
+  const productionModules = productionModuleIds(show, tier);
+  supplementalProduction(scene, room, show, productionModules);
   const { beams, haze: beam } = truss(scene, room, set);
   ringside(scene, set, audience);
   const { lights, glow } = set.finish(show, tier);
@@ -1000,10 +1076,11 @@ export function venue(scene, show) {
     blue = new T.Color(0.41, 0.68, 1),
     white = new T.Color(1, 1, 1);
   const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
-  let chasing = false;
+  let edgeWash = false;
   return {
     tier,
     rows,
+    productionModules,
     count: audience.count,
     // `cue` comes from stageCue. Without one, the entrance keeps the
     // original fountains and blue rig.
@@ -1012,11 +1089,9 @@ export function venue(scene, show) {
       const fx = cue ?? {
         pyro: walk ? { style: "fountains", time: (sample.u ?? 0) * 7 - 1.28 } : null,
         colour: null,
-        wash: 0,
+        wash: motion && walk ? smooth(sample.u ?? 0, 0, 0.12) * (1 - smooth(sample.u ?? 0, 0.84, 1)) : 0,
         haze: 0,
-        strobe: 0,
         aim: null,
-        finish: 0,
       };
       const tint = fx.colour;
       fire?.(fx.pyro ?? { time: -1 }, tint);
@@ -1024,27 +1099,25 @@ export function venue(scene, show) {
       audience.animate(t, heat, sample);
       glow.tint.value.setRGB(...(tint ?? [0.36, 0.69, 1]));
       glow.wash.value = tint ? fx.wash : 0;
-      glow.flash.value = fx.strobe;
       beam.tint.value.copy(blue);
       if (tint) beam.tint.value.lerp(lamp.setRGB(...tint), fx.wash);
-      beam.glow.value = 0.304 * (1 + 0.9 * fx.haze + 0.8 * fx.finish);
+      beam.glow.value = 0.304 * (1 + 0.35 * fx.haze);
       if (screen) {
         screen.material.color.copy(white);
         if (tint) screen.material.color.lerp(lamp.setRGB(...tint), 0.4 * fx.wash);
       }
       if (!motion) t = 0;
-      const walking = motion && walk;
-      if (walking || chasing) {
+      const litEdges = walk && fx.wash > 0;
+      if (litEdges || edgeWash) {
         lit.copy(gold);
         if (tint) lit.lerp(lamp.setRGB(...tint), 0.7 * fx.wash);
         for (let i = 0; i < 32; i++) {
-          const pulse = walking ? Math.pow((1 + Math.cos(i * 0.56 - t * 6.4)) * 0.5, 5) : 0;
-          lamp.copy(dim).lerp(lit, pulse);
+          lamp.copy(dim).lerp(lit, litEdges ? fx.wash * 0.35 : 0);
           lights.setColorAt(i, lamp);
           lights.setColorAt(i + 32, lamp);
         }
         lights.instanceColor.needsUpdate = true;
-        chasing = walking;
+        edgeWash = litEdges;
       }
       const aim = motion ? fx.aim : null;
       for (const [pivot, angle] of beams) {

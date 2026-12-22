@@ -44,6 +44,10 @@
     return { code: "final", label: "Final warning", tone: "bad" };
   }
 
+  // The cash goal counts bank change after excluding new loan advances.
+  // Older starting snapshots missing loan counters use a clearly labelled
+  // observed cash measure for the rest of that season.
+  const moneyGoal = target => target > 0 ? `Achieve a season cash gain of at least ${money(target)}` : "Keep the season cash result at zero or above";
   // The three objectives for a season, from where the promotion stood when it began.
   function objectivesFor(season, start) {
     const pop = Number(start?.popularity || 0),
@@ -52,7 +56,7 @@
       popularity = Math.min(pop + 3, Math.max(pop, 90));
     return [
       { id: "grade", label: `Earn a season grade of ${grade} or better`, target: grade },
-      { id: "money", label: profit > 0 ? `Make at least ${money(profit)} across the season` : "Do not lose money across the season", target: profit },
+      { id: "money", label: moneyGoal(profit), target: profit },
       { id: "fans", label: popularity > pop ? `Raise popularity from ${pop} to ${popularity}` : `Keep popularity at ${popularity} or more`, target: popularity },
     ];
   }
@@ -75,7 +79,9 @@
     }
     if (objective.id === "money") {
       const met = Number(review.net) >= objective.target;
-      return { ...objective, actual: review.net, met, note: `${money(review.net)} across the season` };
+      const finances = review.finances;
+      return { ...objective, label: moneyGoal(objective.target), actual: review.net, met,
+        note: `${money(review.net)} · ${window.RingmasterSeasons.financeBasis(finances)}${finances && !finances.exactOpening ? (finances.openingCash == null ? " · incomplete opening record" : " · from Week " + finances.fromWeek + " snapshot") : ""}` };
     }
     const now = Number(review.fans?.popularity?.[1] ?? State.getCampaignState().popularity);
     return { ...objective, actual: now, met: now >= objective.target, note: `popularity ${now}` };
@@ -94,7 +100,7 @@
       confidence: saved.confidence,
       status: status(saved.confidence, saved.dismissed),
       shows: sofar.shows,
-      objectives: current.objectives.map((o) => (sofar.shows ? judge(o, sofar) : { ...o, actual: null, met: null, note: "no show yet this season" })),
+      objectives: current.objectives.map((o) => (sofar.shows || (o.id === "money" && sofar.finances?.cashChange != null) ? judge(o, sofar) : { ...o, actual: null, met: null, note: "no show yet this season" })),
     };
   }
 

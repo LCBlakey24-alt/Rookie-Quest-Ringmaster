@@ -57,15 +57,15 @@
         document.getElementById("promoName").textContent = profile.brand_name || "Lights out";
         document.title = `${profile.brand_name || "Career"} is over · Ringmaster`;
         if (F.status().code === "insolvent")
-          document.getElementById("lead").textContent = `${profile.brand_name || "The promotion"} ran ${history.length} show${history.length === 1 ? "" : "s"} before the money ran out. The bank closed it after ${F.read().weeksInRed} shows in a row ended in the red, with the account at ${m(state.cash)}.`;
+          document.getElementById("lead").textContent = `${profile.brand_name || "The promotion"} ran ${S.getLifetimeShowCount()} show${S.getLifetimeShowCount() === 1 ? "" : "s"} before the money ran out. The bank closed it after ${F.read().weeksInRed} shows in a row ended in the red, with the account at ${m(state.cash)}.`;
         else {
           document.body.dataset.ending = "dismissed";
           document.getElementById("endReason").textContent = "The owner has let you go";
-          document.getElementById("lead").textContent = `You ran ${history.length} show${history.length === 1 ? "" : "s"} as General Manager of ${profile.brand_name || "the promotion"}. ${fired.reason === "review" ? `At the end of season ${fired.season} the owner's confidence stood at ${fired.confidence}, and the owner made a change.` : `In Week ${fired.week} the owner's confidence fell to ${fired.confidence}, and the owner did not wait for the season to end.`}`;
+          document.getElementById("lead").textContent = `You ran ${S.getLifetimeShowCount()} show${S.getLifetimeShowCount() === 1 ? "" : "s"} as General Manager of ${profile.brand_name || "the promotion"}. ${fired.reason === "review" ? `At the end of season ${fired.season} the owner's confidence stood at ${fired.confidence}, and the owner made a change.` : `In Week ${fired.week} the owner's confidence fell to ${fired.confidence}, and the owner did not wait for the season to end.`}`;
         }
         document.getElementById("record").innerHTML = [
-          ["Shows run", history.length, `${S.getCareerMode() === "gm" ? "General Manager" : "Promoter"} career`],
-          ["Average rating", ratings.length ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : "—", best ? `Best: ${best.overall} in Week ${best.week}` : "No show completed"],
+          ["Shows run", S.getLifetimeShowCount(), `${S.getCareerMode() === "gm" ? "General Manager" : "Promoter"} career`],
+          ["Archived average rating", ratings.length ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : "—", best ? `Best: ${best.overall} in Week ${best.week}` : "No show completed"],
           ["Popularity", state.popularity, `Fan trust ${state.fanTrust}`],
           ["Head to head", `${record.wins}–${record.losses}–${record.draws}`, "won · lost · drawn against rivals"],
         ].map(([label, value, note]) => `<div class="panel" data-final="${e(label)}"><div class="metric-label">${label}</div><b>${e(value)}</b><small>${e(note)}</small></div>`).join("");

@@ -1,6 +1,7 @@
 // Start python -m http.server 3000 in the repository root before running.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
@@ -15,7 +16,7 @@ const assert = require("node:assert/strict");
       }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const go = (file) => page.goto("http://127.0.0.1:3000/ui/" + file);
+    const go = (file) => page.goto(base + file);
     await go("main_menu.html");
     assert.equal(await page.locator("#continueCareer").isVisible(), false);
     await page.locator("#newCareer").click();
@@ -1077,7 +1078,7 @@ const assert = require("node:assert/strict");
     // Motion: the report plays back what is already on the page, can be skipped, and can be switched off.
     const moving = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
     moving.on("pageerror", (e) => errors.push("motion: " + e.message));
-    const goMoving = (file) => moving.goto("http://127.0.0.1:3000/ui/" + file);
+    const goMoving = (file) => moving.goto(base + file);
     await goMoving("campaign_dashboard.html");
     await moving.evaluate(() => {
       localStorage.clear();
@@ -1192,7 +1193,7 @@ const assert = require("node:assert/strict");
       await console_.waitForFunction(() => __pad.polls >= 2);
     };
     const focused = () => console_.evaluate(() => { const el = document.activeElement; return el === document.body ? null : { id: el.id, text: el.textContent.trim().slice(0, 40), header: !!el.closest(".rm-header"), y: el.getBoundingClientRect().top + scrollY }; });
-    await console_.goto("http://127.0.0.1:3000/ui/campaign_dashboard.html");
+    await console_.goto(base + "campaign_dashboard.html");
     await console_.evaluate(() => RingmasterState.startCampaign({ brand_name: "Console Test Wrestling", mode: "booker", starting_cash: 150000 }));
     await console_.reload();
     await console_.waitForTimeout(200);
@@ -1233,7 +1234,7 @@ const assert = require("node:assert/strict");
     await console_.evaluate(() => localStorage.setItem("ringmaster_settings", JSON.stringify({ tvMode: true })));
     for (const [file, width] of [["campaign_dashboard.html", 1920], ["booking_board_v2.html", 1920], ["post_show_report_v2.html?view=last", 1920], ["finances.html", 1280], ["main_menu.html", 1280]]) {
       await console_.setViewportSize({ width, height: 1080 });
-      await console_.goto("http://127.0.0.1:3000/ui/" + file);
+      await console_.goto(base + file);
       const tv = await console_.evaluate(() => ({ on: document.body.classList.contains("tv-mode"), zoom: Number(getComputedStyle(document.body).zoom), overflow: document.documentElement.scrollWidth - innerWidth }));
       assert.ok(tv.on && tv.zoom > 1, `${file} is in TV mode: ${JSON.stringify(tv)}`);
       assert.ok(tv.overflow <= 1, `${file} scrolls sideways in TV mode at ${width}: ${JSON.stringify(tv)}`);

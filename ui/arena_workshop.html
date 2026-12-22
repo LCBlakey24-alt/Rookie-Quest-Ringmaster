@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Arena Workshop · Ringmaster</title>
+  <link rel="icon" href="../assets/branding/favicon.svg">
+  <link rel="stylesheet" href="css/ringmaster.css"><link rel="stylesheet" href="css/arena-workshop.css">
+</head>
+<body>
+<main class="arena-workshop">
+  <header>
+    <img src="../assets/branding/ringmaster-logo.png" alt="Ringmaster">
+    <div><p class="eyebrow">CREATION STUDIO / PROTOTYPE</p><h1>Arena Workshop</h1><p>Build a stage from reusable parts and see what fits your venue.</p></div>
+    <a href="creation_studio.html">← Creation Studio</a>
+  </header>
+  <div class="arena-layout">
+    <section class="arena-preview" aria-label="Arena preview">
+      <canvas id="arena-canvas" aria-label="3D arena mock-up" width="960" height="600"></canvas>
+      <p id="fallback" hidden>3D is unavailable here. The equipment list and budget preview still work.</p>
+      <div class="angles" aria-label="Camera angles">
+        <button type="button" data-angle="arena">Arena</button><button type="button" data-angle="stage">Stage</button><button type="button" data-angle="ring">Ring</button>
+      </div>
+      <div id="preview-summary" class="arena-summary" aria-live="polite"></div>
+    </section>
+    <section class="arena-controls" aria-label="Arena controls">
+      <label for="venue">Venue size</label><select id="venue"></select>
+      <label for="preset">Starting style</label><select id="preset"></select>
+      <label for="ring-shape">Ring shape</label><select id="ring-shape">
+        <option value="4">4 sides · Classic square</option>
+        <option value="5">5 sides · Pentagon</option>
+        <option value="6">6 sides · Hexagon</option>
+      </select>
+      <p class="small-print">Ring shape changes the apron, posts, turnbuckles and ropes together. All shapes use the same ring-space radius.</p>
+      <h2>Equipment modules</h2>
+      <div id="parts"></div>
+      <div class="estimate"><span>Estimated hire / show</span><strong id="cost">$0</strong></div>
+      <p class="small-print">Prototype prices only. Nothing is hired, purchased or deducted from your career.</p>
+      <button type="button" id="export">Download layout draft</button>
+      <p id="notice" role="status"></p>
+    </section>
+  </div>
+</main>
+<script type="module" src="js/arena-workshop.mjs"></script>
+</body>
+</html>

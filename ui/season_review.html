@@ -67,6 +67,8 @@
           <section class="panel" style="margin-top: 14px">
             <h2>The season in numbers</h2>
             <div class="record" id="record"></div>
+            <div class="ledger" id="financeRecord" style="margin-top:12px"></div>
+            <p class="small" id="financeBasis"></p>
           </section>
         </aside>
       </div>
@@ -153,12 +155,32 @@
           tile("Average rating", review.average),
           tile("Best show", review.best ? `${review.best.overall} (Week ${review.best.week})` : "—"),
           tile("Finale", review.finale ? review.finale.overall : "Not run"),
-          tile("Money", money(review.net)),
+          tile(review.finances ? "Season cash result" : "Show ledger total (legacy)", money(review.net)),
           tile("Popularity", `${review.fans.popularity[0]} → ${review.fans.popularity[1]}`),
           tile("Fan trust", `${review.fans.fanTrust[0]} → ${review.fans.fanTrust[1]}`),
           tile("Head to head", `${review.record.won}–${review.record.lost}${review.record.drew ? `–${review.record.drew}` : ""}`),
           tile("Title changes", review.titleChanges),
         ].join("");
+        const f = review.finances;
+        if (f) {
+          const row = (id,label,amount) => `<div class="ledger-row" data-season-finance="${id}"><span>${e(label)}</span><b>${amount == null ? "Not recorded" : e(money(amount))}</b></div>`;
+          document.getElementById("financeRecord").innerHTML =
+            row("opening","Opening bank",f.openingCash) +
+            row("shows","Night ledger total",f.showNet) +
+            row("deposits","Prepaid venue deposits",-f.deposits) +
+            row("other","Other cash movements",f.otherCashMovement) +
+            row("borrowing","New loan advances",f.loanAdvances) +
+            row("closing","Closing bank",f.closingCash) +
+            row("change","Total bank change",f.cashChange) +
+            `<div class="ledger-total" data-season-finance="result"><span>Season cash result</span><b>${e(money(f.result))}</b></div>`;
+          document.getElementById("financeBasis").textContent =
+            "Grade and owner objective: " + Seasons.financeBasis(f) + ". " +
+            (f.exactOpening ? "" : f.openingCash == null ? "The opening bank was not recorded; this is only the known show subtotal. " : `Measured from the recorded Week ${f.fromWeek} opening snapshot; earlier activity may be unavailable. `) +
+            "Other cash movements include signings, renewals, purchases and budget changes. Loan repayments remain cash outflows; this is not accrual profit.";
+        } else {
+          document.getElementById("financeBasis").textContent =
+            "Legacy review: this recorded money figure is the sum of the night ledgers. The original grade and verdict have not been recalculated.";
+        }
         if (all.length > 1)
           document.getElementById("past").innerHTML = "Other seasons: " + all.filter((r) => r.season !== review.season).map((r) => `<a href="season_review.html?season=${r.season}">Season ${r.season} (${e(r.grade)})</a>`).join("");
       })();

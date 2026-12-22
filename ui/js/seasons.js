@@ -30,11 +30,16 @@
     const saved = State.readJson(State.STORAGE_KEYS.seasons, null) || {};
     return {
       started: saved.started && typeof saved.started === "object" ? saved.started : null,
+      financeOpening: saved.financeOpening && typeof saved.financeOpening === "object" ? saved.financeOpening : null,
       reviews: Array.isArray(saved.reviews) ? saved.reviews : [],
     };
   }
   const write = (value) => State.writeJson(State.STORAGE_KEYS.seasons, value);
 
+  function borrowedTotal() {
+    const value = State.readJson(State.STORAGE_KEYS.finance, {})?.borrowedTotal;
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  }
   function snapshot(season, week) {
     const c = State.getCampaignState();
     return {
@@ -43,6 +48,8 @@
       popularity: Number(c.popularity || 0),
       fanTrust: Number(c.fanTrust || 0),
       cash: Number(c.cash || 0),
+      financeWeek: week,
+      borrowedTotal: borrowedTotal(),
       roster: State.getRoster().map((w) => ({ name: w.name, id: w.id || "", popularity: Number(w.popularity || 0) })),
     };
   }
@@ -54,7 +61,14 @@
       season = seasonOf(week),
       saved = read();
     if (saved.started && saved.started.season === season) return saved.started;
-    const started = { ...snapshot(season, week), late: week !== weeksOf(season)[0] };
+    const opening = saved.financeOpening;
+    const seeded = opening?.season === season && Number.isFinite(opening.cash) &&
+      Number.isSafeInteger(opening.borrowedTotal) && opening.borrowedTotal >= 0;
+    const started = {
+      ...snapshot(season, week),
+      ...(seeded ? { cash: opening.cash, borrowedTotal: opening.borrowedTotal, financeWeek: opening.week, exactOpening: true } : { exactOpening: false }),
+      late: week !== weeksOf(season)[0],
+    };
     write({ ...saved, started });
     return started;
   }
@@ -62,6 +76,43 @@
   const noContest = (s) => /no contest|time limit/i.test(s.finish || "");
   const realName = (n) => n && n !== "—";
 
+  // Cash-based season accounting. The show ledger only records settlement
+  // cash; signing costs, deposits, purchases and inbox budget changes may
+  // happen elsewhere. Financing is not income: subtract new loan advances
+  // when both sides of their cumulative counter were recorded. Repayments
+  // remain cash outflows (this is a cash measure, not accrual profit).
+  function financeBreakdown(season, started, shows, closingCash) {
+    const [first, last] = weeksOf(season);
+    const openingCash = Number.isFinite(started?.cash) ? started.cash : null;
+    const fromWeek = openingCash != null
+      ? Math.max(first, Math.min(last, Number(started.financeWeek || started.week) || first))
+      : first;
+    const scopedShows = shows.filter(s => Number(s.week) >= fromWeek);
+    const showNet = scopedShows.reduce((n, s) => n + Number(s.fallout?.cash || 0), 0);
+    // These deposits were actually paid when a calendar special was
+    // confirmed, not a second time on the night. Count only confirmations
+    // in the measured interval (some may belong to shows not yet settled).
+    const calendar = State.readJson(State.STORAGE_KEYS.calendar, null);
+    const deposits = Object.values(calendar?.specials || {}).reduce((n, special) => {
+      const week = Number(special?.confirmedInWeek), amount = Number(special?.deposit || 0);
+      return n + (week >= fromWeek && week <= last && Number.isFinite(amount) && amount >= 0 ? amount : 0);
+    }, 0);
+    const cashChange = openingCash == null ? null : closingCash - openingCash;
+    const currentBorrowed = borrowedTotal(), openingBorrowed = started?.borrowedTotal;
+    const loanAdvances = cashChange != null && Number.isSafeInteger(openingBorrowed) &&
+      openingBorrowed >= 0 && currentBorrowed >= openingBorrowed ? currentBorrowed - openingBorrowed : null;
+    const otherCashMovement = cashChange == null ? null : cashChange - showNet + deposits - (loanAdvances ?? 0);
+    const basis = cashChange == null ? "show-net-less-deposits" : loanAdvances == null ? "legacy-cash-change" : "cash-change-less-loan-advances";
+    return {
+      version: 1, basis, fromWeek, exactOpening: started?.exactOpening === true,
+      openingCash, closingCash, showNet, deposits, loanAdvances, otherCashMovement, cashChange,
+      result: cashChange == null ? showNet - deposits : cashChange - (loanAdvances ?? 0),
+    };
+  }
+  const financeBasis = f => f?.basis === "cash-change-less-loan-advances" ? "cash change excluding new loan advances" :
+    f?.basis === "legacy-cash-change" ? "cash change (legacy loan history incomplete)" :
+    f?.basis === "show-net-less-deposits" ? "show ledger less recorded deposits (opening bank unavailable)" :
+    "show ledger total (legacy review)";
   // The review of one season, from the saved show history and the starting picture.
   function build(season, started) {
     const [from, to] = weeksOf(season),
@@ -74,7 +125,8 @@
       sum = ratings.reduce((a, b) => a + b, 0),
       average = shows.length ? Math.round((sum / shows.length) * 10) / 10 : 0,
       weighted = shows.length ? Math.round(((sum + (finale ? Number(finale.overall) : 0)) / (shows.length + (finale ? 1 : 0))) * 10) / 10 : 0,
-      net = shows.reduce((a, s) => a + Number(s.fallout?.cash || 0), 0),
+      finances = financeBreakdown(season, started, shows, Number(campaign.cash || 0)),
+      net = finances.result,
       record = { won: 0, lost: 0, drew: 0 };
     for (const s of shows) if (s.world?.clash?.outcome in record) record[s.world.clash.outcome] += 1;
     const best = shows.reduce((top, s) => (!top || Number(s.overall) > Number(top.overall) ? s : top), null);
@@ -129,7 +181,7 @@
     const parts = [
       { id: "rating", label: "Show quality", value: weighted, note: finale ? `average rating ${average}, with the finale (${finale.overall}) counted twice` : `average rating ${average}; no finale was run` },
       { id: "fans", label: "Fans", value: Math.max(-FANS_CAP, Math.min(FANS_CAP, Math.round(((fans.popularity[1] - fans.popularity[0]) + (fans.fanTrust[1] - fans.fanTrust[0]) / 2) * FANS_WEIGHT * 10) / 10)), note: `popularity ${fans.popularity[0]} → ${fans.popularity[1]}, fan trust ${fans.fanTrust[0]} → ${fans.fanTrust[1]}` },
-      { id: "money", label: "Money", value: Math.max(-10, Math.min(10, Math.round(net / 4000))), note: `${net < 0 ? "-" : "+"}$${Math.abs(Math.round(net)).toLocaleString()} across the season` },
+      { id: "money", label: "Money", value: Math.max(-10, Math.min(10, Math.round(net / 4000))), note: `${net < 0 ? "-" : "+"}$${Math.abs(Math.round(net)).toLocaleString()} · ${financeBasis(finances)}${finances.exactOpening ? "" : finances.openingCash == null ? " · incomplete opening record" : " · measured from Week " + finances.fromWeek + " snapshot"}` },
       { id: "rivals", label: "Head to head", value: (record.won - record.lost) * 2, note: `${record.won} won, ${record.lost} lost, ${record.drew} drawn` },
     ];
     const score = Math.round(parts.reduce((a, p) => a + p.value, 0) * 10) / 10;
@@ -142,6 +194,7 @@
       finale: finale ? { week: finale.week, overall: finale.overall, name: finale.showName || "" } : null,
       best: best ? { week: best.week, overall: best.overall, name: best.showName || "" } : null,
       net,
+      finances,
       fans,
       record,
       titleChanges: shows.reduce((a, s) => a + (s.titleResults || []).filter((t) => t.changed).length, 0),
@@ -168,12 +221,12 @@
       w.notes = [...(Array.isArray(w.notes) ? w.notes : []), `Season ${season}: ${award.title}.`].slice(-6);
     }
     State.setRoster(roster);
-    write({ reviews: [...saved.reviews, review], started: snapshot(season + 1, Number(week) + 1) });
+    write({ reviews: [...saved.reviews, review], started: { ...snapshot(season + 1, Number(week) + 1), exactOpening: true } });
     return review;
   }
 
   const reviews = () => read().reviews;
   const reviewFor = (season) => read().reviews.find((r) => r.season === Number(season)) || null;
 
-  window.RingmasterSeasons = Object.freeze({ WEEKS, AWARD_MORALE, GRADES, FANS_CAP, seasonOf, weeksOf, current, build, commit, reviews, reviewFor });
+  window.RingmasterSeasons = Object.freeze({ WEEKS, AWARD_MORALE, GRADES, FANS_CAP, seasonOf, weeksOf, current, build, commit, reviews, reviewFor, financeBasis });
 })();

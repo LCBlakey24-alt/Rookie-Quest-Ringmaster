@@ -67,8 +67,8 @@ const fragmentShader = `${reconstruct}
 uniform sampler2D feed, shade;
 uniform float focus, aperture;
 uniform mat4 toWorld;
-uniform vec3 spot, stage;
-uniform float flash;
+uniform vec3 stage;
+uniform vec4 spot;
 float light(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 // Average the half-resolution shading over its dither tile. A tap from
 // the far side of a silhouette counts for little, so a wrestler does not
@@ -125,7 +125,7 @@ void main(){
     vec4 w=toWorld*vec4(uv0*2.-1.,raw*2.-1.,1.);
     vec3 at=w.xyz/w.w;
     float lit=1.-smoothstep(stage.x,stage.y,length(at.xz));
-    if(spot.z>0.) lit=max(lit,1.-smoothstep(.5*spot.z,1.7*spot.z,length(at.xz-spot.xy)));
+    if(spot.z>0.) lit=mix(lit,max(lit,1.-smoothstep(.5*spot.z,1.7*spot.z,length(at.xz-spot.xy))),spot.w);
     vec3 dim=c*stage.z*vec3(.84,.92,1.1);
     c=mix(mix(dim,c,lit),c,glow);
     // A camera's response: firmer contrast, a little more colour and
@@ -134,8 +134,6 @@ void main(){
     c=mix(vec3(light(c)),c,1.07);
     vec2 corner=(uv0-.5)*vec2(1.,.8);
     c*=1.-.3*smoothstep(.36,.84,length(corner));
-    // A strobe hit lifts the whole picture for a frame or two.
-    c+=flash*(.05+.18*c);
   }
   gl_FragColor=vec4(c,1.);
 }`;
@@ -170,13 +168,12 @@ export function broadcastFocus(renderer, scene) {
     pixel: { value: new T.Vector2(1 / 1280, 1 / 720) },
     lens: { value: new T.Vector2(1, 1) },
     toWorld: { value: new T.Matrix4() },
-    spot: { value: new T.Vector3() },
+    spot: { value: new T.Vector4() },
     stage: { value: new T.Vector3(show.pool, show.spill, show.house) },
     nearPlane: { value: 0 },
     farPlane: { value: 0 },
     focus: { value: 0 },
     aperture: { value: 0 },
-    flash: { value: 0 },
   };
   const pass = (fragmentShader) => {
     const plane = new T.Mesh(
@@ -204,10 +201,9 @@ export function broadcastFocus(renderer, scene) {
     m.onBeforeCompile = m.userData.selfLit ? selfLit : displayColour;
     prepared.add(m);
   }
-  // followSpot is a world position with a radius in its third component,
-  // or nothing while the action is inside the ring. flash is a strobe hit,
-  // from nought to one.
-  return (camera, distance, width, strength, followSpot, flash = 0) => {
+  // followSpot is a world position, radius, and eased light amount,
+  // or nothing while the action is inside the ring. Exposure stays fixed.
+  return (camera, distance, width, strength, followSpot) => {
     scene.traverseVisible(prepare);
     // Devices on the existing adaptive low-resolution path skip the pass.
     if (width !== target.width) return renderer.render(scene, camera);
@@ -223,9 +219,8 @@ export function broadcastFocus(renderer, scene) {
     renderer.render(contacts, view);
     renderer.setRenderTarget(null);
     uniforms.toWorld.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
-    uniforms.flash.value = flash;
     if (followSpot) uniforms.spot.value.copy(followSpot);
-    else uniforms.spot.value.set(0, 0, 0);
+    else uniforms.spot.value.set(0, 0, 0, 0);
     renderer.render(plane, view);
   };
 }

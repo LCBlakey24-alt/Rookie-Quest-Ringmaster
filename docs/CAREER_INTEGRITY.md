@@ -45,3 +45,11 @@ MODE=gm node tools/balance_run.cjs 32 default
 - Advance Week still commits the result. A GM can leave a preview and change the card before committing. A future change should lock the GM card when the player starts the broadcast, with a recoverable in-progress show.
 - Full tag-team title ownership, division eligibility, and reconciliation of between-show spending with season totals remain open. A holder missing from an old save cannot defend that belt.
 - PC and TV layouts were exercised in Chromium. Hardware controller, Steam build and console certification checks remain outstanding.
+
+### Career identity and long archives
+
+A new career retains its founding promotion name as the territory seed. Changing the display name, colours or branding never reassigns the rival rosters, changes their saved results, or rerolls already-determined future rival dates. Version 1 saves without a seed use their current brand until import or the next rebrand, when the existing seed is retained. Previously changed historical rival assignments cannot be reconstructed from an old save that did not record its founding name.
+
+The replay archive remains limited to the 100 most recent completed shows. Once that archive is full, the most recent completed week identifies the lifetime show count (one show is settled per week). The standings and career totals no longer stop counting at 100; archive score statistics and playback still use available reports only. Short older archives with missing reports cannot establish a larger total.
+
+Regression check: `npm test`, then serve the repository and run `CHROMIUM_PATH=/path/to/chromium node tests/browser/territory-career.cjs`. The browser fixture settles one real show in each mode, performs a normal rebrand via its menu, exports/imports and verifies unchanged world/calendar; a synthetic long archive checks the distinction between lifetime and available replay totals.

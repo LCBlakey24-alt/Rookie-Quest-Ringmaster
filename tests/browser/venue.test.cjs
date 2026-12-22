@@ -145,3 +145,54 @@ test("entrance lamps stay on the ramp, seek exactly, and respect reduced motion"
     assert.deepEqual(frame(2, { walk: 0 }), entrance);
   }
 });
+
+test("only today's supported production modules build steady supported fixtures", async (t) => {
+  const {T,build}=await setup(t);
+  const {rampHeight}=await import("../../ui/js/ringside-footwork.mjs");
+  const items=[{id:"side-banners",mode:"hire"},{id:"ramp-lights",mode:"owned"},{id:"ramp-lights",mode:"hire"},{id:"unknown",mode:"owned"}];
+  const manifest=(venueTier,week=7)=>({version:1,venueTier,week,items});
+  for(const motion of [true,false]){
+    const {scene,house}=build({venueTier:"fieldhouse",productionModules:manifest("fieldhouse")},motion);
+    assert.deepEqual(house.productionModules,["ramp-lights","side-banners"]);
+    const ramp=scene.getObjectByName("Supplemental ramp lights"), banners=scene.getObjectByName("Supplemental portrait banners");
+    assert.equal(ramp.children.length,6);assert.equal(banners.children.length,2);
+    const swatches=[];
+    for(const fixture of ramp.children){
+      assert.ok(Math.abs(fixture.position.x)-.27/2>1.4,"walk lane clear");
+      assert.ok(Math.abs(fixture.position.y-rampHeight(fixture.position.z)-.075)<1e-8);
+      const lens=fixture.getObjectByName("Steady ramp light lens");
+      assert.equal(lens.material.userData.selfLit,true);
+      swatches.push(lens.material.color.getHex());
+    }
+    for (const banner of banners.children) {
+      const panel=banner.getObjectByName("Steady portrait display");
+      assert.equal(panel.material.userData.selfLit,true);
+      assert.ok(Math.abs(panel.geometry.parameters.width/panel.geometry.parameters.height-9/16)<1e-10);
+      assert.equal(panel.material.map.image.width/panel.material.map.image.height,9/16);
+      const bounds=new T.Box3().setFromObject(banner);
+      assert.ok(bounds.min.y>1 && bounds.max.y<3,"inside the side flat");
+      assert.ok(Math.min(Math.abs(bounds.min.x),Math.abs(bounds.max.x))>2.4,"entrance opening and center lamps clear continuously");
+      swatches.push(panel.material.color.getHex());
+    }
+    for(const tick of [0,1,2,5,15]){
+      house.animate(tick,.8,{beat:{walk:0},u:tick/7});
+      assert.deepEqual([...ramp.children.map(f=>f.getObjectByName("Steady ramp light lens").material.color.getHex()),...banners.children.map(f=>f.getObjectByName("Steady portrait display").material.color.getHex())],swatches,"supplemental LEDs are steady");
+    }
+  }
+  for(const show of [
+    {venueTier:"fieldhouse"},
+    {venueTier:"fieldhouse",productionModules:manifest("hall")},
+    {venueTier:"fieldhouse",productionModules:manifest("fieldhouse",6)},
+    {venueTier:"fieldhouse",productionModules:{...manifest("fieldhouse"),version:2}},
+    {venueTier:"fieldhouse",productionModules:{...manifest("fieldhouse"),items:[{id:"ramp-lights",mode:"preview"}]}},
+    {venueTier:"school",productionModules:manifest("school")}
+  ]){
+    const {scene,house}=build(show);
+    assert.deepEqual(house.productionModules,[]);
+    assert.equal(scene.getObjectByName("Supplemental ramp lights"),undefined);
+    assert.equal(scene.getObjectByName("Supplemental portrait banners"),undefined);
+  }
+  const {scene,house}=build({venueTier:"hall",productionModules:manifest("hall")});
+  assert.deepEqual(house.productionModules,["ramp-lights"]);
+  assert.equal(scene.getObjectByName("Supplemental portrait banners"),undefined);
+});

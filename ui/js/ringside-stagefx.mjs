@@ -9,10 +9,10 @@ const smooth = (n, lo, hi) => {
   return t * t * (3 - 2 * t);
 };
 
-// Seconds into a seven-second entrance: the music hits and the lights drop,
+// Seconds into a seven-second entrance: the music hits and the lights ease,
 // the wrestler poses at the top of the ramp and the pyro fires, then the
 // walk to the ring. The pose and the pyro match the existing timing.
-export const entranceTiming = { hit: 0.25, pyro: 1.28, strobe: [1.2, 1.9], aim: [0.3, 1.2] };
+export const entranceTiming = { hit: 0.85, fade: 1.1, pyro: 1.28, aim: [0.3, 1.2] };
 // The bell and how quickly the winner's colour fills the hall, on the
 // finish's own clock.
 export const finishTiming = { bell: 23.18, wash: 0.9 };
@@ -41,37 +41,28 @@ export function entranceColour(team, fallback = "#d4af37") {
 }
 
 // What the stage does at this moment. `motion` is the reduced-motion
-// setting: without it there are no strobes, pyro, drifting haze or moving
-// beams, but the colours still change. `finishes` are the times of the
-// finishing slams, empty when the match ends without one.
-export function stageCue(m, sample, t, { motion = false, colour: showColour, finishes = [] } = {}) {
+// setting: without it there are no pyro particles, drifting haze or moving
+// beams, but the colours still change. Neither setting uses flashes or
+// impact-triggered changes of exposure.
+export function stageCue(m, sample, t, { motion = false, colour: showColour } = {}) {
   const beat = sample?.beat;
-  const cue = { colour: null, wash: 0, haze: 0, strobe: 0, pyro: null, aim: null, finish: 0 };
+  const cue = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
   if (beat?.walk != null) {
     const s = sample.u * beat.length;
     const team = m.teams[beat.walk];
     cue.colour = entranceColour(team, showColour);
-    cue.wash = smooth(s, 0, entranceTiming.hit);
-    cue.haze = smooth(s, 0, 0.8) * (1 - 0.45 * smooth(s, beat.length - 1.5, beat.length));
+    cue.wash = smooth(s, 0, entranceTiming.hit) * (1 - smooth(s, beat.length - entranceTiming.fade, beat.length));
+    cue.haze = smooth(s, 0, 0.8) * (1 - smooth(s, beat.length - 1.5, beat.length));
     if (motion) {
       cue.pyro = { style: pyroFor(team?.[0]?.look?.style), time: s - entranceTiming.pyro };
-      const [on, off] = entranceTiming.strobe;
-      // Ten flashes a second, each on for a third of its cycle.
-      if (s >= on && s < off && (s - on) * 10 - Math.floor((s - on) * 10) < 0.34)
-        cue.strobe = 1 - 0.6 * smooth(s, on, off);
-      cue.aim = { weight: smooth(s, ...entranceTiming.aim) };
+      cue.aim = { weight: smooth(s, ...entranceTiming.aim) * (1 - smooth(s, beat.length - entranceTiming.fade, beat.length)) };
     }
     return cue;
   }
   if (beat || sample?.practice) return cue;
-  // The finish: the lights hit with each slam, and after the bell the hall
-  // takes the winner's colour. A match with no winner stays as it is.
+  // After the bell the hall takes the winner's colour in one gentle wash.
+  // Slams do not alter lighting; their sound, action and camera still read.
   const { bell, wash } = finishTiming;
-  for (const at of finishes) {
-    const dt = t - at;
-    if (dt >= 0 && dt < 0.45) cue.finish = Math.max(cue.finish, Math.exp(-9 * dt));
-  }
-  if (motion) cue.strobe = 0.8 * cue.finish;
   if (m.winner >= 0 && t >= bell) {
     cue.colour = entranceColour(m.teams[m.winner], showColour);
     cue.wash = smooth(t, bell, bell + wash);

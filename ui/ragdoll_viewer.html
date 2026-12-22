@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Ringside physics lab — Ringmaster</title>
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <style>
+      :root {
+        --navy: #0b1324;
+        --charcoal: #11151c;
+        --gold: #d4af37;
+        --gold-dark: #9b7a20;
+        --white: #f2f2f2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--navy);
+        color: var(--white);
+        font:
+          15px/1.45 Inter,
+          Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 1640px;
+        margin: 0 auto;
+        padding: 20px 20px 28px;
+      }
+      h1,
+      h2 {
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 0;
+      }
+      h1 {
+        font-size: 20px;
+        color: var(--gold);
+      }
+      h2 {
+        font-size: 13px;
+      }
+      .note {
+        margin: 6px 0 14px;
+        max-width: 980px;
+        color: #c9ced8;
+      }
+      #stage {
+        background: var(--charcoal);
+        border: 1px solid #263149;
+        padding: 12px;
+      }
+      .panes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      .panes h2 span {
+        display: block;
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+        text-transform: none;
+        color: #aab2c0;
+      }
+      .panes .after h2 {
+        color: var(--gold);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1600 / 640;
+        background: var(--navy);
+      }
+      .timeline {
+        position: relative;
+        height: 30px;
+        margin-top: 10px;
+      }
+      #scrub {
+        width: 100%;
+        margin: 0;
+        accent-color: var(--gold);
+      }
+      .mark {
+        position: absolute;
+        top: 20px;
+        transform: translateX(-50%);
+        font-size: 11px;
+        white-space: nowrap;
+        color: #aab2c0;
+      }
+      .mark::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -14px;
+        width: 2px;
+        height: 12px;
+        background: currentColor;
+      }
+      .mark.cue {
+        color: var(--gold);
+        font-weight: 700;
+      }
+      .readout {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        align-items: center;
+        margin-top: 16px;
+      }
+      .readout output {
+        font-variant-numeric: tabular-nums;
+        min-width: 21ch;
+      }
+      #speedText {
+        color: var(--gold);
+        font-weight: 700;
+        min-width: 10ch;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      button {
+        font:
+          700 13px Inter,
+          Arial,
+          sans-serif;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--white);
+        background: #1b2335;
+        border: 1px solid #34405a;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        background: var(--gold-dark);
+        border-color: var(--gold);
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+      #status {
+        margin-top: 10px;
+        color: #aab2c0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ringside physics lab</h1>
+      <p class="note">Experimental digital animation comparison, not a match or a real-world movement demonstration.
+        Both panes use the same fictional in-game exchange and fixed camera.
+        The right pane permits a short weighted receiver reaction only after the scheduled canvas contact,
+        then returns to the authored recovery. No outcomes or career saves change.</p>
+      <div id="stage">
+        <div class="panes">
+          <div><h2>Authored reaction<span>Current game playback</span></h2></div>
+          <div class="after"><h2>Weighted settle<span>Viewer-only experimental physics</span></h2></div>
+        </div>
+        <canvas id="view" width="1440" height="560" aria-label="Paired animation comparison with two fictional rigs"></canvas>
+        <div class="timeline">
+          <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Preview time">
+          <div id="marks"></div>
+        </div>
+        <div class="readout">
+          <output id="speedText">1× speed</output>
+          <output id="clock">0.00 s</output>
+          <output id="weight">Physics ownership 0%</output>
+          <output id="support">Mat support 0 mm</output>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="play" type="button">Play</button>
+        <button id="normal" type="button" aria-pressed="true">1× normal</button>
+        <button id="quarter" type="button" aria-pressed="false">¼× speed</button>
+        <button id="backFrame" type="button">← Frame</button>
+        <button id="nextFrame" type="button">Frame →</button>
+        <button id="contact" type="button">Contact marker</button>
+      </div>
+      <p id="status" role="status">Loading fictional rigs…</p>
+      <p class="note">No camera shake, flashing lights, audio or autoplay. The floor check covers the base skin mesh and boot soles, not hair, gear or every possible wrestler pairing.</p>
+      <p><a href="ringside_viewer.html" style="color:#d4af37">Return to standing pop-up comparison</a></p>
+    </main>
+    <script src="js/ringside-match.js"></script>
+    <script type="module" src="js/ringside-ragdoll-viewer.mjs"></script>
+  </body>
+</html>

@@ -363,7 +363,7 @@
             </div>
           </div>
           <details class="intel"><summary style="cursor:pointer">Venue and event artwork</summary>
-          <div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:2 1 250px"><label>Arena tier<select id="venueTier"></select></label><img id="arenaArt" style="width:100%;border-radius:8px;margin-top:8px" alt=""></div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:2 1 250px"><label>Arena tier (set by booked venue)<select id="venueTier" disabled></select></label><p class="small">Change the venue in Tonight’s money to change the arena.</p><img id="arenaArt" style="width:100%;border-radius:8px;margin-top:8px" alt=""></div>
           <div id="ppvOptions" style="flex:1 1 190px"><label>Flagship PPV<select id="ppvEdition"></select></label><img id="ppvArt" style="width:min(100%,240px);border-radius:8px;margin-top:8px" alt=""></div></div></details>
         </main>
         <aside class="panel">
@@ -983,8 +983,10 @@
       const customShow=State.scheduledShow(showDate);
       if(customShow) document.getElementById("showStudio").textContent="Change show →";
       document.getElementById("meta").textContent=customShow?.name || profile?.show_name || profile?.brand_name || "Build the card";
-      const art = customShow ? State.showArtwork(customShow) : "../assets/world/arenas/stadium.webp";
-      document.querySelector(".top").style.backgroundImage=`linear-gradient(90deg,#040b18fa,#040b1877 60%,#040b18be),url(${art})`;
+      function renderVenueArt() {
+        const art = customShow ? State.showArtwork(customShow) : "../assets/world/" + RingmasterWorld.arenas.find(a=>a.id===showDate.venueTier).image;
+        document.querySelector(".top").style.backgroundImage=`linear-gradient(90deg,#040b18fa,#040b1877 60%,#040b18be),url(${art})`;
+      }
       function showPromises(estimate) {
         const box = document.getElementById("pledges");
         // Booker and GM see the same booking checks. GM results remain hidden.
@@ -1014,8 +1016,9 @@
       }
       const renderDateBrief=()=>{
         showDate = RingmasterCalendar.dateFor(State.getWeek());
+        renderVenueArt();
         document.getElementById("showDate").textContent = `Week ${showDate.week}  /  ${showDate.type}  /  ${showDate.venue}`;
-        const { gate: p, payroll, finance: fin, productionCost, tv, deals, ring, sponsorTotal, due } =
+        const { gate: p, payroll, finance: fin, productionCost, productionPackageCost, moduleHire, tv, deals, ring, sponsorTotal, due } =
           RingmasterFinance.forecast(showDate, card);
         showPromises(due + sponsorTotal);
         const money=n=>"$"+Math.round(n).toLocaleString(),
@@ -1036,13 +1039,13 @@ ${alerts}
 <div class="brief-choices"><label>Venue <select id="venueChoice" ${showDate.special?"disabled":""}>${(showDate.special?["special"]:RingmasterCalendar.WEEKLY_VENUES).map(id=>{const v=RingmasterCalendar.VENUES[id];return `<option value="${id}" ${id===showDate.venueId?"selected":""}>${e(v.name)} · ${v.capacity.toLocaleString()} seats · hire ${money(v.hire)}</option>`}).join("")}</select></label><label>Tickets <select id="priceChoice">${Object.values(RingmasterCalendar.PRICES).map(x=>`<option value="${x.id}" ${x.id===showDate.priceId?"selected":""}>${e(x.name)}</option>`).join("")}</select></label><label>Name on the ring <select id="ringSponsor"><option value="">No ring sponsor</option>${RingmasterSponsors.available().map(x=>`<option value="${x.id}" ${ring?.id===x.id?"selected":""}>${e(x.name)} · about ${money(RingmasterSponsors.quote(x,p.attendance,"ring"))}${x.family?" · family brand":""}${(r=>r.deals?` · ${e(RingmasterSponsors.relationLabel(r))}`:"")(RingmasterSponsors.relationship(x.id))}</option>`).join("")}</select></label></div>
 <div class="ledger" aria-label="Tonight's money">
 ${row("Gate",p.gate,"",`${p.attendance.toLocaleString()} fans`)}${row("Merchandise",fin.merchandise,"",`at a steady show, ${money(fin.perHead)} a head`)}${tv?row("TV rights",tv.fee,'data-tv-fee',`${e(tv.network)} · a show under ${RingmasterTv.TERMS.floor} is a strike (${RingmasterTv.read().deal.strikes} of ${RingmasterTv.TERMS.strikesToCancel} so far)`):""}${sponsorTotal?row("Sponsors",sponsorTotal,"",`${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}`):""}
-${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid)} already paid`:"")}${row("Payroll",-payroll.total,"",`${payroll.count} wrestlers under contract`)}${row("Running costs",-fin.runningCosts,"","crew, production, insurance, office")}${productionCost?row("Production",-productionCost,"data-production-cost","crew, equipment and any overtime"):""}${fin.interest?row("Overdraft interest",-fin.interest,"",`5% of ${RingmasterFinance.money(State.getCampaignState().cash)}`):""}${fin.loanPayment?row("Loan repayment",-fin.loanPayment,"",`${money(RingmasterFinance.read().loan.balance)} still owed`):""}
+${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid)} already paid`:"")}${row("Payroll",-payroll.total,"",`${payroll.count} wrestlers under contract`)}${row("Running costs",-fin.runningCosts,"","crew, production, insurance, office")}${productionPackageCost?row("Production",-productionPackageCost,"data-production-cost","crew, equipment and any overtime"):""}${moduleHire?row("Extra module hire",-moduleHire,"data-module-hire","for this date only"):""}${fin.interest?row("Overdraft interest",-fin.interest,"",`5% of ${RingmasterFinance.money(State.getCampaignState().cash)}`):""}${fin.loanPayment?row("Loan repayment",-fin.loanPayment,"",`${money(RingmasterFinance.read().loan.balance)} still owed`):""}
 <div class="ledger-total" data-night-estimate="${due+sponsorTotal}"><span>A steady night leaves about<small>includes booked sponsors · performance bonuses may vary</small></span><b class="${due+sponsorTotal<0?"neg":"pos"}">${RingmasterFinance.money(due+sponsorTotal)}</b></div>
 </div>
 <div class="small" id="sponsorBrief">${sponsorTotal?`Sponsors should pay about <b data-sponsor-total="${sponsorTotal}">${money(sponsorTotal)}</b> tonight (${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}). Family brands pay half for dirty finishes and dangerous matches.${deals.length+(ring?1:0)>RingmasterSponsors.MAX_SEGMENT_DEALS?" Selling every slot costs 1 fan trust.":""}`:"No sponsors on this show yet."} <a href="sponsors.html">See every sponsor →</a></div>
 <details class="venue-compare"><summary>Compare every venue and ticket price</summary><div class="table-scroll"><table class="small" id="venueOptions"><thead><tr><th align="left">Venue</th><th align="left">Tickets</th><th align="right">Want in</th><th align="right">Crowd</th><th align="right">Gate</th><th align="right">After hire</th></tr></thead><tbody>${RingmasterCalendar.options(showDate.week).map(o=>`<tr data-option="${o.venueId}/${o.priceId}" ${o.chosen?'data-chosen="true"':""}><td>${e(o.venue)}</td><td>${e(o.price)} ${money(o.ticket)}</td><td align="right">${o.demand.toLocaleString()}</td><td align="right">${o.attendance.toLocaleString()} / ${o.capacity.toLocaleString()}</td><td align="right">${money(o.gate)}</td><td align="right" data-net="${o.net}">${o.net<0?"−":""}${money(Math.abs(o.net))}</td></tr>`).join("")}</tbody></table></div></details>
 <p class="small muted-note">Running the show confirms this date. Venue and gate are settled once, with the night report.</p>`;
-        document.getElementById("venueChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{venue:ev.target.value});renderDateBrief();};
+        document.getElementById("venueChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{venue:ev.target.value});render();};
         document.getElementById("priceChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{price:ev.target.value});renderDateBrief();};
         document.getElementById("ringSponsor").onchange=ev=>{RingmasterSponsors.setRing(showDate.week,ev.target.value);renderDateBrief();render();};
       };

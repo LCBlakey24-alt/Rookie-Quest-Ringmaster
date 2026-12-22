@@ -39,6 +39,7 @@ test("venue rows preserve the ramp and stage and put each supporter sign in its 
     assert.equal(crowd.count, count);
     assert.ok(fans.length <= 48);
     assert.equal(lights.length, 1);
+    assert.doesNotMatch(lights[0].material.vertexShader, /uniform float time|shutter|roar/);
     assert.equal(board.material.uniforms.time, uniforms.time);
     assert.equal(board.material.uniforms.roar, uniforms.roar);
     const owners = new Set();
@@ -94,7 +95,7 @@ test("reactions follow contacts and escapes and reproduce the same pose on seeki
   assert.equal(uniforms.time.value, 1.9);
 });
 
-test("reduced motion removes the flashes and freezes ambient animation", async (t) => {
+test("reduced motion hides the steady phone glows and freezes ambient animation", async (t) => {
   const build = await audience(t, false);
   const { crowd, lights, uniforms } = build();
   assert.equal(crowd.count, 2152);

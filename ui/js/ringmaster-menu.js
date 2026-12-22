@@ -14,7 +14,7 @@ if (State.hasCampaign()) {
   document.getElementById("newCareer").className = "button secondary";
   document.getElementById("profileStatus").textContent = profile.brand_name;
   document.getElementById("profileSub").textContent =
-    `Week ${State.getWeek()} · ${State.getShowHistory().length} shows in the books. Your next chapter is waiting.`;
+    `Week ${State.getWeek()} · ${State.getLifetimeShowCount()} shows in the books. Your next chapter is waiting.`;
 } else document.getElementById("exportSave").disabled = true;
 document.getElementById("loadCareer").onclick = () =>
   document.getElementById("saveFile").click();

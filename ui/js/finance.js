@@ -36,6 +36,7 @@
       : null;
     return {
       weeksInRed: Math.max(0, Number(saved.weeksInRed) || 0),
+      borrowedTotal: Number.isSafeInteger(saved.borrowedTotal) && saved.borrowedTotal >= 0 ? saved.borrowedTotal : 0,
       loan,
       wageCutWeek: saved.wageCutWeek != null && Number.isFinite(Number(saved.wageCutWeek)) ? Number(saved.wageCutWeek) : null,
       released: Array.isArray(saved.released) ? saved.released : [],
@@ -84,9 +85,11 @@
       + (ring ? sponsors.quote(ring, gate.attendance, "ring", history) : 0);
     const setup = State.getStaffSetup().productionSetup;
     const production = window.RingmasterSim.productionShowEffects(card, setup);
-    const productionCost = production.productionCost + production.overrunFine;
+    const productionPackageCost = production.productionCost + production.overrunFine;
+    const moduleHire = window.RingmasterProductionInventory.preview(date).hireCost;
+    const productionCost = productionPackageCost + moduleHire;
     const due = gate.net - payroll.total + finance.net + (tv?.fee || 0) - productionCost;
-    return { gate, payroll, finance, tv, productionCost, deals, ring, sponsorTotal, due, net: due + sponsorTotal };
+    return { gate, payroll, finance, tv, productionCost, productionPackageCost, moduleHire, deals, ring, sponsorTotal, due, net: due + sponsorTotal };
   }
 
   function status(cash = State.getCampaignState().cash, weeksInRed = read().weeksInRed) {
@@ -124,7 +127,7 @@
     const offer = loanOffer();
     if (!offer.available) throw new Error(offer.reason);
     const campaign = State.getCampaignState();
-    write({ loan: { balance: LOAN.repay, payment: LOAN.payment, takenWeek: State.getWeek() } });
+    write({ loan: { balance: LOAN.repay, payment: LOAN.payment, takenWeek: State.getWeek() }, borrowedTotal: read().borrowedTotal + LOAN.amount });
     State.setCampaignState({ ...campaign, cash: campaign.cash + LOAN.amount });
     return read().loan;
   }

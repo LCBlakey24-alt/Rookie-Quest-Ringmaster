@@ -416,7 +416,7 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     0x0f121b,
     colour,
   ].map((c) => new T.Color(c).convertLinearToSRGB());
-  const flashes = [],
+  const phoneLights = [],
     times = [],
     cards = [];
   let count = 0;
@@ -440,7 +440,7 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
           colors.push(...tint);
           bounds.expandByPoint(new T.Vector3(x, y + 0.8, z));
           if (random() < 0.12) {
-            flashes.push(x * 0.979, y + 1.58, z * 0.979);
+            phoneLights.push(x * 0.979, y + 1.58, z * 0.979);
             times.push(random() * 71);
           }
         }
@@ -458,25 +458,23 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     }
   signs(scene, uniforms, cards);
   if (motion) {
-    // A soft local pulse with both attack and decay, never a full-screen flash.
-    const flash = new T.BufferGeometry();
-    flash.setAttribute("position", new T.Float32BufferAttribute(flashes, 3));
-    flash.setAttribute("seed", new T.Float32BufferAttribute(times, 1));
+    // Stable, low-intensity phone lights. No simulated camera flashes.
+    const points = new T.BufferGeometry();
+    points.setAttribute("position", new T.Float32BufferAttribute(phoneLights, 3));
+    points.setAttribute("seed", new T.Float32BufferAttribute(times, 1));
     scene.add(
       new T.Points(
-        flash,
+        points,
         new T.ShaderMaterial({
           uniforms,
           transparent: true,
           blending: T.AdditiveBlending,
           depthWrite: false,
-          vertexShader: `uniform float time,roar; attribute float seed; varying float light;
+          vertexShader: `attribute float seed; varying float light;
       void main(){
-        float cycle=fract(seed+time*(.135+fract(seed*2.)*.11));
-        float shutter=1.-smoothstep(.0,.043,abs(cycle-.5));
-        light=.18+shutter*(.7+.58*roar);
+        light=.12+.08*fract(seed);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=clamp((13.+light*149.)/max(.1,gl_Position.w),1.,24.);
+        gl_PointSize=clamp((13.+light*65.)/max(.1,gl_Position.w),1.,9.);
       }`,
           fragmentShader: `varying float light;void main(){
         float glow=max(0.,1.-2.*length(gl_PointCoord-.5));

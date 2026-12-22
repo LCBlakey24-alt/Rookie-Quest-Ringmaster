@@ -1,0 +1,26 @@
+.arena-workshop{max-width:1250px;margin:auto;padding:24px 20px 40px;color:#f2f2f2}
+.arena-workshop header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+.arena-workshop header img{width:100px;height:auto;object-fit:contain}
+.arena-workshop header div{flex:1;min-width:220px}
+.arena-workshop h1{margin:3px 0;font-size:clamp(27px,4vw,44px);line-height:1.05}
+.arena-workshop p{margin:7px 0;color:#b9c1d2;line-height:1.45}
+.arena-workshop .eyebrow{color:#d4af37;font-size:12px;font-weight:800;letter-spacing:.13em}
+.arena-workshop a{color:#d4af37;font-weight:700}
+.arena-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;align-items:start}
+.arena-preview,.arena-controls{border:1px solid #31415d;background:#11151c;border-radius:14px;padding:16px;min-width:0}
+.arena-preview canvas{display:block;width:100%;aspect-ratio:8/5;background:#0b1324;border-radius:8px}
+.angles{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.arena-workshop button,.arena-workshop select{min-height:44px;padding:9px 13px;border-radius:8px;border:1px solid #53627a;background:#182335;color:#f2f2f2;cursor:pointer}
+.arena-workshop button:focus-visible,.arena-workshop select:focus-visible,.arena-workshop input:focus-visible{outline:2px solid #d4af37;outline-offset:3px}
+.angles button[aria-pressed=true],#export{background:#d4af37;color:#11151c;font-weight:800;border-color:#d4af37}
+.arena-controls>label{display:block;margin:10px 0 5px;color:#d4af37;font-weight:700}
+.arena-controls select{width:100%}.arena-controls h2{font-size:17px;margin:20px 0 5px}
+.arena-part{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:9px;align-items:start;padding:10px 0;border-bottom:1px solid #2c374c;cursor:pointer}
+.arena-part input{margin:4px 0;accent-color:#d4af37;width:18px;height:18px}
+.arena-part small{display:block;line-height:1.35;margin-top:4px;color:#bcc5d7}.arena-part.is-locked{opacity:.62;cursor:default}
+.arena-part em{font-size:13px;font-style:normal;color:#d4af37;text-align:right}
+.estimate{display:flex;justify-content:space-between;align-items:center;padding:19px 0 8px;font-weight:700}.estimate strong{font-size:24px;color:#d4af37}
+.arena-workshop .small-print{font-size:13px}.arena-summary{font-size:13px;margin-top:14px;color:#cfd6e3}
+#export{width:100%;margin-top:8px}
+@media(max-width:800px){.arena-layout{grid-template-columns:1fr}.arena-workshop header img{width:75px}.arena-workshop{padding:16px 12px 32px}}
+.arena-preview canvas[hidden]{display:none}

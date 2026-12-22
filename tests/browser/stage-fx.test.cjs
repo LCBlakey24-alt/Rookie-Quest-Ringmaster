@@ -51,14 +51,15 @@ test("the entrance colour is the gear, else the accent, else the show colour, at
   full(entranceColour(undefined));
 });
 
-test("an entrance hits on the music, with pyro, strobes and beams only when motion is allowed", async () => {
+test("the entrance has one gentle colour wash; pyro and beams only when motion is allowed", async () => {
   const { stageCue, entranceTiming } = await fx();
   const m = match();
   const cue = (s, motion) => stageCue(m, walking(s), 0, { motion, colour: "#d4af37" });
   assert.equal(cue(0, true).wash, 0);
   assert.equal(cue(entranceTiming.hit, true).wash, 1);
   assert.ok(close(cue(0.8, true).haze, 1));
-  assert.ok(close(cue(7, true).haze, 0.55));
+  assert.ok(close(cue(7, true).haze, 0));
+  assert.equal(cue(7, true).wash, 0);
   assert.deepEqual(cue(3, true).colour, cue(3, false).colour);
   assert.equal(cue(3, false).wash, cue(3, true).wash);
 
@@ -70,22 +71,27 @@ test("an entrance hits on the music, with pyro, strobes and beams only when moti
     "comets",
   );
 
-  // Ten flashes a second inside the strobe window, none outside it.
-  const [on, off] = entranceTiming.strobe;
-  let flashes = 0,
-    lit = false;
-  for (let s = 0; s < 7; s += 0.001) {
-    const strobe = cue(s, true).strobe;
-    if (s < on - 1e-9 || s >= off + 1e-9) assert.equal(strobe, 0);
-    if (strobe > 0 && !lit) flashes++;
-    lit = strobe > 0;
-    assert.equal(cue(s, false).strobe, 0);
+  // No flash/impact exposure fields, either setting. A single colour wash
+  // eases in, remains steady, then fades out, with no periodic changes.
+  let last = 0;
+  for (let i = 0; i <= 420; i++) {
+    const s = i / 60, normal = cue(s, true), reduced = cue(s, false);
+    for (const frame of [normal, reduced]) {
+      assert.equal(Object.hasOwn(frame, "strobe"), false);
+      assert.equal(Object.hasOwn(frame, "finish"), false);
+      assert.ok(frame.wash >= 0 && frame.wash <= 1);
+    }
+    assert.equal(normal.wash, reduced.wash);
+    assert.ok(Math.abs(normal.wash-last)<0.031, "no abrupt wash change");
+    assert.ok(s <= entranceTiming.hit ? normal.wash >= last : normal.wash <= last + 1e-12);
+    if(s >= entranceTiming.hit && s <= 7-entranceTiming.fade) assert.equal(normal.wash, 1);
+    last = normal.wash;
   }
-  assert.equal(flashes, 7);
 
   // The beams come round onto the wrestler as the lights drop.
   assert.equal(cue(entranceTiming.aim[0], true).aim.weight, 0);
   assert.equal(cue(entranceTiming.aim[1], true).aim.weight, 1);
+  assert.equal(cue(7, true).aim.weight, 0);
   for (const s of [0, 1.5, 4]) {
     const still = cue(s, false);
     assert.equal(still.pyro, null);
@@ -98,30 +104,35 @@ test("an entrance hits on the music, with pyro, strobes and beams only when moti
   assert.deepEqual(cue(1.55, true), first);
 
   // Exchanges and practice leave the stage alone.
-  const quiet = { colour: null, wash: 0, haze: 0, strobe: 0, pyro: null, aim: null, finish: 0 };
+  const quiet = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
   assert.deepEqual(stageCue(m, { beat: { key: "suplex" }, u: 0.5 }, 0, { motion: true }), quiet);
   assert.deepEqual(stageCue(m, { practice: {} }, 20.25, { motion: true, finishes: [20.25] }), quiet);
 });
 
-test("the finish flashes on each slam and the hall takes the winner's colour after the bell", async () => {
+test("the finish has no slam flash and the hall takes the winner's colour after the bell", async () => {
   const { stageCue, entranceColour, finishTiming } = await fx();
   const finishes = [16.71, 20.25];
   const cue = (t, motion = true, m = match(), at = finishes) =>
     stageCue(m, { t }, t, { motion, finishes: at });
-  assert.equal(cue(20.24).finish, 0);
-  assert.ok(close(cue(20.25).finish, 1));
-  assert.ok(close(cue(20.25).strobe, 0.8));
-  assert.equal(cue(20.25, false).strobe, 0);
-  assert.ok(close(cue(20.25, false).finish, 1));
-  assert.ok(cue(16.81).finish > 0.3 && cue(16.81).finish < 0.5);
-  assert.equal(cue(20.25 + 0.46).finish, 0);
-  assert.equal(cue(20.25, true, match(), []).finish, 0);
+  const steady = cue(0);
+  for (const motion of [true,false]) {
+    for (const at of finishes) {
+      for (let frame = -30; frame <= 30; frame++) {
+        assert.deepEqual(cue(at + frame / 60, motion), steady);
+      }
+    }
+  }
 
   const { bell, wash } = finishTiming;
   assert.equal(cue(bell - 0.01).colour, null);
   assert.deepEqual(cue(bell).colour, entranceColour([brick]));
   assert.equal(cue(bell).wash, 0);
   assert.equal(cue(bell + wash).wash, 1);
+  let last = 0;
+  for(let i=0; i<=Math.ceil(wash*60);i++){
+    const w=cue(bell+i/60).wash;
+    assert.ok(w>=last && w-last<0.031); last=w;
+  }
   assert.deepEqual(cue(bell + 1, true, match(1)).colour, entranceColour([kit]));
   // No winner, no winner's colour.
   assert.equal(cue(bell + 1, true, match(-1)).colour, null);
@@ -155,7 +166,7 @@ async function setup(t) {
   return { T, build, beamReach };
 }
 
-const blank = { colour: null, wash: 0, haze: 0, strobe: 0, pyro: null, aim: null, finish: 0 };
+const blank = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
 const sample = { beat: { walk: 0, length: 7 }, u: 0.4 };
 
 function sparks(scene) {
@@ -208,6 +219,31 @@ test("each pyro style fires where it belongs and burns out", async (t) => {
   for (let i = 0; i < tone.count; i++)
     if (position.getY(i) > -3) ((blue += tone.getZ(i)), (red += tone.getX(i)));
   assert.ok(blue > red * 1.3);
+});
+
+test("pyro is local, fades gently, and has no periodic or sudden light spikes", async (t) => {
+  const { build } = await setup(t);
+  const { scene, house } = build(true);
+  const point = scene.children.find(o=>o.isPointLight);
+  assert.ok(point);
+  for (const style of ["gerbs", "cascade", "comets", "fountains"]) {
+    let prev = 0, peak = 0;
+    for (let i=-1; i<=4*60; i++) {
+      house.animate(3, .8, sample, { ...blank, pyro:{style,time:i/60} });
+      assert.ok(point.intensity>=0 && point.intensity<=4);
+      assert.ok(Math.abs(point.intensity-prev)<.26, style+" continuous lighting");
+      peak=Math.max(peak,point.intensity); prev=point.intensity;
+    }
+    assert.equal(point.intensity,0);
+    assert.equal(peak,4);
+    house.animate(3,.8,sample,{ ...blank, pyro:{style,time:.5}});
+    assert.equal(point.intensity,4);
+    house.animate(3,.8,sample,{ ...blank, pyro:{style,time:.1}});
+    assert.ok(close(point.intensity,.625));
+  }
+  // Neither venue halo shader nor camera output exposes a flash control.
+  const shaders=scene.children.map(o=>o.material).filter(m=>m?.isShaderMaterial);
+  assert.ok(shaders.every(m=>!Object.hasOwn(m.uniforms,"flash")));
 });
 
 test("beams near the stage track the wrestler on the ramp and far beams keep sweeping", async (t) => {

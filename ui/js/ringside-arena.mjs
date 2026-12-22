@@ -358,7 +358,7 @@ export function arena(show) {
   const shade = keyShadows(renderer, scene);
   const axis = new T.Vector3();
   const subject = new T.Vector3();
-  const spot = new T.Vector3();
+  const spot = new T.Vector4();
   let cast = [],
     ready = null,
     generation = 0,
@@ -393,6 +393,7 @@ export function arena(show) {
     if (canvas.width !== width) renderer.setSize(width, (width * 9) / 16, false);
     screen.dataset.crowd = house.count;
     screen.dataset.venueTier = house.tier;
+    screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
     screen.dataset.referee = ref.uid;
     const action = [];
@@ -467,11 +468,10 @@ export function arena(show) {
       ...impacts.map((at) => ease(t, at - 0.11, at + 0.25) * (1 - ease(t, at + 0.27, at + 1.36)) * 0.69),
       ease(t, 17.4, 20.27) * (1 - ease(t, 24.6, 26)),
     );
-    // Entrance colour, pyro, haze and strobes, and the lights on the finish.
+    // Gentle entrance and winner colour washes, pyro and haze.
     const cue = stageCue(m, sample, t, {
       motion: allowShake,
       colour: show.colour,
-      finishes: practice ? [] : finishes,
     });
     if (cue.aim) {
       const { x, z } = action[0] ?? { x: 0, z: 0 };
@@ -631,8 +631,8 @@ export function arena(show) {
     });
     const focus = subject.sub(camera.position).dot(axis);
     // A follow spot stays on whoever is on the ramp.
-    if (walk) spot.set(action[0].x, action[0].z, 2.6);
-    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null, cue.strobe);
+    if (walk) spot.set(action[0].x, action[0].z, 2.6, cue.wash);
+    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null);
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }
