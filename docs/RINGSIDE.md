@@ -453,24 +453,33 @@ The keyframes were authored on two male rigs of the same height. While the recei
 
 Known limits: contact uses capsules around the bones, so brushing contact of up to 4 cm shows where a forearm holds a thigh, where the thighs sit on the shoulders and where the knees pass the attacker's thighs on the jump. Only builds from lean to heavy and the two rig heights have been checked. The receiver's run starts from wherever the previous exchange leaves them. The classic powerbomb's remaining overlap is described in [Throw technique and clipping](#throw-technique-and-clipping).
 
-### Spinebuster and back-to-back driver
+### Spinebuster, back-to-back driver and pop-up cutter
 
-Two more slams share the powerbomb's place in a match. Both are authored keyframes in `ui/js/ringside-slams.mjs`, drawn from two clips supplied by the project owner. The clips were studied for order, timing and body position only. No footage, frame or likeness from them is in the repository or the game.
+Three more slams share the powerbomb's place in a match. All are authored keyframes in `ui/js/ringside-slams.mjs`, drawn from clips supplied by the project owner. The clips were studied for order, timing and body position only. No footage, frame or likeness from them is in the repository or the game.
 
 | Move | What to look for |
 | --- | --- |
 | **Spinebuster** | The attacker sends the opponent into the far ropes and waits. On the way back the attacker ducks under the arms, takes the waist and thigh, lifts, turns and drives down. The opponent lands flat on the back and the attacker finishes on both knees between the legs. |
 | **Back-to-back driver** | The opponent's front kick is caught at the ankle. The attacker turns underneath while the opponent hops round on the standing foot, then hooks both arms and hoists them back to back. The opponent goes over upside down, and the attacker sits out to land. The opponent's head stays clear of the canvas. |
+| **Pop-up cutter** | A kick to the body doubles the opponent over. The attacker takes the waist from a standing headscissors and throws them up to sit above the raised hands, then turns away underneath. The head is caught over the shoulder on the way down and both fall, the attacker on the back and the opponent face down, heads together. The attacker rocks up on to both feet while the opponent pushes up through hands and knees. |
 
-**Which matches show them.** `matchContext.moves` is the move book a show was booked under. Shows booked from this build on carry `moves: 1`. Older reports have no number and keep the throws they were first watched with. In a stamped match, each wrestler's powerbombs take turns: one who faces a flyer, luchador or striker alternates the pop-up with the driver, and one who faces anyone else alternates the classic powerbomb with the spinebuster. The wrestler's own ID decides which comes first. There is no new random draw. Chapter times, sounds, the clock, results and saves are the same with or without the new moves; the chapter title, caption and picture are what change.
+**Which matches show them.** `matchContext.moves` is the move book a show was booked under. Older reports have no number and keep the throws they were first watched with.
 
-**Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The driver is not. The attacker still has hold of the body in a sit-out, so it stays authored throughout.
+| Book | Against a flyer, luchador or striker | Against anyone else |
+| --- | --- | --- |
+| None | Pop-up powerbomb | Classic powerbomb |
+| `moves: 1` | Pop-up, driver | Classic, spinebuster |
+| `moves: 2`, stamped by this build | Pop-up, driver, cutter | Classic, spinebuster, cutter |
 
-**Different builds.** The carry follows the attacker's shoulder height. A shorter opponent's leg is held lower while they hop round, and the driver keeps the head off the canvas for every pairing checked.
+Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and in the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
-Known limits: limbs still brush. Measured with capsules round the bones over six build pairings, the deepest overlap is 12.2 cm in the spinebuster (thigh against thigh as the attacker ducks in) and 14.7 cm in the driver (the small attacker's forearm against a heavier opponent's chest during the hoist). The classic powerbomb's worst is about 12 cm. The hands follow the body and are not a simulated grip. The opponent turns at the far ropes and that strand kicks on the clock, but there is no contact solve between the back and the rope. Neither move ends in a pin of its own.
+**Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
-`tests/browser/slams.test.cjs` checks that only stamped matches show the moves and nothing else in them moves, that the spinebuster lands flat with the attacker on both knees, that the driver ends in a sit-out with the head clear, and that no joint jumps between frames for either corner. It also seeks in a shuffled order and expects the same poses. `npm run test:motion` and `tests/browser/joint-limits.test.cjs` include both moves.
+**Different builds.** The carry follows the attacker's shoulder height. A shorter opponent's leg is held lower while they hop round, and the driver keeps the head off the canvas for every pairing checked. In the cutter the boot is aimed at the opponent's body and the head is steered to the attacker's shoulder, whatever the two heights are.
+
+Known limits: limbs still brush. Measured with capsules round the bones over six build pairings, the deepest overlap is 12.2 cm in the spinebuster (thigh against thigh as the attacker ducks in) and 14.7 cm in the driver (the small attacker's forearm against a heavier opponent's chest during the hoist). The cutter's worst is 12.3 cm (a heavy attacker's forearm against a small opponent's chest just before the catch), and the two heads brush by up to 8.8 cm as one passes the other. The classic powerbomb's worst is about 12 cm. The hands follow the body and are not a simulated grip. The opponent turns at the far ropes and that strand kicks on the clock, but there is no contact solve between the back and the rope. None of the three ends in a pin of its own.
+
+`tests/browser/slams.test.cjs` checks that a match only shows moves from its own book and nothing else in it moves, that the spinebuster lands flat with the attacker on both knees, that the driver ends in a sit-out with the head clear, that the cutter lifts the opponent over the attacker's head and lands both with the heads together, and that no joint jumps between frames for either corner. It also seeks in a shuffled order and expects the same poses. `npm run test:motion` and `tests/browser/joint-limits.test.cjs` include all three.
 
 ### Standing pop-up (viewer only)
 
@@ -642,7 +651,7 @@ The [joint motion diagrams in 38 CFR § 4.71, plates I and II](https://www.law.c
 
 - The [WWE 2K26 Steam listing](https://store.steampowered.com/app/3717070/WWE_2K26/) includes the launch trailer (Steam video 257301096, 00:48–00:52) and Showcase trailer (257283676, 00:37–00:39). Frame review covered the order of hand control, knee lift, release and recoil, then the shift across a cover, leg collection and the official’s position. YouTube playback was unavailable during this review.
 
-- Two short clips supplied by the project owner, one of a spinebuster and one of a caught kick into a back-to-back sit-out driver. Frame review covered the run, duck, lift, turn, landing and recovery. They show real performers, so neither clip nor any frame from them is kept in the repository. See [Spinebuster and back-to-back driver](#spinebuster-and-back-to-back-driver).
+- Three short clips supplied by the project owner: a spinebuster, a caught kick into a back-to-back sit-out driver and a pop-up cutter. Frame review covered the run, kick, duck, lift, turn, landing and recovery. They show real performers, so no clip or frame from them is kept in the repository. See [Spinebuster, back-to-back driver and pop-up cutter](#spinebuster-back-to-back-driver-and-pop-up-cutter).
 
 Only the public reference clips and excerpts, and the supplied clips, were inspected. No broadcast video, likeness or audio is embedded in the game. The movement study informed hand-authored changes and repeatable checks. No model was trained on these recordings.
 

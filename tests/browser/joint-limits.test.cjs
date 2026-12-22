@@ -190,6 +190,7 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       ["powerbomb", "standing"],
       ["powerbomb", "spinebuster"],
       ["powerbomb", "driver"],
+      ["powerbomb", "cutter"],
       ["chokeslam"],
     ])
       for (const offense of [0, 1]) {

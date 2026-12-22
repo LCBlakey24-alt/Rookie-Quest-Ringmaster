@@ -155,7 +155,8 @@ export function poseHands(m, rest, p) {
     // Open earlier when falling backwards. A wrestler leaning forward for
     // the leg hook needs to keep that grip clear of the mat.
     const reach = 0.15 + 0.165 * smooth(-Math.sin(p.pitch));
-    const brace = 1 - smooth((height - 0.19) / reach);
+    // A hand that holds on all the way down does not let go to post.
+    const brace = (1 - smooth((height - 0.19) / reach)) * (1 - (p.clutch?.[i] ?? 0));
     let over = 0;
     spin.setFromAxisAngle(forward, s * p.roll[i]);
     const surface = p.grips?.[i];

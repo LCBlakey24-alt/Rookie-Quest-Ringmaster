@@ -49,6 +49,7 @@ export function footprints(event, poses, rigs) {
   const strength = {
     powerbomb: 1.08,
     driver: 0.7,
+    cutter: 0.86,
     suplex: 0.91,
     chokeslam: 1,
     cover: 0.72,
@@ -57,8 +58,9 @@ export function footprints(event, poses, rigs) {
     kick: 0.82,
     aerial: 1.14,
   };
-  // A sit-out loads the deck under the attacker's seat as well.
-  const both = ["suplex", "dropkick", "driver"].includes(kind);
+  // A sit-out loads the deck under the attacker's seat as well, and a
+  // cutter puts both of them down flat.
+  const both = ["suplex", "dropkick", "driver", "cutter"].includes(kind);
   const sides = both ? [receiver, 1 - receiver] : [receiver];
   return sides.map((side) => {
     const p = poses[side],

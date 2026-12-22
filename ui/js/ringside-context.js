@@ -49,7 +49,7 @@
       segment.startFatigue = workers.map((w) => w.fatigue);
       // `moves` is the move book this match was booked under. Reports from
       // before a book keep the moves they were watched with.
-      segment.matchContext = { version: 1, week, workers, moves: 1 };
+      segment.matchContext = { version: 1, week, workers, moves: 2 };
       return segment;
     });
   }

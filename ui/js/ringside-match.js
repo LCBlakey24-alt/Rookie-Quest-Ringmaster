@@ -414,7 +414,7 @@
     knee: "Short-arm knee",
   };
   // Two more slams share the powerbomb's place on the match clock.
-  const slamTitles = { spinebuster: "Spinebuster", driver: "Back-to-back driver" };
+  const slamTitles = { spinebuster: "Spinebuster", driver: "Back-to-back driver", cutter: "Pop-up cutter" };
   const hitName = {
     clothesline: "Clothesline",
     dropkick: "Both boots connect!",
@@ -628,15 +628,23 @@
         const popup =
           key === "powerbomb" && /fly|lucha|aerial|strik/i.test(m.teams[1 - offense][active].look.style);
         let form = popup ? "popup" : undefined;
-        // Newer reports take turns between two slams. One who likes to kick
+        // Newer reports take turns between the slams. One who likes to kick
         // has the kick caught, one who stands and fights is run off the
         // ropes. Each attacker's own turn sets which comes first.
         if (key === "powerbomb" && m.context?.moves >= 1) {
+          const { moves, week } = m.context;
           const { uid } = m.teams[offense][active];
           const turn = (bombs[uid] = (bombs[uid] ?? [...String(uid)].reduce((n, c) => n + c.charCodeAt(0), 0)) + 1);
-          if (turn % 2) form = popup ? "driver" : "spinebuster";
+          // The second book adds the cutter as a third turn, and moves the
+          // whole order on each week.
+          const order = moves >= 2 ? (turn + (week || 0)) % 3 : turn % 2;
+          if (order === 1) form = popup ? "driver" : "spinebuster";
+          if (order === 2) form = "cutter";
+          // The kick that doubles the opponent over. It sets up the throw,
+          // so it is heard but never counted as a strike landed.
+          if (form === "cutter") cue(start + landing * total - 3.36, "strike", { gain: 0.8 });
         }
-        // Both are worked to the hard camera: off the far ropes and turned
+        // They are worked to the hard camera: off the far ropes, or turned
         // back this way, whichever corner the attacker comes from. The draw
         // still happens, so every later beat stays where it was.
         let variant = pick(2) ? 1 : -1;

@@ -8,6 +8,9 @@
 //   them, turns on one boot and drives them down, landing on the knees.
 // driver: the attacker catches a front kick, turns underneath and hoists the
 //   opponent back to back, tips them over one shoulder and sits out.
+// cutter: a kick to the body doubles the opponent over. The attacker takes the
+//   waist from a standing headscissors, throws them up past the shoulders,
+//   turns away under them, takes the head on the way down and falls back.
 //
 // Every pose is a function of the clock alone. A seek, a replay or slow
 // motion rebuilds the same frame.
@@ -33,11 +36,12 @@ const reach = { before: 4.3, after: 2.236 };
 export const slams = {
   spinebuster: { core: [-1.35, 0.9], hold: [-1.5, -1.15, 0.5, 0.95], rope: -2.3 },
   driver: { core: [-1.2, 0.9], hold: [-3.4, -3, 1.3, 1.9] },
+  cutter: { core: [-3.5, 0.9], hold: [-3, -2.6, 0.9, 1.5] },
 };
 export const isSlam = (beat) => beat?.key === "powerbomb" && beat.form in slams;
-// The driver is a sit-out. The opponent never lands flat on their back, so
-// there is no back bump to slap away and no loose fall to simulate.
-export const flatBack = (beat) => beat?.form !== "driver";
+// The driver is a sit-out and the cutter lands the opponent on their front.
+// Neither has a back bump to slap away or a loose fall to simulate.
+export const flatBack = (beat) => beat?.form !== "driver" && beat?.form !== "cutter";
 
 export function slamClock({ form, length, landing }, u) {
   const [early, late] = slams[form].core;
@@ -510,7 +514,247 @@ const driver = {
     ],
   },
 };
-for (const clip of [spinebuster, driver])
+
+// The toss. The opponent turns over forwards, once to sit above the attacker's
+// hands and a quarter more to come down on their front.
+const whole = 2 * Math.PI;
+const flat = whole + quarter;
+// Where the pair come to rest, and the way the attacker faces by then.
+const drop = [-0.36, -0.1],
+  away = 2.5;
+const cutter = {
+  lead: {
+    root: pieces(
+      [
+        [-4.3, -0.94, 0, 0.925, 0, 0, 0.1, -0.15],
+        [-3.9, -0.68, 0, 0.92, 0, 0, 0.12, -0.1],
+        [-3.56, -0.5, 0, 0.925, 0, -0.1, 0.04, 0.1],
+        [-3.36, -0.48, 0, 0.93, 0, -0.2, 0.02, 0.15],
+        [-3.18, -0.47, 0, 0.925, 0, -0.1, 0.06, 0.1],
+        [-2.95, -0.44, 0, 0.92, 0, 0.02, 0.12, 0],
+        [-2.65, -0.36, 0, 0.88, 0, 0.14, 0.26],
+        [-2.35, -0.3, 0, 0.81, 0, 0.38, 0.5],
+        [-2.0, -0.285, 0, 0.77, 0, 0.47, 0.58],
+        [-1.68, -0.28, 0, 0.73, 0, 0.5, 0.6],
+        [-1.48, -0.25, 0, 0.83, 0, 0.24, 0.32],
+        [-1.32, -0.2, 0, 0.93, 0, 0.02, 0.05],
+        [-1.16, -0.18, 0, 0.95, 0, -0.05, -0.06],
+        [-0.98, -0.17, 0, 0.935, 0, -0.06, -0.08],
+        [-0.84, -0.16, 0, 0.95, 0, -0.06, -0.08, 0, -0.2],
+        [-0.72, -0.16, 0, 0.94, 0.12, -0.04, -0.06, 0.1, -0.2],
+        [-0.56, -0.15, -0.01, 0.915, 0.9, 0, 0, 0.1, -0.1],
+        [-0.42, -0.15, -0.02, 0.9, 1.7, 0, 0.04],
+        [-0.3, -0.19, -0.04, 0.84, 2.1, -0.16, 0.06],
+        [-0.2, -0.25, -0.06, 0.7, 2.3, -0.5, 0.06],
+        [-0.1, -0.32, -0.08, 0.45, 2.43, -1.05, 0.04],
+        [0, ...drop, 0.15, away, -quarter, 0],
+      ],
+      [
+        [0, ...drop, 0.15, away, -quarter, 0],
+        [0.03, ...drop, 0.138, away, -quarter, 0],
+        [0.13, ...drop, 0.17, away, -quarter, 0.03],
+        [0.26, ...drop, 0.15, away, -quarter, 0],
+        [0.5, ...drop, 0.15, away, -quarter, 0, 0, 0.15],
+        // Rock up on to both feet, then turn back to the opponent.
+        [0.84, ...drop, 0.145, away, -0.42, 0.45, 0, 0.1],
+        [1.0, -0.37, -0.11, 0.26, away, -0.3, 0.66, 0, 0.1],
+        [1.14, -0.42, -0.16, 0.43, away - 0.08, 0.06, 0.6],
+        [1.32, -0.55, -0.28, 0.6, away - 0.24, 0.34, 0.48],
+        [1.54, -0.62, -0.31, 0.76, 1.6, 0.24, 0.34, -0.1],
+        [1.88, -0.6, -0.17, 0.9, 0.6, 0.07, 0.18, -0.1],
+        [2.2, -0.56, -0.04, 0.92, 0, 0, 0.12],
+      ],
+    ),
+    boots: [
+      [
+        [-9, -9, -0.94, 0, 0, 0.175, 0.158],
+        [-4.18, -3.92, -0.5, 0, 0, 0.16, 0.0],
+        [-2.66, -2.42, -0.29, 0, 0, 0.32, 0.05],
+        // The turn goes round this boot. Then both kick out from under.
+        [-0.62, -0.4, -0.16, 0, 1.75, 0.2, 0.06, soleDepth, 0, 0.03],
+        [-0.3, 0, ...drop, away, 0.17, 0.8, 0.1, -1.1, 0.1],
+        [0.42, 0.74, ...drop, away, 0.2, 0.42, soleDepth, 0, 0.05],
+        [1.32, 1.56, -0.62, -0.3, 1.35, 0.2, 0.12, soleDepth, 0, 0.05],
+        [1.74, 1.96, -0.58, -0.08, 0.2, 0.18, 0.15],
+      ],
+      [
+        [-9, -9, -0.94, 0, 0, -0.175, -0.158],
+        // The kick. It comes down a step closer.
+        [-3.74, -3.5, -0.43, 0, 0, -0.24, 0.08],
+        [-2.36, -2.14, -0.29, 0, 0, -0.32, 0.05],
+        [-0.78, -0.56, -0.16, 0, 1.35, -0.22, 0.02, soleDepth, 0, 0.04],
+        [-0.36, -0.02, ...drop, away, -0.17, 0.8, 0.1, -1.1, 0.12],
+        [0.5, 0.82, ...drop, away, -0.2, 0.42, soleDepth, 0, 0.05],
+        [1.54, 1.76, -0.6, -0.2, 0.9, -0.19, -0.02, soleDepth, 0, 0.05],
+        [1.94, 2.16, -0.56, -0.04, 0, -0.175, -0.158],
+      ],
+    ],
+    loose: [
+      () => [0],
+      track([
+        [-3.76, 0, -0.17, -0.86, -0.2, 0.3, -0.26, 0, 1],
+        [-3.56, 1, -0.12, -0.36, 0.42, 0.2, -0.26, 0.2, 1],
+        [-3.36, 1, -0.05, -0.02, 0.87, -0.1, -0.2, 0.3, 1],
+        [-3.24, 1, -0.07, -0.12, 0.8, 0, -0.2, 0.3, 1],
+        [-3.08, 1, -0.14, -0.5, 0.42, 0.2, -0.2, 0.2, 1],
+        [-2.88, 0, -0.22, -0.82, 0.14, 0.1, -0.2, 0.2, 1],
+      ]),
+    ],
+    hands: [
+      [
+        [-4.3, 0.185, 0.38, 0.44],
+        [-3.6, 0.36, 0.5, 0.3],
+        [-3.36, 0.46, 0.42, 0.2],
+        [-3.0, 0.3, 0.42, 0.42],
+        [-2.6, 0.26, 0.3, 0.5],
+        [-1.2, 0.22, 0.34, 0.42],
+        [-0.8, 0.24, 1.0, 0.24],
+        [-0.55, 0.3, 0.9, 0.2],
+        [-0.36, 0.2, 0.66, 0.24],
+        [-0.1, 0.2, 0.5, 0.24],
+        [0.05, 0.62, 0.34, -0.06],
+        [0.5, 0.26, 0.4, 0.34],
+        [0.9, 0.34, 0.12, 0.3],
+        [1.4, 0.28, 0.1, 0.4],
+        [2.2, 0.185, 0.38, 0.44],
+      ],
+      [
+        [-4.3, -0.186, 0.495, 0.27],
+        [-3.6, -0.4, 0.4, 0.24],
+        [-3.36, -0.52, 0.3, 0.0],
+        [-3.0, -0.32, 0.42, 0.42],
+        [-2.6, -0.26, 0.3, 0.5],
+        [-1.2, -0.22, 0.34, 0.42],
+        [-0.8, -0.24, 1.0, 0.24],
+        [-0.55, -0.34, 1.0, 0.1],
+        [-0.36, -0.24, 0.8, 0.12],
+        [-0.1, -0.2, 0.72, 0.16],
+        [0.05, -0.2, 0.7, 0.16],
+        [0.5, -0.28, 0.44, 0.34],
+        [0.9, -0.34, 0.12, 0.3],
+        [1.4, -0.28, 0.1, 0.4],
+        [2.2, -0.186, 0.495, 0.27],
+      ],
+    ],
+  },
+  receiver: {
+    root: pieces(
+      [
+        [-4.3, 0.94, 0, 0.925, 0, 0, 0.1, -0.15],
+        [-3.9, 0.72, 0, 0.92, 0, 0, 0.1, 0],
+        [-3.5, 0.55, 0, 0.92, 0, 0, 0.1],
+        [-3.36, 0.52, 0, 0.92, 0, 0.02, 0.12],
+        [-3.2, 0.6, 0, 0.88, 0, 0.5, 0.5, 0, 0.2],
+        [-2.98, 0.66, 0, 0.84, 0, 1.0, 0.6, 0, 0.1],
+        [-2.7, 0.56, 0, 0.86, 0, 1.55, 0.44],
+        [-2.4, 0.38, 0, 0.9, 0, 1.92, 0.36],
+        [-2.0, 0.365, 0, 0.905, 0, 1.98, 0.38],
+        [-1.68, 0.36, 0, 0.88, 0, 2.02, 0.38],
+        [-1.5, 0.33, 0, 1.0, 0, 2.14, 0.3],
+        [-1.36, 0.24, 0, 1.24, 0, 2.48, 0.16],
+        [-1.24, 0.16, 0, 1.47, 0, 3.0, 0.06],
+        [-1.12, 0.17, 0, 1.63, 0, 3.75, 0.1],
+        [-1.0, 0.17, 0, 1.75, 0, 4.6, 0.16],
+        [-0.9, 0.14, 0, 1.89, 0, 5.3, 0.2],
+        [-0.8, 0.16, 0, 2.02, 0, 5.9, 0.24],
+        [-0.68, 0.22, 0, 2.08, 0, 6.42, 0.3],
+        [-0.56, 0.34, 0, 2.04, 0, 6.88, 0.24],
+        [-0.45, 0.48, 0, 1.9, 0, 7.24, 0.14],
+        [-0.34, 0.62, 0, 1.65, 0, 7.55, 0.04],
+        [-0.23, 0.74, 0.01, 1.27, 0, 7.74, 0],
+        [-0.11, 0.83, 0.01, 0.72, 0, 7.82, -0.02],
+        [0, 0.88, 0.02, 0.14, 0, flat, -0.02],
+      ],
+      [
+        [0, 0.88, 0.02, 0.14, 0, flat, -0.02],
+        [0.03, 0.88, 0.02, 0.128, 0, flat, -0.02],
+        [0.13, 0.88, 0.02, 0.155, 0, flat, 0.02],
+        [0.26, 0.88, 0.02, 0.14, 0, flat, 0],
+        [0.6, 0.88, 0.02, 0.14, 0, flat, 0, 0, 0.05],
+        [0.85, 1.0, 0.02, 0.36, 0, flat - 0.12, 0.2],
+        [1.06, 1.12, 0.02, 0.5, 0, flat - 0.1, 0.3, 0, 0.1],
+        [1.34, 1.22, 0.02, 0.53, 0, whole + 0.75, 0.4, 0, 0.1],
+        [1.62, 1.26, 0.02, 0.58, 0, whole + 0.26, 0.4, 0, 0.1],
+        [1.95, 1.24, 0.01, 0.84, 0, whole + 0.08, 0.34],
+        [2.236, 1.22, 0, 0.915, 0, whole, 0.24],
+      ],
+    ),
+    held: () => 0,
+    boots: [
+      [
+        [-9, -9, 0.94, 0, 0, 0.175, 0.158],
+        [-4.2, -3.96, 0.54, 0, 0, 0.17, 0.12],
+        [-3.3, -3.08, 0.7, 0, 0, 0.18, 0.06],
+        [-2.62, -2.38, 0.38, 0, 0, 0.17, 0.0],
+        [-1.2, -0.9, 0.88, 0.02, 0, 0.15, -0.916, 0.185, 1.42, 0],
+        [0.62, 0.92, 1.12, 0.02, 0, 0.16, -0.42, 0.16, 1.42, 0.02],
+        [1.18, 1.56, 1.24, 0.02, 0, 0.19, 0.24, soleDepth, 0, 0.05, 0.26],
+      ],
+      [
+        [-9, -9, 0.94, 0, 0, -0.175, -0.158],
+        [-3.98, -3.74, 0.54, 0, 0, -0.17, -0.12],
+        [-3.22, -2.98, 0.7, 0, 0, -0.18, -0.06],
+        [-2.76, -2.52, 0.38, 0, 0, -0.17, -0.02],
+        [-1.2, -0.9, 0.88, 0.02, 0, -0.15, -0.916, 0.185, 1.42, 0],
+        [0.7, 1.0, 1.14, 0.02, 0, -0.17, -0.42, 0.16, 1.42, 0.02],
+        [1.66, 1.92, 1.24, 0.02, 0, -0.18, -0.16, soleDepth, 0, 0.05],
+      ],
+    ],
+    loose: [1, -1].map((d) =>
+      track([
+        [-1.6, 0, d * 0.16, 0.36, 0.74, 0.2, d * 0.3, 0, 1],
+        [-1.46, 1, d * 0.16, 0.24, 0.74, 0.3, d * 0.3, 0, 1],
+        [-1.35, 1, d * 0.17, 0.08, 0.7, 0.5, d * 0.3, 0, 1],
+        [-1.22, 1, d * 0.2, -0.4, 0.52, 0.6, d * 0.4, 0, 1],
+        [-1.1, 1, d * 0.25, -0.6, 0.44, 0.6, d * 0.6, 0, 1],
+        [-0.98, 1, d * 0.31, -0.5, 0.5, 0.5, d * 0.7, 0, 1],
+        [-0.88, 1, d * 0.34, -0.34, 0.46, 0.4, d * 0.7, 0, 1],
+        [-0.78, 1, d * 0.33, -0.4, 0.38, 0.4, d * 0.6, 0, 1],
+        [-0.66, 1, d * 0.29, -0.47, 0.4, 0.4, d * 0.5, 0, 1],
+        [-0.54, 1, d * 0.25, -0.57, 0.32, 0.5, d * 0.4, 0, 1],
+        [-0.44, 1, d * 0.21, -0.67, 0.23, 0.6, d * 0.3, 0, 1],
+        [-0.34, 1, d * 0.18, -0.77, 0.14, 0.8, d * 0.3, 0, 1],
+        [-0.2, 1, d * 0.16, -0.85, -0.05, 0.8, d * 0.2, 0, 1],
+        // The thighs land, the shins whip up behind and then drop.
+        [-0.05, 1, d * 0.15, -0.81, -0.2, 0.8, d * 0.15, 0, 1],
+        [0.02, 1, d * 0.15, -0.785, -0.27, 0.8, d * 0.15, 0, 1],
+        [0.1, 1, d * 0.15, -0.77, -0.3, 0.7, d * 0.15, 0, 1],
+        [0.24, 1, d * 0.15, -0.872, -0.16, 0.3, d * 0.15, 0, 1],
+        [0.36, 1, d * 0.15, -0.916, -0.045, -0.12, d * 0.15, 0, 1],
+        [0.56, 0, d * 0.15, -0.916, -0.045, -0.15, d * 0.15, 0, 1],
+      ]),
+    ),
+    hands: [1, -1].map((d) => [
+      d > 0 ? [-4.3, 0.185, 0.38, 0.44] : [-4.3, -0.186, 0.495, 0.27],
+      [-3.5, d * 0.22, 0.36, 0.4],
+      [-3.3, d * 0.2, 0.2, 0.36],
+      [-2.9, d * 0.16, 0.12, 0.3],
+      // Bent over, the arms hang.
+      [-2.4, d * 0.24, 0.62, 0.42],
+      [-1.55, d * 0.24, 0.62, 0.42],
+      [-1.3, d * 0.34, 0.84, 0.24],
+      [-1.05, d * 0.44, 0.6, 0.2],
+      [-0.85, d * 0.26, 0.24, 0.52],
+      [-0.6, d * 0.28, 0.3, 0.54],
+      [-0.4, d * 0.32, 0.56, 0.5],
+      [-0.2, d * 0.36, 0.66, 0.4],
+      [0, d * 0.4, 0.72, 0.082],
+      [0.06, d * 0.4, 0.72, 0.07],
+      [0.14, d * 0.4, 0.71, 0.06],
+      [0.4, d * 0.4, 0.6, 0.07],
+      [0.6, d * 0.36, 0.5, 0.065],
+      // Push up, with the palms where they lie.
+      [0.72, d * 0.33, 0.48, 0.145],
+      [0.79, d * 0.315, 0.48, 0.22],
+      [0.86, d * 0.3, 0.48, 0.325],
+      [1.06, d * 0.27, 0.44, 0.46],
+      [1.2, d * 0.25, 0.4, 0.46],
+      [1.62, d * 0.22, 0.3, 0.34],
+      d > 0 ? [2.236, 0.185, 0.38, 0.44] : [2.236, -0.186, 0.495, 0.27],
+    ]),
+  },
+};
+for (const clip of [spinebuster, driver, cutter])
   for (const role of [clip.lead, clip.receiver]) role.hands = role.hands.map(track);
 
 // Ring position and heading of the attacker at any time, for the opponent
@@ -637,8 +881,29 @@ function driverPose(p, lead, t, beat, scale) {
   return p;
 }
 
-const clips = { spinebuster, driver };
-const act = { spinebuster: spinebusterPose, driver: driverPose };
+function cutterPose(p, lead, t, beat, scale) {
+  const role = lead ? cutter.lead : cutter.receiver;
+  plantBoots(p, role.boots, t, lead ? 1 : -1, scale);
+  looseLegs(p, role.loose, t);
+  if (lead) {
+    // Knees out round the opponent's head in the squat.
+    const squat = span(t, -2.6, -2.1, -1.6, -1.3);
+    for (const i of [0, 1]) {
+      const d = i ? -1 : 1;
+      p.knees[i].x += d * 0.45 * squat;
+      p.toe[i] += d * 0.3 * squat;
+      // Seated, they point up. Forward would run straight down the shins.
+      p.knees[i].lerp(v(d * 0.5, 1, 0.5), span(t, -0.2, 0.05, 1.25, 1.6));
+    }
+  }
+  const base = turnBack(p);
+  const take = smooth(t, -4.3, -4);
+  for (const i of [0, 1]) p.hands[i].lerp(v(...role.hands[i](t)).applyQuaternion(base), take);
+  return p;
+}
+
+const clips = { spinebuster, driver, cutter };
+const act = { spinebuster: spinebusterPose, driver: driverPose, cutter: cutterPose };
 
 // The booked variant plays the whole exchange the other way round: the far
 // ropes, the other shoulder and the opposite turn.
@@ -724,6 +989,8 @@ function view(actor, mirrored) {
     grip: (i, at, centre, radius, w) => gripSurface(actor, k(i), at, centre, radius, w),
     // How closely the palm still follows what it holds.
     ease: (i, w) => p.grips?.[k(i)] && (p.grips[k(i)].weight *= w),
+    // Hold on at the canvas instead of laying the palm flat on it.
+    clutch: (i, w) => ((p.clutch ??= [0, 0])[k(i)] = w),
     elbow: (i, pole, w) => bend(p.elbows, i, pole, w),
     knee: (i, pole, w) => bend(p.knees, i, pole, w),
     curl: (i, value, w) => (p.curl[k(i)] = mix(p.curl[k(i)], value, w)),
@@ -733,7 +1000,23 @@ function view(actor, mirrored) {
 // The keyframes were set on two full-size male rigs. Carry the opponent at
 // this attacker's own shoulder height, and never put the head through the
 // canvas when a shorter or longer body comes down upside down.
-function fit(a, b, form, t) {
+function fit(a, b, form, t, mirrored) {
+  if (form === "cutter") {
+    // The head comes down over the shoulder, clear of this attacker's own.
+    const caught = span(t, -0.62, -0.3, 0.3, 0.8);
+    if (!caught) return;
+    const side = view(a, mirrored).shoulder(1).clone().sub(a.neck);
+    const along = a.neck.clone().sub(a.waist).normalize();
+    side.addScaledVector(along, -side.dot(along)).normalize();
+    const target = a.neck
+      .clone()
+      .addScaledVector(side, 0.17 + 0.07 * a.scale.x)
+      .addScaledVector(along, 0.05);
+    const by = target.sub(b.head).multiplyScalar(caught);
+    by.y *= 1 - smooth(t, -0.25, -0.05);
+    b.move(by);
+    return;
+  }
   const carried = form === "driver" ? span(t, -1.5, -0.9, -0.3, -0.05) : span(t, -0.95, -0.65, -0.2, 0);
   const rise = a.p.y * (a.scale.y - 1) + a.shoulderRest * a.scale.y - 0.499 - b.p.y * (b.scale.y - 1);
   if (carried && rise) b.move(up.clone().multiplyScalar(rise * carried));
@@ -744,7 +1027,7 @@ function fit(a, b, form, t) {
 
 export function slamContact(a, b, beat, u) {
   const mirrored = beat.variant < 0;
-  fit(a, b, beat.form, slamClock(beat, u));
+  fit(a, b, beat.form, slamClock(beat, u), mirrored);
   grips[beat.form](view(a, mirrored), view(b, mirrored), slamClock(beat, u));
 }
 
@@ -893,4 +1176,51 @@ function driverGrips(a, b, t) {
     }
   }
 }
-const grips = { spinebuster: spinebusterGrips, driver: driverGrips };
+
+function cutterGrips(a, b, t) {
+  // The boot finds the body, whatever the two heights are.
+  const kick = span(t, -3.48, -3.37, -3.33, -3.22);
+  if (kick) {
+    const belly = b.actor.origin.clone().lerp(b.actor.waist, 0.62);
+    a.foot(1, belly.addScaledVector(b.front, 0.13 + 0.05 * b.actor.scale.x), kick);
+  }
+  const hold = span(t, -2.6, -2.2, -0.68, -0.5);
+  // From a lock round the waist, past the flanks, to a push under the thighs.
+  const slide = smooth(t, -1.34, -1.02);
+  // Over the shoulder and round the back of the head, all the way down.
+  const head = span(t, -0.42, -0.24, 0.3, 0.66);
+  // The elbows stay in front from the push to the catch.
+  const lead = span(t, -1.02, -0.82, 0.3, 0.7);
+  for (const i of [0, 1]) {
+    const d = i ? 1 : -1;
+    a.elbow(i, [-d * 0.55, 0.45, 0.9], lead);
+    if (hold) {
+      const waist = b.actor.origin.clone().lerp(b.actor.waist, 0.62 - 0.3 * slide);
+      const belly = waist
+        .clone()
+        .addScaledVector(b.front, 0.17 * b.actor.scale.x + 0.03)
+        .addScaledVector(b.across, d * 0.075 * b.actor.scale.x);
+      const thigh = b.actor.hips[1 - i].clone().lerp(b.actor.knees[1 - i], 0.16);
+      const palm = thigh
+        .clone()
+        .addScaledVector(b.across, d * 0.06)
+        .addScaledVector(up, -0.12);
+      const round = 0.17 * (1 - smooth(t, -2.4, -2.05)) + 0.2 * b.actor.scale.x * Math.sin(Math.PI * slide);
+      const at = belly.lerp(palm, slide).addScaledVector(b.across, d * round);
+      a.grip(i, at, waist.lerp(thigh, slide), 0.15 - 0.04 * slide, hold);
+      a.ease(i, 1 - smooth(t, -0.86, -0.68));
+    }
+    if (head) {
+      const centre = b.actor.head;
+      const at = centre
+        .clone()
+        .addScaledVector(b.front, -0.1)
+        .addScaledVector(b.spine, i ? -0.02 : 0.08)
+        .addScaledVector(b.across, i ? 0.03 : -0.03);
+      a.grip(i, at, centre, 0.11, head);
+      a.clutch(i, head);
+      a.curl(i, 0.5, head);
+    }
+  }
+}
+const grips = { spinebuster: spinebusterGrips, driver: driverGrips, cutter: cutterGrips };

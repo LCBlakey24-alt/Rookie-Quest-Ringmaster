@@ -258,7 +258,7 @@
       return u < b.attempt.escape
         ? who + " isolates the wrist. " + rival + " reaches for the ropes."
         : rival + " reaches the rope and forces a break.";
-    // These two say what is happening from the first contact, before the general lines.
+    // These say what is happening from the first contact, before the general lines.
     const left = (b.landing - u) * b.length;
     if (b.form === "spinebuster" && left < 3.4) {
       if (left > 1.4) return who + " sends " + rival + " into the ropes.";
@@ -269,6 +269,11 @@
       if (left > 2.3) return who + " catches the kick and turns underneath.";
       if (left > 0) return who + " hoists " + rival + " up, back to back.";
       return who + " sits out and drives " + rival + " down.";
+    }
+    if (b.form === "cutter" && left < 3.7) {
+      if (left > 1.4) return who + " doubles " + rival + " over with a kick to the body.";
+      if (left > 0) return who + " throws " + rival + " up and turns underneath.";
+      return who + " catches " + rival + " on the way down with a cutter.";
     }
     if (u < 0.31) {
       if (ai.swing) return who + " breaks up " + rival + "’s run.";

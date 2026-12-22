@@ -311,6 +311,7 @@ for (const model of ["male", "female"]) {
     ["powerbomb", "popup"],
     ["powerbomb", "spinebuster"],
     ["powerbomb", "driver"],
+    ["powerbomb", "cutter"],
     ["chokeslam"],
     ["suplex"],
     ["rebound"],
@@ -385,7 +386,7 @@ for (const model of ["male", "female"]) {
         inspect("entrance", (t) => entrance(run.at(at + t), 0, rigs[side].scale), 0, 6.99);
       if (beat?.key === "powerbomb")
         for (const offense of [0, 1]) {
-          for (const form of ["popup", "spinebuster", "driver"]) {
+          for (const form of ["popup", "spinebuster", "driver", "cutter"]) {
             const pop = { ...beat, offense, form };
             inspect(
               ["powerbomb", form, offense, side].join(" "),
