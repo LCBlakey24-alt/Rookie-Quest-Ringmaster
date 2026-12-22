@@ -39,7 +39,7 @@ Book a singles bout or two explicit tag pairs. One-night partners work as well a
 
 | Coverage | What plays |
 | --- | --- |
-| TV cut | Default on new shows. Up to 88 seconds with entrances, opening, complete exchanges from across the match, the tag if applicable and the finish. The match clock jumps over omitted stretches. |
+| TV cut | Default on new shows. Up to 88 seconds with entrances, opening, complete exchanges from across the match, the tag if applicable and the finish, then the [celebration](#belts-and-the-celebration). The match clock jumps over omitted stretches. |
 | Full match | Two seven-second entrances and the full booked time between bells. From a TV cut, switch here to continue at that exact point in the action. |
 | Highlights | A compact 27-second sequence with a shared opening and finish. Older shows without a saved match context retain this default and their original full replay. |
 
@@ -211,6 +211,36 @@ To check a change, run `node --test tests/browser/stage-fx.test.cjs`. It checks:
 With the server running, `node tests/browser/stage-screens.cjs` also measures the light the haze adds down a rendered ramp. It changes by at most 4 levels in 255 between rows. A puff used to end in a hard line where it met the slope, a step of about 11.
 
 Known limits. The pyro is particles and streaks, not smoke or fire, and casts one low-intensity, smoothly faded point light. Gerbs read best in wide shots: close shots crop them at the sides. The haze is a few large soft sprites, not lit volume, so it does not shadow and a beam does not show where it crosses it. The colour comes from the leader of a tag team only. A wrestler’s pyro follows their style label, not a chosen entrance. In this container’s software renderer an entrance frame rose from about 205 ms to 241 ms on **Broadcast**, mostly the haze. Exchanges cost the same as before. The cost on a graphics card was not measured. The stage no longer intentionally strobes or brightens the whole picture on beat; this is not a certification that every camera cut or display is safe for someone sensitive to light. Use reduced motion and match cards as needed. The browser regression in `tests/browser/stage-comfort.cjs` samples the actual normal-motion and reduced-motion entrance/finish pictures and checks half-speed replay, without asserting a medical safety guarantee.
+
+### Belts and the celebration
+
+A **Full match** or **TV cut** no longer ends on the bell. The winner walks to the front of the ring and the referee joins them. The 27-second highlights are unchanged.
+
+- **No title.** The referee raises the winner's arm, the free fist goes up for the crowd, and the winner finishes on the pose for their style. This takes 9 seconds, or 9.7 for a tag team, who stand either side of the referee.
+- **Title.** The champion wears the belt to the ring. It then waits on the timekeeper's table. After the bell the referee fetches it, walks round and hands it over, and the winner lifts it overhead. The caption changes to "new champion" or "still champion" as the belt goes up. This takes 12.2 seconds. Tag champions each get a belt, which takes 14.
+- **The loser** stirs on the mat after a pinfall or submission. After a disqualification, count-out or interference they stay on their feet, argue with the referee and turn away.
+- **A draw** has no celebration.
+
+The belt on screen is the one the promotion owns, in the artwork for its [physical grade](LOCKER_ROOM.md) from 1 to 10. Upgrading it in **Titles** changes what the champion wears. A challenger who wins by disqualification or count-out gets no belt, because the title does not change hands. A vacant or interim title starts on the table, with nobody wearing it.
+
+The title is read once, when the show starts, and kept on the report as `matchContext.belt`: the grade and which of the names on the card held it. An archived show therefore plays the same later on. Reports from before this used only the booked name of the champion, so they show a grade 5 belt, and nobody wears it if that name is missing. The settlement never reads this field, and playback never writes to a save.
+
+The TV cut keeps its limit of 88 seconds for the match itself. The celebration comes on top, so it costs no exchange. **View finish** still opens on the moment after the bell, and the chapter is called **After the bell** for every match, so the list gives no result away. Broadcast and Impact change to their own shots for the celebration. The other cameras stay where they were chosen. Match cards show the winner's portrait and the same captions.
+
+`ringside-finale.mjs` plans each person's route once per match from where the finish left them, then works out every pose from the clock. `ringside-belt.mjs` shapes the belt: round the waist on the wearer's own skeleton, or loose between two hands.
+
+To check a change, run `node --test tests/browser/finale.test.cjs tests/browser/belt.test.cjs`. Over 20 kinds of ending and two casts, they check:
+
+- that every frame, caption and sound before the join is the same with and without a title, that no joint jumps more than 6 mm across it, and that the short highlights stay at 27 seconds;
+- that hips stay under 2.3 m/s and hands and heads under 5 m/s, that boots slide less than 5 cm a step on average, and that nobody overlaps anyone by more than 9.5 cm, which allows for the referee's hand round a wrist;
+- that the winner faces the cameras from either corner, that both hands stay within 2 cm of their grip on the belt, and that it ends overhead;
+- that seeking in any order gives the same poses and changes nothing in the match;
+- which titles, grades and holders reach the match, including vacant, interim, tag, damaged and missing records;
+- that a worn belt goes once round four bodies without folding or sinking into the skin, for all ten grades.
+
+With the server running, `node tests/browser/celebration.cjs` books three title matches from the management screens: a title change, a disqualification and a GM match nobody chose the winner of. It watches each one on cards and in 3D, compares the save before and after, settles the show, and opens the archive.
+
+Known limits. The belt goes from the table to the referee's hands in one step while the Broadcast camera is on the winner. On **Arena**, **Overhead** or a turned **Orbit** view you can see it jump. Nobody wears the belt over a shoulder or leaves with it. Faces do not smile. The winner's hands close round the edge of the belt, not each strap. The celebration is the same length whatever the show's running time. It was checked in headless software WebGL, not on a graphics card.
 
 ## Review the movement
 
@@ -785,22 +815,22 @@ Venues share the same ring size and ramp alignment. Different shows change the b
 In order of how much each one hurts the picture, from 37 match frames and the full roster of 44 photographed wrestlers, reviewed on 22 December 2026:
 
 1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included.
-2. **Champions.** A title holder does not carry the belt to the ring, and nobody is handed one after a title change.
-3. **The end of the match.** The winner kneels and the picture cuts to a card. There is no raised arm, corner pose or reaction from the loser.
-4. **The crowd and the hall.** Away from the ring they read as one dark mass, and the stage lights do not change the light on the seats.
-5. **Entrances.** No jackets, robes or props. Behind the wrestler is a black curtain, and the shots are framed the same way in every venue.
-6. **Hands.** A few moves still snap a hand round by more than 50° in one frame.
-7. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
-8. **Use of the space.** Nobody leaves the ring, fights at ringside or uses the barricade.
-9. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
-10. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
+2. **The crowd and the hall.** Away from the ring they read as one dark mass, and the stage lights do not change the light on the seats.
+3. **Entrances.** No jackets, robes or props. Behind the wrestler is a black curtain, and the shots are framed the same way in every venue.
+4. **Hands.** A few moves still snap a hand round by more than 50° in one frame.
+5. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
+6. **Use of the space.** Nobody leaves the ring, before or after the bell, fights at ringside or uses the barricade.
+7. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
+8. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
+
+The belt at the entrance and the end of the match were second and third on this list. They now have [their own section](#belts-and-the-celebration).
 
 Tattoos, cloth that swings on shorts, and sweat that drips are smaller items after these.
 
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
 - `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.

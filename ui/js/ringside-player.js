@@ -475,7 +475,7 @@
     find("finish").onclick = () => {
       cancelAnimationFrame(raf);
       playing = false;
-      seek(index, schedule.closing - 0.58);
+      seek(index, schedule.closing - (schedule.celebration || 0) - 0.58);
     };
     find("returnReport").onclick = () => player.close();
     player.onclose = () => {

@@ -33,6 +33,42 @@
     return { name, participants, verdict: name + (pair ? " win" : " wins") };
   }
 
+  // Which corner brought the belt, which belt it is and where it goes. The
+  // night's stamp says so exactly. A report from before the stamp only has
+  // the name written on the booking, and shows a belt from the middle grade.
+  function championship(s, names, winner) {
+    if (!s.titleMatch) return null;
+    const stamp = s.matchContext?.belt;
+    const half = names.length / 2;
+    const known = Array.isArray(stamp?.champions);
+    const before = String(s.titleChampionBefore || "").toLowerCase();
+    const seats = known
+      ? stamp.champions.filter((i) => Number.isInteger(i) && i >= 0 && i < names.length)
+      : names.flatMap((name, i) => (before && name.toLowerCase() === before ? [i] : []));
+    const champions = [...new Set(seats.map((i) => Number(i >= half)))].sort();
+    const level = Number.isInteger(stamp?.level) && stamp.level >= 1 && stamp.level <= 10 ? stamp.level : 5;
+    const defended = champions.includes(winner);
+    // A disqualification or a count-out never moves a title, so a challenger
+    // who wins that way celebrates without it.
+    const awarded = winner >= 0 && (defended || window.RingmasterSim.titleCanChange(s));
+    return {
+      level,
+      champions,
+      awarded,
+      news: !awarded
+        ? ""
+        : champions.length === 2
+          ? "undisputed champion"
+          : defended
+            ? "still champion"
+            : s.interim
+              ? "interim champion"
+              : known || before
+                ? "new champion"
+                : "champion",
+    };
+  }
+
   function bouts(card, roster, studio = S.studio()) {
     return card.flatMap((s, index) => {
       if (s.type !== "Match") return [];
@@ -78,6 +114,7 @@
           effort: s.effort === "push" || s.effort === "conserve" ? s.effort : "standard",
           stakes: Boolean(s.titleMatch || s.qualifier || s.storyBeat || s.eventFormat === "Pay-per-view"),
           cage: /cage/i.test(s.matchType || ""),
+          belt: championship(s, names, winner),
           format: s.matchType || "Singles Match",
           index,
           result,
@@ -98,6 +135,31 @@
     bell = 23.18,
     closing = 25.55;
   const pin = (m) => !decision(m) && !/submission/i.test(m.finish);
+  // After the bell, in seconds from the end of the finish. The official
+  // raises the winner's arm, or fetches the title and hands it over. A tag
+  // team takes a second belt. Nobody celebrates a draw. This only follows the
+  // result: every beat before it stays where it was.
+  function victory(m) {
+    if (!(m.winner >= 0)) return null;
+    // A partner has further to walk, and the official further to go round.
+    if (!m.belt?.awarded) {
+      const w = m.tags ? 0.7 : 0;
+      return { length: 9 + w, take: 3.2 + w, lift: 3.6 + w, raised: 4.4 + w, drop: 6.7 + w };
+    }
+    const second = m.tags ? 1.2 : 0,
+      hand = m.tags ? 6.75 : 6.05;
+    return {
+      title: true,
+      length: hand + 6.1 + second,
+      collect: 2.45,
+      leave: 3,
+      meet: hand - 0.15,
+      hand,
+      second,
+      lift: hand + 1.4 + second,
+      raised: hand + 2.35 + second,
+    };
+  }
   // An exhausted wrestler can only drape across the chest. Pick once from
   // the same start fatigue and booked time for live, replay and highlights.
   function coverStyle(m, side = m.winner, minute = m.minutes, member = m.tags ? 1 : 0) {
@@ -334,6 +396,11 @@
       return lerp(a[i], b[i], smooth(u)) + h * u * (1 - u) * ((1 - u) * v - u * w);
     }
     return { x: at(1), y: at(2), z: at(3), pitch: at(4), spine: at(5), yaw: at(6) };
+  }
+  // "Raven Blade · new champion", once the belt is in the winner's hands.
+  function crowned(m) {
+    const names = m.teams[m.winner].map((a) => a.name).join(" & ");
+    return names + " · " + m.belt.news + (m.tags ? "s" : "");
   }
   function caption(m, t) {
     if (t >= bell) return m.result;
@@ -688,6 +755,18 @@
       add(15.44 + shift, "Finish sequence");
       add(20.62 + shift, "Referee");
     }
+    const party = full ? victory(m) : null;
+    const after = party?.length ?? 0;
+    if (party) {
+      const start = closing + shift;
+      const lead = m.teams[m.winner][0];
+      // The chapter list is on screen from the start, so it gives nothing away.
+      add(start, "After the bell");
+      append(start, party.length, closing, { finale: party });
+      cue(start + 0.05, "stinger", { seed: lead.uid || lead.name });
+      cue(start + party.raised - 0.25, "crowd", { heat: party.title ? 1 : 0.82 });
+      if (party.title) cue(start + party.hand, "crowd", { heat: 0.6 });
+    }
     for (const e of cues(m)) cue(e.at + walk + (e.at > 14.95 ? extra : 0), e.sound, e.options);
     cue(end, "bell");
     cue(end, "crowd", { heat: 0.85 });
@@ -726,6 +805,7 @@
           else if (u >= beat.landing) label = u < 0.73 ? "Both wrestlers down" : "Back to their feet";
         }
       } else if (beat?.walk != null) label = m.teams[beat.walk].map((x) => x.name).join(" & ");
+      else if (beat?.finale?.title && local >= beat.finale.lift) label = crowned(m);
       const attempt = beat?.attempt;
       let call = 0;
       if (attempt) {
@@ -759,7 +839,16 @@
       if (beats) frame.desk = window.RingsideAI.desk(m, beats, frame);
       return frame;
     }
-    return { at, chapters, sounds, summary, duration: duration + shift, bell: end, closing: closing + shift };
+    return {
+      at,
+      chapters,
+      sounds,
+      summary,
+      duration: duration + shift + after,
+      bell: end,
+      closing: closing + shift + after,
+      celebration: after,
+    };
   }
   window.RingsideMatch = Object.freeze({
     program,
@@ -775,6 +864,8 @@
     impacts,
     cues,
     pin,
+    victory,
+    crowned,
     billing,
     bouts,
     timeline,

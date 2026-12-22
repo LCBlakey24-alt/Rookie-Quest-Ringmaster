@@ -68,7 +68,9 @@
   }
 
   function edit(m, full) {
-    if (full.duration <= limit) return [[0, full.duration]];
+    // The celebration comes on top of the match, so it never costs an exchange.
+    const room = limit + (full.celebration || 0);
+    if (full.duration <= room) return [[0, full.duration]];
     const spans = new Set(full.chapters.map((c) => full.at(c.at).beat).filter(Boolean));
     const walks = [...spans].filter((b) => b.walk != null);
     const beats = [...spans].filter((b) => b.key);
@@ -88,7 +90,7 @@
       }
     }
     const fixed = clips.reduce((sum, [a, b]) => sum + (b - a), 0);
-    for (const b of highlights(beats, limit - fixed, full, opening)) clips.push([b.start, end(b)]);
+    for (const b of highlights(beats, room - fixed, full, opening)) clips.push([b.start, end(b)]);
     return clips.sort(([a], [b]) => a - b);
   }
 
@@ -147,6 +149,7 @@
       duration,
       bell: local(finish, full.bell),
       closing: local(finish, full.closing),
+      celebration: full.celebration || 0,
       chapters: project(full.chapters),
       sounds: project(full.sounds),
       summary: full.summary,

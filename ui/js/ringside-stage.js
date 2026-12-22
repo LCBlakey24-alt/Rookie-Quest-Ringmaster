@@ -445,9 +445,10 @@
       if (m !== last || optedIn !== use3D) prepare(m, use3D);
       c.save();
       c.scale(canvas.width / 1280, canvas.height / 720);
-      if (t < 1.5 || t >= M.closing) {
+      const over = t >= M.closing && !sample?.beat?.finale;
+      if (t < 1.5 || over) {
         canvas.dataset.camera = "billing";
-        billing(m, t >= M.closing);
+        billing(m, over);
         masthead(index, count);
       } else {
         rect(0, 0, 1280, 720, navy);
