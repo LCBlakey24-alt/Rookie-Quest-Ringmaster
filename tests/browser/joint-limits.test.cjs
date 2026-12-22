@@ -244,7 +244,7 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
   // The rig has no forearm twist bone, so a turned hand pinches the wrist.
   // A palm laid flat overhead in the pin needed 157° of pronation; it now
   // rolls onto its back. The hand code stops any other turn at the forearm's
-  // range, for 0.2% of hand frames now: as the arms slap the mat on a back
+  // range, for 0.14% of hand frames now: as the arms slap the mat on a back
   // landing and as the pinned arms come back down.
   for (const way of ["pronation", "supination"]) {
     const [value, where] = worst["forearm " + way];

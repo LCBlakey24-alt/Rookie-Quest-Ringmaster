@@ -291,7 +291,7 @@ function carry(a, b, key, t, form) {
     // The receiver holds the backs of the lifter's thighs until the flip,
     // then rides the shoulder caps.
     const hug = windowAt(t, 0.17, 0.25, 0.322, 0.35);
-    const ride = windowAt(t, 0.405, 0.445, 0.514, 0.572);
+    const ride = windowAt(t, 0.42, 0.475, 0.514, 0.572);
     for (const i of [0, 1]) {
       const d = i ? 1 : -1;
       const waist = b.origin.clone().lerp(b.waist, 0.62 - 0.2 * seat);
@@ -328,6 +328,19 @@ function carry(a, b, key, t, form) {
         // Elbows out, so the forearms come round the outside of the legs.
         b.p.elbows[1 - i].lerp(new Vector3(d * 0.9, -0.3, -0.45), hug);
       }
+      // Turning over, the arms swing out wide of the receiver's own shoulders
+      // from one hold to the next. Straight across would pass through them,
+      // so the hands open forward first and then settle down and out.
+      const swing = windowAt(t, 0.31, 0.355, 0.43, 0.48);
+      const settle = smooth(t, 0.335, 0.385);
+      const wide = b.shoulders[1 - i]
+        .clone()
+        .addScaledVector(across, d * (0.53 - 0.2 * settle))
+        .addScaledVector(front, 0.12 * (1 - settle))
+        .addScaledVector(up, -0.16 * settle);
+      b.reach(b.p.hands[1 - i], wide, swing);
+      // Elbows behind the arms, clear of every line the arms swing through.
+      b.p.elbows[1 - i].lerp(new Vector3(d * 0.5, -0.4, -0.9), Math.max(swing, ride));
       const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
       gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, ride);
     }
@@ -345,7 +358,11 @@ function carry(a, b, key, t, form) {
       .addScaledVector(front, 0.133);
     const pec = b.waist.clone().lerp(b.neck, 0.575).addScaledVector(across, 0.073);
     gripSurface(a, 1, chest, pec, 0.158, grip);
-    a.p.elbows[1].x -= 0.42 * grip;
+    // The elbow stays out to the side as the arm goes up. Pointing it back
+    // would line it up with the arm itself, and it would flip over the top.
+    // The forearm turns the palm forward, onto the chest.
+    a.p.elbows[1].lerp(new Vector3(-0.9, -0.1, 0.3), grip);
+    a.p.roll[1] += 0.4 * grip;
     const crest = b.origin.clone().lerp(b.waist, 0.35).addScaledVector(across, -0.083);
     gripSurface(a, 0, hip, crest, 0.12, grip);
     b.reach(b.p.hands[0], a.shoulders[1].clone().lerp(b.chest, 0.54), grip);
@@ -374,6 +391,13 @@ function carry(a, b, key, t, form) {
     gripSurface(a, 0, waist, belt, 0.14, grip);
     gripSurface(a, 1, shoulder, b.shoulders[0], 0.1, grip);
     gripSurface(b, 0, wrap, pad, 0.082, grip);
+    // Turn each palm towards what it holds. The far hand reaches over the
+    // shoulder palm down, and the receiver's draped palm turns back in as the
+    // body goes over. The belt hand hooks its fingers inside the waistband, so
+    // its palm stays outward and does not follow the waist past the wrist.
+    a.p.grips[0].hooked = smooth(t, 0.36, 0.42);
+    a.p.roll[1] += 0.8 * windowAt(t, 0.161, 0.2, 0.28, 0.35);
+    b.p.roll[0] -= 0.4 * windowAt(t, 0.3, 0.35, 0.42, 0.485);
     b.p.elbows[0].x += 0.49 * grip;
     // While inverted, the draped elbow rides up over the outside of the
     // lifter's near shoulder. Pointing it out from the receiver's own side
@@ -451,7 +475,9 @@ function backBump(poses, frame, m, M) {
       const slap = new Vector3(d * 0.664, 0.17, -0.04).applyQuaternion(base);
       slap.y = Math.min(slap.y, slap.y + (mat + 0.062 - slap.y) * press);
       p.hands[i].lerp(slap, open * share);
-      p.elbows[i].lerp(new Vector3(d * 0.6, -0.35, -0.7), open * share);
+      // The point of the elbow faces the mat and out past the shoulder, square
+      // to the arm. Along the arm, a small wobble would roll the whole forearm.
+      p.elbows[i].lerp(new Vector3(d * 0.5, 0.45, -0.7), open * share);
       p.curl[i] *= 1 - relax * share;
     }
     p.nod += 0.32 * tuck * share;

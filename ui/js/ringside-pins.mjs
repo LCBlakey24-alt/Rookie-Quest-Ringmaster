@@ -105,7 +105,11 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     }
     outer.reach(back.hands[i], world(1.373, 0.092 + 0.09 * spread, side * 0.346), lay);
     back.hands[i].x += (i ? -1 : 1) * 0.635 * spread;
+    // The elbows stay down by the mat while the arms sweep out past the sides,
+    // and only then settle wide of the head.
+    const sweep = 0.7 * ease(lay, 0, 0.2) * (1 - ease(lay, 0.4, 1));
     back.elbows[i].lerp(v((i ? -1 : 1) * 1.25, -0.5, -0.63), lay);
+    back.elbows[i].lerp(v((i ? -1 : 1) * 0.6, 0.3, -1), sweep);
     const take = i === inside ? lift : 0;
     const ankle = world(-0.092 + 0.62 * (1 - lower.y), 0.785, 0.213);
     outer.reach(back.feet[i], ankle, take);
@@ -140,6 +144,8 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   }
   actor.reach(top.hands[post], world(0.844, 0.134, -0.595), reach);
   top.elbows[post].lerp(v(-dir * 0.24, 0.99, -0.5), reach);
+  // A hand that drops to take the weight turns its palm down on the way.
+  top.posting = [0, 1].map((i) => (i === post || tired ? reach : 0));
   if (tired) {
     actor.reach(top.hands[inside], world(0.284, 0.078, -0.52), reach);
     top.elbows[inside].lerp(v(dir * 0.89, 0.52, -0.17), reach);
@@ -155,6 +161,9 @@ export function fitCover(poses, rigs, frame, m, M, body) {
       .lerp(wrist, ease(lift, 0.78, 1));
     gripSurface(actor, inside, scoop, knee, 0.082, reach);
     top.elbows[inside].lerp(v(dir * 0.96, 0.1, -0.047), reach);
+    // The scoop sweeps the arm through that line. Ride the elbow up and over
+    // it, so it comes down on the outside of the leg without flipping.
+    top.elbows[inside].lerp(v(dir * 0.5, 0.8, -0.8), ease(lift, 0, 0.2) * (1 - ease(lift, 0.8, 1)));
     top.roll[inside] = mix(top.roll[inside], -0.14, lift);
     top.curl[inside] = mix(top.curl[inside], 0.74, lift);
     top.tension[inside] = lift;
