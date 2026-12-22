@@ -26,7 +26,9 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
         await go("campaign_dashboard.html");
         if(week===5 || week===9){
           await p.locator('[data-special="'+(week+3)+'"]').click();
-          await p.waitForFunction(w=>RingmasterCalendar.dateFor(w).special,week+3);
+          // Confirming reloads the page, so the first polls can meet a
+          // document whose scripts have not run yet.
+          await p.waitForFunction(w=>typeof RingmasterCalendar!=="undefined"&&RingmasterCalendar.dateFor(w).special,week+3);
         }
         await go("booking_board_v2.html");
         const costs=await p.evaluate(()=>{
