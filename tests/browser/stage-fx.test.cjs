@@ -104,7 +104,7 @@ test("the entrance has one gentle colour wash; pyro and beams only when motion i
   assert.deepEqual(cue(1.55, true), first);
 
   // Exchanges and practice leave the stage alone.
-  const quiet = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
+  const quiet = { colour: null, wash: 0, haze: 0, pyro: null, aim: null, design: null };
   assert.deepEqual(stageCue(m, { beat: { key: "suplex" }, u: 0.5 }, 0, { motion: true }), quiet);
   assert.deepEqual(stageCue(m, { practice: {} }, 20.25, { motion: true, finishes: [20.25] }), quiet);
 });
