@@ -447,6 +447,16 @@
     return writeJson(STORAGE_KEYS.brandProfile, next);
   }
 
+  // Every mode a save's own records show it was played in. Only a GM has an
+  // owner, and settled shows carry their mode. A save from before both has no
+  // evidence either way.
+  function recordedModes(keys) {
+    const shows = [...(keys[STORAGE_KEYS.showHistory] || []), keys[STORAGE_KEYS.lastShowReport]].filter(Boolean);
+    const modes = new Set(shows.map((show) => show.careerMode).filter((mode) => mode != null));
+    if (keys[STORAGE_KEYS.owner] || shows.some((show) => show.owner)) modes.add("gm");
+    return [...modes];
+  }
+
   // In GM the engine decides results, so a saved card may not carry them.
   function scriptedOutcomeIn(card) {
     return (Array.isArray(card) ? card : []).find(
@@ -830,6 +840,16 @@
           throw new Error("Invalid list in save: " + key);
       } else if (typeof value !== "object" || Array.isArray(value))
         throw new Error("Invalid save section: " + key);
+    }
+    const mode = careerModeOf(profile);
+    const modeNames = { booker: "Promoter", gm: "General Manager" };
+    for (const played of recordedModes(keys)) {
+      if (!CAREER_MODES.includes(played)) throw new Error("Unknown career mode in save: " + played);
+      if (played !== mode)
+        throw new Error(
+          "This save is marked as a " + modeNames[mode] + " save, but its records are from a " + modeNames[played] +
+            " career. A career keeps the mode it started in, so the save was not imported.",
+        );
     }
     const campaign = keys[STORAGE_KEYS.campaignState];
     if (campaign)

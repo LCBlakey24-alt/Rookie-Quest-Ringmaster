@@ -330,8 +330,43 @@ const start = (page, mode = "gm") => page.evaluate((mode) => {
     });
     assert.deepEqual(reads, [1, 1]);
     assert.match(await winner.textContent("#count"), /1000 wrestlers/);
+
+    // Play a show in each mode, then change only the mode in the exported file.
+    // The menu refuses it, says why and leaves the career being played alone.
+    await b.close();
+    for (const [mode, other, said] of [["gm", "booker", /General Manager career/], ["booker", "gm", /Promoter career/]]) {
+      await go(a, "main_menu.html");
+      await start(a, mode);
+      await go(a, board);
+      await go(a, report);
+      await a.click("#advanceWeek");
+      await a.waitForURL("**/campaign_dashboard.html");
+      await go(a, "main_menu.html");
+      const played = await snapshot(a);
+      assert.equal(played.keys.ringmaster_show_history[0].careerMode, mode);
+      assert.equal(played.keys.ringmaster_last_show_report.careerMode, mode);
+      const choose = (career) => a.setInputFiles("#saveFile", {
+        name: "save.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify({ version: 1, keys: { ...played.keys, ringmaster_brand_profile: { ...played.keys.ringmaster_brand_profile, mode: career } } })),
+      });
+      const asked = dialogs.length;
+      await choose(other);
+      await a.getByText(said).waitFor();
+      assert.equal(dialogs.length, asked, "refused before asking to replace the career");
+      assert.deepEqual(await snapshot(a), played, mode + " career unchanged");
+      // The unedited save gets as far as asking to replace the current career.
+      const question = a.waitForEvent("dialog");
+      await choose(mode);
+      assert.match((await question).message(), /Replace the current campaign/);
+      // The career still plays by its own rules: only a Promoter picks winners.
+      await go(a, board);
+      await a.click('[data-edit="1"]');
+      assert.equal(await a.inputValue("#type"), "Match");
+      assert.equal(await a.isVisible("#winner"), mode === "booker", mode + " winner control");
+    }
     assert.deepEqual(errors, []);
-    console.log("PASS: obsolete careers and editors, PPV changes, GM titles, paid upgrades, production quotes, deleted intel, retry, concurrent settlement, short rosters, vacant titles and one world read per scouting sort");
+    console.log("PASS: obsolete careers and editors, PPV changes, GM titles, paid upgrades, production quotes, deleted intel, retry, concurrent settlement, short rosters, vacant titles, one world read per scouting sort and saves edited to the other career mode");
   } finally {
     await browser.close();
   }

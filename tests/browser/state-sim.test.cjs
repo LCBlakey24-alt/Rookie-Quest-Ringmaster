@@ -243,6 +243,42 @@ test("import rejects GM saves with scripted results and leaves the current caree
   assert.equal(S.getCareerMode(), "booker");
 });
 
+test("import rejects a save whose mode disagrees with its own records, in both directions", () => {
+  const { S, data } = setup();
+  S.startCampaign({ ...profile, mode: "gm" });
+  const before = JSON.stringify([...data.entries()].sort());
+  const show = (extra) => ({ id: "week-1", week: 1, overall: 70, card: [], ...extra });
+  const save = (mode, keys) => ({
+    version: 1,
+    keys: { ringmaster_brand_profile: { brand_name: "Edited", ...(mode && { mode }) }, ringmaster_week: 2, ...keys },
+  });
+  const verdict = { delta: 0, reasons: [], note: "" };
+  const gmRecords = {
+    "an owner file": { ringmaster_owner: { confidence: 60, lastWeek: 0, plans: {}, verdicts: [] } },
+    "an owner's verdict on a show": { ringmaster_show_history: [show({ owner: verdict })] },
+    "an owner's verdict on the last report": { ringmaster_last_show_report: show({ owner: verdict }) },
+    "a show stamped GM": { ringmaster_show_history: [show({ owner: null, careerMode: "gm" })] },
+    "a last report stamped GM": { ringmaster_last_show_report: show({ careerMode: "gm" }) },
+  };
+  for (const [label, keys] of Object.entries(gmRecords)) {
+    // A deleted mode reads as Promoter, so it is no way round the check.
+    for (const mode of ["booker", undefined])
+      assert.throws(() => S.importPrototypeSave(save(mode, keys)), /General Manager career/, `${label}, mode ${mode}`);
+    assert.doesNotThrow(() => S.validateSave(save("gm", keys)), label);
+  }
+  const promoter = { ringmaster_show_history: [show({ owner: null, careerMode: "booker" })] };
+  assert.throws(() => S.importPrototypeSave(save("gm", promoter)), /Promoter career/);
+  assert.throws(() => S.importPrototypeSave(save("gm", { ringmaster_show_history: [show({ careerMode: "owner" })] })), /Unknown career mode/);
+  assert.equal(JSON.stringify([...data.entries()].sort()), before, "the working career is untouched");
+
+  // Shows settled before the stamp existed still load in either mode.
+  for (const mode of ["booker", "gm", undefined])
+    for (const owner of [undefined, null])
+      assert.doesNotThrow(() => S.validateSave(save(mode, { ringmaster_show_history: [show({ owner })] })));
+  S.importPrototypeSave(save("booker", promoter));
+  assert.equal(S.getCareerMode(), "booker");
+});
+
 test("booking goals are judged on what actually happened, not on what was planned", () => {
   const { M } = setup();
   const result = (segment, score, finishEffect = {}) => ({
