@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
+import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringside-canvas.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
@@ -12,6 +12,7 @@ import { broadcastFocus } from "./ringside-focus.mjs";
 import { sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
+import { isFlip } from "./ringside-flips.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import { stageCue, wideEntrance } from "./ringside-stagefx.mjs";
@@ -129,8 +130,10 @@ function ring(scene, show) {
   );
   add(...kit.floor, 0, -1.02, 0);
   add(...kit.mats, 0, 0, 0);
-  // Narrower than the skirt by its inward swing, so the cloth never enters it.
-  box(hang.base * 2, 0.92, hang.base * 2, base, 0, -0.563, 0, Math.PI / 4);
+  // Narrower than the skirt by its inward swing, so the cloth never enters it,
+  // and low enough that the deepest dent in the canvas never reaches it.
+  const top = -deepest - 0.04;
+  box(hang.base * 2, top + 1.023, hang.base * 2, base, 0, (top - 1.023) / 2, 0, Math.PI / 4);
   const skirt = apronCloth(kit.apron, add);
   const walls = [],
     nearPost = [],
@@ -564,20 +567,33 @@ export function arena(show) {
           camera.lookAt(x, 1.02 - 0.49 * down, 0);
         } else if (beat.attempt) {
           const z = (action[0].z + action[1].z) * 0.5;
-          const low =
-            beat.key === "cover" ? ease(sample.u, 0.12, 0.335) * (1 - ease(sample.u, 0.71, 0.907)) : 0;
+          const flip = isFlip(beat);
+          const low = flip
+            ? ease(sample.u, 0.29, 0.43) * (1 - ease(sample.u, 0.66, 0.84))
+            : beat.key === "cover"
+              ? ease(sample.u, 0.12, 0.335) * (1 - ease(sample.u, 0.71, 0.907))
+              : 0;
           const dolly = 0.26 * Math.sin(Math.PI * sample.u);
           if (beat.key === "cover") {
             // Keep the near strand behind the broadcast lens during the count.
             camera.near = 1.52;
             camera.updateProjectionMatrix();
           }
-          camera.position.set(
-            x + s * (0.79 - 2.37 * low),
-            2.127 - 0.21 * low,
-            z + 4.13 - 2.098 * low - dolly * (1 - low),
-          );
-          camera.lookAt(x, 1.008 - 0.582 * low, z);
+          if (flip) {
+            // The opponent ends up folded over the attacker's lap. Swing round
+            // to the head end, past the raised boots, for a clear view of both
+            // faces and of the count. The near ropes would cross this shot.
+            clearCorner = true;
+            camera.position.set(x + s * (0.79 + 0.99 * low), 2.127 + 0.02 * low, z + 4.13 - 1.2 * low);
+            camera.lookAt(x + s * 0.44 * low, 1.008 - 0.68 * low, z);
+          } else {
+            camera.position.set(
+              x + s * (0.79 - 2.37 * low),
+              2.127 - 0.21 * low,
+              z + 4.13 - 2.098 * low - dolly * (1 - low),
+            );
+            camera.lookAt(x, 1.008 - 0.582 * low, z);
+          }
         } else {
           const wide = beat.key === "rebound";
           const follow = wide ? ease(sample.u, 0.403, 0.657) * (1 - ease(sample.u, 0.813, 0.989)) : 0;
@@ -597,7 +613,9 @@ export function arena(show) {
       // Keep the camera still during the first bounce so the dip is visible.
       if (screen.dataset.angle === "mat" && beat?.landing != null) {
         const dt = (sample.u - beat.landing) * beat.length;
-        const follow = ease(dt, -0.245, 0.16) * (1 - ease(dt, 0.64, 1.64));
+        // A pin stays down for the count. Stay down with it until they rise.
+        const rise = beat.attempt ? ease(sample.u, 0.68, 0.86) : ease(dt, 0.64, 1.64);
+        const follow = ease(dt, -0.245, 0.16) * (1 - rise);
         const arch = beat.key === "suplex";
         const lift = ["suplex", "powerbomb", "chokeslam"].includes(beat.key)
           ? ease(sample.u, 0.18, 0.37) * (1 - ease(dt, -0.32, 0.14))

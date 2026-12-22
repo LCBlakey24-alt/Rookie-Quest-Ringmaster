@@ -1,52 +1,21 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
 
 // The spinebuster off the ropes, the caught kick into a back-to-back driver
 // and the pop-up cutter: which matches show them, and what the bodies do.
-const window = {};
-for (const file of ["ai", "match"])
-  vm.runInNewContext(fs.readFileSync("ui/js/ringside-" + file + ".js", "utf8"), { window });
-const M = window.RingsideMatch;
-const plain = (x) => JSON.parse(JSON.stringify(x ?? null));
+const { M, plain, booked, beatsOf, stage, opposite, hz } = require("./pair-stage.cjs");
 
-const booked = (styles, book) => {
-  const workers = styles.map((style, i) => ({
-    style,
-    technique: 60,
-    momentum: 60,
-    morale: 60,
-    fatigue: 20 + 10 * i,
-  }));
-  return {
-    teams: workers.map(({ style, fatigue }, i) => [
-      { name: "Wrestler " + i, uid: "w" + i, look: { style }, fatigue },
-    ]),
-    winner: 0,
-    finish: "Pin",
-    minutes: 13,
-    move: "power",
-    context: { version: 1, week: 3, workers, ...(book && { moves: book }) },
-  };
-};
-const beatsOf = (run, key) => {
-  const seen = new Map();
-  for (const c of run.chapters) {
-    const { beat } = run.at(c.at);
-    if (beat?.key === key) seen.set(beat.start, beat);
-  }
-  return [...seen.values()];
-};
 const pairs = [
   ["Powerhouse", "Brawler"],
   ["Powerhouse", "High Flyer"],
   ["Striker", "Technician"],
 ];
 
-// The slams each move book adds to the ones an unstamped report shows.
+// The slams each move book adds to the ones an unstamped report shows. The
+// third book adds a pin, which flips.test.cjs covers, and no slam.
 const books = [[], ["spinebuster", "driver"], ["spinebuster", "driver", "cutter"]];
 const added = books.at(-1);
+const slams = () => stage(booked(pairs[0], 1), "powerbomb");
 
 test("a match only shows moves from the book it was stamped with, and nothing else about it moves", () => {
   const shown = books.map(() => new Set());
@@ -96,76 +65,8 @@ test("a match only shows moves from the book it was stamped with, and nothing el
   for (const [i, forms] of books.entries()) assert.deepEqual([...shown[i]].sort(), [...forms].sort());
 });
 
-// Attacker and opponent as [model, girth, height].
-const builds = [
-  [
-    ["male", 1, 1],
-    ["male", 1, 1],
-  ],
-  [
-    ["male", 0.92, 1],
-    ["male", 1.14, 1],
-  ],
-  [
-    ["male", 1.14, 1.06],
-    ["female", 0.92, 0.93],
-  ],
-  [
-    ["female", 0.92, 0.93],
-    ["female", 1.01, 0.93],
-  ],
-];
-const hz = 60;
-
-async function stage() {
-  const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
-  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
-  const { poseRig } = await import("../../ui/js/ringside-pose.mjs");
-  const m = booked(pairs[0], 1);
-  const run = M.program(m, true);
-  const tracks = [M.timeline(m, 0), M.timeline(m, 1)];
-  const source = beatsOf(run, "powerbomb")[0];
-  const up = new Vector3(0, 1, 0);
-  return function* each(form) {
-    for (const build of builds)
-      for (const offense of [0, 1]) {
-        const beat = { ...source, form, offense, variant: offense ? -1 : 1 };
-        const order = offense ? [build[1], build[0]] : build;
-        const rigs = order.map(([name, girth, height]) => ({
-          joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
-          scale: new Vector3(girth, height, 1),
-        }));
-        const poses = (dt, variant = beat.variant) => {
-          const u = beat.landing + dt / beat.length;
-          const frame = { ...run.at(beat.start + u * beat.length), beat: { ...beat, variant }, u };
-          return activePoses(m, tracks, rigs, frame, M);
-        };
-        // Pivots of both wrestlers in ring metres.
-        const pair = (dt, variant) => {
-          const out = poses(dt, variant).map((p, side) => {
-            const { joints, scale } = rigs[side];
-            const matrices = joints.map(() => new Matrix4());
-            poseRig(matrices, joints, p);
-            const s = side ? -1 : 1;
-            return joints.slice(0, 17).map((v, i) => {
-              const q = v.clone().applyMatrix4(matrices[i]);
-              q.y += p.y;
-              q.multiply(scale).applyAxisAngle(up, p.yaw + (s * Math.PI) / 2);
-              q.x += s * p.x;
-              q.z += s * p.z;
-              return q;
-            });
-          });
-          return { lead: out[offense], opponent: out[1 - offense] };
-        };
-        const label = `${form} ${build.map((b) => b.join(" ")).join(" on ")} from side ${offense}`;
-        yield { label, beat, poses, pair };
-      }
-  };
-}
-
 test("a spinebuster lands the opponent flat with the attacker down on both knees", async () => {
-  const each = await stage();
+  const each = await slams();
   for (const { label, pair } of each("spinebuster")) {
     const { lead, opponent } = pair(0);
     for (const knee of [9, 15]) assert.ok(lead[knee].y < 0.13, `${label}: knee ${lead[knee].y.toFixed(3)}`);
@@ -182,7 +83,7 @@ test("a spinebuster lands the opponent flat with the attacker down on both knees
 });
 
 test("a back-to-back driver ends in a sit-out with the opponent upside down and clear of the canvas", async () => {
-  const each = await stage();
+  const each = await slams();
   for (const { label, pair } of each("driver")) {
     const { lead, opponent } = pair(0);
     assert.ok(lead[0].y < 0.2, `${label}: seat ${lead[0].y.toFixed(3)}`);
@@ -201,7 +102,7 @@ test("a back-to-back driver ends in a sit-out with the opponent upside down and 
 });
 
 test("a pop-up cutter throws the opponent overhead and puts both of them down, heads together", async () => {
-  const each = await stage();
+  const each = await slams();
   for (const { label, pair } of each("cutter")) {
     // The kick meets the body.
     const kick = pair(-3.35);
@@ -227,9 +128,8 @@ test("a pop-up cutter throws the opponent overhead and puts both of them down, h
   }
 });
 
-test("the exchange worked the other way round is its mirror image, hand for hand", async () => {
-  const each = await stage();
-  const swap = [0, 1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 5, 6, 7, 8, 9, 10];
+test("the exchange worked the other way round is its mirror image, finger for finger", async () => {
+  const each = await slams();
   for (const form of added)
     for (const { label, beat, pair } of each(form)) {
       // After its landing a spinebuster gets up with the classic recovery,
@@ -239,7 +139,7 @@ test("the exchange worked the other way round is its mirror image, hand for hand
         const [one, other] = [1, -1].map((side) => pair(dt, side * beat.variant));
         for (const who of ["lead", "opponent"])
           for (const [i, q] of one[who].entries()) {
-            const twin = other[who][swap[i]].clone();
+            const twin = other[who][opposite(i)].clone();
             twin.z *= -1;
             const off = q.distanceTo(twin);
             assert.ok(off < 0.001, `${label}: ${who} ${i} is ${off.toFixed(3)} out at ${dt.toFixed(2)}`);
@@ -249,7 +149,7 @@ test("the exchange worked the other way round is its mirror image, hand for hand
 });
 
 test("nobody jumps between frames, and a seek in any order gives the same pose", async () => {
-  const each = await stage();
+  const each = await slams();
   for (const form of added)
     for (const { label, beat, poses, pair } of each(form)) {
       const first = Math.ceil(-beat.landing * beat.length * hz),

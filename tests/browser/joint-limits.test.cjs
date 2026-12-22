@@ -192,9 +192,16 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       ["powerbomb", "driver"],
       ["powerbomb", "cutter"],
       ["chokeslam"],
+      ["cover", "sunset"],
     ])
       for (const offense of [0, 1]) {
         const beat = { ...source(key), offense, ...(form && { form }) };
+        if (form === "sunset") {
+          // This match has no stamp, so give the ordinary pin a flip's timing.
+          const after = (sec) => 0.36 + sec / beat.length;
+          beat.landing = 0.36;
+          beat.attempt = { impact: 0.36, counts: [after(1.1), after(1.88)], escape: after(2.45) };
+        }
         for (let u = 0; u <= 1; u += 1 / 120) {
           const frame = { ...run.at(beat.start + u * beat.length), beat, u };
           inspect(

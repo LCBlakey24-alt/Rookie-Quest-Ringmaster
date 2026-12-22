@@ -346,7 +346,7 @@
       // Count lamps follow the same two or three contacts as the official.
       const slaps = sample?.beat?.attempt?.counts;
       const cover = slaps
-        ? sample.u >= 0.34 && sample.u < sample.beat.attempt.escape
+        ? sample.u >= (sample.beat.form ? 0.43 : 0.34) && sample.u < sample.beat.attempt.escape
         : !sample?.beat && M.pin(m) && t >= 20.82 && !result;
       if (cover) {
         const n = slaps ? sample.call : M.count.filter((time) => t >= time).length;

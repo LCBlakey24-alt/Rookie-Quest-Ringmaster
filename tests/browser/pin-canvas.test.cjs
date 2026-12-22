@@ -2,20 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { M: staged, beatsOf, booked } = require("./pair-stage.cjs");
 
-test("both pin styles keep the skinned defender on the moving deck through impact, counts and kickout", async () => {
-  const window = {};
-  vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
-  const M = window.RingsideMatch;
+// Skin the actual bind meshes. A joint above the mat doesn't guarantee
+// the shoulder, seat or fingertips clear it when the deck recoils.
+async function skinned(builds) {
   const { Vector3, Matrix4 } = await import("../../ui/vendor/three/three.module.min.js");
   const { poseRig } = await import("../../ui/js/ringside-pose.mjs");
-  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
-  const { landing, footprints, canvasDeck, followCanvas } = await import("../../ui/js/ringside-canvas.mjs");
-  const deck = canvasDeck();
-
-  // Skin the actual bind meshes. A joint above the mat doesn't guarantee
-  // the shoulder, seat or fingertips clear it when the deck recoils.
-  const rigs = ["male", "female"].map((model, i) => {
+  const rigs = builds.map(([model, ...scale]) => {
     const joints = require("../../assets/ringside/" + model + ".json").map((j) => new Vector3(...j));
     const bones = joints.map(() => new Matrix4());
     const data = fs.readFileSync("assets/ringside/" + model + ".bin");
@@ -29,7 +23,7 @@ test("both pin styles keep the skinned defender on the moving deck through impac
       }
       return { position, weights, joint: data[at + 16] };
     });
-    return { joints, bones, vertices, scale: new Vector3(1.14, i ? 0.93 : 1, 1) };
+    return { joints, bones, vertices, scale: new Vector3(...scale, 1) };
   });
   const point = new Vector3(),
     tmp = new Vector3();
@@ -37,7 +31,8 @@ test("both pin styles keep the skinned defender on the moving deck through impac
     poseRig(bones, joints, p);
     let low = Infinity,
       hips = Infinity,
-      back = Infinity;
+      back = Infinity,
+      head = Infinity;
     for (const { position, weights, joint } of vertices) {
       point.set(0, p.y, 0);
       for (const { bone, weight } of weights)
@@ -46,9 +41,24 @@ test("both pin styles keep the skinned defender on the moving deck through impac
       low = Math.min(low, gap);
       if (joint < 2) hips = Math.min(hips, gap);
       if (joint === 2) back = Math.min(back, gap);
+      if (joint === 4) head = Math.min(head, gap);
     }
-    return { low, hips, back };
+    return { low, hips, back, head };
   }
+  return { rigs, measure };
+}
+
+test("both pin styles keep the skinned defender on the moving deck through impact, counts and kickout", async () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
+  const M = window.RingsideMatch;
+  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
+  const { landing, footprints, canvasDeck, followCanvas } = await import("../../ui/js/ringside-canvas.mjs");
+  const deck = canvasDeck();
+  const { rigs, measure } = await skinned([
+    ["male", 1.14, 1],
+    ["female", 1.14, 0.93],
+  ]);
 
   for (const winner of [0, 1])
     for (const coverStyle of ["hook", "press"]) {
@@ -83,4 +93,81 @@ test("both pin styles keep the skinned defender on the moving deck through impac
         check({ ...run.at(beat.start + u * beat.length), beat, u }, counts.includes(u));
       }
     }
+});
+
+test("a sunset flip counts the shoulders down on the deck and rolls out without the head going under", async () => {
+  const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
+  const { landing, footprints, canvasDeck, followCanvas } = await import("../../ui/js/ringside-canvas.mjs");
+  const { flipPhase } = await import("../../ui/js/ringside-flips.mjs");
+  const deck = canvasDeck();
+  for (const builds of [
+    [
+      ["male", 1, 1],
+      ["male", 1, 1],
+    ],
+    [
+      ["male", 1.14, 1.06],
+      ["female", 0.92, 0.93],
+    ],
+    [
+      ["female", 0.92, 0.93],
+      ["male", 1.14, 1.06],
+    ],
+  ]) {
+    const { rigs, measure } = await skinned(builds);
+    const { m, run, beat } = flip();
+    const tracks = [staged.timeline(m, 0), staged.timeline(m, 1)];
+    const at = (u) => run.at(beat.start + u * beat.length);
+    const lead = beat.offense;
+    const hit = landing(m, at(beat.landing), staged);
+    const loads = footprints(hit, activePoses(m, tracks, rigs, hit.frame, staged), rigs);
+    const { counts } = beat.attempt;
+    const steps = Array.from({ length: 36 }, (_, k) => flipPhase(beat, 0.05 + k * 0.1));
+    for (const u of [...steps, ...counts]) {
+      deck.update(landing(m, at(u), staged), loads);
+      const poses = activePoses(m, tracks, rigs, at(u), staged);
+      const [top, under] = [lead, 1 - lead].map((side) => {
+        followCanvas(poses[side], rigs[side].scale, side, deck.height, rigs[side].joints);
+        return measure(poses[side], rigs[side]);
+      });
+      const where = `${builds.join(" on ")} at ${u.toFixed(3)}`;
+      assert.ok(top.low > -0.006, `${where}: attacker ${top.low} below the deck`);
+      assert.ok(under.low > -0.006, `${where}: opponent ${under.low} below the deck`);
+      assert.ok(under.head > 0, `${where}: head ${under.head} below the deck`);
+      if (!counts.includes(u)) continue;
+      assert.ok(under.back < 0.045, `${where}: shoulders ${under.back} off the deck`);
+      assert.ok(under.hips > 0.08, `${where}: hips only ${under.hips} up, not folded over`);
+    }
+  }
+});
+
+// The booked match with the first sunset flip in it.
+function flip() {
+  for (let week = 1; week < 9; week++) {
+    const m = booked(["High Flyer", "Powerhouse"], 3);
+    // Both fresh enough to go for a leg hook, which is the pin this replaces.
+    for (const team of m.teams) team[0].fatigue = 25;
+    m.context.week = week;
+    const run = staged.program(m, true);
+    const beat = beatsOf(run, "cover").find((b) => b.form === "sunset");
+    if (beat) return { m, run, beat };
+  }
+  throw Error("no sunset flip in eight weeks");
+}
+
+test("nothing under the ring shows through the deepest dent", async () => {
+  const { canvasDeck, deepest } = await import("../../ui/js/ringside-canvas.mjs");
+  const deck = canvasDeck();
+  // Two heavy bodies landing on the same spot, sampled through the press.
+  const loads = [0, 1].map(() => ({ x: 0, z: 0, dx: 0.4, dz: 0, weight: 2 }));
+  let low = 0;
+  for (let dt = 0; dt < 0.4; dt += 0.01) {
+    deck.update({ dt }, loads);
+    for (let x = -1.5; x <= 1.5; x += 0.1) low = Math.min(low, deck.height(x, 0));
+  }
+  assert.ok(Math.abs(low + deepest) < 0.004, `deck reached ${low}`);
+  // The hidden frame is drawn just below that, as a slab under the canvas.
+  const arena = fs.readFileSync("ui/js/ringside-arena.mjs", "utf8");
+  const top = arena.match(/const top = -deepest - (0\.\d+);/);
+  assert.ok(top && +top[1] >= 0.02, "the ring frame keeps clear of the deepest dent");
 });

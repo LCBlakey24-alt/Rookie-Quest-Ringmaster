@@ -3,6 +3,7 @@
 // along +x, with +z on the side from which the pin is applied.
 import { Vector3 } from "../vendor/three/three.module.min.js";
 import { gripSurface } from "./ringside-hands.mjs";
+import { isFlip } from "./ringside-flips.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const mix = (a, b, u) => a + (b - a) * u;
@@ -14,7 +15,7 @@ function ease(t, a, b) {
 export function fitCover(poses, rigs, frame, m, M, body) {
   const { beat, u, t } = frame;
   const near = beat?.key === "cover";
-  if (beat ? !near : !M.pin(m)) return;
+  if (beat ? !near || isFlip(beat) : !M.pin(m)) return;
   const lead = near ? beat.offense : m.winner;
   const dt = near ? (u - beat.attempt.impact) * beat.length : t - 20.25;
   const out = near ? (u - beat.attempt.escape) * beat.length : t - 22.91;

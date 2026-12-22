@@ -22,12 +22,12 @@ import { soleDepth } from "./ringside-boots.mjs";
 
 const up = new Vector3(0, 1, 0);
 const v = (x, y, z) => new Vector3(x, y, z);
-const mix = (a, b, w) => a + (b - a) * w;
-const smooth = (x, a, b) => {
+export const mix = (a, b, w) => a + (b - a) * w;
+export const smooth = (x, a, b) => {
   const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-const span = (x, a, b, c, d) => smooth(x, a, b) * (1 - smooth(x, c, d));
+export const span = (x, a, b, c, d) => smooth(x, a, b) * (1 - smooth(x, c, d));
 
 // Seconds before and after the landing cue that the keyframes below cover in
 // an exchange of the usual length. The slam itself always runs in real
@@ -39,9 +39,10 @@ export const slams = {
   cutter: { core: [-3.5, 0.9], hold: [-3, -2.6, 0.9, 1.5] },
 };
 export const isSlam = (beat) => beat?.key === "powerbomb" && beat.form in slams;
-// The driver is a sit-out and the cutter lands the opponent on their front.
-// Neither has a back bump to slap away or a loose fall to simulate.
-export const flatBack = (beat) => beat?.form !== "driver" && beat?.form !== "cutter";
+// The driver is a sit-out, the cutter lands the opponent on their front and a
+// sunset flip rolls them on to the shoulders in the attacker's hold. None has
+// a back bump to slap away or a loose fall to simulate.
+export const flatBack = (beat) => !["driver", "cutter", "sunset"].includes(beat?.form);
 
 export function slamClock({ form, length, landing }, u) {
   const [early, late] = slams[form].core;
@@ -63,7 +64,7 @@ export function slamPhase(beat, at) {
 // Monotone cubic through rows of [time, ...channels]. Nothing overshoots a
 // key, and an end key keeps the speed it arrives with, so a fall does not
 // brake before the canvas.
-function track(rows) {
+export function track(rows) {
   const n = rows.length,
     width = Math.max(...rows.map((r) => r.length)) - 1;
   const t = rows.map((r) => r[0]);
@@ -99,7 +100,7 @@ function track(rows) {
   };
 }
 // Separate runs either side of an impact, so a fall can stop dead on it.
-const pieces = (...runs) => {
+export const pieces = (...runs) => {
   const parts = runs.map((rows) => [rows[0][0], track(rows)]);
   return (at) => {
     let k = parts.length - 1;
@@ -115,7 +116,7 @@ const ahead = (yaw, x, z, forward, left) => [
   x + Math.cos(yaw) * forward - Math.sin(yaw) * left,
   z - Math.sin(yaw) * forward - Math.cos(yaw) * left,
 ];
-const names = ["y", "yaw", "pitch", "spine", "twist", "nod", "look"];
+export const names = ["y", "yaw", "pitch", "spine", "twist", "nod", "look"];
 
 // --- keyframes -----------------------------------------------------------
 // Roots: [time, X, Z, pelvis height, heading, pitch, spine, twist, nod, look].
@@ -789,9 +790,9 @@ function bootAt(steps, t) {
   return { from: steps[Math.max(0, k - 1)], to: steps[k], w, r: k ? (t - lift) / (land - lift) : 1 };
 }
 
-const turnBack = (p) => new Quaternion().setFromEuler(new Euler(p.pitch, 0, 0, "YXZ"));
+export const turnBack = (p) => new Quaternion().setFromEuler(new Euler(p.pitch, 0, 0, "YXZ"));
 
-function plantBoots(p, boots, t, sign, scale) {
+export function plantBoots(p, boots, t, sign, scale) {
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   for (const i of [0, 1]) {
@@ -815,7 +816,7 @@ function plantBoots(p, boots, t, sign, scale) {
   }
 }
 
-function looseLegs(p, loose, t) {
+export function looseLegs(p, loose, t) {
   const base = turnBack(p);
   for (const i of [0, 1]) {
     const [w, x, y, z, shoe, kx, ky, kz] = loose[i](t);
@@ -907,15 +908,16 @@ const act = { spinebuster: spinebusterPose, driver: driverPose, cutter: cutterPo
 
 // The booked variant plays the whole exchange the other way round: the far
 // ropes, the other shoulder and the opposite turn.
-function flip(p) {
+export function flip(p) {
   p.z *= -1;
   for (const key of ["yaw", "twist", "look"]) p[key] *= -1;
   for (const key of ["hands", "feet", "elbows", "knees"]) {
     p[key].reverse();
     for (const q of p[key]) q.x *= -1;
   }
-  for (const key of ["toe", "roll"]) p[key] = [-p[key][1], -p[key][0]];
-  for (const key of ["shoe", "curl", "tension"]) p[key].reverse();
+  p.toe = [-p.toe[1], -p.toe[0]];
+  // A hand's roll is already counted from its own side of the body.
+  for (const key of ["shoe", "roll", "curl", "tension"]) p[key].reverse();
   return p;
 }
 
@@ -961,7 +963,7 @@ export function slamSettle(beat, lead, u) {
 // --- contact -------------------------------------------------------------
 // One wrestler as the keyframes see them. In the mirrored exchange left and
 // right swap, so every grip below is written once.
-function view(actor, mirrored) {
+export function view(actor, mirrored) {
   const m = mirrored ? -1 : 1;
   const k = (i) => (mirrored ? 1 - i : i);
   const { p, waist, neck } = actor;
