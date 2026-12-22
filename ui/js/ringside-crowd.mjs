@@ -198,6 +198,9 @@ const vertexShader = `
 attribute vec4 seat;
 attribute vec4 tint;
 uniform float time, roar, motion;
+#ifdef PIT
+uniform vec3 stage;
+#endif
 #ifdef POSTER
 varying vec2 cardUV;
 #else
@@ -217,11 +220,17 @@ void main(){
 #ifdef STAFF
  energy*=.12;
 #endif
+#ifdef PIT
+ energy=max(energy,.34+.3*mood);
+#endif
  float beat=time*(3.8+wave*2.9)+seed;
  float jump=max(0.,sin(beat))*.097*energy*motion;
  float stand=smoothstep(.04,.59,energy+.27*mood);
 #ifdef STAFF
  stand=STAFF;
+#endif
+#ifdef PIT
+ stand=1.;
 #endif
  float nod=.056*sin(time*2.3+seed)*motion;
  float sit=(1.-stand)*.366;
@@ -310,6 +319,11 @@ void main(){
  col*=.44+.56*smoothstep(.02,1.31,position.y);
  col*=vec3(.478,.523,.653)+.205*sweep;
  col+=vec3(.069,.085,.133)*pow(rim,4.)*max(n.y,.0);
+#ifdef PIT
+ // Close to the stage: its light picks them out from the seats behind, and
+ // takes the entrance colour on the side toward the ramp.
+ col=col*1.7+cloth*stage*(.16+.5*max(0.,dot(normalize(n),normalize(vec3(-seat.x,3.,-2.5)))));
+#endif
 #endif
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
@@ -397,7 +411,12 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
   const front = fan(false),
     rear = fan(true);
   const motion = globalThis.window?.RingmasterMotion?.enabled() ?? false;
-  const uniforms = { time: { value: 0 }, roar: { value: 0 }, motion: { value: +motion } };
+  const uniforms = {
+    time: { value: 0 },
+    roar: { value: 0 },
+    motion: { value: +motion },
+    stage: { value: new T.Color(0, 0, 0) },
+  };
   const mat = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: T.DoubleSide });
   const shirts = [
     0x293c69,
@@ -488,6 +507,8 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     count,
     figure: front,
     material: mat,
+    // The colour of the light off the stage, for anyone standing beside it.
+    stage: uniforms.stage.value,
     animate(t, heat, sample) {
       if (!motion) return;
       uniforms.time.value = t;
@@ -500,6 +521,16 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
 // in place: seated behind a desk or standing at their post. Each person is
 // { x, y, z, facing, shirt, look } with look a fraction that picks the face.
 export function staff(scene, crowd, people, standing) {
+  const name = standing ? "Ringside crew" : "Commentary team";
+  return group(scene, crowd, people, { STAFF: standing ? "1." : "0." }, name);
+}
+
+// Fans in a standing area: on their feet all night and livelier than a seat.
+export function standers(scene, crowd, people) {
+  return group(scene, crowd, people, { PIT: 1 }, "Standing fans");
+}
+
+function group(scene, crowd, people, defines, name) {
   if (!people.length) return null;
   const g = new T.InstancedBufferGeometry();
   g.setIndex(crowd.figure.index);
@@ -517,9 +548,9 @@ export function staff(scene, crowd, people, standing) {
   g.boundingSphere = bounds.expandByScalar(1.2).getBoundingSphere(new T.Sphere());
   const material = crowd.material.clone();
   material.uniforms = crowd.material.uniforms;
-  material.defines = { STAFF: standing ? "1." : "0." };
+  material.defines = defines;
   const mesh = new T.Mesh(g, material);
-  mesh.name = standing ? "Ringside crew" : "Commentary team";
+  mesh.name = name;
   scene.add(mesh);
   return mesh;
 }

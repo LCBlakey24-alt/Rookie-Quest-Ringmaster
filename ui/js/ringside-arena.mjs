@@ -15,7 +15,7 @@ import { ringsideLens } from "./ringside-lens.mjs";
 import { isFlip } from "./ringside-flips.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
-import { stageCue, wideEntrance } from "./ringside-stagefx.mjs";
+import { openingEntrance, screenCue, stageCue, wideEntrance } from "./ringside-stagefx.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -218,7 +218,7 @@ const ease = (t, a, b) => {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-function direct(camera, m, t, action, c, M, style) {
+function direct(camera, m, t, action, c, M, style, screenTop) {
   const mid = (action[0].x + action[1].x) * 0.5;
   const gap = action[0].distanceTo(action[1]);
   const end = !M.decision(m),
@@ -289,7 +289,9 @@ function direct(camera, m, t, action, c, M, style) {
     distance = 15.56;
     angle = 0.25;
     height = 6.47;
-    aim = 2.37;
+    // A taller video wall lifts the shot just enough to keep its top in frame.
+    const over = Math.atan2(screenTop + 0.1 - height, 31.98) - Math.PI / 10;
+    aim = Math.max(2.37, height + distance * Math.tan(over));
     centre = 0;
   }
   if (mode === "hard") {
@@ -378,8 +380,13 @@ export function arena(show) {
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
   async function prepare(m) {
     const id = ++generation;
-    const [next] = await Promise.all([Promise.all([...m.teams.flat(), ref].map(wrestler)), set.cloth]);
+    const [next, screens] = await Promise.all([
+      Promise.all([...m.teams.flat(), ref].map(wrestler)),
+      house.load(m),
+      set.cloth,
+    ]);
     if (id !== generation) return false;
+    screens?.();
     for (const actor of cast) {
       scene.remove(actor.body);
       actor.dispose();
@@ -491,7 +498,8 @@ export function arena(show) {
       const { x, z } = action[0] ?? { x: 0, z: 0 };
       Object.assign(cue.aim, { x, z, y: rampHeight(z) + 1 });
     }
-    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue);
+    const screens = screenCue(m, sample, t, allowShake);
+    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, screens);
     set.stretch(action, m, t, sample);
     // The skirt swings after each landing. Its slow flutter in the hall's
     // air is ambient motion, so it follows the reduced-motion setting.
@@ -517,9 +525,16 @@ export function arena(show) {
         ground = rampHeight(z);
       camera.near = 0.075;
       camera.updateProjectionMatrix();
-      if (wide) camera.position.set(...wideEntrance(z, ground));
-      else camera.position.set(Math.sin(angle) * dist, ground + 1.27, z + Math.cos(angle) * dist);
-      camera.lookAt(0, ground + 0.95, z);
+      const opening =
+        !wide && openingEntrance(sample.u * beat.length, beat.walk, allowShake, house.screenTop);
+      if (wide || opening) {
+        const { from, aim } = opening || wideEntrance(z, ground);
+        camera.position.set(...from);
+        camera.lookAt(...aim);
+      } else {
+        camera.position.set(Math.sin(angle) * dist, ground + 1.27, z + Math.cos(angle) * dist);
+        camera.lookAt(0, ground + 0.95, z);
+      }
     } else {
       const close =
         directed &&
@@ -533,7 +548,7 @@ export function arena(show) {
         clearCorner = true;
         screen.dataset.shot = close.shot;
       } else {
-        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle);
+        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house.screenTop);
       }
       if (!close && beat?.key && directed) {
         const high = ["suplex", "powerbomb", "chokeslam"].includes(beat.key);

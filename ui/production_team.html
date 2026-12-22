@@ -126,6 +126,7 @@ function renderInventory(){
     const status = owned ? "Owned permanently" : "Not owned";
     const lock = fit ? "" : Inventory.problem(date, item.id);
     return `<article class="card" data-module="${item.id}"><h3>${item.name}</h3>
+      <p>${item.detail}</p>
       <p>${status} · ${mode ? "Reserved for this show (" + mode + ")" : "Not reserved for this show"} · +${item.rating} presentation points when used</p>
       <p class="small">Once ${money(item.buy)} to buy; ${money(item.hire)} per show to hire.</p>
       ${lock ? '<p style="color:var(--amber)">' + lock + '</p>' : ''}

@@ -40,12 +40,15 @@ saves, apply charges, change the booking ledger, or alter a completed report.
 
 ## What reaches a match
 
-A Workshop layout can be downloaded but does not reach a match yet. Three of its parts do, when
-bought or hired in Production & Sponsors for the booked date: moving-head stage
-lights, ramp light bars and portrait banners. See
-[Supplemental production modules](PRODUCTION_INVENTORY.md). The over-ring frame,
-standing-area fence, main screen option and five or six-sided rings are still
-Workshop previews.
+All six optional parts reach a 3D match when bought or hired in Production &
+Sponsors for the booked date: moving-head stage lights, ramp light bars, the
+16:9 main screen, portrait banners, the over-ring frame and the standing-area
+fence. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
+
+A downloaded Workshop layout still does not reach a match. The match places each
+part on its own stage, so positions can differ from the preview, and the
+over-ring frame hangs from the roof instead of standing on posts. Five and
+six-sided rings, stage styles and apron artwork are still Workshop previews.
 
 ## Next implementation milestones
 

@@ -156,6 +156,19 @@ function selfLit(shader) {
   );
 }
 
+// Beams, sparks and haze add light over what is behind them. Three's additive
+// blending adds their alpha as well, so where beams crossed a screen its mark
+// was lost and part of the picture went dark with the house. Same light, with
+// the alpha left alone.
+function keepMark(material) {
+  if (material.blending !== T.AdditiveBlending) return;
+  material.blending = T.CustomBlending;
+  material.blendSrc = T.SrcAlphaFactor;
+  material.blendDst = T.OneFactor;
+  material.blendSrcAlpha = T.ZeroFactor;
+  material.blendDstAlpha = T.OneFactor;
+}
+
 export function broadcastFocus(renderer, scene) {
   const depth = new T.DepthTexture(1280, 720, T.UnsignedIntType);
   const target = new T.WebGLRenderTarget(1280, 720, { depthTexture: depth });
@@ -197,8 +210,9 @@ export function broadcastFocus(renderer, scene) {
   // Hook the newly visible variants before their first draw.
   function prepare(object) {
     const m = object.material;
-    if (!m || m.isShaderMaterial || prepared.has(m)) return;
-    m.onBeforeCompile = m.userData.selfLit ? selfLit : displayColour;
+    if (!m || prepared.has(m)) return;
+    keepMark(m);
+    if (!m.isShaderMaterial) m.onBeforeCompile = m.userData.selfLit ? selfLit : displayColour;
     prepared.add(m);
   }
   // followSpot is a world position, radius, and eased light amount,

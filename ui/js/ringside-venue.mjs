@@ -2,7 +2,8 @@ import * as T from "../vendor/three/three.module.min.js";
 import { ramp, rampHeight } from "./ringside-footwork.mjs";
 import { lampAim } from "./ringside-stagefx.mjs";
 import { OPTIONS, available } from "./arena-kit.mjs";
-import { inSection, sectorSeats, spectators, staff, standRow } from "./ringside-crowd.mjs";
+import { inSection, sectorSeats, spectators, staff, standers, standRow } from "./ringside-crowd.mjs";
+import { screenMaterial, videoFeed } from "./ringside-video.mjs";
 const tau = 2 * Math.PI;
 // Stage fixtures within beamReach[0] m of the walker track them fully, and
 // past beamReach[1] they keep their sweep.
@@ -27,8 +28,8 @@ function mesh(scene, g, m, x, y, z, a = 0) {
   scene.add(obj);
   return obj;
 }
-function board(show, banner) {
-  const map = surface(2048, banner ? 256 : 896, (c, w, h) => {
+function boardArt(show, banner, height = banner ? 256 : 896) {
+  return surface(2048, height, (c, w, h) => {
     c.fillStyle = "#07101e";
     c.fillRect(0, 0, w, h);
     for (const d of [-1, 1]) {
@@ -72,6 +73,9 @@ function board(show, banner) {
     c.fillStyle = "#04091b4a";
     for (let y = 0; y < h; y += 6) c.fillRect(0, y, w, 2);
   });
+}
+function board(show, banner) {
+  const map = boardArt(show, banner);
   // Video walls emit their own light, so lettering stays legible from the far stands
   // and the display pass keeps them lit when the house lights go down.
   const wall = new T.MeshBasicMaterial({ map, fog: false, color: banner ? 0x98a9c0 : 0xd6ddec });
@@ -731,25 +735,46 @@ function runway(scene, room, set) {
   }
 }
 
-function entrance(scene, room, set, show) {
+// The stage's own board is a wide strip over the portal showing the event. A
+// hired video wall takes its place: a true 16:9 screen, as wide as the portal
+// or as tall as the roof allows, that can carry an entrance picture whole.
+const screenBase = 3.71;
+export function screenFor(room, hired) {
+  const width = room.portalWidth;
+  if (!hired) return { hired, width, height: width * 0.436 };
+  const height = Math.min((width * 9) / 16, room.roof - screenBase - 0.25);
+  return { hired, width: (height * 16) / 9, height };
+}
+
+function entrance(scene, room, set, show, screen, feed) {
   const { wings, trim, accent, portalWidth, stageWidth } = room;
   const { box, panel, curtain, flare } = set;
   // A recessed drape and nested steel portal frame the opening close-up.
-  const screenHeight = portalWidth * 0.436;
-  const peak = 3.71 + screenHeight;
+  const peak = screenBase + portalWidth * 0.436;
   curtain(0, 2.09, -17.63, 4.5, 3.66);
   box(0, 2.07, -17.74, portalWidth, 3.72, 0.16, 0x060913);
   box(0, 3.55, -16.81, portalWidth, 0.29, 0.76, steel);
   box(0, 3.57, -16.41, 4.26, 0.054, 0.043, accent);
-  box(0, 3.71 + screenHeight / 2, -16.93, portalWidth + 0.19, screenHeight + 0.15, 0.48, 0x070915);
+  const { width, height } = screen;
+  const centre = screenBase + height / 2;
+  box(0, centre, -16.93, width + 0.19, height + 0.15, 0.48, 0x070915);
   mesh(
     scene,
-    new T.PlaneGeometry(portalWidth, screenHeight),
-    board(show, false),
+    new T.PlaneGeometry(width, height),
+    screen.hired ? feed.add(screenMaterial(boardArt(show, false, 1152)), "wall") : board(show, false),
     0,
-    3.71 + screenHeight / 2,
+    centre,
     -16.668,
   ).name = "Main screen";
+  if (screen.hired) {
+    // Cabinet edge and the two braces that stand the taller wall on the header.
+    for (const d of [-1, 1]) {
+      box(d * (width / 2 + 0.06), centre, -16.68, 0.07, height + 0.15, 0.09, steel);
+      box(d * width * 0.36, centre - 0.3, -17.32, 0.22, height, 0.3, 0x1c2738);
+    }
+    for (const y of [screenBase - 0.05, screenBase + height + 0.05])
+      box(0, y, -16.68, width + 0.19, 0.07, 0.09, y > centre ? accent : steel);
+  }
   for (const d of [-1, 1]) {
     const side = portalWidth / 2 - 1.77;
     const edge = stageWidth / 2 - 1.8;
@@ -844,16 +869,12 @@ export function productionModuleIds(show, tier) {
   const ids = new Set(manifest.items.filter(item =>
     item && (item.mode === "owned" || item.mode === "hire")
   ).map(item => item.id));
-  return OPTIONS.filter(option =>
-    MATCH_MODULES.has(option.id) && ids.has(option.id) && available(tier, option)
-  ).map(option => option.id);
+  return OPTIONS.filter(option => ids.has(option.id) && available(tier, option)).map(option => option.id);
 }
-// Workshop parts with a place in the match scene. The rest are still only
-// drawn by the Workshop.
-const MATCH_MODULES = new Set(["stage-lamps", "ramp-lights", "side-banners"]);
 
-// A shaft of lit air, brightest at the lamp and along its own axis.
-function shaft(uniforms) {
+// A shaft of lit air, brightest at the lamp and along its own axis. A higher
+// `falloff` dies away sooner.
+function shaft(uniforms, falloff = 2) {
   return new T.ShaderMaterial({
     uniforms,
     transparent: true,
@@ -865,7 +886,7 @@ function shaft(uniforms) {
       v=eye.xyz;gl_Position=projectionMatrix*eye;}`,
     fragmentShader: `uniform vec3 tint;uniform float glow;varying float h;varying vec3 n,v;void main(){
      float f=abs(dot(normalize(n),normalize(v)));
-     gl_FragColor=vec4(tint,f*h*h*glow);}`,
+     gl_FragColor=vec4(tint,f*pow(h,${falloff.toFixed(1)})*glow);}`,
   });
 }
 
@@ -925,7 +946,7 @@ function stageLamps(scene, room, box, metal, dark) {
 // Arena Workshop. Each body is mounted to the existing ramp or stage, outside
 // the walk lane. This is art, not physical rigging guidance. Returns the
 // update for parts that move, if any are in use.
-function supplementalProduction(scene, room, show, ids) {
+function supplementalProduction(scene, room, show, ids, audience, feed) {
   if (!ids.length) return null;
   const metal = new T.MeshBasicMaterial({color: 0x334054});
   const dark = new T.MeshBasicMaterial({color: 0x101722});
@@ -963,8 +984,8 @@ function supplementalProduction(scene, room, show, ids) {
       c.font="bold 52px Arial";c.fillText("LIVE",w/2,h*.59,w*.8);
       c.font="bold 21px Arial";c.fillText("WEEK "+show.week,w/2,h*.74,w*.8);
     });
-    const art = new T.MeshBasicMaterial({map,color:0xd7d9de});
-    art.userData.selfLit=true;
+    // The event's own art until someone makes their entrance, then theirs.
+    const art = feed.add(screenMaterial(map, 0.86), "banner");
     for (const side of [-1,1]){
       // Mount on each side flat between the central portal column and outer
       // pylon. The banner stays inside the entrance close-up rather than
@@ -979,10 +1000,185 @@ function supplementalProduction(scene, room, show, ids) {
     }
     scene.add(rack);
   }
-  return ids.includes("stage-lamps") ? stageLamps(scene, room, box, metal, dark) : null;
+  if (ids.includes("fence")) standingArea(scene, room, audience);
+  const moving = [];
+  if (ids.includes("stage-lamps")) moving.push(stageLamps(scene, room, box, metal, dark));
+  if (ids.includes("over-ring")) moving.push(overRing(scene, room, show));
+  return (...frame) => moving.forEach((update) => update(...frame));
 }
 
-function truss(scene, room, set) {
+// Bars of one material in a single draw. Each is [x, y, z, w, h, d] with an
+// optional turn about the vertical and tilt.
+function bars(name, list, material) {
+  const at = new T.Object3D();
+  const set = new T.InstancedMesh(new T.BoxGeometry(), material, list.length);
+  list.forEach(([x, y, z, w, h, d, yaw = 0, roll = 0], i) => {
+    at.position.set(x, y, z);
+    at.scale.set(w, h, d);
+    at.rotation.set(0, yaw, roll, "YXZ");
+    at.updateMatrix();
+    set.setMatrixAt(i, at.matrix);
+  });
+  set.name = name;
+  return set;
+}
+
+// A standing area either side of the ramp, on the open floor between the
+// stands and the stage. Two steel barriers a side keep it off the ramp and
+// the stage front. The fans inside are extra to the seats.
+export const pit = { inner: 2.42, front: -10.5, back: -13.86 };
+function standingArea(scene, room, audience) {
+  const rack = new T.Group();
+  rack.name = "Standing-area fence";
+  // Stay inside the stage's own width and clear of the end seats.
+  const outer = Math.min(7.4, room.stageWidth / 2);
+  const rails = [];
+  const floor = -1.03,
+    height = 1.08;
+  function barrier(x, z, length, yaw) {
+    const along = [Math.cos(yaw), -Math.sin(yaw)];
+    const bar = (out, y, w, h, d) =>
+      rails.push([x + along[0] * out, floor + y, z + along[1] * out, w, h, d, yaw]);
+    for (const y of [0.17, height]) bar(0, y, length, 0.045, 0.045);
+    const count = Math.round(length / 0.17);
+    for (let i = 1; i < count; i++) bar((i / count - 0.5) * length, height / 2 + 0.08, 0.02, height - 0.17, 0.02);
+    for (const d of [-1, 1]) {
+      bar((d * length) / 2, height / 2, 0.05, height, 0.05);
+      bar(d * (length / 2 - 0.3), 0.025, 0.06, 0.05, 0.52);
+    }
+  }
+  const people = [];
+  let seed = 41;
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const shirts = [0x293c69, 0x172135, 0x555869, 0xb8bbbe, 0xc3372c, 0xe7b744, 0x1a6862, 0x874896, 0xd66e23, room.accent];
+  const deep = pit.front - pit.back;
+  for (const side of [-1, 1]) {
+    barrier(side * pit.inner, (pit.front + pit.back) / 2, deep, Math.PI / 2);
+    barrier(side * (pit.inner + outer) * 0.5, pit.back, outer - pit.inner - 0.12, 0);
+    for (let x = pit.inner + 0.42; x < outer - 0.15; x += 0.56)
+      for (let z = pit.back + 0.45; z < pit.front - 0.1; z += 0.6) {
+        const px = side * (x + 0.16 * (random() - 0.5)),
+          pz = z + 0.18 * (random() - 0.5);
+        // Everyone faces the ramp, turned a little toward the stage door.
+        const facing = Math.atan2(-side * (x + 0.6), -1.1 - random());
+        people.push({
+          x: px,
+          y: floor,
+          z: pz,
+          facing,
+          shirt: shirts[Math.floor(random() * shirts.length)],
+          look: 0.02 + 0.96 * random(),
+        });
+      }
+  }
+  rack.add(bars("Standing-area barriers", rails, new T.MeshBasicMaterial({ color: 0x5a6779 })));
+  scene.add(rack);
+  standers(scene, audience, people);
+}
+
+// The over-ring frame: a square truss flown level above the ring, its sides
+// parallel to the ropes, on two cables a corner. A lamp at the middle of each
+// side throws a steady shaft on to the canvas, and a strip under the truss
+// takes the show's colour, then the winner's. It hangs above every camera
+// that shoots the ring.
+export const frame = { reach: 4.3, bottom: 8.35, depth: 0.46 };
+function overRing(scene, room, show) {
+  const { reach, bottom, depth } = frame;
+  const rig = new T.Group();
+  rig.name = "Over-ring lighting frame";
+  rig.rotation.y = Math.PI / 4;
+  const steelwork = [],
+    dark = [],
+    strips = [];
+  const length = 2 * reach;
+  const bays = 9;
+  for (let k = 0; k < 4; k++) {
+    const yaw = (k * Math.PI) / 2;
+    const out = [Math.sin(yaw), Math.cos(yaw)],
+      along = [Math.cos(yaw), -Math.sin(yaw)];
+    const place = (list, across, offset, y, w, h, d, roll = 0) =>
+      list.push([
+        out[0] * (reach + across) + along[0] * offset,
+        bottom + y,
+        out[1] * (reach + across) + along[1] * offset,
+        w,
+        h,
+        d,
+        yaw,
+        roll,
+      ]);
+    // Two chords top and bottom, with a zig-zag brace on each face.
+    for (const across of [-0.2, 0.2])
+      for (const y of [0, depth]) place(steelwork, across, 0, y, length + 0.46, 0.07, 0.07);
+    for (let i = 0; i < bays; i++) {
+      const run = length / bays,
+        lean = Math.atan2(depth, run);
+      for (const across of [-0.2, 0.2])
+        place(
+          steelwork,
+          across,
+          (i + 0.5) * run - reach,
+          depth / 2,
+          Math.hypot(run, depth),
+          0.035,
+          0.035,
+          i % 2 ? lean : -lean,
+        );
+    }
+    // Corner block and its pair of cables up to the roof.
+    place(dark, 0, reach, depth / 2, 0.5, depth + 0.1, 0.5);
+    const drop = room.roof - bottom - depth;
+    for (const d of [-1, 1]) place(steelwork, d * 0.16, reach, depth + drop / 2, 0.03, drop, 0.03);
+    place(strips, 0, 0, -0.06, length - 0.7, 0.035, 0.09);
+  }
+  rig.add(bars("Over-ring truss", steelwork, new T.MeshBasicMaterial({ color: 0x46546a })));
+  rig.add(bars("Over-ring corners", dark, new T.MeshBasicMaterial({ color: 0x141c29 })));
+  const glow = new T.MeshBasicMaterial();
+  glow.userData.selfLit = true;
+  rig.add(bars("Over-ring light strip", strips, glow));
+
+  const white = new T.Color(1, 0.96, 0.88);
+  const beam = { tint: { value: white.clone() }, glow: { value: 0.22 } };
+  const air = shaft(beam, 1.4);
+  // The shaft fades out above head height, so it never veils the action.
+  const throwTo = 6.1;
+  const cone = new T.CylinderGeometry(0.13, 1.25, throwTo, 22, 1, true).translate(0, -throwTo / 2, 0);
+  const glass = new T.MeshBasicMaterial({ color: 0xffffff });
+  glass.userData.selfLit = true;
+  const housing = new T.MeshBasicMaterial({ color: 0x1a2332 });
+  for (let k = 0; k < 4; k++) {
+    const yaw = (k * Math.PI) / 2;
+    const lamp = new T.Group();
+    lamp.name = "Over-ring lamp " + (k + 1);
+    lamp.position.set(Math.sin(yaw) * reach, bottom - 0.22, Math.cos(yaw) * reach);
+    // Tip each head in toward the middle of the canvas.
+    lamp.rotation.set(Math.atan2(reach, bottom), yaw, 0, "YXZ");
+    lamp.add(
+      bars("Over-ring lamp body", [[0, 0, 0, 0.42, 0.36, 0.42], [0, 0.24, 0, 0.1, 0.2, 0.1]], housing),
+      bars("Steady over-ring lens", [[0, -0.19, 0, 0.32, 0.03, 0.32]], glass),
+    );
+    const light = new T.Mesh(cone, air);
+    light.name = "Over-ring beam";
+    light.position.y = -0.2;
+    lamp.add(light);
+    rig.add(lamp);
+  }
+  scene.add(rig);
+  const own = new T.Color(show.colour || "#d4af37"),
+    colour = new T.Color();
+  return (t, cue) => {
+    // Brightness is fixed. Only the colour eases, with the stage wash.
+    const wash = cue.colour ? cue.wash : 0;
+    glow.color.copy(own);
+    beam.tint.value.copy(white);
+    if (!wash) return;
+    colour.setRGB(...cue.colour);
+    glow.color.lerp(colour, wash);
+    beam.tint.value.lerp(colour, 0.7 * wash);
+  };
+}
+
+function truss(scene, room, set, screen) {
   const { rig, roof, wings, rows } = room;
   const { box, flare } = set;
   // The truss hangs from paired cables. Brace ends and spot fixtures
@@ -999,6 +1195,10 @@ function truss(scene, room, set) {
       z = Math.cos(a);
     // Low rooms have side banks instead of a closed truss in the wide shot.
     if (rows <= 12 && Math.abs(z) > 0.65) continue;
+    // Nor does it close in front of a hired video wall, or hang lamps between
+    // the wall and the wide camera.
+    if (screen.hired && z < -0.91) continue;
+    const clear = screen.hired && z > 0.75 && x > -0.4 && x < 0.65;
     for (const y of [rig - 0.49, rig]) box(x * ringRadius, y, z * ringRadius, width, 0.093, 0.26, steel, a);
     if (j % 2 === 0) {
       const drop = roof - rig;
@@ -1022,13 +1222,13 @@ function truss(scene, room, set) {
         0,
         (i % 2 ? 1 : -1) * Math.atan(width / 2.5),
       );
-      if (z > -0.91 && (i === 0 || (rows >= 9 && i % 2 === 0))) {
+      if (!clear && z > -0.91 && (i === 0 || (rows >= 9 && i % 2 === 0))) {
         box(px, rig - 0.773, pz, 0.43, 0.42, 0.43, 0x1e2938, a, 0.61);
         box(px - x * 0.204, rig - 0.92, pz - z * 0.204, 0.29, 0.19, 0.22, white, a, 0.61);
         flare(px - x * 0.39, rig - 1.07, pz - z * 0.39, 2.83);
       }
     }
-    if (j % 2 === 0 && z > -0.91 && rows >= 9) {
+    if (!clear && j % 2 === 0 && z > -0.91 && rows >= 9) {
       const pivot = new T.Group();
       pivot.position.set(x * (ringRadius - 0.39), rig - 1.07, z * (ringRadius - 0.39));
       scene.add(pivot);
@@ -1122,10 +1322,12 @@ export function venue(scene, show) {
   grandstands(scene, room, set);
   barricades(set, room.accent);
   runway(scene, room, set);
-  entrance(scene, room, set, show);
   const productionModules = productionModuleIds(show, tier);
-  const lamps = supplementalProduction(scene, room, show, productionModules);
-  const { beams, haze: beam } = truss(scene, room, set);
+  const main = screenFor(room, productionModules.includes("main-screen"));
+  const feed = videoFeed(show);
+  entrance(scene, room, set, show, main, feed);
+  const lamps = supplementalProduction(scene, room, show, productionModules, audience, feed);
+  const { beams, haze: beam } = truss(scene, room, set, main);
   ringside(scene, set, audience);
   const { lights, glow } = set.finish(show, tier);
   const fire = motion ? pyro(scene, room) : null;
@@ -1144,9 +1346,14 @@ export function venue(scene, show) {
     rows,
     productionModules,
     count: audience.count,
-    // `cue` comes from stageCue. Without one, the entrance keeps the
-    // original fountains and blue rig.
-    animate(t, heat, sample, cue) {
+    // The top edge of the main screen, for the cameras that show all of it.
+    screenTop: screenBase + main.height + 0.08,
+    // Draws a match's entrance pictures for the hired screens. Resolves to a
+    // function that puts them up, or to nothing without any hired screen.
+    load: (match) => feed.load(match),
+    // `cue` comes from stageCue and `screens` from screenCue. Without a cue,
+    // the entrance keeps the original fountains and blue rig.
+    animate(t, heat, sample, cue, screens) {
       const walk = sample?.beat?.walk != null;
       const fx = cue ?? {
         pyro: walk ? { style: "fountains", time: (sample.u ?? 0) * 7 - 1.28 } : null,
@@ -1159,12 +1366,14 @@ export function venue(scene, show) {
       fire?.(fx.pyro ?? { time: -1 }, tint);
       air(t, fx.haze, tint, fx.wash, motion);
       audience.animate(t, heat, sample);
+      audience.stage.setRGB(...(tint ?? [0, 0, 0])).multiplyScalar(fx.wash);
       glow.tint.value.setRGB(...(tint ?? [0.36, 0.69, 1]));
       glow.wash.value = tint ? fx.wash : 0;
       beam.tint.value.copy(blue);
       if (tint) beam.tint.value.lerp(lamp.setRGB(...tint), fx.wash);
       beam.glow.value = 0.304 * (1 + 0.35 * fx.haze);
-      if (screen) {
+      feed.animate(screens);
+      if (!main.hired) {
         screen.material.color.copy(white);
         if (tint) screen.material.color.lerp(lamp.setRGB(...tint), 0.4 * fx.wash);
       }
