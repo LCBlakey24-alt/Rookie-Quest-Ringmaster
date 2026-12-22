@@ -6,7 +6,7 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 
 // A capsule between the shoulders catches the inside shoulder when
 // wrestlers pass head to head. The hips form a shorter, lower bar.
-export function clearBody(a, b, share) {
+export function clearBody(a, b, share, weight = 1) {
   if (a.origin.distanceToSquared(b.origin) > 2.3 ** 2) return;
   const contacts = new Vector3();
   let largest = 0;
@@ -46,17 +46,17 @@ export function clearBody(a, b, share) {
   normal.y = 0;
   normal.normalize().multiplyScalar(largest * 1.72);
   normal.addScaledVector(contacts, 0.22 / largest);
-  normal.clampLength(0, Math.min(largest * 1.49, 0.186));
+  normal.clampLength(0, Math.min(largest * 1.49, 0.186)).multiplyScalar(weight);
   a.move(normal.clone().multiplyScalar(share));
   b.move(normal.multiplyScalar(share - 1));
 }
 
 // Steer a knee sideways in the hip's bend plane, leaving both ankle
 // goals fixed. The leg solver enforces shin length and the bend limits.
-export function clearKnees(a, b) {
+export function clearKnees(a, b, share = 1) {
   // Blend out while one wrestler goes inverted or the pair separates.
   const upright = clamp((1.1 - Math.max(Math.abs(a.p.pitch), Math.abs(b.p.pitch))) / 0.2);
-  const weight = upright * clamp((1.04 - a.origin.distanceToSquared(b.origin)) / 0.15);
+  const weight = share * upright * clamp((1.04 - a.origin.distanceToSquared(b.origin)) / 0.15);
   if (!weight) return;
   const x = a.knees,
     y = b.knees;

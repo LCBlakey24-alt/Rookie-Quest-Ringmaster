@@ -1,6 +1,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
+import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
 import { rampHeight } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
@@ -24,7 +25,11 @@ function tension(ropes, pads, action, m, t, sample) {
   const load = climbing ? ease(t, 17.63, 18.39) * (1 - ease(t, 19.02, 19.2)) : 0;
   const brace = climbing ? ease(t, 16.83, 17.09) * (1 - ease(t, 19.14, 19.49)) : 0;
   const kickback = (dt) => (dt < 0 || dt > 0.95 ? 0 : Math.sin(26 * dt) * Math.exp(-4.9 * dt));
-  const ringOut = b?.key === "rebound" ? kickback((sample.u - 0.49) * b.length) : 0;
+  // The strand on that side of the ring kicks as the opponent comes off it.
+  const whipped = b?.form === "spinebuster";
+  const off = whipped ? slamPhase(b, slams.spinebuster.rope) : 0.49;
+  const ringOut = whipped || b?.key === "rebound" ? kickback((sample.u - off) * b.length) : 0;
+  const far = whipped ? b.variant : 1;
   const bounce = m.move === "aerial" ? kickback(t - 19.14) : 0;
   // A mat impact transfers a short, damped vibration into the strands.
   const contact = b?.landing;
@@ -38,7 +43,7 @@ function tension(ropes, pads, action, m, t, sample) {
   for (const { rope, u, v, y, base } of ropes) {
     let push = 0,
       spot = 0;
-    const pull = (b?.offense ? 1 : -1) * u > 0.5 && v * (b?.offense ? -1 : 1) > 0.5;
+    const pull = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
     for (const point of action) {
       const contact = ease(u * point.x + v * point.z, 2.03, 2.41);
       if (contact > push) {

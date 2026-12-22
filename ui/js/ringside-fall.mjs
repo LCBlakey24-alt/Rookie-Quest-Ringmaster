@@ -9,6 +9,7 @@
 import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
 import { poseRig, flexion } from "./ringside-pose.mjs";
 import { liftHands } from "./ringside-canvas.mjs";
+import { flatBack } from "./ringside-slams.mjs";
 
 const hz = 60;
 const substeps = 4;
@@ -140,6 +141,7 @@ const id = (object) => {
 export function falling(frame) {
   const { beat, u } = frame;
   if (!beat || beat.landing == null || beat.attempt || !(beat.key in fallPlan.tail)) return null;
+  if (!flatBack(beat)) return null;
   const dt = (u - beat.landing) * beat.length;
   if (dt <= 0 || dt >= fallPlan.tail[beat.key]) return null;
   const receiver = 1 - beat.offense;

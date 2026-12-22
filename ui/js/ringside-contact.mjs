@@ -10,6 +10,7 @@ import { fitCover } from "./ringside-pins.mjs";
 import { gripSurface } from "./ringside-hands.mjs";
 import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
+import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 
 const up = new Vector3(0, 1, 0);
 function smooth(x, a, b) {
@@ -98,12 +99,13 @@ function body(p, { scale, joints }, side) {
   };
 }
 
-function separate(a, b) {
+function separate(a, b, weight = 1) {
+  if (!weight) return;
   // Correct the deepest overlap, with less displacement for the heavier
   // wrestler or one already braced on the canvas. Preserve planted boots.
   const mobility = (actor) => (0.08 + smooth(actor.origin.y, 0.17, 0.63)) / actor.scale.x;
   const share = mobility(a) / (mobility(a) + mobility(b));
-  clearBody(a, b, share);
+  clearBody(a, b, share, weight);
   const normal = new Vector3();
   for (let pass = 0; pass < 3; pass++) {
     let depth = 0;
@@ -117,11 +119,11 @@ function separate(a, b) {
       }
     if (depth < 0.0001) break;
     if (normal.lengthSq() < 1e-8) normal.set(0, 0, 1);
-    normal.normalize().multiplyScalar(Math.min(0.05, depth));
+    normal.normalize().multiplyScalar(weight * Math.min(0.05, depth));
     a.move(normal.clone().multiplyScalar(share));
     b.move(normal.multiplyScalar(share - 1));
   }
-  clearKnees(a, b);
+  clearKnees(a, b, weight);
 }
 
 // Keep the end of the glove or boot at the surface of its target. Let
@@ -398,7 +400,7 @@ function backBump(poses, frame, m, M) {
   const { beat } = frame;
   let dt, key, offense;
   if (beat) {
-    if (beat.landing == null || !slapping[beat.key]) return;
+    if (beat.landing == null || !slapping[beat.key] || !flatBack(beat)) return;
     ({ key, offense } = beat);
     dt = (frame.u - beat.landing) * beat.length;
   } else {
@@ -457,6 +459,7 @@ function pairedPose(m, tracks, rigs, frame, M, member) {
   const { beat, u } = frame;
   if (
     beat?.landing != null &&
+    flatBack(beat) &&
     ["powerbomb", "chokeslam", "suplex", "rebound", "dropkick"].includes(beat.key)
   ) {
     const dt = (u - beat.landing) * beat.length;
@@ -496,7 +499,8 @@ export function contact(poses, rigs, frame, m, M, sample) {
       diver.p.splashSupport = support;
     }
   }
-  separate(a, b);
+  // A slam's own keyframes keep the pair apart while they are in the hold.
+  separate(a, b, isSlam(beat) ? 1 - slamHold(beat, u) : 1);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
     if (lock) {
@@ -541,6 +545,8 @@ export function contact(poses, rigs, frame, m, M, sample) {
     lead.reach(lead.p.hands[0], hand, w);
     receiver.reach(receiver.p.hands[1], hand, w);
     lead.reach(lead.p.hands[1], hand.clone().lerp(receiver.shoulders[1], 0.39), w);
+  } else if (isSlam(beat)) {
+    slamContact(lead, receiver, beat, u);
   } else if (["powerbomb", "suplex", "chokeslam"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }

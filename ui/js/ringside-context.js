@@ -47,7 +47,9 @@
       });
       segment.winnerId = talent.resolve(segment.winner, roster);
       segment.startFatigue = workers.map((w) => w.fatigue);
-      segment.matchContext = { version: 1, week, workers };
+      // `moves` is the move book this match was booked under. Reports from
+      // before a book keep the moves they were watched with.
+      segment.matchContext = { version: 1, week, workers, moves: 1 };
       return segment;
     });
   }

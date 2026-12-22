@@ -309,6 +309,8 @@ for (const model of ["male", "female"]) {
   for (const [key, form] of [
     ["powerbomb"],
     ["powerbomb", "popup"],
+    ["powerbomb", "spinebuster"],
+    ["powerbomb", "driver"],
     ["chokeslam"],
     ["suplex"],
     ["rebound"],
@@ -346,7 +348,8 @@ for (const model of ["male", "female"]) {
             }
           }
         }
-        note("landing palm gap", nearest, where);
+        // In a sit-out the arms are held or hanging, so no palm slaps the mat.
+        if (form !== "driver") note("landing palm gap", nearest, where);
       }
   }
   // Compare actual retargeted wrist pivots, not just the requested targets.
@@ -382,14 +385,16 @@ for (const model of ["male", "female"]) {
         inspect("entrance", (t) => entrance(run.at(at + t), 0, rigs[side].scale), 0, 6.99);
       if (beat?.key === "powerbomb")
         for (const offense of [0, 1]) {
-          const pop = { ...beat, offense, form: "popup" };
-          inspect(
-            "powerbomb popup " + offense + " " + side,
-            (t) =>
-              activePoses(m0, tracks, rigs, { ...run.at(t + at), beat: pop, u: t / pop.length }, M)[side],
-            0,
-            beat.length - 1 / hz,
-          );
+          for (const form of ["popup", "spinebuster", "driver"]) {
+            const pop = { ...beat, offense, form };
+            inspect(
+              ["powerbomb", form, offense, side].join(" "),
+              (t) =>
+                activePoses(m0, tracks, rigs, { ...run.at(t + at), beat: pop, u: t / pop.length }, M)[side],
+              0,
+              beat.length - 1 / hz,
+            );
+          }
         }
     }
   }

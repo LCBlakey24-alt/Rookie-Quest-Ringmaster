@@ -5,6 +5,7 @@ import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
 import { poseRig, flexion } from "./ringside-pose.mjs";
 import { landing } from "./ringside-canvas.mjs";
 import { falling, ragdoll } from "./ringside-fall.mjs";
+import { flatBack } from "./ringside-slams.mjs";
 
 const step = 1 / 120;
 const interval = 1 / 60;
@@ -157,6 +158,8 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
   const neck = force * Math.exp(-7.8 * dt) * Math.sin(22 * dt) * release;
   p.look += side * neck * (down ? 0.47 : body ? 0.09 : 0.39);
   if (limp?.[receiver] > 0) return;
+  // In a sit-out the attacker still has hold of the body.
+  if (!flatBack(beat)) return;
   p.nod += neck * (down ? 0.097 : body ? 0.145 : -0.18);
   p.twist += side * neck * (controlled ? 0.026 : down ? 0.069 : 0.17);
 
