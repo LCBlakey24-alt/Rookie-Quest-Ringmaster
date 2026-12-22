@@ -304,7 +304,7 @@ test("reduced motion keeps the colours but stills the pyro, haze drift and beams
   assert.equal(scene.getObjectByName("Entrance pyro"), undefined);
   const pivots = scene.children.filter((o) => o.isGroup && o.children[0]?.geometry?.type === "ConeGeometry");
   const screen = scene.getObjectByName("Main screen");
-  const puffs = scene.children.filter((o) => o.isSprite && o.name !== "Gerb");
+  const puffs = scene.children.filter((o) => o.name === "Haze");
   const state = () => ({
     beams: pivots.map((p) => p.rotation.toArray().slice(0, 3)),
     puffs: puffs.map((p) => [p.position.x, p.position.z]),
@@ -318,7 +318,8 @@ test("reduced motion keeps the colours but stills the pyro, haze drift and beams
   const plain = screen.material.color.clone();
   house.animate(9, 0.8, sample, { ...blank, haze: 1, colour: [1, 0.2, 0.3], wash: 1 });
   assert.ok(screen.material.color.g < plain.g - 0.2);
-  assert.ok(puffs[0].material.color.r > puffs[0].material.color.b);
+  const { tint } = puffs[0].material.uniforms;
+  assert.ok(tint.value.r > tint.value.b);
   house.animate(9, 0.8, sample, blank);
   assert.ok(puffs.every((p) => !p.visible));
   assert.ok(screen.material.color.equals(plain));

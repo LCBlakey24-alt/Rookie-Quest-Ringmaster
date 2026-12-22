@@ -169,7 +169,9 @@ function keepMark(material) {
   material.blendDstAlpha = T.OneFactor;
 }
 
-export function broadcastFocus(renderer, scene) {
+// `house` is how much of the room's light stays up beyond the ring; each
+// room sets its own.
+export function broadcastFocus(renderer, scene, house = show.house) {
   const depth = new T.DepthTexture(1280, 720, T.UnsignedIntType);
   const target = new T.WebGLRenderTarget(1280, 720, { depthTexture: depth });
   // Contact shading is smooth, so half the feed's resolution is enough.
@@ -182,7 +184,7 @@ export function broadcastFocus(renderer, scene) {
     lens: { value: new T.Vector2(1, 1) },
     toWorld: { value: new T.Matrix4() },
     spot: { value: new T.Vector4() },
-    stage: { value: new T.Vector3(show.pool, show.spill, show.house) },
+    stage: { value: new T.Vector3(show.pool, show.spill, house) },
     nearPlane: { value: 0 },
     farPlane: { value: 0 },
     focus: { value: 0 },
