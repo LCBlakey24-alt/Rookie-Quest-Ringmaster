@@ -190,7 +190,8 @@ function keepMark(material) {
 // room sets its own.
 export function broadcastFocus(renderer, scene, house = show.house) {
   const depth = new T.DepthTexture(1280, 720, T.UnsignedIntType);
-  const target = new T.WebGLRenderTarget(1280, 720, { depthTexture: depth });
+  // Four samples a pixel, or ropes and hairlines break up into steps and dots.
+  const target = new T.WebGLRenderTarget(1280, 720, { depthTexture: depth, samples: 4 });
   // Contact shading is smooth, so half the feed's resolution is enough.
   const shading = new T.WebGLRenderTarget(640, 360, { depthBuffer: false });
   const uniforms = {

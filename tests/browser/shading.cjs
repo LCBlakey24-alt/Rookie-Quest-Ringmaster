@@ -1,7 +1,7 @@
-// Rendered check of two things that used to turn black in the 3D match: long
-// fair hair below the nape, and any gap a hand's width or two across, such as
-// the canvas between two legs. No career is opened or saved. Serve the browser
-// build first, see README.
+// Rendered check of the 3D match picture: long fair hair stays fair below the
+// nape, folds and gaps are shaded but never black, and a straight edge is
+// not stepped. No career is opened or saved. Serve the browser build first, see
+// README.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
@@ -68,6 +68,26 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         wall[name] = read(front, 0.16, 0, 0) / read(front, 1.2, 0, 0);
       }
 
+      // The edge of a tilted slab. Add up the light in each column and it gives
+      // the height of the edge there, which should follow one straight line.
+      const slope = new T.Scene();
+      const slab = new T.Mesh(new T.BoxGeometry(6, 1, 0.01), grey);
+      slab.position.y = -0.5;
+      const tilt = new T.Group();
+      tilt.add(slab);
+      tilt.rotation.z = 0.07;
+      slope.add(tilt);
+      draw(slope, camera([0, 0, 5], [0, 0, 0]));
+      const full = pixels[4 * (320 * 1280 + 640) + 1];
+      const heights = [];
+      for (let x = 340; x < 940; x++) {
+        let sum = 0;
+        for (let y = 320; y < 400; y++) sum += pixels[4 * (y * 1280 + x) + 1] / full;
+        heights.push(sum - Math.tan(0.07) * (x - 640));
+      }
+      const mean = heights.reduce((a, b) => a + b, 0) / heights.length;
+      const rough = Math.sqrt(heights.reduce((a, b) => a + (b - mean) ** 2, 0) / heights.length);
+
       // The same fair hair at the back of the head and halfway down the back.
       const hair = {};
       for (const frame of ["male", "female"]) {
@@ -106,7 +126,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         hair[frame] = { head: strip(0.15), back: strip(0.42), ends: strip(0.6) };
         hair[frame].png = renderer.domElement.toDataURL("image/png");
       }
-      return { wall, hair };
+      return { wall, hair, rough };
     });
     assert.deepEqual(errors, []);
     if (process.env.SHOTS)
@@ -120,6 +140,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     console.log("wall behind a bar:", say(seen.wall).join(", "));
     for (const h of Object.values(seen.hair)) delete h.png;
     for (const [frame, h] of Object.entries(seen.hair)) console.log(frame, "hair:", say(h).join(", "));
+    console.log("steps along a straight edge:", seen.rough.toFixed(2), "of a pixel");
+    assert.ok(seen.rough < 0.12, `a straight edge is stepped: ${seen.rough}`);
     // A shadow you can see, never a black hole, and none across open space.
     for (const name of ["touching", "near"])
       assert.ok(seen.wall[name] > 0.7 && seen.wall[name] < 0.93, `${name}: ${seen.wall[name]}`);
@@ -130,7 +152,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         ["ends", 0.5],
       ])
         assert.ok(h[part] > least * h.head, `${frame} hair, ${part}: ${h[part]} of ${h.head}`);
-    console.log("PASS shading: fair hair to its ends, and folds that keep some light");
+    console.log("PASS shading: fair hair to its ends, folds that keep some light, and even edges");
   } finally {
     await browser.close();
   }
