@@ -12,6 +12,7 @@ import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { pressContact, pressHold } from "./ringside-press.mjs";
+import { suplexContact } from "./ringside-suplex.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
@@ -230,10 +231,7 @@ function carry(a, b, key, t, form) {
     follow(a, b, windowAt(t, pop ? 0.08 : 0.292, pop ? 0.18 : 0.409, 0.78, 0.977));
     follow(b, a, windowAt(t, pop ? 0.13 : 0.347, pop ? 0.2 : 0.423, 0.501, 0.567));
   }
-  // Tuck before the wrist crosses the bend axis and let the elbow
-  // unfold after the hand has let go. Cutting this at release pops the
-  // elbow even if the wrist itself has a continuous trajectory.
-  if (key === "suplex") b.p.elbows[0].x -= 0.57 * windowAt(t, 0.455, 0.516, 0.552, 0.608);
+  if (key === "suplex") return suplexContact(a, b, t);
   // The pop-up catch meets the runner's hips as both boots plant.
   // It holds the thighs through most of the drive down and lets go late.
   const grip = pop ? windowAt(t, 0.232, 0.268, 0.553, 0.612) : windowAt(t, 0.161, 0.259, 0.514, 0.572);
@@ -370,43 +368,6 @@ function carry(a, b, key, t, form) {
     const crest = b.origin.clone().lerp(b.waist, 0.35).addScaledVector(across, -0.083);
     gripSurface(a, 0, hip, crest, 0.12, grip);
     b.reach(b.p.hands[0], a.shoulders[1].clone().lerp(b.chest, 0.54), grip);
-  } else {
-    // Roll around the waistband during inversion. The receiver drapes
-    // the free arm across the lifter's shoulders as the near arm hooks.
-    const waist = b.waist
-      .clone()
-      .lerp(b.origin, 0.29)
-      .addScaledVector(across, 0.171 - 0.081 * lifting + 0.048 * arc)
-      .addScaledVector(front, 0.119 - 0.219 * lifting);
-    const shoulder = b.shoulders[0]
-      .clone()
-      .addScaledVector(across, 0.087)
-      .addScaledVector(front, 0.1 - 0.042 * lifting);
-    // Slide onto the trapezius during the drive. Reaching straight to
-    // the far shoulder here stretches the arm through the lifter’s chest.
-    const tuck = windowAt(t, 0.235, 0.309, 0.39, 0.443);
-    const pad = a.shoulders[1].clone().lerp(a.shoulders[0], 0.36 * tuck);
-    const wrap = pad
-      .clone()
-      .addScaledVector(up, 0.098 + 0.035 * tuck)
-      .addScaledVector(across, -0.054)
-      .addScaledVector(across.clone().cross(up), -0.082 * tuck);
-    const belt = b.waist.clone().lerp(b.origin, 0.29).addScaledVector(across, 0.034);
-    gripSurface(a, 0, waist, belt, 0.14, grip);
-    gripSurface(a, 1, shoulder, b.shoulders[0], 0.1, grip);
-    gripSurface(b, 0, wrap, pad, 0.082, grip);
-    // Turn each palm towards what it holds. The far hand reaches over the
-    // shoulder palm down, and the receiver's draped palm turns back in as the
-    // body goes over. The belt hand hooks its fingers inside the waistband, so
-    // its palm stays outward and does not follow the waist past the wrist.
-    a.p.grips[0].hooked = smooth(t, 0.36, 0.42);
-    a.p.roll[1] += 0.8 * windowAt(t, 0.161, 0.2, 0.28, 0.35);
-    b.p.roll[0] -= 0.4 * windowAt(t, 0.3, 0.35, 0.42, 0.485);
-    b.p.elbows[0].x += 0.49 * grip;
-    // While inverted, the draped elbow rides up over the outside of the
-    // lifter's near shoulder. Pointing it out from the receiver's own side
-    // would drive the upper arm through the lifter's chest.
-    b.p.elbows[0].lerp(new Vector3(-0.85, 0.47, -0.5), windowAt(t, 0.3, 0.35, 0.43, 0.47));
   }
 }
 

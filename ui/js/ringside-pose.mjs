@@ -14,6 +14,7 @@ import {
 } from "./ringside-footwork.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { pressLimbs, pressPose } from "./ringside-press.mjs";
+import { suplexRoots } from "./ringside-suplex.mjs";
 import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
@@ -687,58 +688,47 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       ? lead
         ? bombLifter
         : bombReceiver
-      : lead
-        ? [
-            [0, -0.94, 0.92],
-            [0.16, -0.52, 0.92],
-            [0.25, -0.28, 0.85, 0, 0.36],
-            [0.295, -0.263, 0.808, 0, 0.425],
-            [0.325, -0.245, 0.639, 0, 0.55],
-            // Drive with the legs first. Unfold the spine as the hips rise.
-            [0.364, -0.225, 0.772, 0, 0.449],
-            [0.426, -0.17, 0.947, 0, -0.08],
-            [0.471, -0.155, 0.904, 0, -0.146],
-            [0.49, -0.15, 0.932, 0, -0.112],
-            [0.55, suplex ? -0.204 : -0.24, suplex ? 0.75 : 0.865, suplex ? -0.68 : 0, suplex ? -0.09 : 0.36],
-            [
-              0.62,
-              suplex ? -0.25 : -0.343,
-              suplex ? 0.16 : 0.59,
-              suplex ? -Math.PI / 2 : 0,
-              suplex ? 0 : 0.61,
-            ],
-            [
-              0.69,
-              suplex ? -0.25 : -0.46,
-              suplex ? 0.16 : 0.615,
-              suplex ? -Math.PI / 2 : 0,
-              suplex ? 0 : 0.47,
-            ],
-            // Only the suplex sends the attacker down onto their back.
-            suplex ? [0.77, -0.55, 0.36, -0.65, 0.53] : [0.77, -0.536, 0.784, 0, 0.34],
-            suplex ? [0.85, -0.84, 0.56, 0, 0.42] : [0.85, -0.779, 0.913, 0, 0.176],
-            [0.94, -0.95, 0.913],
-            [1, -0.94, 0.92],
-          ]
-        : [
-            [0, -0.94, 0.92],
-            [0.16, -0.54, 0.93],
-            [0.25, -0.35, 0.925, suplex ? 0.37 : 0, 0.19],
-            [0.325, -0.32, 0.91, suplex ? 0.83 : 0, 0.24],
-            [0.38, -0.29, 1.213, suplex ? 1.79 : -0.12, 0.18],
-            [0.44, suplex ? -0.198 : -0.286, suplex ? 2.04 : 1.446, suplex ? 2.99 : -0.123, 0.12],
-            [0.471, suplex ? -0.19 : -0.286, suplex ? 1.987 : 1.401, suplex ? 3.05 : -0.169, 0.088],
-            [0.49, suplex ? -0.18 : -0.286, suplex ? 2.009 : 1.459, suplex ? 3.12 : -0.16, 0.079],
-            [0.55, suplex ? 0.635 : -0.41, suplex ? 1.69 : 1.273, suplex ? 4.031 : -0.72, 0],
-            [0.598, suplex ? 1.478 : -0.52, 0.66, suplex ? 4.56 : -1.38, 0],
-            [0.62, suplex ? 1.71 : -0.547, 0.149, suplex ? 4.712 : -1.571, 0],
-            [0.636, suplex ? 1.71 : -0.547, 0.195, suplex ? 4.712 : -1.571, 0],
-            [0.69, suplex ? 1.71 : -0.547, 0.151, suplex ? 4.712 : -1.571, 0],
-            [0.77, suplex ? 1.5 : -0.733, 0.265, suplex ? 5.24 : -0.943, 0.426],
-            [0.88, suplex ? 1.29 : -0.93, 0.565, suplex ? 6.06 : -0.191, 0.51],
-            [0.964, suplex ? 1.16 : -0.965, 0.91, suplex ? Math.PI * 2 : 0, 0.16],
-            [1, suplex ? 1.16 : -0.94, 0.92, suplex ? Math.PI * 2 : 0, 0.12],
-          ];
+      : suplex
+        ? suplexRoots[lead ? "lead" : "receiver"]
+        : lead
+          ? [
+              [0, -0.94, 0.92],
+              [0.16, -0.52, 0.92],
+              [0.25, -0.28, 0.85, 0, 0.36],
+              [0.295, -0.263, 0.808, 0, 0.425],
+              [0.325, -0.245, 0.639, 0, 0.55],
+              // Drive with the legs first. Unfold the spine as the hips rise.
+              [0.364, -0.225, 0.772, 0, 0.449],
+              [0.426, -0.17, 0.947, 0, -0.08],
+              [0.471, -0.155, 0.904, 0, -0.146],
+              [0.49, -0.15, 0.932, 0, -0.112],
+              [0.55, -0.24, 0.865, 0, 0.36],
+              [0.62, -0.343, 0.59, 0, 0.61],
+              [0.69, -0.46, 0.615, 0, 0.47],
+              [0.77, -0.536, 0.784, 0, 0.34],
+              [0.85, -0.779, 0.913, 0, 0.176],
+              [0.94, -0.95, 0.913],
+              [1, -0.94, 0.92],
+            ]
+          : [
+              [0, -0.94, 0.92],
+              [0.16, -0.54, 0.93],
+              [0.25, -0.35, 0.925, 0, 0.19],
+              [0.325, -0.32, 0.91, 0, 0.24],
+              [0.38, -0.29, 1.213, -0.12, 0.18],
+              [0.44, -0.286, 1.446, -0.123, 0.12],
+              [0.471, -0.286, 1.401, -0.169, 0.088],
+              [0.49, -0.286, 1.459, -0.16, 0.079],
+              [0.55, -0.41, 1.273, -0.72, 0],
+              [0.598, -0.52, 0.66, -1.38, 0],
+              [0.62, -0.547, 0.149, -1.571, 0],
+              [0.636, -0.547, 0.195, -1.571, 0],
+              [0.69, -0.547, 0.151, -1.571, 0],
+              [0.77, -0.733, 0.265, -0.943, 0.426],
+              [0.88, -0.93, 0.565, -0.191, 0.51],
+              [0.964, -0.965, 0.91, 0, 0.16],
+              [1, -0.94, 0.92, 0, 0.12],
+            ];
   // The suplex changes ends. Both wrestlers circle back around one
   // another during recovery so they cannot pass through each other.
   const t = throwPhase(kind, u, length, form);
@@ -926,13 +916,6 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
         hand.lerp(release, drive);
       }
       p.elbows[i].x += d * (0.45 * lift + 0.35 * drive);
-      // In a suplex the opponent hangs along the near flank. Keep that elbow
-      // tucked down and back at the hip during the lift, not out into their
-      // ribs, then turn it in under their waist as they pass overhead.
-      if (suplex && !i) {
-        const pole = v(-0.25, -0.75, -0.6).lerp(v(-0.6, -0.4, -0.6), smooth(t, 0.33, 0.41));
-        p.elbows[0].lerp(pole, envelope(t, 0.22, 0.319, 0.56, 0.6));
-      }
       // The chokeslam crouch opens the knees wide around the falling legs.
       if (!bomb && !suplex) p.knees[i].x += d * 0.6 * drive;
       // The headscissors turns the knees out around the receiver's head.
@@ -1111,7 +1094,7 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       const goal = v(
         d * 0.196 + (p.z - lane) / scale.x,
         soleDepth - p.y,
-        (kneels ? -0.6 : -0.31) - p.x + (kneels ? 0 : d * 0.073),
+        (kneels ? -0.6 : suplex ? -0.56 : -0.31) - p.x + (kneels ? 0 : d * 0.073),
       );
       shoe.lerp(goal, brace);
       p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
