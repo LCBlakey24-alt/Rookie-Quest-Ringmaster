@@ -198,16 +198,6 @@ test("a worn-out wrestler stands lower and more bent, and hurts for longer", asy
     }
     return { hips: hips / n, bend: bend / n };
   };
-  const fresh = carry(5),
-    spent = carry(85);
-  assert.ok(
-    fresh.hips - spent.hips > 0.03,
-    `hips ${fresh.hips.toFixed(3)} fresh, ${spent.hips.toFixed(3)} spent`,
-  );
-  assert.ok(
-    spent.bend - fresh.bend > 0.06,
-    `bent ${fresh.bend.toFixed(3)} fresh, ${spent.bend.toFixed(3)} spent`,
-  );
   // How long the same landing is favoured afterwards.
   const hurt = (tired) => {
     const beat = {
@@ -226,7 +216,19 @@ test("a worn-out wrestler stands lower and more bent, and hurts for longer", asy
     }
     return last;
   };
-  assert.ok(hurt(0.7) > hurt(0.15) + 2, `${hurt(0.15)} s fresh, ${hurt(0.7)} s worn`);
+  // As worn as a match starts, and as worn as a long one ends.
+  const fresh = carry(20),
+    spent = carry(60);
+  if (process.env.SHOW) console.log("fatigue", fresh, spent, hurt(0.2), hurt(0.5));
+  assert.ok(
+    fresh.hips - spent.hips > 0.03,
+    `hips ${fresh.hips.toFixed(3)} fresh, ${spent.hips.toFixed(3)} spent`,
+  );
+  assert.ok(
+    spent.bend - fresh.bend > 0.06,
+    `bent ${fresh.bend.toFixed(3)} fresh, ${spent.bend.toFixed(3)} spent`,
+  );
+  assert.ok(hurt(0.5) > hurt(0.2) + 2, `${hurt(0.2)} s fresh, ${hurt(0.5)} s worn`);
 });
 
 test("a lock-up leans in, with the shoulders well ahead of the boots", async () => {

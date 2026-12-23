@@ -295,7 +295,7 @@ function carry(a, b, key, t, form) {
         .addScaledVector(out, 0.112 * b.scale.x * (1 - 0.5 * drive))
         .addScaledVector(up, 0.045 * wrap - 0.11 * drive);
       gripSurface(a, i, flank.lerp(side, toss), waist.lerp(bone, toss), 0.17 - 0.052 * toss, held);
-      crown(a, b, i, d, across, windowAt(t, 0.375, 0.43, 0.514, 0.572));
+      crown(a, b, i, d, across, windowAt(t, 0.375, 0.43, 0.505, 0.572));
     }
   } else if (key === "powerbomb") {
     // Standing headscissors. The arms reach over the bent receiver's back
@@ -308,7 +308,7 @@ function carry(a, b, key, t, form) {
     // The receiver holds the backs of the lifter's thighs until the flip,
     // then steadies on the head.
     const hug = windowAt(t, 0.17, 0.25, 0.322, 0.35);
-    const ride = windowAt(t, 0.42, 0.475, 0.514, 0.572);
+    const ride = windowAt(t, 0.42, 0.475, 0.505, 0.572);
     for (const i of [0, 1]) {
       const d = i ? 1 : -1;
       const waist = b.origin.clone().lerp(b.waist, 1.2 - 0.78 * seat);
