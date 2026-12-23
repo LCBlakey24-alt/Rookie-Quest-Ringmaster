@@ -273,18 +273,19 @@ test("the display pass takes its lighting plan from the shared constants", async
   const { show } = await load();
   const source = fs.readFileSync("ui/js/ringside-focus.mjs", "utf8");
   assert.match(source, /stage: \{ value: new T\.Vector3\(show\.pool, show\.spill, house\) \}/);
-  // A room sets its own house level. Without one it is the shared constant.
-  assert.match(source, /function broadcastFocus\(renderer, scene, house = show\.house\)/);
+  // A building sets its own house level. Without one it is the shared constant.
+  assert.match(source, /const \{ house = show\.house, uplight = 0 \} = look;/);
   const arena = fs.readFileSync("ui/js/ringside-arena.mjs", "utf8");
-  assert.match(arena, /broadcastFocus\(renderer, scene, [\w.]+\.look\.house\)/);
+  assert.match(arena, /broadcastFocus\(renderer, scene, house\.room\)/);
   // The same fall-off as houseLight(), per pixel.
-  assert.match(source, /1\.-smoothstep\(stage\.x,stage\.y,length\(at\.xz\)\)/);
+  assert.match(source, /vec2 floorAt=\(toHall\*vec4\(at,1\.\)\)\.xz;/);
+  assert.match(source, /1\.-smoothstep\(stage\.x,stage\.y,length\(floorAt\)\)/);
   // The same pools as poolLight(), and the arena's cue decides their colour.
   assert.match(
     source,
     /one=\.5\+\.5\*cos\(5\.\*a\+\.31\*r\+\.23\*drift\),two=\.5\+\.5\*cos\(7\.\*a-\.24\*r-\.17\*drift\)/,
   );
-  assert.match(source, /\*house\.rgb\*stage\.z\*poolLight\(\(toHall\*vec4\(at,1\.\)\)\.xz\)/);
+  assert.match(source, /\*house\.rgb\*stage\.z\*poolLight\(floorAt\)/);
   assert.match(arena, /standsLight\([\w.]+\.look\.beam, cue, allowShake \? clock : 0\)/);
   assert.match(source, /1\.-smoothstep\(\.5\*spot\.z,1\.7\*spot\.z,length\(at\.xz-spot\.xy\)\)/);
   // No clock, frame counter or random source: a paused frame is stable.

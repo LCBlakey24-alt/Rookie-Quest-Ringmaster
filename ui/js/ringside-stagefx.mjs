@@ -146,6 +146,19 @@ export function wholeHall(s, motion, { last, roof, rows }) {
   return { from: [3.6 - 1.6 * push, y - 0.3 * push, from], aim: [0, aim, -15], light: rows > 20 ? 1.7 : 1.25 };
 }
 
+// The wide camera during a match: from behind the ring, looking over it at the
+// stage. In an open-air ground it goes up into the stands, over the lighting
+// truss, to take in the sky. `angle` is from the line straight down the ramp,
+// and `lens` is in degrees from top to bottom.
+export function wideMatch({ outdoors, run, rise }, screenTop) {
+  if (outdoors) return { distance: 30, angle: 0.1, height: 12.6, aim: 9.4, lens: longWalk.lens };
+  const distance = 15.56,
+    height = 6.47;
+  // A taller video wall lifts the shot just enough to keep its top in frame.
+  const over = Math.atan2(screenTop + rise + 0.1 - height, distance + 16.42 + run) - Math.PI / 10;
+  return { distance, angle: 0.25, height, aim: Math.max(4.1, height + distance * Math.tan(over)), lens: 48 };
+}
+
 // The wide entrance camera rides a crane over the ring and draws in from
 // fifteen metres to ten as the wrestler comes down the ramp. It stays above
 // the posts, the ropes and the cage throughout. It starts on the whole stage,

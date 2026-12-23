@@ -5,7 +5,8 @@
   hall it was held in. It changes what 3D matches look like, never a result, a
   gate or a bill.
 
-  The 3D side draws these from hall-plan.mjs, which has the same lists.
+  The 3D side draws these from hall-plan.mjs and ringside-rooms.mjs, which have
+  the same lists.
 */
 (function () {
   const option = (id, name, note) => Object.freeze({ id, name, note });
@@ -24,7 +25,36 @@
     arena: "hexagon",
     stadium: "square",
   });
+  // The buildings to choose from in each size of venue. The first is the usual
+  // one. They are kinds of building, not real places.
+  const HALLS = Object.freeze({
+    school: Object.freeze([option("gym", "School gym", "Bar joists and a steel deck over a wooden court")]),
+    hall: Object.freeze([
+      option("timber", "Timber hall", "Boards, beams and strings of lamps"),
+      option("bingo", "Bingo hall", "A low tiled ceiling, tube lights and painted sheets"),
+    ]),
+    fieldhouse: Object.freeze([
+      option("brick", "Brick fieldhouse", "Red trusses, roof lights and pennants"),
+      option("armoury", "Vaulted armoury", "One great arched roof on steel ribs"),
+    ]),
+    theatre: Object.freeze([
+      option("opera", "Opera house", "Red curtains under a painted dome"),
+      option("round", "Round concert hall", "Lit arches and a fluted dome hung with discs"),
+      option("ballroom", "Grand ballroom", "Coffers, tall mirrors and six chandeliers"),
+    ]),
+    arena: Object.freeze([
+      option("modern", "Modern arena", "A scoreboard over the ring and halos of light"),
+      option("garden", "Round garden", "A glowing ceiling slung on cables"),
+      option("octagon", "Timber-roofed hall", "Eight slopes of boards up to a lantern"),
+    ]),
+    stadium: Object.freeze([
+      option("bowl", "Open-air bowl", "Two tiers all the way round, under a dusk sky"),
+      option("dome", "White dome", "The same bowl under a roof of white cloth"),
+      option("stands", "Football ground", "Four separate stands and a pylon in each corner"),
+    ]),
+  });
   const known = (list, id) => list.some((item) => item.id === id);
+  const sizeOf = (hall) => Object.keys(HALLS).find((tier) => known(HALLS[tier], hall));
 
   // The parts of a saved choice that make sense. Anything else is left out.
   function clean(choice) {
@@ -33,7 +63,22 @@
     if (known(BARRICADES, choice.barricade)) out.barricade = choice.barricade;
     if (typeof choice.ringside === "number" && Number.isFinite(choice.ringside))
       out.ringside = Math.round(Math.max(SPACE.least, Math.min(SPACE.most, choice.ringside)) * 10) / 10;
+    // A building is chosen for its size of venue, so going back to a smaller one
+    // finds the building last used there.
+    const halls = { ...(choice.halls && typeof choice.halls === "object" ? choice.halls : {}) };
+    if (sizeOf(choice.hall)) halls[sizeOf(choice.hall)] = choice.hall;
+    const kept = Object.entries(halls).filter(
+      ([tier, id]) => Object.hasOwn(HALLS, tier) && known(HALLS[tier], id),
+    );
+    if (kept.length) out.halls = Object.fromEntries(kept);
     return out;
+  }
+  // A saved choice with some of its parts changed.
+  function merge(before, change) {
+    const a = clean(before),
+      b = clean(change);
+    const halls = { ...a.halls, ...b.halls };
+    return { ...a, ...b, ...(Object.keys(halls).length ? { halls } : {}) };
   }
   // Why a new choice cannot be used, or "".
   function problem(choice) {
@@ -42,14 +87,29 @@
       return "Choose a barricade on the list.";
     if (choice.ringside !== undefined && !(choice.ringside >= SPACE.least && choice.ringside <= SPACE.most))
       return `Leave between ${SPACE.least} and ${SPACE.most} metres at ringside.`;
+    if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
     return "";
   }
   // Everything a show needs, with the room's usual set-up filled in.
-  const complete = (choice, tier) => ({
-    barricade: Object.hasOwn(STANDARD, tier) ? STANDARD[tier] : "circle",
-    ringside: SPACE.usual,
-    ...clean(choice),
-  });
+  function complete(choice, tier) {
+    const { halls = {}, ...parts } = clean(choice);
+    const list = Object.hasOwn(HALLS, tier) ? HALLS[tier] : null;
+    return {
+      barricade: Object.hasOwn(STANDARD, tier) ? STANDARD[tier] : "circle",
+      ringside: SPACE.usual,
+      ...(list ? { hall: halls[tier] ?? list[0].id } : {}),
+      ...parts,
+    };
+  }
 
-  window.RingmasterArenaLayout = Object.freeze({ BARRICADES, SPACE, STANDARD, clean, problem, complete });
+  window.RingmasterArenaLayout = Object.freeze({
+    BARRICADES,
+    SPACE,
+    STANDARD,
+    HALLS,
+    clean,
+    merge,
+    problem,
+    complete,
+  });
 })();

@@ -41,8 +41,9 @@ rendering, or pay-per-view settlement was changed.
 - The calendar already builds the authoritative `date.venueId` and capacity
   and freezes the date into the report/history at settlement. Use calendar
   compatibility rather than a player's choice of static background art.
-- The four financial venues now map authoritatively to existing scene tiers:
-  hall -> hall, home -> fieldhouse, civic -> theatre, special -> arena.
+- The five financial venues map authoritatively to existing scene tiers:
+  hall -> hall, home -> fieldhouse, civic -> theatre, special -> arena,
+  stadium -> stadium.
   The Booking Board displays the tier (read-only). A new report normalises
   old draft tier data, and the GM card is stamped atomically with the
   broadcast lock. Existing locked broadcasts and completed archives retain

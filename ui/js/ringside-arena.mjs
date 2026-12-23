@@ -30,6 +30,7 @@ import {
   screenCue,
   stageCue,
   wholeHall,
+  wideMatch,
   wideEntrance,
 } from "./ringside-stagefx.mjs";
 
@@ -331,15 +332,8 @@ function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
     }
   }
   if (mode === "arena") {
-    // From behind the ring, looking over it at the stage. In an open-air ground
-    // it goes up into the stands, over the lighting truss, to take in the sky.
-    const { outdoors, run, rise } = room;
-    distance = outdoors ? 30 : 15.56;
-    angle = eighth + (outdoors ? 0.1 : 0.25);
-    height = outdoors ? 12.6 : 6.47;
-    // A taller video wall lifts the shot just enough to keep its top in frame.
-    const over = Math.atan2(screenTop + rise + 0.1 - height, distance + 16.42 + run) - Math.PI / 10;
-    aim = outdoors ? 9.4 : Math.max(4.1, height + distance * Math.tan(over));
+    ({ distance, height, aim, angle } = wideMatch(room, screenTop));
+    angle += eighth;
     centre = 0;
   }
   if (mode === "hard") {
@@ -525,6 +519,7 @@ export function arena(show) {
     screen.dataset.venueTier = house.tier;
     screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
+    screen.dataset.hall = house.room.hall;
     screen.dataset.barricade = house.room.barricade;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
@@ -729,7 +724,7 @@ export function arena(show) {
         screen.dataset.shot = close.shot;
       } else {
         const away = outside ? outsideFocus(beat, sample.u, action) : null;
-        if (mode === "arena") zoom(run ? longWalk.lens : 48);
+        if (mode === "arena") zoom(wideMatch(house.room, house.screenTop).lens);
         clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house, away);
       }
       if (finale && directed) {

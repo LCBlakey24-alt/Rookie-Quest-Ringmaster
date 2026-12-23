@@ -6,7 +6,7 @@ import { wallSpots } from "./ringside-bowl.mjs";
 
 const tau = 2 * Math.PI;
 // The overhead camera looks down through a clear well this wide.
-const well = 3.4;
+const well = 4;
 
 const solid = (color, more) => new T.MeshBasicMaterial({ color, ...more });
 const lit = (color, more) => {
@@ -614,7 +614,8 @@ const roofs = {
     });
     lining(group, room, map, 2.8, "Boarded ceiling");
     const list = [];
-    for (let z = -18; z < radius; z += 2.7) {
+    // None over the stage, where a brace would cross the screen.
+    for (let z = -9.9; z < radius; z += 2.7) {
       const run = Math.sqrt(Math.max(0, (radius + 0.3) ** 2 - z * z)),
         clear = Math.abs(z) < well ? well : 0;
       for (const d of [-1, 1]) {
@@ -648,9 +649,9 @@ const roofs = {
     });
     lining(group, room, map, 5.2, "Roof lights");
     const list = [];
-    // They stop short of the stage, which needs the height.
+    // Shallower towards the stage, and none over it: a video wall needs the height.
     for (let z = -9.2; z < room.radius; z += 4.6)
-      trusses(list, room, z, { deep: 0.95, bay: 1.3, thick: 0.14, drop: 0.12 });
+      trusses(list, room, z, { deep: z < 0 ? 0.45 : 0.95, bay: 1.3, thick: 0.14, drop: 0.12 });
     group.add(members("Roof trusses", list, solid(0x8e4a34)));
   },
 

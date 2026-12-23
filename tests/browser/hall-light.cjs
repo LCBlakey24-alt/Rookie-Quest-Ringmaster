@@ -122,7 +122,9 @@ async function survey(browser, rooms, reducedMotion) {
       );
       assert.ok(room.fans > 60, tier + " has a crowd in the picture");
       // Dimmed, but people and not a dark mass: some stand out from the rest.
-      assert.ok(room.rest.mean > 17 && room.rest.mean < 60, `${tier} stands at ${room.rest.mean}`);
+      // The stadium's stands are under floodlights, and still far below the ring.
+      const most = tier === "stadium" ? 85 : 60;
+      assert.ok(room.rest.mean > 17 && room.rest.mean < most, `${tier} stands at ${room.rest.mean}`);
       assert.ok(room.rest.high - room.rest.low > 18, tier + " fans stand apart");
       // The hall takes the colour on stage, and never gets brighter for it.
       const [r, , b] = room.red.rgb;

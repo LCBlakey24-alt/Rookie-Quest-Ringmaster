@@ -6,23 +6,10 @@ const test = require("node:test");
 async function setup(t) {
   const T = await import("../../ui/vendor/three/three.module.min.js");
   const { venue } = await import("../../ui/js/ringside-venue.mjs");
-  const ctx = {
-    save() {},
-    restore() {},
-    translate() {},
-    scale() {},
-    rotate() {},
-    fillRect() {},
-    fillText() {},
-    beginPath() {},
-    moveTo() {},
-    lineTo() {},
-    stroke() {},
-    fill() {},
-    closePath() {},
-    createLinearGradient: () => ({ addColorStop() {} }),
-    createRadialGradient: () => ({ addColorStop() {} }),
-  };
+  const ctx = new Proxy(
+    {},
+    { get: (_, key) => (String(key).startsWith("create") ? () => ({ addColorStop() {} }) : () => {}) },
+  );
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => {
     delete globalThis.document;
@@ -38,6 +25,24 @@ async function setup(t) {
   return { T, build };
 }
 
+// Everything in a scene. The stage and what is on it are a group of their own.
+function parts(scene) {
+  const list = [];
+  scene.traverse((o) => list.push(o));
+  return list;
+}
+// The camera behind the ring that takes in the stage, set up as in a match but
+// in the hall's own axes.
+async function wideCamera(T, house) {
+  const { wideMatch } = await import("../../ui/js/ringside-stagefx.mjs");
+  const { distance, angle, height, aim, lens } = wideMatch(house.room, house.screenTop);
+  const camera = new T.PerspectiveCamera(lens, 16 / 9, 2.6, 160);
+  camera.position.set(Math.sin(angle) * distance, height, Math.cos(angle) * distance);
+  camera.lookAt(0, aim, 0);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
 test("booked rooms scale from training school to stadium with a clear wide shot", async (t) => {
   const { T, build } = await setup(t);
   let count = 0,
@@ -48,7 +53,7 @@ test("booked rooms scale from training school to stadium with a clear wide shot"
     fieldhouse: 9,
     theatre: 12,
     arena: 30,
-    stadium: 40,
+    stadium: 71,
   })) {
     const { house, scene } = build({ venueTier: tier, image: "school" });
     assert.equal(house.tier, tier);
@@ -59,8 +64,8 @@ test("booked rooms scale from training school to stadium with a clear wide shot"
     assert.ok(screen.geometry.parameters.width > width);
     width = screen.geometry.parameters.width;
     const scenery = scene.children.filter((obj) => obj.isInstancedMesh);
-    const origin = new T.Vector3(3.85, 6.47, 15.08);
-    for (const target of [new T.Vector3(0, 1.8, 0), screen.position]) {
+    const origin = (await wideCamera(T, house)).position;
+    for (const target of [new T.Vector3(0, 1.8, 0), screen.getWorldPosition(new T.Vector3())]) {
       const vector = target.clone().sub(origin);
       const ray = new T.Raycaster(origin, vector.clone().normalize(), 5.31, vector.length() - 0.02);
       assert.equal(ray.intersectObjects(scenery).length, 0, tier + " blocks the arena camera");
@@ -140,7 +145,7 @@ test("entrance lamps stay on the ramp, seek exactly, and respect reduced motion"
     const idle = frame(0, {});
     const entrance = frame(2, { walk: 0 });
     assert.equal(
-      scene.children.some((obj) => obj.isPointLight && obj.intensity > 0),
+      parts(scene).some((obj) => obj.isPointLight && obj.intensity > 0),
       motion,
     );
     if (motion) assert.notDeepEqual(entrance, idle);
@@ -215,6 +220,11 @@ test("hired stage lights hang clear of the walk and ease on to each wrestler in 
   for (const venueTier of ["hall", "fieldhouse", "theatre", "arena", "stadium"])
     for (const motion of [true, false]) {
       const { scene, house } = build({ venueTier, productionModules: manifest(venueTier) }, motion);
+      // Measure from the stage, which stands further off on a long ramp. The
+      // wrestler is there too until the cut.
+      const { run, rise } = house.room;
+      scene.position.set(0, -rise, run);
+      scene.updateMatrixWorld();
       assert.deepEqual(house.productionModules, ["stage-lamps"]);
       const rack = scene.getObjectByName("Supplemental stage lights");
       assert.equal(rack.children.length, 2);
@@ -238,7 +248,7 @@ test("hired stage lights hang clear of the walk and ease on to each wrestler in 
         const sample = beat ? { beat, u: (at % 7) / 7 } : {};
         const cue = stageCue(match, sample, 0, { motion });
         const z = walkPosition((at % 7) - 1.3);
-        if (cue.aim) Object.assign(cue.aim, { x: 0, z, y: rampHeight(z) + 1 });
+        if (cue.aim) Object.assign(cue.aim, { x: 0, z: z - run, y: rampHeight(z) + 1 + rise });
         house.animate(at, 0.5, sample, cue);
         scene.updateMatrixWorld();
         const ways = heads.map((head) => new T.Vector3(0, -1, 0).transformDirection(head.matrixWorld));
@@ -305,6 +315,8 @@ const everything = (venueTier) => ({
   week: 7,
   items: ["main-screen", "over-ring", "fence", "side-banners"].map((id) => ({ id, mode: "hire" })),
 });
+// The height of what is over the stage: the ceiling, or the canopy's own trusses.
+const roofOver = ({ room }) => (room.outdoors ? 25 : room.roof);
 const steps = (from, to, count) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
 
 test("a hired video wall is a true 16:9 screen that fits the room and stays in the wide shot", async (t) => {
@@ -321,19 +333,20 @@ test("a hired video wall is a true 16:9 screen that fits the room and stays in t
     assert.equal(idle.value.image.width / idle.value.image.height, 16 / 9, "event art is not stretched");
     assert.equal(wall.material.userData.selfLit, true);
     // It stands on the portal header, clear of the doorway and under the roof.
-    const ceiling = scene.children.find((o) => o.rotation.x === Math.PI / 2).position.y;
+    const ceiling = roofOver(house);
     const top = wall.position.y + height / 2;
     assert.ok(wall.position.y - height / 2 > 3.695 && top + 0.1 < ceiling, venueTier + " fits under the roof");
     assert.ok(house.screenTop > top && house.screenTop < top + 0.2);
     assert.ok(plain.house.screenTop < house.screenTop);
     // Nothing hangs between the wide camera and the wall: no truss, no lamp.
-    const eye = new T.Vector3(3.85, 6.47, 15.08);
-    const scenery = scene.children.filter((o) => o.isInstancedMesh);
+    const eye = (await wideCamera(T, house)).position;
+    const scenery = parts(scene).filter((o) => o.isInstancedMesh && !/Seat|fans/.test(o.name));
     const source = scene.children.find((o) => o.geometry?.attributes?.source).geometry.attributes.source;
+    const middle = wall.getWorldPosition(new T.Vector3());
     for (const u of [-0.48, 0, 0.48])
       for (const v of [-0.46, 0, 0.46]) {
-        const target = new T.Vector3(u * width, wall.position.y + v * height, wall.position.z + 0.02);
-        const ray = new T.Raycaster(eye, target.clone().sub(eye).normalize(), 0.5, eye.distanceTo(target) - 0.05);
+        const target = new T.Vector3(u * width, middle.y + v * height, middle.z + 0.02);
+        const ray = new T.Raycaster(eye, target.clone().sub(eye).normalize(), 2.7, eye.distanceTo(target) - 0.05);
         assert.equal(ray.intersectObjects(scenery).length, 0, `${venueTier} wall is blocked at ${u}, ${v}`);
         for (let i = 0; i < source.count; i++) {
           const lamp = new T.Vector3(source.getX(i), source.getY(i), source.getZ(i));
@@ -354,15 +367,23 @@ test("the opening shot of an entrance sees the whole stage from inside every roo
   // The cut comes after the pyro fires at 1.28 and leaves half a second of the
   // held pose, which starts to drop at 2.09.
   assert.ok(openingShot > 1.5 && openingShot < 1.7);
-  const { standRow } = await import("../../ui/js/ringside-crowd.mjs");
+  const { eachSeat } = await import("../../ui/js/ringside-crowd.mjs");
   for (const venueTier of ["school", "hall", "fieldhouse", "theatre", "arena", "stadium"])
     for (const hired of [false, true]) {
       const { scene, house } = build({ venueTier, ...(hired && { productionModules: everything(venueTier) }) });
       const screen = scene.getObjectByName("Main screen");
       const { width, height } = screen.geometry.parameters;
-      const scenery = scene.children.filter((o) => o.isInstancedMesh);
+      // This shot has the stage where every room has it, and the ring further off.
+      const { run, rise, stands } = house.room;
+      scene.position.set(0, -rise, run);
+      scene.updateMatrixWorld();
+      const scenery = parts(scene).filter((o) => o.isInstancedMesh);
       const camera = new T.PerspectiveCamera(36, 16 / 9, 0.075, 66);
-      const floor = { arena: 4, stadium: 6 }[venueTier] ?? 0;
+      const heads = [];
+      for (const stand of stands)
+        eachSeat(stand, ({ x, z }, { y }) => {
+          if (Math.abs(x) < 5 && Math.abs(z + run) < 14) heads.push([x, y - rise, z + run]);
+        });
       for (const side of [0, 1]) {
         let last;
         for (const s of steps(0, openingShot - 1e-6, 40)) {
@@ -372,11 +393,9 @@ test("the opening shot of an entrance sees the whole stage from inside every roo
           last = from;
           // Above the ropes, the cage and the heads of anyone seated there.
           assert.ok(from[1] > 4.6);
-          const out = Math.hypot(from[0], from[2]);
-          for (let row = 0; row < house.rows; row++) {
-            const { radius, y } = standRow(row, floor);
-            if (Math.abs(radius - out) < 0.8) assert.ok(from[1] > y + 2.3, venueTier + " above the seats");
-          }
+          for (const [x, y, z] of heads)
+            if (Math.hypot(x - from[0], z - from[2]) < 0.8)
+              assert.ok(from[1] > y + 2.3, venueTier + " above the seats");
           camera.position.set(...from);
           camera.lookAt(...aim);
           camera.updateMatrixWorld();
@@ -432,9 +451,9 @@ test("the over-ring frame is square to the ropes, hangs from the roof and stays 
         return list;
       });
       const box = new T.Box3().setFromPoints(points);
-      const ceiling = scene.children.find((o) => o.rotation.x === Math.PI / 2).position.y;
       assert.ok(box.min.y > 7.7, "far over the wrestlers, even in a powerbomb or on the top rope");
-      assert.ok(Math.abs(box.max.y - ceiling) < 0.01, "the cables reach the roof");
+      if (house.room.outdoors) assert.ok(box.max.y < 12, "hung from the masts, not from the sky");
+      else assert.ok(Math.abs(box.max.y - house.room.roof) < 0.01, "the cables reach the roof");
       // Square to the ring: its corners sit over the posts, on the centre lines.
       const far = points.reduce((a, b) => (Math.hypot(b.x, b.z) > Math.hypot(a.x, a.z) ? b : a));
       assert.ok(Math.min(Math.abs(far.x), Math.abs(far.z)) < 0.5, "corners over the ring posts");
@@ -503,7 +522,8 @@ test("the standing area keeps its fans behind the barriers, off the ramp, the st
     const near = seats.filter(([x, , z]) => z < -8 && Math.abs(x) < 9);
     for (const [x, y, z, facing] of fans) {
       assert.ok(Math.abs(x) > pit.inner + 0.25, "behind the ramp barrier");
-      assert.ok(z < pit.front && z > pit.back + 0.25, "between the stands and the stage barrier");
+      const from = z + house.room.run;
+      assert.ok(from < pit.front && from > pit.back + 0.25, "between the stands and the stage barrier");
       assert.ok(Math.abs(y + 1.03) < 1e-6, "on the floor");
       assert.ok(Math.sin(facing) * -Math.sign(x) > 0.6, "facing the ramp");
       for (const [sx, , sz] of near) assert.ok(Math.hypot(x - sx, z - sz) > 0.5, venueTier + " fan in a seat");
@@ -514,7 +534,8 @@ test("the standing area keeps its fans behind the barriers, off the ramp, the st
     assert.ok(pit.inner > 2 && pit.back > ramp.edge + 0.4, "clear of the walk and the stage front");
     const rails = scene.getObjectByName("Standing-area barriers");
     const at = Array.from({ length: rails.count }, (_, i) => rails.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15));
-    for (const [x, , z] of at) assert.ok(Math.abs(x) > 2.1 && z > ramp.edge + 0.3, "barrier clear of the ramp and stage");
+    for (const [x, , z] of at)
+      assert.ok(Math.abs(x) > 2.1 && z + house.room.run > ramp.edge + 0.3, "barrier clear of the ramp and stage");
   }
 });
 
@@ -554,17 +575,23 @@ test("the stands are closed beside the stage and their aisles are lit in the lar
     assert.equal(lamps.material.userData.selfLit, true, "the house lights leave them on");
     const m = new T.Matrix4(),
       p = new T.Vector3();
-    const floor = { arena: 4, stadium: 6 }[venueTier] ?? 0;
-    // Both sides of every aisle, on a step's edge.
-    const [{ bays, rows }] = house.room.stands;
-    const edges = rows.flatMap(({ distance, y }) =>
-      bays.flatMap((bay) => [0.063, 0.937].map((u) => ({ ...bayPoint(bay, distance - 0.42, u), y: y - 0.09 }))),
+    // Both sides of every aisle, on a step's edge. In the stadium, the middle of
+    // each gangway, every third step.
+    const { stands, outdoors } = house.room;
+    const edges = stands.slice(outdoors ? 1 : 0).flatMap(({ rows, bays }) =>
+      rows.flatMap(({ distance, y }) =>
+        bays.flatMap((bay) =>
+          outdoors
+            ? [{ ...bayPoint(bay, distance - 0.2, 0), y: y + 0.06 }]
+            : [0.063, 0.937].map((u) => ({ ...bayPoint(bay, distance - 0.42, u), y: y - 0.09 })),
+        ),
+      ),
     );
-    assert.ok(lamps.count > 20 * (house.rows - floor));
+    assert.ok(lamps.count > (outdoors ? 500 : 20 * (house.rows - (venueTier === "arena" ? 4 : 0))));
     for (let i = 0; i < lamps.count; i++) {
       lamps.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);
-      assert.ok(inSection(p.x, p.z), "clear of the ramp and stage");
+      assert.ok(outdoors ? stands.slice(1).some(({ open }) => open(p.x, p.z)) : inSection(p.x, p.z), "clear of the ramp and stage");
       assert.ok(
         edges.some((e) => Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 1e-4),
         "in an aisle, not under a seat",

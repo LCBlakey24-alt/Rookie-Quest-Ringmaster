@@ -335,7 +335,7 @@ export function stadium(scene, room, set, { surface, board, shaft }) {
 
   // Under a dome the lights stop at the cloth.
   const beams = searchlights(group, room, shaft, hall === "dome" ? 40 : 62);
-  roof(group, set, { trim, keep, covered: hall === "dome" });
+  roof(group, set, { trim, keep });
   masted(set, room, mast, shape, { accent, flare, panel });
   return (t, colour, wash) => {
     beams(t, colour, wash);
@@ -505,7 +505,7 @@ function searchlights(group, { run, rise, stageWidth }, shaft, reachUp) {
 
 // A steel roof on trusses round the top of the ground, with banks of floodlights
 // along its inner edge.
-function roof(group, { box, flare }, { trim, keep, covered }) {
+function roof(group, { box, flare }, { trim, keep }) {
   const { shape, canopy, back } = bowl;
   const { inner, outer, y, fall } = canopy;
   const flat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });

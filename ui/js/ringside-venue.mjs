@@ -472,7 +472,7 @@ const rooms = {
   theatre: { rows: 12, wings: 4, rig: 7.2, trim: 0xdd9858 },
   arena: { rows: 30, floor: 4, wings: 5, rig: 7.8, trim: 0x4291bc },
   // An open-air ground: its chairs, two tiers and long ramp have a plan of their own.
-  stadium: { rows: 46, wings: 6, rig: 9.2, trim: 0x549fcf, open: true },
+  stadium: { wings: 6, rig: 9.2, trim: 0x549fcf, open: true },
 };
 
 function drape(cloth) {
@@ -585,7 +585,7 @@ const white = 0xe6f6ff,
 
 export function roomFor(show) {
   const tier = tierOf(show);
-  const { rows, floor = 0, wings, rig, trim, open: outdoors = false } = rooms[tier];
+  const { rows: deep, floor = 0, wings, rig, trim, open: outdoors = false } = rooms[tier];
   // The rows follow the barricade's shape, and move out with it.
   const kind = barricadeFor(show, tier),
     wall = wallFor(show),
@@ -593,7 +593,8 @@ export function roomFor(show) {
   const shape = barricade(kind, wall);
   const look = lookFor(show),
     hall = hallFor(show);
-  const plan = outdoors ? stadiumPlan({ shape, out, kind: hall }) : seating({ rows, floor, shape, out });
+  const plan = outdoors ? stadiumPlan({ shape, out, kind: hall }) : seating({ rows: deep, floor, shape, out });
+  const rows = plan.stands.reduce((sum, stand) => sum + stand.rows.length, 0);
   const last = outdoors ? { radius: bowl.back, y: plan.stands.at(-1).rows.at(-1).y } : standRow(rows - 1, floor);
   if (!outdoors) last.radius += out;
   const radius = last.radius + 2.08;
@@ -629,7 +630,8 @@ export function roomFor(show) {
 // Share each material across its entire set, including the curved banners.
 function scenery(scene) {
   const chase = [],
-    steps = [];
+    steps = [],
+    glows = [];
   const batch = [],
     panels = [],
     curtains = [],
@@ -669,8 +671,8 @@ function scenery(scene) {
   const curtain = (x, y, z, width, height, angle) =>
     place(curtains, x, y, z, width, height, 1, 0xffffff, angle);
   // Anything with its own light: the house lights leave it alone.
-  const glow = (x, y, z, w, h, d, color, angle = 0) => place(steps, x, y, z, w, h, d, color, angle);
-  const stepLight = (x, y, z, angle) => glow(x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
+  const glow = (x, y, z, w, h, d, color, angle = 0) => place(glows, x, y, z, w, h, d, color, angle);
+  const stepLight = (x, y, z, angle) => place(steps, x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
   const edgeLight = (x, y, z, color) => place(chase, x, y, z, 0.217, 0.021, 0.113, color, 0, ramp.pitch);
   function finish(show, cloth) {
     instances(batch, new T.BoxGeometry(), new T.MeshBasicMaterial());
@@ -684,6 +686,7 @@ function scenery(scene) {
     const lights = instances(chase, new T.BoxGeometry(), strip);
     lights.name = "Entrance edge lights";
     if (steps.length) instances(steps, new T.BoxGeometry(), strip).name = "Aisle lights";
+    if (glows.length) instances(glows, new T.BoxGeometry(), strip).name = "House lamps";
     return { lights, glow: halo };
   }
   return { box, wall, panel, curtain, flare, glow, edgeLight, stepLight, finish, from };
@@ -1275,7 +1278,8 @@ function truss(scene, room, set, screen) {
     // Nor does it close in front of a hired video wall, or hang lamps between
     // the wall and the wide camera.
     if (screen.hired && z < -0.91) continue;
-    const clear = screen.hired && z > 0.75 && x > -0.4 && x < 0.65;
+    // A low bank beside the wide camera is seen end on, its lamps in one glare.
+    const clear = screen.hired ? z > 0.75 && x > -0.4 && x < 0.65 : rows <= 12 && x > 0 && z > 0.2;
     for (const y of [rig - 0.49, rig]) box(x * ringRadius, y, z * ringRadius, width, 0.093, 0.26, steel, a);
     if (j % 2 === 0 && !room.outdoors) {
       const drop = roof - rig;
