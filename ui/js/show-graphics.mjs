@@ -730,11 +730,12 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 
 // Cards ---------------------------------------------------------------------
 
-// One picture over the whole stage, for scenery built of screens. The shape over
-// the door is the middle of it, so that is where they stand. The scenery to
-// either side is cut into odd shapes, so it gets their name in rows as tall as
-// a person and nothing that has to be read whole.
-function scene(c, w, h, kit, { card, team, s }) {
+// One picture over the whole stage, for scenery built of screens. An emblem over
+// the door is the middle of it, so that is where they stand. Where there is a
+// screen over the door they stand on both sides of it instead, with their heads
+// at `beside` of the height. The rest of the scenery is cut into odd shapes, so it gets their name in rows as tall
+// as a person and nothing that has to be read whole.
+function scene(c, w, h, kit, { card, team, s, beside }) {
   const side = kit.sides[team],
     { rgb, folk } = side,
     won = card === "winner";
@@ -764,20 +765,23 @@ function scene(c, w, h, kit, { card, team, s }) {
   );
   const pose = (k) => ["hero", "close", "flex", "hero", "side", "flex", "hero"][k];
   // One picture of them fades into the next.
+  const cast = beside != null && folk.length === 1 ? [folk[0], folk[0]] : folk;
   const draw = (k, since, alpha) =>
-    folk.forEach((member, i) => {
-      const x = w * (folk.length > 1 ? 0.4 + 0.2 * i : 0.5),
+    cast.forEach((member, i) => {
+      const x = w * (beside != null ? 0.155 + 0.69 * i : folk.length > 1 ? 0.4 + 0.2 * i : 0.5),
         name = won ? "flex" : pose(k),
         near = name === "close";
       const picture = member.shots[name],
+        top = h * (beside ?? 0.03),
         push = 1 + 0.02 * Math.min(since, 6),
-        size = h * (folk.length > 1 ? 0.62 : near ? 0.94 : 0.76) * push;
+        size = h * (beside != null ? 0.76 : folk.length > 1 ? 0.62 : near ? 0.94 : 0.76) * push;
       // Hung by the head, which keeps clear of the top of the shape.
       if (picture) {
         const lit = !won && k === 0 ? smooth(since, 0.3, 0.9) : 1;
-        if (lit < 1) figure(c, member.dark(name), x, h * 0.03 + size, size, { alpha, flip: i > 0 });
-        figure(c, picture, x, h * 0.03 + size, size, { alpha: alpha * lit, flip: i > 0 });
-      } else if (alpha > 0.5) photograph(c, member, x, h * 0.36, h * 0.46, 0, rgb, push);
+        if (lit < 1) figure(c, member.dark(name), x, top + size, size, { alpha, flip: i > 0 });
+        figure(c, picture, x, top + size, size, { alpha: alpha * lit, flip: i > 0 });
+      } else if (alpha > 0.5)
+        photograph(c, member, x, top + h * 0.33, h * (beside != null ? 0.4 : 0.46), 0, rgb, push);
     });
   if (shown < 1) draw(shot - 1, cuts[shot] - cuts[shot - 1] + since, 1 - shown);
   draw(shot, kit.motion ? since : 1, shown);

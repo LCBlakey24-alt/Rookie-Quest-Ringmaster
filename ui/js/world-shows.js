@@ -69,7 +69,7 @@
           "AWU Uproar",
           "fieldhouse",
           "brick",
-          "chevrons",
+          "header",
           { floor: "screen", beams: "ramp" },
           3.6,
           [[41], [168]],
@@ -129,7 +129,7 @@
           "DWL Breakaway",
           "fieldhouse",
           "brick",
-          "lines",
+          "ovals",
           { floor: "lit", beams: "ramp", moves: "sweep" },
           3.6,
           [
@@ -188,7 +188,7 @@
           "LNM En Llamas",
           "theatre",
           "ballroom",
-          "city",
+          "split",
           { floor: "squares", beams: "ramp", moves: "cross" },
           3,
           [[36], [49]],
@@ -245,7 +245,7 @@
           "FBW Pancada",
           "fieldhouse",
           "armoury",
-          "tunnel",
+          "quarters",
           { ramp: "level", beams: "ramp", moves: "wave" },
           3,
           [[122], [124]],
@@ -304,7 +304,7 @@
           "UAC Furia",
           "school",
           "gym",
-          "slant",
+          "letters",
           { floor: "matting", beams: "ramp", moves: "sweep" },
           3.4,
           [[105], [103]],
@@ -417,7 +417,7 @@
           "DCL Vollgas",
           "fieldhouse",
           "brick",
-          "gantry",
+          "revs",
           { beams: "ramp", moves: "sweep" },
           3.4,
           [
@@ -651,7 +651,7 @@
           "JRW Zenkai",
           "theatre",
           "round",
-          "lines",
+          "tunnels",
           { ramp: "runway", floor: "matting", beams: "ramp", moves: "still" },
           3.2,
           [
@@ -826,7 +826,7 @@
           "BPW Dhamaka",
           "fieldhouse",
           "brick",
-          "bow",
+          "pixels",
           { ramp: "level", floor: "matting", beams: "ramp", moves: "circle" },
           3,
           [[95], [163]],
@@ -1277,7 +1277,11 @@
   // a big night. A local one has bare posts, steel rails and scenery made by hand.
   const WALL = ["stage-lamps", "main-screen"],
     RING = ["led-apron", "led-posts"];
-  const OWNED = freeze({ national: [...WALL, ...RING, "led-barricade", "led-scenery"], touring: WALL, local: [] });
+  const OWNED = freeze({
+    national: [...WALL, ...RING, "led-barricade", "led-scenery"],
+    touring: WALL,
+    local: [],
+  });
   // What it hires on top for a big night.
   const HIRED = freeze({
     national: {

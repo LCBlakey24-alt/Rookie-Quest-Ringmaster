@@ -177,6 +177,10 @@ void main(){
     float picture=art(vec2(at.x,at.y)*.62);
     vec3 hue=mix(c,tone,wash);
     c=hue*(.16+.72*picture)*(.5+.5*wash)+.12*hue*hue*picture;
+    #ifdef SCREENS
+    // Scenery made of screens keeps its colours up between entrances too.
+    c=mix(c,hue*(.52+.85*picture)+.12*hue*hue*picture,panel);
+    #endif
     c*=mix(1.,.7+.55*smoothstep(.6,.25,length((m-lamp)/.03)),close);
     c*=1.-.35*joint(m/.5,vec2(.5),.006,px)*(1.-smoothstep(.03,.12,px));
     glow=1.; own=0.;
@@ -288,7 +292,8 @@ export function stageMaterial(light, local, fold = 0.4, screens = false) {
 
 // `flare` puts a lamp's halo in the hall, given in the piece's own axes.
 // `screens` says which pieces are built of screens instead of being painted:
-// a test of the finish and the middle of the piece, in the piece's own axes.
+// a test of the middle of the piece, in the piece's own axes. One marked `real`
+// never is.
 export function solids(light, flare = () => {}, screens = null) {
   const position = [],
     normal = [],
@@ -309,13 +314,13 @@ export function solids(light, flare = () => {}, screens = null) {
   const twist = new T.Matrix3();
 
   // Add faces given in the piece's own axes. `m` is the finish's place, in metres.
-  function put(faces, matrix, colour, { finish = "plain", glow = 0, tinted = 0, seed } = {}) {
+  function put(faces, matrix, colour, { finish = "plain", glow = 0, tinted = 0, seed, real = false } = {}) {
     const full = frames.at(-1).clone().multiply(matrix);
     twist.getNormalMatrix(full);
     const [r, g, b] = rgb(colour);
     let which = finishes.indexOf(finish);
     if (which < 0) throw Error("No finish called " + finish);
-    if (screens && !lights.has(finish) && screens(p.setFromMatrixPosition(full))) {
+    if (screens && !real && !lights.has(finish) && screens(p.setFromMatrixPosition(full))) {
       which += screened;
       lit = true;
     }
@@ -586,7 +591,9 @@ export function solids(light, flare = () => {}, screens = null) {
       put([face], place(x, y, z, o), colour, o);
     },
     // Four chords and their braces between two points. `size` is how deep it is.
-    truss(a, b, size, colour, o = {}) {
+    // Whatever the scenery is made of, what holds it up is metal.
+    truss(a, b, size, colour, more = {}) {
+      const o = { real: true, ...more };
       const from = new T.Vector3(...a),
         to = new T.Vector3(...b);
       const along = to.clone().sub(from),

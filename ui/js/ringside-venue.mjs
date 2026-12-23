@@ -1002,8 +1002,10 @@ export function screenFor(room, hired) {
     const size = 2 * crestSize(room.outdoors ? 60 : room.roof - Math.max(0, room.rise) - 0.3, room.stageWidth / 2);
     return { hired, crest: true, width: size, height: size };
   }
-  if (!hired) return { hired, width, height: width * 0.436 };
-  const height = Math.min((width * 9) / 16, room.roof - screenBase - 0.25);
+  // Some stages keep it smaller, for what goes round it.
+  const share = room.design.share ?? 1;
+  if (!hired) return { hired, width: width * share, height: width * 0.436 * share };
+  const height = Math.min((width * 9) / 16, room.roof - screenBase - 0.25) * share;
   return { hired, width: (height * 16) / 9, height };
 }
 
@@ -1470,7 +1472,7 @@ export function stagePlaces(room, screen) {
 // `scenes` has the group each goes in. Gives back what to call for every frame.
 // `built` says how much of the scenery is screens cut to shape: "all", only the
 // "crest" over the doorway, or none.
-function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}, second, built = null) {
+function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}, second, built = null, letters = "") {
   const { design, trim } = room;
   if (design.id === "house") return null;
   const places = stagePlaces(room, screen);
@@ -1491,7 +1493,9 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
       const across = 2 * place.wide + 2;
       light.film.value = feed.screen("stage");
       light.home.value = feed.screen("home");
-      light.span.value.set(-across / 2, 0.27, across, (across * 9) / 16);
+      const up = (across * 9) / 16;
+      light.span.value.set(-across / 2, 0.27, across, up);
+      if (!design.crest) feed.stand(Math.max(0.04, 1.03 - (Math.min(place.high, place.top + 0.7) - 0.27) / up));
     }
     const kit = solids(light, flare, screens());
     const equipment = kitSet(light),
@@ -1503,6 +1507,7 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
         ...place,
         ...colours,
         built: screened,
+        letters,
         kit: equipment,
         lamps,
         standing,
@@ -1602,7 +1607,7 @@ export function venue(scene, show) {
   let parts = readyStage(room.design.build ? own : { stage, ring: scene }, room, light, main, standing, feed, (x, y, z, size) => {
     spot.set(x, y, z).add(stage.position);
     set.flare(spot.x, spot.y, spot.z, size);
-  }, show.second, built);
+  }, show.second, built, brand.short);
   const dressing = stageParts({
     scene,
     stage,

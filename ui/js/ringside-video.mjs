@@ -104,7 +104,8 @@ export function videoFeed(show, { motion = false } = {}) {
   const screens = {};
   let art = graphics(show, null, { motion });
   let last = "",
-    drawn = null;
+    drawn = null,
+    beside = null;
   // `shape` is one of the shapes, or how many times longer than high a board is.
   function screen(shape) {
     if (shape > 0) shape = Math.round(4 * shape) / 4;
@@ -147,6 +148,11 @@ export function videoFeed(show, { motion = false } = {}) {
         last = "";
       };
     },
+    // On a stage with a screen over the door its picture of a wrestler stands to
+    // either side, with the top of the head `down` from the top of it.
+    stand(down) {
+      beside = down;
+    },
     // Only whole steps of the clock are painted, so a seek and playback agree.
     animate(reel) {
       const step = (card) => card && { ...card, s: Math.floor(card.s * rate + 1e-6) / rate };
@@ -163,7 +169,7 @@ export function videoFeed(show, { motion = false } = {}) {
           drawn = art;
         } else if (shape === "stage") {
           if (!takenBy(now)) continue;
-          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true });
+          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });
         } else art.draw(c, canvas.width, canvas.height, now);
         map.needsUpdate = true;
       }
