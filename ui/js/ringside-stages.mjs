@@ -67,7 +67,7 @@ export const stages = {
     for (let i = 0; i < ribs; i++) {
       const z = -16.35 + i * 0.36,
         w = 2 + i * 0.4,
-        h = 3.42 + i * 0.075,
+        h = 3.4 + i * 0.04,
         cut = 0.75 + i * 0.09;
       const rib = [
         [-w, deck],
@@ -100,7 +100,7 @@ export const stages = {
       for (const y of [1.2, 2.2, 3.1]) kit.flare(d * 4.1, y - 0.6, -14.5, 1.1);
     });
     // Fins beyond the mouth of the tunnel, falling away to the sides.
-    const from = max(4.35, portal * 0.9);
+    const from = max(4.35, screen + 0.35);
     both((d) =>
       steps(from, wide - 0.2, 0.62).forEach((x, i, all) => {
         const share = i / max(1, all.length - 1),
@@ -238,11 +238,13 @@ export const stages = {
     });
     for (const x of steps(-1.55, 1.55, 0.52)) can(kit, x, 3.55, -16.3, 1.1);
     const middle = max(screen + 0.95, mix(portal, wide, 0.42));
+    // Slimmer where the stage ends close to the screen.
+    const slim = min(1, (wide + 0.9 - middle) / 0.96);
     both((d) => {
       const levels = [
-        [1.75, 0, 0.42],
-        [1.35, 0.42, 0.76],
-        [0.9, 0.76, 0.93],
+        [1.75 * slim, 0, 0.42],
+        [1.35 * slim, 0.42, 0.76],
+        [0.9 * slim, 0.76, 0.93],
       ];
       const tall = high - deck - 0.3;
       for (const [w, from, to] of levels) {
@@ -321,12 +323,12 @@ export const stages = {
     );
     for (const x of steps(-1.5, 1.5, 0.375)) {
       const y = 2.45 + 1.02 * Math.sqrt(1 - (x / 1.86) ** 2);
-      kit.beam([x, y + 0.05, -16.48], [x, y - 0.42, -16.48], 0.075, 0x20242b, { finish: "steel" });
-      kit.column(x, y - 0.5, -16.48, 0.001, 0.16, 0x20242b, { top: 0.055, seg: 4 });
+      kit.beam([x, y + 0.05, -16.48], [x, y - 0.24, -16.48], 0.075, 0x20242b, { finish: "steel" });
+      kit.column(x, y - 0.32, -16.48, 0.001, 0.16, 0x20242b, { top: 0.055, seg: 4 });
     }
     // Round towers either side of the screen, then a wall with a walk along it.
     const radius = min(1.15, max(0.62, (wide - screen) * 0.36)),
-      tower = max(screen + radius + 0.12, portal + 0.35);
+      tower = max(screen + radius + 0.2, portal + 0.35);
     both((d) => {
       const tall = high - deck - 0.75;
       kit.column(d * tower, deck + tall / 2, -16, radius, tall, stone, {
@@ -809,7 +811,7 @@ export const stages = {
       }
       // Fallen blocks at the foot of the ruin.
       if (d > 0)
-        for (let k = 0; k < 5; k++)
+        for (let k = 0; k < min(5, (wide - portal) / 0.55); k++)
           kit.box(
             wide - 0.4 - k * 0.55,
             deck + 0.16,
@@ -852,7 +854,7 @@ export const stages = {
       rope = 0x9a8258,
       canvas = 0xd9cdb0;
     // The line of the rail: low amidships and sweeping up to both ends.
-    const rail = (x) => 3.32 + 1.55 * (abs(x) / wide) ** 2.4 * min(1, wide / 7);
+    const rail = (x) => 3.24 + 1.55 * (abs(x) / wide) ** 2.4 * min(1, max(0, wide - 3.5) / 3.5);
     both((d) => {
       const at = steps(1.77, wide, 0.6);
       for (let i = 1; i < at.length; i++) {
@@ -1061,7 +1063,7 @@ export const stages = {
         },
       );
     // The helter-skelter, on the right.
-    const x = min(wide - 1, max(portal + 0.9, screen + 1.35)),
+    const x = min(wide - (room < 1.5 ? 0.2 : 1), max(portal + 0.9, screen + 1.35)),
       tall = min(high - 1.1, 6.2),
       r = min(0.95, room * 0.42 + 0.2);
     kit.column(x, deck + tall / 2, -16.4, r, tall, red, {
@@ -1224,8 +1226,8 @@ export const stages = {
     const free = wide - portal;
     both((d) => {
       // The big gear first, then one that meshes with it above and one below.
-      const main = free > 3 ? 30 : free > 1.7 ? 22 : 14;
-      const x0 = min(wide - size(main) * 0.8, max(portal + size(main) * 0.75, screen + size(main) * 0.55)),
+      const main = free > 3 ? 30 : free > 2 ? 22 : free > 1.2 ? 14 : 10;
+      const x0 = min(wide - size(main) * 0.8, max(portal + size(main) * 0.75, screen + size(main) * 0.95)),
         y0 = min(high - size(main) - 0.2, 2.5 + size(main) * 0.75);
       const train = [[x0, y0, main, 0, brass, -16.05]];
       const mesh = (from, teeth, heading, colour) => {
@@ -1236,8 +1238,8 @@ export const stages = {
         const phase = heading + PI - ((heading - turn) * -t) / teeth - PI / teeth;
         return [...at, phase, colour, from[5]];
       };
-      const second = mesh(train[0], free > 1.7 ? 16 : 10, -2.35, 0x6c7480);
-      const third = mesh(train[0], free > 1.7 ? 12 : 8, 1.05, copper);
+      const second = mesh(train[0], free > 2 ? 16 : 10, -2.35, 0x6c7480);
+      const third = mesh(train[0], free > 2 ? 12 : 8, 1.05, copper);
       for (const g of [second, third])
         if (g[1] + size(g[2]) < high && g[1] - size(g[2]) > deck && abs(g[0]) + size(g[2]) * 0.6 < wide)
           train.push(g);
@@ -1333,7 +1335,8 @@ export const stages = {
       const spots = steps(portal + 1.05, wide - 0.85, 1.75).filter((x) => x < wide - 0.7);
       if (!spots.length) spots.push(wide - 1);
       spots.forEach((x, i) => {
-        const pile = max(1, min(floor((high - 1.2) / 0.86), 5 - i));
+        // No higher than the bottom of the screen where they stand in front of it.
+        const pile = max(1, min(floor((high - 1.2) / 0.86), x < screen + 1.15 ? 4 : 5, 5 - i));
         for (let k = 0; k < pile; k++)
           car(
             d * x + (vary(k * 3 + i) - 0.5) * 0.25,

@@ -1403,7 +1403,17 @@ export function venue(scene, show) {
   const feed = videoFeed(show);
   set.from(stage.position, () => entrance(stage, room, set, show, main, feed));
   const parts = readyStage(stage, room, set, light, main);
-  const dressing = stageParts({ scene, stage, room, set, light, screen: main, screenBase, shaft });
+  const dressing = stageParts({
+    scene,
+    stage,
+    room,
+    set,
+    light,
+    screen: main,
+    screenBase,
+    shaft,
+    standing: productionModules.includes("fence"),
+  });
   const doorway = portal(stage, look, cloths[look.cloth], show.colour);
   const lamps = supplementalProduction(scene, stage, room, show, productionModules, audience, feed);
   const { beams, haze: beam } = truss(scene, room, set, main);

@@ -175,7 +175,7 @@ function flames(spots, light) {
 
 // Where every chosen part stands. All of it comes from the room's own size, so
 // the same choice fits a school gym and a stadium.
-export function stageParts({ scene, stage, room, set, light, screen, screenBase, shaft }) {
+export function stageParts({ scene, stage, room, set, light, screen, screenBase, shaft, standing }) {
   const { design, stageWidth, portalWidth, roof, pitch, rampEnd, outdoors, trim } = room;
   const on = (part, place) => isAt(design, part, place);
   const edge = ramp.edge - room.run,
@@ -196,8 +196,9 @@ export function stageParts({ scene, stage, room, set, light, screen, screenBase,
   // reach out past it. There a stand on the floor brings a part up to the deck.
   const front = (x) => {
     if (design.id !== "house") return -14.72;
+    const wing = max(-14.72, -14.95 + 0.584 * (x - portal - 0.4));
     // A hired standing area ends at -13.86, 7.4 m out.
-    return min(max(-14.72, -14.95 + 0.584 * (x - portal - 0.4)), x < 7.6 ? -13.95 : 0);
+    return standing && x < 7.75 ? min(wing, -14.15) : wing;
   };
   const stand = (x, z, size) => {
     if (z <= -14.6) return;
@@ -215,16 +216,16 @@ export function stageParts({ scene, stage, room, set, light, screen, screenBase,
       // Under the line of sight from the far side of the ring to the screen.
       const head = min(height(z) + (outdoors ? 4 : 3.95 + 0.42 * i), roof - 0.5);
       for (const d of sides) {
-        beside.truss([d * 2.3, floor, z], [d * 2.3, head, z], 0.26, alloy, { finish: "steel" });
-        beside.box(d * 2.3, floor + 0.05, z, 0.5, 0.1, 0.5, dark, { finish: "steel" });
-        beside.beam([d * 2.14, floor + 0.3, z], [d * 2.14, head - 0.2, z], 0.045, trim, {
+        beside.truss([d * 2.24, floor, z], [d * 2.24, head, z], 0.26, alloy, { finish: "steel" });
+        beside.box(d * 2.22, floor + 0.05, z, 0.34, 0.1, 0.5, dark, { finish: "steel" });
+        beside.beam([d * 2.09, floor + 0.3, z], [d * 2.09, head - 0.2, z], 0.045, trim, {
           finish: "tube",
           tinted: 1,
           seg: 8,
         });
       }
-      beside.truss([-2.43, head, z], [2.43, head, z], 0.26, alloy, { finish: "steel" });
-      beside.beam([-2.1, head - 0.17, z], [2.1, head - 0.17, z], 0.045, trim, {
+      beside.truss([-2.37, head, z], [2.37, head, z], 0.26, alloy, { finish: "steel" });
+      beside.beam([-2.05, head - 0.17, z], [2.05, head - 0.17, z], 0.045, trim, {
         finish: "tube",
         tinted: 1,
         seg: 8,

@@ -1,5 +1,5 @@
-// The building, the barricade and the space at ringside, chosen on the booking
-// page, and the stadium, booked on the dashboard, in a disposable in-browser career. Serve this checkout before running.
+// The building, the barricade, the space at ringside and the stage, chosen on the
+// booking page, and the stadium, booked on the dashboard, in a disposable in-browser career. Serve this checkout before running.
 // RINGMASTER_URL=http://127.0.0.1:3000/ui/ CHROMIUM_PATH=/path/to/chromium node tests/browser/hall-setup.cjs
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
@@ -126,6 +126,62 @@ const shots = process.env.HALL_SCREENSHOTS;
     await go(report + "?view=last&week=1");
     assert.deepEqual(await watch("archive"), { barricade: "square", ringside: 4.4, hall: "armoury" });
 
+    // A ready-made stage comes with its own ramp and lights, and each of those can
+    // be changed. The page shows a picture of it and loads none of the 3D match.
+    await go(report);
+    await page.click("#advanceWeek");
+    await page.waitForURL("**/campaign_dashboard.html");
+    const asked3D = [];
+    page.on("request", (request) => asked3D.push(request.url()));
+    await go(board);
+    await page.waitForSelector("#stageArt");
+    assert.equal(await page.textContent("#stageName"), "The building's own");
+    assert.equal(await page.isDisabled("#stageReset"), true);
+    const before = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
+    await page.click(".stage-list summary");
+    assert.equal(await page.locator("[data-stage]").count(), 15);
+    await page.click('[data-stage="castle"]');
+    assert.equal(await page.textContent("#stageName"), "Castle");
+    assert.equal(await page.getAttribute('[data-stage="castle"]', "aria-pressed"), "true");
+    assert.equal(await page.getAttribute('[data-stage="house"]', "aria-pressed"), "false");
+    assert.equal(await page.inputValue("#part-fire"), "all");
+    assert.equal(await page.inputValue("#floorChoice"), "boards");
+    await page.waitForFunction(() => document.getElementById("stageArt").naturalWidth === 480);
+    await page.selectOption("#part-lasers", "stage");
+    await page.selectOption("#rampChoice", "runway");
+    const castle = {
+      barricade: "hexagon",
+      ringside: 2.8,
+      hall: "armoury",
+      stage: "castle",
+      ramp: "runway",
+      parts: { lasers: "stage" },
+    };
+    assert.deepEqual(await date(), castle);
+    assert.equal(await page.getAttribute("[data-night-estimate]", "data-night-estimate"), before, "free");
+    if (shots) await page.locator("#stageSetup").screenshot({ path: `${shots}/stage-picker.png` });
+    await page.reload();
+    await page.waitForSelector("#stageArt");
+    assert.equal(await page.inputValue("#rampChoice"), "runway");
+    assert.equal(await page.inputValue("#part-lasers"), "stage");
+    await page.click("#stageReset");
+    const { ramp, parts, ...plainCastle } = castle;
+    assert.deepEqual(await date(), plainCastle, "its own ramp and lights are back");
+    await page.selectOption("#part-lasers", "stage");
+    await page.selectOption("#rampChoice", "runway");
+    assert.deepEqual(await date(), { ...plainCastle, ramp, parts });
+    assert.ok(!asked3D.some((url) => /ringside-(venue|arena|stage)|three\.module/.test(url)));
+    await go(report);
+    await watch("castle");
+    const canvas = page.locator("#ringside canvas");
+    assert.equal(await canvas.getAttribute("data-stage"), "castle");
+    assert.equal(await canvas.getAttribute("data-ramp"), "runway");
+    // The first show was held before a stage was chosen, and still is.
+    await go(report + "?view=last&week=1");
+    await watch("archive-stage");
+    assert.equal(await canvas.getAttribute("data-stage"), "house");
+    assert.equal(await canvas.getAttribute("data-ramp"), "slope");
+
     // The season's stadium show: offered with its costs, and booked once.
     await go(report);
     await page.click("#advanceWeek");
@@ -168,7 +224,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     assert.equal((await watch("stadium")).hall, "dome");
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: usual set-ups, building, barricade and ringside space chosen at no cost, plan drawn, reload, live 3D, saved with the show, carried to the next one, archived replay unchanged, stadium booked once from the dashboard and shown",
+      "PASS: usual set-ups, building, barricade and ringside space chosen at no cost, plan drawn, reload, live 3D, saved with the show, carried to the next one, archived replay unchanged, a stage chosen with its ramp and lights, stadium booked once from the dashboard and shown",
     );
   } finally {
     await browser.close();
