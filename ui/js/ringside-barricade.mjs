@@ -14,12 +14,13 @@ import {
 } from "./hall-plan.mjs";
 import { commentary, place } from "./hall-desks.mjs";
 import { staff } from "./ringside-crowd.mjs";
+import { ramp } from "./ringside-footwork.mjs";
 
 const steel = 0x344051;
 // Half the width left open for the ramp.
 export const lane = 1.95;
 
-export function barricades({ box }, { shape, wall, accent }) {
+export function barricades({ box }, { shape, wall, accent, design, pitch = ramp.pitch }) {
   // The panels are 21 cm thick with their padded face on the line.
   const middle = wall + 0.1;
   const clear = (x, z) => z > 0 || Math.abs(x) > lane;
@@ -50,10 +51,12 @@ export function barricades({ box }, { shape, wall, accent }) {
       box(x, -0.07, z, 0.31, 0.09, 0.31, 0x40495a, a);
       box(x - Math.sin(a) * 0.12, -0.45, z - Math.cos(a) * 0.12, 0.07, 0.6, 0.04, accent, a);
     }
-  // Rails run back up beside the ramp, rising with it.
+  // Rails run back up beside the ramp, rising with it if it rises. A level aisle
+  // has them all the way to the stage, and a runway stands clear of the crowd.
+  if (design?.ramp === "runway") return;
   const front = crossing(shape, middle, lane),
-    back = 10;
-  const slope = Math.atan(0.735 / (back - front)),
+    back = pitch ? 10 : 14.2;
+  const slope = pitch ? Math.atan(0.735 / (back - front)) : 0,
     length = (back - front) / Math.cos(slope);
   const top = -0.126 + (length * Math.sin(slope)) / 2,
     mid = -(front + back) / 2;

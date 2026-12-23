@@ -177,16 +177,17 @@ export function wideEntrance(z, ground) {
 // still at its height. `top` is the top
 // edge of the main screen: a taller stage is taken from further back. The
 // camera pushes in slowly; without motion it holds the final framing. Returns
-// null once the cut has been made.
+// null once the cut has been made. `deck` is how much higher or lower than usual
+// the stage stands.
 export const openingShot = 1.6;
-export function openingEntrance(s, side, motion, top) {
+export function openingEntrance(s, side, motion, top, deck = 0) {
   if (s >= openingShot) return null;
   const push = motion ? smooth(s, -0.6, openingShot + 0.6) : 1;
   const across = side ? -1 : 1;
   const back = 2.2 + 3.4 * Math.max(0, top - 6.8);
   return {
-    from: [across * (3.3 - 0.6 * push), 5.95 - 0.35 * push, back - (1.4 + 0.12 * back) * push],
-    aim: [0, 0.55 + 0.36 * top, -15.2],
+    from: [across * (3.3 - 0.6 * push), 5.95 - 0.35 * push + 0.6 * deck, back - (1.4 + 0.12 * back) * push],
+    aim: [0, 0.55 + 0.36 * top + deck, -15.2],
   };
 }
 
