@@ -122,6 +122,13 @@ test("the referee's count is even, reaches eight and stops once both are back", 
   assert.ok(at(calls[0].s) > 5.66);
   assert.ok(beat.count.start + beat.count.every * 9 > beat.safe * beat.length);
   assert.equal(run.at(beat.start + beat.safe * beat.length + 0.1).label, "Back in the ring");
+  // The count and the return stay on the 3D picture. The blows are not named.
+  const words = Array.from({ length: 160 }, (_, i) => run.at(beat.start + (i / 160) * beat.length));
+  const shown = words.map((f) => f.event + f.desk.view).join("\n");
+  assert.match(shown, /Referee’s count: 3/);
+  assert.match(shown, /Back in the ring/);
+  assert.match(words.map((f) => f.desk.line).join("\n"), /clothesline/);
+  assert.doesNotMatch(shown, /clothesline|\bchop\b|knee|\bjab\b/i);
   // No count where a match has no count-out.
   for (const format of ["Hardcore Match", "No DQ Match", "Falls Count Anywhere"]) {
     const [open] = fightIn(firstFight(brawl, { format }));

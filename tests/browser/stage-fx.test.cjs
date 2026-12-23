@@ -166,6 +166,12 @@ async function setup(t) {
   return { T, build, beamReach };
 }
 
+// Everything in a scene. The stage and its effects are a group of their own.
+function parts(scene) {
+  const list = [];
+  scene.traverse((o) => list.push(o));
+  return list;
+}
 const blank = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
 const sample = { beat: { walk: 0, length: 7 }, u: 0.4 };
 
@@ -184,7 +190,7 @@ test("each pyro style fires where it belongs and burns out", async (t) => {
   const fire = (style, time, colour = null) =>
     house.animate(3, 0.8, sample, { ...blank, colour, wash: colour ? 1 : 0, pyro: { style, time } });
   const screen = scene.getObjectByName("Main screen");
-  const gerbs = scene.children.filter((o) => o.name === "Gerb");
+  const gerbs = parts(scene).filter((o) => o.name === "Gerb");
   assert.equal(gerbs.length, 6);
   for (const style of ["gerbs", "cascade", "comets", "fountains"]) {
     fire(style, -0.01);
@@ -257,7 +263,7 @@ test("the close cameras see the sparks, and the house lights leave them bright",
 test("pyro is local, fades gently, and has no periodic or sudden light spikes", async (t) => {
   const { build } = await setup(t);
   const { scene, house } = build(true);
-  const point = scene.children.find(o=>o.isPointLight);
+  const point = parts(scene).find(o=>o.isPointLight);
   assert.ok(point);
   for (const style of ["gerbs", "cascade", "comets", "fountains"]) {
     let prev = 0, peak = 0;
@@ -275,7 +281,7 @@ test("pyro is local, fades gently, and has no periodic or sudden light spikes", 
     assert.ok(close(point.intensity,.625));
   }
   // Neither venue halo shader nor camera output exposes a flash control.
-  const shaders=scene.children.map(o=>o.material).filter(m=>m?.isShaderMaterial);
+  const shaders=parts(scene).map(o=>o.material).filter(m=>m?.isShaderMaterial);
   assert.ok(shaders.every(m=>!Object.hasOwn(m.uniforms,"flash")));
 });
 
@@ -337,7 +343,7 @@ test("reduced motion keeps the colours but stills the pyro, haze drift and beams
   assert.equal(scene.getObjectByName("Entrance pyro"), undefined);
   const pivots = scene.children.filter((o) => o.isGroup && o.children[0]?.geometry?.type === "ConeGeometry");
   const screen = scene.getObjectByName("Main screen");
-  const puffs = scene.children.filter((o) => o.name === "Haze");
+  const puffs = parts(scene).filter((o) => o.name === "Haze");
   const state = () => ({
     beams: pivots.map((p) => p.rotation.toArray().slice(0, 3)),
     puffs: puffs.map((p) => [p.position.x, p.position.z]),

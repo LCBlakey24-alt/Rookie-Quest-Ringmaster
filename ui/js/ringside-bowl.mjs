@@ -8,7 +8,7 @@ import { wallFinish } from "./ringside-stageset.mjs";
 const steel = 0x344051;
 
 export function grandstands(scene, room, set) {
-  const { tier, look, rows, floor, out, trim, accent, last, radius, roof, stands, open } = room;
+  const { look, rows, floor, out, trim, accent, last, radius, roof, stands, open } = room;
   const { box, wall, panel, curtain, flare, stepLight } = set;
   const [backWall, shade, light] = look.walls;
   const { shape, bays, rows: lines } = stands[0];
@@ -26,15 +26,18 @@ export function grandstands(scene, room, set) {
 
   const span = Math.max(42, radius * 2 + 1);
   box(0, -1.18, 0, span, 0.29, span, look.ground);
-  // One-sided ceiling keeps the overhead replay camera clear in low halls.
-  const ceiling = new T.Mesh(
-    new T.PlaneGeometry(span, span),
-    new T.MeshBasicMaterial({ color: look.ceiling }),
-  );
-  ceiling.position.y = roof;
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.name = "Ceiling";
-  scene.add(ceiling);
+  // One-sided ceiling keeps the overhead replay camera clear in low halls. Some
+  // buildings have a vault or a dome of their own instead.
+  if (!look.vaulted) {
+    const ceiling = new T.Mesh(
+      new T.PlaneGeometry(span, span),
+      new T.MeshBasicMaterial({ color: look.ceiling }),
+    );
+    ceiling.position.y = roof;
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.name = "Ceiling";
+    scene.add(ceiling);
+  }
 
   // Stepped grandstands share exact rise, run and aisle clearance with the seats.
   lines.forEach(({ distance, y, flat }, r) => {
@@ -94,12 +97,24 @@ export function grandstands(scene, room, set) {
     let k = 0;
     pieces(r, Math.PI / 12, offStage, ({ x, z, sx, sz, angle, width }) => {
       const j = k++;
-      box(x, y, z, width + 0.06, 1.09, 0.52, 0x091422, angle);
+      box(x, y, z, width + 0.06, 1.09, 0.52, look.fascia ?? 0x091422, angle);
       const at = (back) => [x - sx * back, z - sz * back];
       const [ex, ez] = at(0.282);
       for (const d of [-1, 1]) box(ex, y + d * 0.52, ez, width, 0.06, 0.066, d > 0 ? accent : trim, angle);
       const [px, pz] = at(0.275);
-      if (rows > 6 || j % 3 === 0) panel(px, y, pz, width - 0.02 * r, 0.86, angle + Math.PI);
+      if (look.gilt) {
+        // Plaster panels in gilded frames, with a boss between them.
+        const count = Math.max(1, Math.round(width / 1.1)),
+          run = width / count;
+        for (let i = 0; i < count; i++) {
+          const along = (i - (count - 1) / 2) * run,
+            bx = px + sz * along,
+            bz = pz - sx * along;
+          box(bx, y, bz, run - 0.16, 0.66, 0.03, 0xcfae62, angle);
+          box(bx - sx * 0.02, y, bz - sz * 0.02, run - 0.28, 0.54, 0.03, look.fascia, angle);
+          box(bx - sx * 0.04, y, bz - sz * 0.04, 0.24, 0.24, 0.05, 0xdcc07c, angle);
+        }
+      } else if (rows > 6 || j % 3 === 0) panel(px, y, pz, width - 0.02 * r, 0.86, angle + Math.PI);
       const [lx, lz] = at(0.31);
       if (rows >= 9 && j % 2 === 0) flare(lx, y + 0.45, lz, 1.57);
     });
@@ -109,7 +124,7 @@ export function grandstands(scene, room, set) {
   let j = 0;
   pieces(radius, Math.PI / 12, offWall, ({ x, z, sx, sz, angle, width }) => {
     const at = (back, along = 0) => [x - sx * back + sz * along, z - sz * back - sx * along];
-    if (tier === "theatre") {
+    if (look.curtained) {
       curtain(x, last.y + height / 2, z, width + 0.02, height, angle + Math.PI);
     } else {
       wall(x, last.y + height / 2, z, width + 0.03, height, backWall, angle);
@@ -135,6 +150,9 @@ export function grandstands(scene, room, set) {
   // Close the backstage gap in smaller venues. Join the curved perimeter
   // beyond the last seat so these walls cannot pass through occupied rows.
   wall(0, roof / 2 - 1.03, -19.81, 20.4, roof + 2.06, backWall, Math.PI);
+  // In a big building it is hidden by drapes from the roof to the stage.
+  if (rows > 20)
+    for (let k = 0; k < 8; k++) curtain((k - 3.5) * 2.54, roof / 2 - 0.5, -19.7, 2.56, roof + 1, 0);
   if (radius < 20) {
     const start = Math.max(4.98, crossing(shape, radius, 10.18));
     wallFinish(set, room, start);

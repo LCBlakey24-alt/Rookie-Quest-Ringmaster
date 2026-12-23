@@ -269,7 +269,9 @@
   const percent = (values) => values.map((n) => Math.round(n * 100));
   const names = (m, member) => m.teams.map((team) => team[member].name);
   const participant = (m, b) => names(m, m.tags && b.t >= window.RingsideMatch.tagAt ? 1 : 0);
-  function call(m, b, fraction) {
+  // One line of commentary. The report and the cards name each move. With
+  // `named` off, for words written over the 3D picture, no line does.
+  function call(m, b, fraction, named = true) {
     const u = fraction + 1e-9;
     const { key, offense, ai } = b;
     const pair = participant(m, b);
@@ -278,13 +280,13 @@
     if (key === "counter") {
       const miss = b.hits.find((h) => h[3])[0];
       if (u < miss) return rival + " presses forward with a combination.";
-      if (u < turnover(b)) return who + " ducks under the cross.";
+      if (u < turnover(b)) return who + " ducks under" + (named ? " the cross." : ".");
       return who + " turns the exchange around on " + rival + ".";
     }
     if (key === "cover" && b.form) {
       const left = (b.attempt.impact - u) * b.length;
       if (left > 1.7) return rival + " charges at " + who + ", head down.";
-      if (left > 0) return who + " goes over the top and takes the waist. Sunset flip!";
+      if (left > 0) return who + " goes over the top and takes the waist." + (named ? " Sunset flip!" : "");
       if (u < b.attempt.escape) return who + " has " + rival + " folded up. The referee counts.";
       return rival + " kicks free at two and rolls through!";
     }
@@ -303,7 +305,8 @@
     if (key === "outside") {
       const [line, first] = b.hits.map(([f]) => f);
       if (u < line) return rival + " is backed up to the ropes. " + who + " charges.";
-      if (u < line + 1.6 / b.length) return who + " clotheslines " + rival + " over the top rope!";
+      if (u < line + 1.6 / b.length)
+        return who + (named ? " clotheslines " : " sends ") + rival + " over the top rope!";
       if (u < line + 3.4 / b.length) return who + " goes out after " + rival + ".";
       const count = b.count && u * b.length - b.count.start;
       if (u < b.wall)
@@ -321,7 +324,7 @@
     if (b.form === "spinebuster" && left < 3.4) {
       if (left > 1.4) return who + " sends " + rival + " into the ropes.";
       if (left > 0) return who + " catches " + rival + " on the way back.";
-      return who + " plants " + rival + " with a spinebuster.";
+      return who + " plants " + rival + (named ? " with a spinebuster." : " in the middle of the ring.");
     }
     if (b.form === "driver" && left < 3.7) {
       if (left > 2.3) return who + " catches the kick and turns underneath.";
@@ -331,10 +334,10 @@
     if (b.form === "cutter" && left < 3.7) {
       if (left > 1.4) return who + " doubles " + rival + " over with a kick to the body.";
       if (left > 0) return who + " throws " + rival + " up and turns underneath.";
-      return who + " catches " + rival + " on the way down with a cutter.";
+      return who + " catches " + rival + " on the way down" + (named ? " with a cutter." : ".");
     }
     if (key === "suplex" && left < 3) {
-      if (left > 1.6) return who + " hooks the head for a suplex.";
+      if (left > 1.6) return who + " hooks the head" + (named ? " for a suplex." : ".");
       if (left > 0) return who + " lifts " + rival + " straight up.";
     }
     if (key === "chokeslam" && left < 3.7) {
@@ -344,10 +347,10 @@
     if (b.form === "popup" && left < 4) {
       if (left > 2.7) return rival + " charges at " + who + ".";
       if (left > 0) return who + " throws " + rival + " up out of the charge.";
-      return who + " drives " + rival + " down with a pop-up powerbomb.";
+      return who + " drives " + rival + (named ? " down with a pop-up powerbomb." : " into the canvas.");
     }
     if (key === "powerbomb" && !b.form && left < 3.4) {
-      if (left > 1.8) return who + " doubles " + rival + " over for a powerbomb.";
+      if (left > 1.8) return who + " doubles " + rival + (named ? " over for a powerbomb." : " over.");
       if (left > 0) return who + " lifts " + rival + " shoulder high.";
     }
     if (u < 0.31) {
@@ -362,7 +365,8 @@
       if (ai.kind === "mat" && ["drag", "turn", "hold"].includes(key))
         return who + " closes the distance to wrestle inside.";
     }
-    if (key === "dropkick" && u >= b.landing) return who + " lands the dropkick. Both hit the mat.";
+    if (key === "dropkick" && u >= b.landing)
+      return who + (named ? " lands the dropkick" : " connects") + ". Both hit the mat.";
     if (key === "rebound" && u < 0.695) return who + " builds up speed off the ropes.";
     if (key === "knee" && u < 0.49) return who + " pulls " + rival + " in by the wrist.";
     if (lifts.includes(key) && u < b.landing) return who + " closes in on " + rival + ".";
@@ -370,15 +374,18 @@
       drag: "pulls the arm and drags the fight across the ring.",
       turn: "turns the wrist to take control of the arm.",
       clinch: "ties up at close range.",
-      hold: u < 0.76 ? "grinds " + rival + " down in a side headlock." : "lets go of the headlock.",
+      hold:
+        u < 0.76
+          ? "grinds " + rival + " down" + (named ? " in a side headlock." : ".")
+          : "lets go" + (named ? " of the headlock." : "."),
       body: "works the body to wear down " + rival + ".",
       flurry: "strings the strikes together.",
-      knee: "drives a knee into the body.",
-      rebound: "catches " + rival + " with the clothesline.",
-      dropkick: "goes airborne for the dropkick.",
-      powerbomb: "drives " + rival + " down with a powerbomb.",
-      suplex: "takes " + rival + " over with a vertical suplex.",
-      chokeslam: "plants " + rival + " with a chokeslam.",
+      knee: named ? "drives a knee into the body." : "goes to work on the body.",
+      rebound: named ? "catches " + rival + " with the clothesline." : "runs right through " + rival + ".",
+      dropkick: "goes airborne" + (named ? " for the dropkick." : "."),
+      powerbomb: "drives " + rival + (named ? " down with a powerbomb." : " into the canvas."),
+      suplex: "takes " + rival + (named ? " over with a vertical suplex." : " up and over."),
+      chokeslam: "plants " + rival + (named ? " with a chokeslam." : " flat on the canvas."),
     };
     return who + " " + lines[key];
   }
@@ -439,7 +446,7 @@
     if (b?.ai) {
       const lead = u + 1e-9 < turnover(b) ? b.offense : b.ai.lead;
       const energy = percent(b.ai.energy.map((n, i) => n + (b.ai.after[i] - n) * u));
-      return { lead, energy, line: call(m, b, u), phase: b.ai.phase };
+      return { lead, energy, line: call(m, b, u), view: call(m, b, u, false), phase: b.ai.phase };
     }
     const first = beats[0],
       last = beats.at(-1);
@@ -466,23 +473,27 @@
         energy: percent(first.ai.energy),
         phase: "Opening",
         line,
+        view: line,
       };
     }
     if (t < 14.95) {
       const prior = beats[second - 1].ai;
+      const line = m.tags
+        ? incoming
+          ? a + " and " + z + " take over."
+          : "Both wrestlers head to their corners."
+        : "They circle back out of reach.";
       return {
         lead: null,
         energy: percent(incoming ? handoff.ai.energy : prior.after),
         phase: m.tags ? "Tags" : "Reset",
-        line: m.tags
-          ? incoming
-            ? a + " and " + z + " take over."
-            : "Both wrestlers head to their corners."
-          : "They circle back out of reach.",
+        line,
+        view: line,
       };
     }
     let lead = null;
-    let line = "Both look for an opening in the closing stretch.";
+    let line = "Both look for an opening in the closing stretch.",
+      view;
     if (t >= 15.95 && M.decision(m)) {
       lead = t < 17.14 ? 0 : t < 18.7 ? 1 : t < 20.5 ? 0 : null;
       line = "The referee watches the final exchange.";
@@ -503,8 +514,11 @@
         line = who + (t >= 19.155 ? " dives from the top rope!" : " heads for the top rope.");
       else if (m.move === "power" && t >= 17.6) line = who + " muscles " + (lead ? a : z) + " overhead.";
       else if (m.move === "kick" && t >= 19.65) line = who + " lands the high kick!";
+      // The same moments without the name of the move.
+      if (m.move === "kick" && t >= 19.65 && t < 20.25) view = who + " connects!";
+      if (t >= M.locked && t < M.taps[0] && !M.pin(m)) view = who + " leans back on the arm.";
     }
-    return { lead, energy: percent(last.ai.after), line, phase: "Closing" };
+    return { lead, energy: percent(last.ai.after), line, view: view ?? line, phase: "Closing" };
   }
   window.RingsideAI = Object.freeze({ context, plan, summary, desk });
 })();

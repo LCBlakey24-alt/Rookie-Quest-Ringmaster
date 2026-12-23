@@ -12,7 +12,15 @@ export function sample(rows, u) {
 
 // The top edge of the inclined slab meets the deck beside the entrance portal.
 export const ramp = { edge: -14.52, end: -4.78, top: 0.285, pitch: 0.129 };
-export const rampHeight = (z) => ramp.top - Math.max(0, z - ramp.edge) * Math.tan(ramp.pitch);
+// The other two ways to the ring are flat from end to end: an aisle along the
+// floor, and a runway level with the canvas. The stage stands lower for them.
+export const flatRamps = { level: -0.98, runway: 0 };
+let flat;
+export function useRamp(kind) {
+  flat = flatRamps[kind];
+}
+export const rampHeight = (z) =>
+  flat ?? ramp.top - Math.max(0, z - ramp.edge) * Math.tan(ramp.pitch);
 
 // Walk at a sustainable stride length after pushing off from the stage.
 // Integrate a smooth acceleration instead of easing to a stop at the cut.

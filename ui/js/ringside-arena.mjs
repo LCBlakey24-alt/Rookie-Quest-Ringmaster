@@ -2,7 +2,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringside-canvas.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
-import { rampHeight, walkPosition } from "./ringside-footwork.mjs";
+import { ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
 import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
@@ -23,10 +23,14 @@ import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import {
   entranceCamera,
   entranceShotFor,
+  hallLens,
+  longWalk,
   openingBell,
   openingEntrance,
   screenCue,
   stageCue,
+  wholeHall,
+  wideMatch,
   wideEntrance,
 } from "./ringside-stagefx.mjs";
 
@@ -244,7 +248,7 @@ const ease = (t, a, b) => {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-function direct(camera, m, t, action, c, M, style, screenTop, away) {
+function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
   const mid = (action[0].x + action[1].x) * 0.5;
   const gap = action[0].distanceTo(action[1]);
   const end = !M.decision(m),
@@ -328,13 +332,8 @@ function direct(camera, m, t, action, c, M, style, screenTop, away) {
     }
   }
   if (mode === "arena") {
-    distance = 15.56;
-    // From behind the ring, looking over it at the stage.
-    angle = eighth + 0.25;
-    height = 6.47;
-    // A taller video wall lifts the shot just enough to keep its top in frame.
-    const over = Math.atan2(screenTop + 0.1 - height, 31.98) - Math.PI / 10;
-    aim = Math.max(2.37, height + distance * Math.tan(over));
+    ({ distance, height, aim, angle } = wideMatch(room, screenTop));
+    angle += eighth;
     centre = 0;
   }
   if (mode === "hard") {
@@ -368,7 +367,8 @@ function direct(camera, m, t, action, c, M, style, screenTop, away) {
     aim = 0.85;
     centre = 0;
   }
-  const nearPlane = Math.max(0.075, distance - 10.25);
+  // In a low hall the wide camera is just under the roof.
+  const nearPlane = mode === "arena" ? 2.6 : Math.max(0.075, distance - 10.25);
   if (camera.near !== nearPlane) {
     camera.near = nearPlane;
     camera.updateProjectionMatrix();
@@ -432,7 +432,9 @@ export function arena(show) {
   scene.background = hall.background;
   scene.fog = hall.fog;
   const shadows = contactShadows(scene);
-  const film = broadcastFocus(renderer, scene, house.look.house);
+  const film = broadcastFocus(renderer, scene, house.room);
+  // An open-air ground is seen from end to end, up to the sky.
+  if (house.room.outdoors) camera.far = 260;
   const shade = keyShadows(renderer, scene);
   const axis = new T.Vector3();
   const subject = new T.Vector3();
@@ -449,6 +451,12 @@ export function arena(show) {
     finishes;
   const M = window.RingsideMatch;
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
+  const lens = camera.fov;
+  function zoom(degrees) {
+    if (camera.fov === degrees) return;
+    camera.fov = degrees;
+    camera.updateProjectionMatrix();
+  }
   async function prepare(m) {
     const id = ++generation;
     const [next, screens, plate] = await Promise.all([
@@ -500,6 +508,7 @@ export function arena(show) {
   function draw(c, m, t, sample) {
     if (m !== ready || context.isContextLost()) return false;
     useFloorPlan(house.room);
+    useRamp(house.room.design.ramp);
     // The celebration runs on from the last moment of the finish.
     sample = afterBell(sample, M);
     const party = sample?.finale;
@@ -511,7 +520,10 @@ export function arena(show) {
     screen.dataset.venueTier = house.tier;
     screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
+    screen.dataset.hall = house.room.hall;
     screen.dataset.barricade = house.room.barricade;
+    screen.dataset.stage = house.room.design.id;
+    screen.dataset.ramp = house.room.design.ramp;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;
@@ -521,7 +533,17 @@ export function arena(show) {
     const practice = sample?.practice;
     hall.rotation.y = walk ? 0 : eighth;
     platform.rotation.y = walk ? -eighth : 0;
+    // A long ramp is walked in two shots. The first keeps the stage where the
+    // others have it and moves the ring away. The cut picks the walk up further
+    // down the same slope.
+    // A flat one is at the same height all the way.
+    const { run, rise } = house.room;
+    const upper = walk && run > 0 && sample.u * beat.length < longWalk.cut;
+    const deck = rampHeight(ramp.edge) - ramp.top;
+    hall.position.set(0, upper ? deck - rise : 0, upper ? run : 0);
+    platform.position.copy(hall.position);
     scene.updateMatrixWorld();
+    zoom(lens);
     const clock = sample?.time ?? t;
     screen.dataset.action = practice
       ? "practice"
@@ -643,8 +665,9 @@ export function arena(show) {
     });
     if (cue.aim) {
       // The lamps hang in the hall, so aim them in its axes.
-      const { x, z } = hall.worldToLocal(axis.copy(action[0] ?? { x: 0, y: 0, z: 0 }));
-      Object.assign(cue.aim, { x, z, y: rampHeight(z) + 1 });
+      const at = action[0] ?? { x: 0, z: 0 };
+      const { x, y, z } = hall.worldToLocal(axis.set(at.x, rampHeight(at.z) + 1, at.z));
+      Object.assign(cue.aim, { x, y, z });
     }
     const screens = screenCue(m, sample, t, allowShake);
     house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, screens);
@@ -653,7 +676,8 @@ export function arena(show) {
     // The skirt swings after each landing. Its slow flutter in the hall's
     // air is ambient motion, so it follows the reduced-motion setting.
     set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
-    let clearCorner = false;
+    let clearCorner = false,
+      opened = 1;
     const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
     const directed = mode === "broadcast" || mode === "impact";
     screen.dataset.shot = practice ? "practice" : walk ? "entrance" : mode;
@@ -673,12 +697,24 @@ export function arena(show) {
       camera.updateProjectionMatrix();
       const at = sample.u * beat.length;
       const shot = entranceShotFor(m.teams[beat.walk][0]);
+      const first = !wide && beat.walk === 0;
+      const whole = first && (run ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
       const { from, aim } = wide
         ? wideEntrance(z, ground)
-        : openingEntrance(at, beat.walk, allowShake, house.screenTop) ||
+        : whole ||
+          openingEntrance(at, beat.walk, allowShake, house.screenTop, deck) ||
+          (house.room.run && longWalk.shot(at, beat.walk, z, ground, { pair: m.tags, motion: allowShake })) ||
           entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
       camera.position.set(...from);
-      camera.lookAt(...aim);
+      axis.set(...aim);
+      if (whole) {
+        zoom(run ? longWalk.lens : hallLens);
+        opened = whole.light ?? 1;
+        // Set out from the ring, which is out along the ramp for this shot.
+        camera.position.add(hall.position);
+        axis.add(hall.position);
+      }
+      camera.lookAt(axis);
     } else {
       const close =
         directed &&
@@ -693,7 +729,8 @@ export function arena(show) {
         screen.dataset.shot = close.shot;
       } else {
         const away = outside ? outsideFocus(beat, sample.u, action) : null;
-        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house.screenTop, away);
+        if (mode === "arena") zoom(wideMatch(house.room, house.screenTop).lens);
+        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house, away);
       }
       if (finale && directed) {
         const at = (i) => cast[i].body.position;
@@ -786,6 +823,7 @@ export function arena(show) {
     house.dimmed(lights);
     // The stands take the entrance and the winner's colour with the stage.
     const stands = standsLight(house.look.beam, cue, allowShake ? clock : 0);
+    stands.lift = opened;
     film(
       camera,
       focus,
