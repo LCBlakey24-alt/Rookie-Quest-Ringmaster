@@ -51,7 +51,7 @@ The gold corner marker shows who has the initiative. A flurry can draw a duck an
 
 Powerhouses favour throws, strikers build combinations, technicians try to ground flyers, and flyers use speed against larger opposition. Technique, momentum, morale, repeated pressure and remaining energy influence which corner gets the next exchange. A title bout, qualifier, story beat or pay-per-view can draw a bigger reaction and an extra near fall in longer bouts. These are preferences. The cast, show week, card position, rules and duration make each programme reproducible.
 
-Captions follow the action. In a run of strikes each one is named as it lands and stays up until the next. Every lift has its own lines for the hold, the lift and the landing.
+The words over the 3D picture never name a move. The line under the action shows the match, and gives way to the count, a kickout, a rope break, a wrestler coming back into the ring and the result. The commentary says what is happening without the move's name. The names stay where they are the only way to follow or find a move: on the match cards without 3D, in the **Moves / practice** list, in the description for screen readers and in the report's key moments. There, in a run of strikes, each one is named as it lands, and every lift has its own lines for the hold, the lift and the landing.
 
 Open **Match breakdown** on the report or in Show History. Control compares seconds on offence during the generated exchanges. Counters count successful reversals. Near falls exclude a deciding pin. Select one of the three timed calls to pause just before that moment. Its time starts at the opening bell. The full playback bar includes 15.5 seconds for the billing and entrances. The TV cut includes those same three exchanges.
 
