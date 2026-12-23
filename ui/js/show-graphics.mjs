@@ -1253,7 +1253,7 @@ export function graphics(
     card.card === "title" || card.card === "noise" || kit.sides.length ? card : { ...card, card: "title" };
   function paint(c, w, h, card) {
     const one = ready(card);
-    if (one.whole) scene(c, w, h, kit, one);
+    if (one.whole) kit.sides[one.team] ? scene(c, w, h, kit, one) : home(c, w, h);
     else if (w > 9 * h) ribbon(c, w, h, kit, one);
     else if (w > 5.8 * h) side(c, w, h, kit, one);
     else if (w > 2.6 * h) board(c, w, h, kit, one);

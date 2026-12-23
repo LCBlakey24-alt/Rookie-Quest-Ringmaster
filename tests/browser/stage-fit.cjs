@@ -101,7 +101,7 @@ function fits(parts, ids) {
   for (const tier of tiers)
     for (const id of ids)
       for (const hired of tier === "arena" || tier === "school" ? [false, true] : [false]) {
-        const modules = hired ? hire(tier, "main-screen", "fence", "side-banners") : {};
+        const modules = hired ? hire(tier, "main-screen", "fence", "side-banners", "led-scenery") : {};
         const { scene, house } = build(tier, { stage: id }, modules);
         const name = `${id} in the ${tier}${hired ? " with hired screens" : ""}`;
         const sets = find(scene, "Ready-made stage", ...equipment, ...moving);

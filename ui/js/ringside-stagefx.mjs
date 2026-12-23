@@ -176,13 +176,14 @@ export function wideEntrance(z, ground, top = 0, run = 0) {
   let aim = 3.85 + lift + (ground + 0.95 - 3.85 - lift) * down,
     lens = usualLens;
   const low = Math.atan2(ground - 0.2 - y, 15.2),
-    high = Math.atan2(top + lift + 0.3 - y, 16.7),
-    whole = ((high - low) * 180) / Math.PI;
-  const open = 1 - smooth(z + run, -15.6, -11);
-  if (whole > lens && open) {
-    aim += (y + 15.2 * Math.tan((high + low) / 2) - aim) * open;
-    lens += (whole - lens) * open;
-  }
+    high = Math.atan2(top + lift + 0.3 - y, from[2] + 16.5),
+    whole = Math.max(usualLens, ((high - low) * 180) / Math.PI);
+  // Tip up no further than it takes to have the top of the stage in the picture.
+  const pitch = high - (whole * Math.PI) / 360;
+  const open = 1 - smooth(z + run, -15.4, -10.6);
+  const up = y + (from[2] - z) * Math.tan(pitch) - aim;
+  if (up > 0) aim += up * open;
+  lens += (whole - lens) * open;
   return { from, aim: [0, aim, z], lens };
 }
 

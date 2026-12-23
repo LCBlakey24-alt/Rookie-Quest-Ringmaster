@@ -306,6 +306,33 @@ test("the wide entrance camera passes over the ring posts, ropes and cage", asyn
   }
 });
 
+test("the wide entrance camera opens on the whole of a tall stage, then closes in without a jolt", async () => {
+  const { wideEntrance, usualLens } = await import("../../ui/js/ringside-stagefx.mjs");
+  const { walkPosition, rampHeight } = await import("../../ui/js/ringside-footwork.mjs");
+  for (const top of [0, 7.4, 9.1, 10.4, 12.2]) {
+    let last;
+    for (let i = 0; i <= 420; i++) {
+      const z = walkPosition(i / 60 - 1.3),
+        ground = rampHeight(z);
+      const { from: at, aim, lens } = wideEntrance(z, ground, top);
+      const pitch = Math.atan2(aim[1] - at[1], at[2] - aim[2]),
+        half = (lens * Math.PI) / 360;
+      if (i === 0) {
+        assert.ok(Math.atan2(ground - at[1], at[2] - z) > pitch - half, "boots under " + top);
+        assert.ok(Math.atan2(top - at[1], at[2] + 16.67) < pitch + half, "the top of " + top);
+      }
+      assert.ok(lens >= usualLens && lens < 50, `a ${lens} lens`);
+      if (last) {
+        assert.ok(Math.abs(lens - last.lens) < 0.35, `${top}: the lens jumps at ${i}`);
+        assert.ok(Math.abs(aim[1] - last.aim[1]) < 0.09, `${top}: the camera jerks at ${i}`);
+      }
+      last = { lens, aim };
+    }
+    assert.equal(last.lens, usualLens);
+    assert.deepEqual(last.aim, wideEntrance(walkPosition(5.7), rampHeight(walkPosition(5.7))).aim);
+  }
+});
+
 // The four modules a stage can carry above and beside the ramp, over every
 // room they can be booked into.
 const everything = (venueTier) => ({
