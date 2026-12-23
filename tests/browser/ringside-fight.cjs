@@ -55,6 +55,7 @@ const apart = (a, b) => a.picture.reduce((n, x, i) => n + Math.abs(x - b.picture
       await paused(page);
       const save = () => page.evaluate(() => RingmasterState.exportPrototypeSave().keys);
       const before = await save();
+      await page.selectOption("#bout", "0"); // past the show opening
       await page.selectOption("#length", "full");
       await page.click("#matchView");
       const moment = () =>

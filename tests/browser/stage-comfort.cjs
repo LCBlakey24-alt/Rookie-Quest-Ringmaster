@@ -27,6 +27,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await page.click("#addSegment");
       await page.click("#watchShow");
       await page.waitForSelector('#ringside[open] canvas[data-scene="cards"]');
+      await page.selectOption("#bout","0"); // past the show opening
       if(await page.textContent("#togglePlay")==="Pause") await page.click("#togglePlay");
       const snapshot=()=>page.evaluate(()=>RingmasterState.exportPrototypeSave().keys);
       const before=await snapshot();
