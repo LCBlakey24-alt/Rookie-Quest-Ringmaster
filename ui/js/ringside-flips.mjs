@@ -112,14 +112,14 @@ const sunset = {
       stand([
         [-9, -9, -0.85, 0, 0, 0.175, 0.158],
         [-2.0, -1.82, -0.85, 0, 0, 0.17, 0.02],
-        [0.0, 0.24, 0.52, 0, 0, 0.44, 0.76, 0.1, -1.0, 0],
+        [0.0, 0.24, 0.52, 0, 0, 0.52, 0.76, 0.1, -1.0, 0],
         [2.86, 3.12, 0.24, 0, 0, 0.2, 0.42, soleDepth, 0, 0.05],
         [4.16, 4.4, 0.3, 0, 0, 0.175, 0.158],
       ]),
       stand([
         [-9, -9, -0.85, 0, 0, -0.175, -0.158],
         [-1.9, -1.74, -0.85, 0, 0, -0.17, 0.0],
-        [0.0, 0.26, 0.52, 0, 0, -0.44, 0.76, 0.1, -1.0, 0],
+        [0.0, 0.26, 0.52, 0, 0, -0.52, 0.76, 0.1, -1.0, 0],
         [2.94, 3.2, 0.24, 0, 0, -0.2, 0.42, soleDepth, 0, 0.05],
         [3.82, 4.08, 0.3, 0, 0, -0.175, -0.158],
       ]),
@@ -251,12 +251,12 @@ const sunset = {
         [-1.7, d * 0.26, 0.44, 0.48],
         [-1.2, d * 0.28, 0.5, 0.48],
         [-0.3, d * 0.3, 0.4, 0.4],
-        [-0.12, d * 0.42, 0.44, 0.34],
-        [0.02, d * 0.5, 0.5, 0.26],
-        [0.18, d * 0.5, 0.64, 0.22],
-        [0.36, d * 0.46, 0.76, 0.24],
-        [0.56, d * 0.42, 0.82, 0.25],
-        [2.4, d * 0.42, 0.82, 0.25],
+        // Up past the head before the legs come down either side of them.
+        [-0.12, d * 0.34, 0.56, 0.4],
+        [0.02, d * 0.31, 0.74, 0.34],
+        [0.18, d * 0.31, 0.85, 0.28],
+        [0.56, d * 0.32, 0.9, 0.25],
+        [2.4, d * 0.32, 0.9, 0.25],
         // Off the canvas with the kick and in to the chest while the hips go
         // over, then palms down beside the head as the knees come under.
         [2.5, d * 0.44, 0.72, 0.44],
@@ -300,6 +300,8 @@ export function flipPose(p, beat, lead, u, scale) {
     for (const i of [0, 1]) {
       const d = i ? -1 : 1;
       p.elbows[i].lerp(v(d * mix(1.3, 0.6, held), mix(-0.2, 0, held), mix(0.05, -0.8, held)), wide);
+      // Pinned, they lie close to the head, inside the legs that hold them.
+      p.elbows[i].lerp(v(d * 0.4, 0.2, -0.6), span(t, -0.16, 0.1, 2.36, 2.56));
       // Turned over on the way down, so the palm is flat before it lands.
       p.roll[i] = 1.3 * span(t, 2.62, 2.88, 3.15, 3.5);
     }
@@ -404,15 +406,16 @@ export function flipContact(lead, receiver, beat, u) {
       const round = 1 - smooth(t, -0.74, -0.52);
       const palm = centre
         .clone()
-        .addScaledVector(b.front, mix(0.04 + 0.12 * girth, 0, round))
-        .addScaledVector(b.across, d * mix(0.07, 0.2 * girth + 0.06, round));
+        .addScaledVector(b.front, mix(0.1 * girth, 0, round))
+        .addScaledVector(b.across, d * mix(0.17 * girth, 0.2 * girth + 0.06, round));
       a.grip(i, palm, centre, 0.15, lock);
       a.elbow(i, [-d * 1.1, 0.2, 0.4], lock);
     }
     if (hug) {
-      // Round the outside of the thighs and closed on the front of them,
-      // which is the side that faces the opponent's own chest.
-      const thigh = b.thigh(1 - i, 0.34);
+      // Out past the hips, then both palms down on the backs of the thighs to
+      // lean the weight on them. There is no room for an arm between the
+      // thighs and the chest they are folded on to.
+      const thigh = b.thigh(1 - i, 0.56);
       const line = b
         .thigh(1 - i, 1)
         .sub(thigh)
@@ -421,17 +424,20 @@ export function flipContact(lead, receiver, beat, u) {
       const open = 1 - span(t, 0.4, 0.7, 2.3, 2.5);
       const palm = thigh
         .clone()
-        .addScaledVector(quad, mix(0.125, 0.02, open))
-        .addScaledVector(b.across, d * mix(-0.03, 0.17, open));
-      a.grip(i, palm, thigh, 0.1, hug);
-      a.elbow(i, [-d, -0.7, 0.3], hug);
-      a.curl(i, 0.5, hug);
+        .addScaledVector(quad, -0.13 - 0.04 * (girth - 1))
+        .addScaledVector(b.across, d * mix(0.02, 0.17, open));
+      a.grip(i, palm, thigh, 0.085, hug);
+      a.elbow(i, [-d, -0.4, -0.2], hug);
+      a.curl(i, 0.25, hug);
     }
     // The opponent grabs the legs that come over the shoulders.
     const leg = span(t, -1.04, -0.64, -0.3, -0.02);
     if (leg) {
-      const thigh = a.thigh(1 - i, 0.85);
-      const palm = thigh.clone().addScaledVector(a.across, d * 0.09);
+      const thigh = a.thigh(1 - i, 0.9);
+      const palm = thigh
+        .clone()
+        .addScaledVector(a.across, d * 0.13)
+        .addScaledVector(b.front, 0.05);
       b.grip(i, palm, thigh, 0.08, leg);
       b.curl(i, 0.5, leg);
     }

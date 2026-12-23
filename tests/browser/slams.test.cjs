@@ -104,11 +104,12 @@ test("a back-to-back driver ends in a sit-out with the opponent upside down and 
 test("a pop-up cutter throws the opponent overhead and puts both of them down, heads together", async () => {
   const each = await slams();
   for (const { label, pair } of each("cutter")) {
-    // The kick meets the body.
+    // The toe, 0.25 past the ankle, meets the front of the body. Any closer
+    // and the boot would be inside it.
     const kick = pair(-3.35);
     const belly = kick.opponent[0].clone().lerp(kick.opponent[1], 0.6);
     const boot = Math.min(...[10, 16].map((i) => kick.lead[i].distanceTo(belly)));
-    assert.ok(boot < 0.34, `${label}: boot ${boot.toFixed(3)} from the body`);
+    assert.ok(boot > 0.3 && boot < 0.42, `${label}: boot ${boot.toFixed(3)} from the body`);
     // Up past the shoulders, upright, with nothing but the hands below.
     const top = pair(-0.7);
     assert.ok(top.opponent[0].y > top.lead[4].y, label + ": seat over the attacker's head");

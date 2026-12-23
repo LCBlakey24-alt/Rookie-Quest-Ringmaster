@@ -84,7 +84,9 @@ export function ringsideLens(camera, actors, m, sample, M, impact) {
     aim.y = 0.98 + (arch ? 0.59 : 0.32) * high - mat * (both || pin ? 0.56 : 0.27);
     pitch = 0.072 + (pin ? 0.42 : 0.2) * mat;
     yaw = sign * ((arch ? -0.24 : 0.29) + (pin ? 0.46 : -0.085) * mat);
-    distance = 4.19 + (arch ? 1.91 : 0.99) * wide - mat * (pin ? 1.01 : 0.16);
+    // The chokeslam lands a body length out in front of the attacker.
+    const room = arch ? 1.91 : key === "chokeslam" ? 1.6 : 0.99;
+    distance = 4.19 + room * wide - mat * (pin ? 1.01 : 0.16);
     if (key === "dropkick") distance += 0.83 * ease(dt, -1.15, -0.33) * (1 - ease(dt, 0.9, 2));
     // Waist and head define the visible trunk throughout a landing.
     for (const actor of actors) protectedPoints.push({ point: actor.body.position, radius: 0.115 });

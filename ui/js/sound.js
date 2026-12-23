@@ -172,6 +172,11 @@
       tone(ctx,{freq:192,to:78,start:ctx.currentTime,length:.137,gain:.35});
       noise(ctx,{start:ctx.currentTime,length:.156,gain:.8,low:740,high:6100,swell:.002});
     },
+    // An open hand giving up on the canvas, softer than the official's count.
+    tap(ctx) {
+      tone(ctx, { freq: 176, to: 84, start: ctx.currentTime, length: 0.1, gain: 0.22 });
+      noise(ctx, { start: ctx.currentTime, length: 0.09, gain: 0.42, low: 620, high: 4800, swell: 0.002 });
+    },
     // A score landing.
     thud(ctx) {
       tone(ctx, { freq: 90, to: 50, start: ctx.currentTime, length: 0.25, gain: 0.35 });

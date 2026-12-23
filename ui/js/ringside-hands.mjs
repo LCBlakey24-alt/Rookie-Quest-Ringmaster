@@ -101,6 +101,16 @@ export function gripSurface(actor, i, wrist, center, radius, weight) {
   actor.reach(local, center, 1);
   actor.reach(actor.p.hands[i], wrist, weight);
   const surfaces = (actor.p.grips ??= []);
+  // A hand on its way from one hold to the next still faces the first, in the
+  // same measure as the wrist does. Dropping it here would snap the palm round.
+  const held = surfaces[i];
+  if (held?.weight) {
+    const both = 1 - (1 - held.weight) * (1 - weight);
+    const share = weight / both;
+    local.lerpVectors(held.center, local, share);
+    radius = held.radius + (radius - held.radius) * share;
+    weight = both;
+  }
   surfaces[i] = { center: local, radius, weight };
 }
 

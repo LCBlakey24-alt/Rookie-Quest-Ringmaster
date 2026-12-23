@@ -139,11 +139,12 @@ const spinebuster = {
         [-3.3, -0.62, 0.04, 0.885, -0.42, 0.04, 0.18, -0.34],
         [-2.85, -0.6, 0.09, 0.92, face, 0, 0.12, -0.18],
         [-1.95, -0.53, 0.14, 0.915, face, 0, 0.12, -0.05],
-        [-1.5, -0.5, 0.15, 0.85, face, 0.08, 0.2, 0],
-        [-1.25, -0.52, 0.136, 0.6, face, 0.34, 0.34, 0, -0.2],
-        [-1.06, -0.52, 0.136, 0.475, face, 0.47, 0.36, 0, -0.3],
-        [-0.96, -0.505, 0.147, 0.5, face, 0.43, 0.34, 0, -0.2],
-        [-0.8, -0.47, 0.17, 0.72, face, 0.19, 0.2, 0, -0.05],
+        // Hips back, so the knees stay short of the opponent's legs.
+        [-1.5, -0.53, 0.13, 0.85, face, 0.1, 0.22, 0],
+        [-1.25, -0.63, 0.06, 0.68, face, 0.38, 0.36, 0, -0.3],
+        [-1.06, -0.645, 0.047, 0.615, face, 0.46, 0.38, 0, -0.4],
+        [-0.96, -0.615, 0.068, 0.63, face, 0.43, 0.36, 0, -0.3],
+        [-0.8, -0.5, 0.15, 0.76, face, 0.24, 0.24, 0, -0.05],
         [-0.67, -0.455, 0.18, 0.905, -0.5, -0.02, 0.02],
         [-0.54, -0.46, 0.2, 0.945, -0.12, -0.08, -0.04],
         [-0.4, -0.475, 0.215, 0.94, 0.45, -0.05, 0],
@@ -186,10 +187,13 @@ const spinebuster = {
         [-3.3, 0.3, 0.32, 0.4],
         [-1.9, 0.3, 0.3, 0.42],
         // One arm sweeps up and round, the other reaches low.
-        [-1.45, 0.5, 0.72, 0.3],
-        [-1.22, 0.42, 0.5, 0.5],
-        [-1.02, 0.26, 0.36, 0.55],
+        [-1.45, 0.52, 0.72, 0.3],
+        [-1.22, 0.46, 0.7, 0.42],
+        // Past the ribs first, then round the back.
+        [-1.02, 0.16, 0.66, 0.6],
+        [-0.9, 0.26, 0.36, 0.55],
         [-0.2, 0.26, 0.36, 0.5],
+        [-0.08, 0.42, 0.34, 0.46],
         [0.1, 0.34, 0.3, 0.42],
         [0.55, 0.3, 0.02, 0.26],
         [1.2, 0.27, -0.04, 0.24],
@@ -199,10 +203,12 @@ const spinebuster = {
         [-3.3, -0.32, 0.4, 0.5],
         [-2.7, -0.32, 0.36, 0.42],
         [-1.9, -0.3, 0.3, 0.42],
-        [-1.45, -0.42, 0.12, 0.52],
-        [-1.22, -0.4, 0.2, 0.58],
-        [-1.02, -0.26, 0.36, 0.55],
+        [-1.45, -0.5, 0.22, 0.46],
+        [-1.22, -0.58, 0.56, 0.42],
+        [-1.02, -0.58, 0.68, 0.52],
+        [-0.9, -0.42, 0.46, 0.55],
         [-0.2, -0.26, 0.36, 0.5],
+        [-0.08, -0.42, 0.34, 0.46],
         [0.1, -0.34, 0.3, 0.42],
         [0.55, -0.3, 0.02, 0.26],
         [1.2, -0.27, -0.04, 0.24],
@@ -226,23 +232,23 @@ const spinebuster = {
       [-0.9, -0.3, 0.55, 0.93, face, 0, 0.06],
     ]),
     carried: track([
-      [-1.1, 0.6, -0.23, 0.91, 0, 0.02, 0.06],
-      [-0.98, 0.51, -0.23, 0.92, 0, 0.06, 0.16],
-      [-0.86, 0.43, -0.22, 1.03, 0, 0.05, 0.2],
-      [-0.72, 0.35, -0.18, 1.25, 0, 0.0, 0.16],
-      [-0.58, 0.31, -0.14, 1.345, 0, 0.0, 0.12],
-      [-0.42, 0.31, -0.14, 1.345, 0, -0.04, 0.12],
-      [-0.29, 0.36, -0.15, 1.27, 0, -0.32, 0.12],
-      [-0.18, 0.44, -0.14, 0.98, 0, -0.85, 0.08],
-      [-0.09, 0.5, -0.09, 0.6, 0, -1.3, 0.04],
+      [-1.1, 0.77, -0.27, 0.91, 0, 0.02, 0.06],
+      [-0.98, 0.68, -0.27, 0.92, 0, 0.06, 0.16],
+      [-0.86, 0.52, -0.26, 1.03, 0, 0.05, 0.2],
+      [-0.72, 0.37, -0.24, 1.25, 0, 0.0, 0.16],
+      [-0.58, 0.33, -0.21, 1.345, 0, 0.0, 0.12],
+      [-0.42, 0.33, -0.2, 1.345, 0, -0.04, 0.12],
+      [-0.29, 0.42, -0.18, 1.27, 0, -0.32, 0.12],
+      [-0.18, 0.53, -0.14, 0.98, 0, -0.85, 0.08],
+      [-0.09, 0.57, -0.08, 0.6, 0, -1.3, 0.04],
       [0, seatGap, -0.03, 0.149, 0, -1.571, 0],
     ]),
     loose: [
       // Weight, foot, sole angle, then where the knee points.
       track([
         [-1.0, 0, 0.17, -0.86, 0, 0, 0.3, 0, 1],
-        [-0.86, 1, 0.24, -0.85, -0.1, 0.3, 0.6, 0, 1],
-        [-0.7, 1, 0.6, -0.62, -0.02, 0.3, 1.4, 0, 1],
+        [-0.86, 1, 0.34, -0.84, -0.02, 0.3, 0.9, 0, 1],
+        [-0.7, 1, 0.68, -0.58, 0.04, 0.3, 1.5, 0, 1],
         [-0.55, 1, 0.78, -0.5, 0.06, 0.2, 1.5, 0.1, 1],
         [-0.35, 1, 0.74, -0.54, 0.12, 0.2, 1.4, 0.1, 1],
         [-0.15, 1, 0.6, -0.6, 0.2, 0.1, 1.2, 0.1, 1],
@@ -250,8 +256,10 @@ const spinebuster = {
       ]),
       track([
         [-1.0, 0, -0.17, -0.86, 0, 0, -0.3, 0, 1],
-        [-0.86, 1, -0.24, -0.86, -0.02, 0.2, -0.6, 0, 1],
-        [-0.7, 1, -0.58, -0.65, 0, 0.3, -1.4, 0, 1],
+        // It trails until the attacker's knee has straightened past it.
+        [-0.86, 1, -0.2, -0.83, -0.18, 0.4, -0.5, 0, 1],
+        [-0.74, 1, -0.42, -0.74, -0.18, 0.5, -1.1, 0, 1],
+        [-0.64, 1, -0.7, -0.58, -0.02, 0.3, -1.5, 0.1, 1],
         [-0.55, 1, -0.76, -0.52, 0.1, 0.2, -1.5, 0.1, 1],
         [-0.35, 1, -0.74, -0.5, 0.2, 0.2, -1.4, 0.1, 1],
         // This leg is flung highest and comes down last.
@@ -286,6 +294,8 @@ spinebuster.receiver.held = (t) => smooth(t, -1.12, -0.96);
 // turn on to hands and knees and the last quarter getting up.
 const quarter = Math.PI / 2;
 const seat = -quarter;
+// The opponent turns the other way, so the two of them stay side by side.
+const round = 2 * Math.PI;
 const driver = {
   lead: {
     root: pieces(
@@ -331,7 +341,7 @@ const driver = {
         [-2.6, -2.34, -0.05, 0, -2.95, 0.24, 0.05],
         [-1.86, -1.62, -0.02, 0, -2.3, 0.26, 0.04],
         [-1.5, -1.28, 0, 0, seat, 0.27, 0.04],
-        [-0.42, -0.02, 0, 0, seat, 0.35, 0.8, 0.1, -1.1, 0.12],
+        [-0.42, -0.02, 0, 0, seat, 0.45, 0.8, 0.1, -1.1, 0.12],
         [1.12, 1.4, 0, 0, seat, 0.19, 0.44, soleDepth, 0, 0.05],
         [1.98, 2.18, 0, 0, seat, 0.175, 0.158],
       ],
@@ -342,7 +352,7 @@ const driver = {
         [-2.32, -2.08, -0.05, 0, -Math.PI, -0.26, 0.02],
         [-1.68, -1.46, -0.01, 0, seat - 0.3, -0.26, 0.02],
         [-1.26, -1.1, 0, 0, seat, -0.27, 0.0],
-        [-0.32, 0, 0, 0, seat, -0.35, 0.8, 0.1, -1.1, 0.1],
+        [-0.32, 0, 0, 0, seat, -0.45, 0.8, 0.1, -1.1, 0.1],
         // Swept round outside the hip and tucked under for the first knee.
         [0.8, 1.26, 0, 0, seat, -0.2, -0.32, 0.16, 1.42, 0.04, 0.3],
         [1.6, 1.88, 0, 0, seat, -0.175, -0.158, soleDepth, 0, 0.05],
@@ -389,41 +399,41 @@ const driver = {
       [-3.95, 0.76, 0, 0.915, 0, 0, 0.1, 0],
       [-3.68, 0.63, 0, 0.92, 0, -0.08, 0.02, 0.1],
       [-3.5, 0.58, 0, 0.92, 0, -0.16, 0.02, 0.15],
-      [-3.05, 0.57, 0, 0.91, -0.1, -0.06, 0.06, 0.05],
-      [-2.75, 0.48, 0, 0.92, -1.1, 0, 0.08, 0.2],
-      [-2.42, 0.3, 0, 0.92, -2.6, 0.02, 0.08, 0.1],
-      [-2.2, 0.22, 0, 0.94, -3.1, -0.05, 0.06],
+      [-3.05, 0.57, 0, 0.91, 0.1, -0.06, 0.06, 0.05],
+      [-2.75, 0.48, 0, 0.92, 1.1, 0, 0.08, 0.2],
+      [-2.42, 0.3, 0, 0.92, 2.6, 0.02, 0.08, 0.1],
+      [-2.2, 0.22, 0, 0.94, 3.1, -0.05, 0.06],
     ]),
     // The head clears to one side of the attacker's on the way over.
     carried: pieces(
       [
-        [-2.42, -0.43, 0, 0.92, 0, 0.02, 0.08, 0.1],
-        [-2.15, -0.27, -0.04, 0.98, 0, -0.2, 0.06],
-        [-1.9, -0.14, -0.06, 1.09, 0, -0.5, 0.14],
-        [-1.6, -0.17, -0.06, 1.11, 0, -0.42, 0.12],
-        [-1.32, -0.2, -0.06, 1.08, 0, -0.34, 0.1],
-        [-1.12, -0.21, -0.08, 1.0, 0, -0.34, 0.1],
-        [-0.93, -0.25, -0.16, 1.36, 0, -0.12, 0.04],
-        [-0.76, -0.24, -0.24, 1.55, 0, -0.62, -0.06],
-        [-0.6, -0.22, -0.29, 1.66, 0, -1.45, -0.12],
-        [-0.46, -0.03, -0.29, 1.73, 0, -2.1, -0.1],
-        [-0.34, 0.2, -0.2, 1.63, 0, -2.75, 0.02],
-        [-0.23, 0.29, -0.09, 1.42, 0, -3.02, 0.06],
-        [-0.11, 0.3, 0, 1.14, 0, -3.1, 0.08],
-        [0, 0.3, 0, 0.88, 0, -3.14, 0.1],
+        [-2.42, -0.43, 0, 0.92, round, 0.02, 0.08, 0.1],
+        [-2.15, -0.27, -0.04, 0.98, round, -0.2, 0.06],
+        [-1.9, -0.14, -0.06, 1.09, round, -0.5, 0.14],
+        [-1.6, -0.17, -0.06, 1.11, round, -0.42, 0.12],
+        [-1.32, -0.2, -0.06, 1.08, round, -0.34, 0.1],
+        [-1.12, -0.21, -0.08, 1.0, round, -0.34, 0.1],
+        [-0.93, -0.25, -0.16, 1.36, round, -0.12, 0.04],
+        [-0.76, -0.24, -0.24, 1.55, round, -0.62, -0.06],
+        [-0.6, -0.22, -0.29, 1.66, round, -1.45, -0.12],
+        [-0.46, -0.03, -0.33, 1.73, round, -2.1, -0.1],
+        [-0.34, 0.2, -0.24, 1.63, round, -2.75, 0.02],
+        [-0.23, 0.29, -0.09, 1.42, round, -3.02, 0.06],
+        [-0.11, 0.3, 0, 1.14, round, -3.1, 0.08],
+        [0, 0.3, 0, 0.88, round, -3.14, 0.1],
       ],
       [
-        [0, 0.3, 0, 0.88, 0, -3.14, 0.1],
+        [0, 0.3, 0, 0.88, round, -3.14, 0.1],
         // The hips swing over the shoulders, away from the attacker.
-        [0.1, 0.42, 0, 0.86, 0, -3.34, 0.26],
-        [0.24, 0.82, 0, 0.72, 0, -3.96, 0.4],
-        [0.4, 1.08, 0, 0.55, 0, -4.44, 0.24],
-        [0.7, 1.18, 0, 0.51, 0, -4.56, 0.22, 0, 0.1],
-        [1.0, 1.34, 0, 0.51, 0, -4.7, 0.3, 0, 0.1],
-        [1.3, 1.46, 0, 0.53, 0, -5.5, 0.4, 0, 0.1],
-        [1.6, 1.5, 0, 0.58, 0, -6.0, 0.4, 0, 0.1],
-        [1.95, 1.48, 0, 0.84, 0, -6.2, 0.34],
-        [2.236, 1.46, 0, 0.915, 0, -2 * Math.PI, 0.24],
+        [0.1, 0.42, 0, 0.86, round, -3.34, 0.26],
+        [0.24, 0.82, 0, 0.72, round, -3.96, 0.4],
+        [0.4, 1.08, 0, 0.55, round, -4.44, 0.24],
+        [0.7, 1.18, 0, 0.51, round, -4.56, 0.22, 0, 0.1],
+        [1.0, 1.34, 0, 0.51, round, -4.7, 0.3, 0, 0.1],
+        [1.3, 1.46, 0, 0.53, round, -5.5, 0.4, 0, 0.1],
+        [1.6, 1.5, 0, 0.58, round, -6.0, 0.4, 0, 0.1],
+        [1.95, 1.48, 0, 0.84, round, -6.2, 0.34],
+        [2.236, 1.46, 0, 0.915, round, -2 * Math.PI, 0.24],
       ],
     ),
     held: (t) => smooth(t, -2.42, -2.2),
@@ -432,17 +442,17 @@ const driver = {
         [-9, -9, 0.94, 0, 0, 0.175, 0.158],
         [-4.2, -3.96, 0.62, 0, 0, 0.13, 0.02],
         // Two hops round on the standing leg.
-        [-2.98, -2.74, 0.48, 0, -1.4, 0.11, 0.02, soleDepth, 0, 0.05],
-        [-2.62, -2.38, 0.26, 0, -2.9, 0.11, 0, soleDepth, 0, 0.05],
-        [0.1, 0.36, 0, 1.12, seat, 0.16, -0.42, 0.16, 1.42, 0],
-        [0.72, 0.96, 0, 1.36, seat, 0.16, -0.42, 0.16, 1.42, 0.02],
-        [1.18, 1.56, 0, 1.48, seat, 0.19, 0.24, soleDepth, 0, 0.05, 0.26],
+        [-2.98, -2.74, 0.48, 0, 1.4, 0.11, 0.02, soleDepth, 0, 0.05],
+        [-2.62, -2.38, 0.26, 0, 2.9, 0.11, 0, soleDepth, 0, 0.05],
+        [0.1, 0.36, 0, 1.12, seat + round, 0.16, -0.42, 0.16, 1.42, 0],
+        [0.72, 0.96, 0, 1.36, seat + round, 0.16, -0.42, 0.16, 1.42, 0.02],
+        [1.18, 1.56, 0, 1.48, seat + round, 0.19, 0.24, soleDepth, 0, 0.05, 0.26],
       ],
       [
         [-9, -9, 0.94, 0, 0, -0.175, -0.158],
-        [0.14, 0.42, 0, 1.12, seat, -0.16, -0.42, 0.16, 1.42, 0],
-        [0.84, 1.08, 0, 1.42, seat, -0.17, -0.42, 0.16, 1.42, 0.02],
-        [1.66, 1.92, 0, 1.48, seat, -0.18, -0.16, soleDepth, 0, 0.05],
+        [0.14, 0.42, 0, 1.12, seat + round, -0.16, -0.42, 0.16, 1.42, 0],
+        [0.84, 1.08, 0, 1.42, seat + round, -0.17, -0.42, 0.16, 1.42, 0.02],
+        [1.66, 1.92, 0, 1.48, seat + round, -0.18, -0.16, soleDepth, 0, 0.05],
       ],
     ],
     loose: [
@@ -593,10 +603,10 @@ const cutter = {
     loose: [
       () => [0],
       track([
-        [-3.76, 0, -0.17, -0.86, -0.2, 0.3, -0.26, 0, 1],
+        [-3.86, 0, -0.17, -0.86, -0.2, 0.3, -0.26, 0, 1],
         [-3.56, 1, -0.12, -0.36, 0.42, 0.2, -0.26, 0.2, 1],
         [-3.36, 1, -0.05, -0.02, 0.87, -0.1, -0.2, 0.3, 1],
-        [-3.24, 1, -0.07, -0.12, 0.8, 0, -0.2, 0.3, 1],
+        [-3.24, 1, -0.07, -0.16, 0.66, 0, -0.2, 0.3, 1],
         [-3.08, 1, -0.14, -0.5, 0.42, 0.2, -0.2, 0.2, 1],
         [-2.88, 0, -0.22, -0.82, 0.14, 0.1, -0.2, 0.2, 1],
       ]),
@@ -609,8 +619,8 @@ const cutter = {
         [-3.0, 0.3, 0.42, 0.42],
         [-2.6, 0.26, 0.3, 0.5],
         [-1.2, 0.22, 0.34, 0.42],
-        [-0.8, 0.24, 1.0, 0.24],
-        [-0.55, 0.3, 0.9, 0.2],
+        [-0.8, 0.24, 0.94, 0.3],
+        [-0.55, 0.34, 0.66, 0.2],
         [-0.36, 0.2, 0.66, 0.24],
         [-0.1, 0.2, 0.5, 0.24],
         [0.05, 0.62, 0.34, -0.06],
@@ -626,9 +636,10 @@ const cutter = {
         [-3.0, -0.32, 0.42, 0.42],
         [-2.6, -0.26, 0.3, 0.5],
         [-1.2, -0.22, 0.34, 0.42],
-        [-0.8, -0.24, 1.0, 0.24],
-        [-0.55, -0.34, 1.0, 0.1],
-        [-0.36, -0.24, 0.8, 0.12],
+        [-0.8, -0.3, 0.9, 0.3],
+        [-0.64, -0.2, 0.75, 0.5],
+        [-0.5, -0.1, 0.5, 0.45],
+        [-0.4, -0.2, 0.74, 0.36],
         [-0.1, -0.2, 0.72, 0.16],
         [0.05, -0.2, 0.7, 0.16],
         [0.5, -0.28, 0.44, 0.34],
@@ -642,12 +653,12 @@ const cutter = {
     root: pieces(
       [
         [-4.3, 0.94, 0, 0.925, 0, 0, 0.1, -0.15],
-        [-3.9, 0.72, 0, 0.92, 0, 0, 0.1, 0],
-        [-3.5, 0.55, 0, 0.92, 0, 0, 0.1],
-        [-3.36, 0.52, 0, 0.92, 0, 0.02, 0.12],
-        [-3.2, 0.6, 0, 0.88, 0, 0.5, 0.5, 0, 0.2],
-        [-2.98, 0.66, 0, 0.84, 0, 1.0, 0.6, 0, 0.1],
-        [-2.7, 0.56, 0, 0.86, 0, 1.55, 0.44],
+        [-3.9, 0.8, 0, 0.92, 0, 0, 0.1, 0],
+        [-3.5, 0.72, 0, 0.92, 0, 0, 0.1],
+        [-3.36, 0.7, 0, 0.92, 0, 0.02, 0.12],
+        [-3.2, 0.77, 0, 0.88, 0, 0.5, 0.5, 0, 0.2],
+        [-2.98, 0.78, 0, 0.84, 0, 1.0, 0.6, 0, 0.1],
+        [-2.7, 0.6, 0, 0.86, 0, 1.55, 0.44],
         [-2.4, 0.38, 0, 0.9, 0, 1.92, 0.36],
         [-2.0, 0.365, 0, 0.905, 0, 1.98, 0.38],
         [-1.68, 0.36, 0, 0.88, 0, 2.02, 0.38],
@@ -684,8 +695,8 @@ const cutter = {
     boots: [
       [
         [-9, -9, 0.94, 0, 0, 0.175, 0.158],
-        [-4.2, -3.96, 0.54, 0, 0, 0.17, 0.12],
-        [-3.3, -3.08, 0.7, 0, 0, 0.18, 0.06],
+        [-4.2, -3.96, 0.72, 0, 0, 0.17, 0.12],
+        [-3.3, -3.08, 0.84, 0, 0, 0.18, 0.06],
         [-2.62, -2.38, 0.38, 0, 0, 0.17, 0.0],
         [-1.2, -0.9, 0.88, 0.02, 0, 0.15, -0.916, 0.185, 1.42, 0],
         [0.62, 0.92, 1.12, 0.02, 0, 0.16, -0.42, 0.16, 1.42, 0.02],
@@ -693,8 +704,8 @@ const cutter = {
       ],
       [
         [-9, -9, 0.94, 0, 0, -0.175, -0.158],
-        [-3.98, -3.74, 0.54, 0, 0, -0.17, -0.12],
-        [-3.22, -2.98, 0.7, 0, 0, -0.18, -0.06],
+        [-3.98, -3.74, 0.72, 0, 0, -0.17, -0.12],
+        [-3.22, -2.98, 0.84, 0, 0, -0.18, -0.06],
         [-2.76, -2.52, 0.38, 0, 0, -0.17, -0.02],
         [-1.2, -0.9, 0.88, 0.02, 0, -0.15, -0.916, 0.185, 1.42, 0],
         [0.7, 1.0, 1.14, 0.02, 0, -0.17, -0.42, 0.16, 1.42, 0.02],
@@ -733,7 +744,7 @@ const cutter = {
       // Bent over, the arms hang.
       [-2.4, d * 0.24, 0.62, 0.42],
       [-1.55, d * 0.24, 0.62, 0.42],
-      [-1.3, d * 0.34, 0.84, 0.24],
+      [-1.3, d * 0.34, 0.6, 0.24],
       [-1.05, d * 0.44, 0.6, 0.2],
       [-0.85, d * 0.26, 0.24, 0.52],
       [-0.6, d * 0.28, 0.3, 0.54],
@@ -802,7 +813,8 @@ export function plantBoots(p, boots, t, sign, scale) {
       return { x: px, z: pz, yaw };
     });
     const air = r > 0 && r < 1 ? Math.sin(Math.PI * r) ** 2 : 0;
-    const height = mix(from[7] ?? soleDepth, to[7] ?? soleDepth, w) + (to[9] ?? 0.07) * air;
+    const hop = to[9] ?? 0.07;
+    const height = mix(from[7] ?? soleDepth, to[7] ?? soleDepth, w) + hop * air;
     // A sweep takes the boot round the outside instead of straight through.
     const wide = (to[10] ?? 0) * air * (i ? -1 : 1);
     const dx = mix(a.x, b.x, w) - p.x - wide * s,
@@ -812,7 +824,9 @@ export function plantBoots(p, boots, t, sign, scale) {
     p.toe[i] = (i ? -0.14 : 0.14) + Math.atan2(Math.sin(angle) / scale.x, Math.cos(angle));
     // A whole turn of the body is no turn of the sole.
     const tilt = Math.atan2(Math.sin(p.pitch), Math.cos(p.pitch));
-    p.shoe[i] = mix(from[8] ?? 0, to[8] ?? 0, w) + 0.3 * air * Math.cos(Math.PI * r) - tilt;
+    // A step rolls from heel to toe. A heel raised in place just rises.
+    const roll = hop ? 0.3 * air * Math.cos(Math.PI * r) : 0;
+    p.shoe[i] = mix(from[8] ?? 0, to[8] ?? 0, w) + roll - tilt;
   }
 }
 
@@ -990,6 +1004,8 @@ export function view(actor, mirrored) {
     hand: (i, at, w) => actor.reach(p.hands[k(i)], at, w),
     foot: (i, at, w) => actor.reach(p.feet[k(i)], at, w),
     grip: (i, at, centre, radius, w) => gripSurface(actor, k(i), at, centre, radius, w),
+    // Set a boot down further to the left.
+    step: (i, left, w) => (p.feet[k(i)].x += m * left * w),
     // How closely the palm still follows what it holds.
     ease: (i, w) => p.grips?.[k(i)] && (p.grips[k(i)].weight *= w),
     // Hold on at the canvas instead of laying the palm flat on it.
@@ -997,6 +1013,8 @@ export function view(actor, mirrored) {
     elbow: (i, pole, w) => bend(p.elbows, i, pole, w),
     knee: (i, pole, w) => bend(p.knees, i, pole, w),
     curl: (i, value, w) => (p.curl[k(i)] = mix(p.curl[k(i)], value, w)),
+    // Turn the forearm, palm up for a negative angle in radians.
+    roll: (i, angle, w) => (p.roll[k(i)] = mix(p.roll[k(i)], angle, w)),
   };
 }
 
@@ -1006,7 +1024,7 @@ export function view(actor, mirrored) {
 function fit(a, b, form, t, mirrored) {
   if (form === "cutter") {
     // The head comes down over the shoulder, clear of this attacker's own.
-    const caught = span(t, -0.62, -0.3, 0.3, 0.8);
+    const caught = span(t, -0.62, -0.36, 0.3, 0.8);
     if (!caught) return;
     const side = view(a, mirrored).shoulder(1).clone().sub(a.neck);
     const along = a.neck.clone().sub(a.waist).normalize();
@@ -1014,7 +1032,7 @@ function fit(a, b, form, t, mirrored) {
     const target = a.neck
       .clone()
       .addScaledVector(side, 0.17 + 0.07 * a.scale.x)
-      .addScaledVector(along, 0.05);
+      .addScaledVector(along, 0.11);
     const by = target.sub(b.head).multiplyScalar(caught);
     by.y *= 1 - smooth(t, -0.25, -0.05);
     b.move(by);
@@ -1045,9 +1063,9 @@ function spinebusterGrips(a, b, t) {
     a.curl(1, 0.75, whip);
   }
   const hug = span(t, -1.03, -0.88, -0.2, -0.05);
-  const clasp = span(t, -1.02, -0.86, -0.36, -0.17);
   for (const i of [0, 1]) {
     const d = i ? 1 : -1;
+    const clasp = span(t, -1.02, -0.86 + 0.1 * i, -0.36, -0.17);
     if (hug) {
       const centre = b.actor.origin.clone().lerp(b.actor.waist, 0.55);
       const hold = centre
@@ -1057,29 +1075,55 @@ function spinebusterGrips(a, b, t) {
         .addScaledVector(b.spine, i ? 0.03 : -0.04);
       // One hand leaves early for the canvas.
       a.grip(i, hold, centre, 0.13, hug * (i ? 1 : 1 - smooth(t, -0.24, -0.1)));
-      a.elbow(i, [-d, -0.25, 0.1], hug);
+      // The elbows come up over the opponent's thighs on the way down.
+      const over = smooth(t, -0.34, -0.2);
+      a.elbow(i, [mix(-d, -0.3 * d, over), mix(-0.25, 1, over), 0.1], hug);
       a.curl(i, 0.4, hug);
     }
     if (clasp) {
-      const centre = a.actor.waist.clone().lerp(a.actor.neck, 0.72);
+      // One arm goes over the attacker's back. The other hand holds the
+      // shoulder, clear of the head between them.
+      const centre = i ? a.shoulder(0).clone() : a.actor.waist.clone().lerp(a.actor.neck, 0.72);
       const hold = centre
         .clone()
-        .addScaledVector(a.front, -0.15)
-        .addScaledVector(a.across, d * 0.05)
-        .addScaledVector(a.spine, i ? 0.03 : -0.05);
-      b.grip(i, hold, centre, 0.13, clasp);
+        .addScaledVector(a.front, i ? -0.03 : -0.15)
+        .addScaledVector(a.across, i ? 0.05 : -0.05)
+        .addScaledVector(a.spine, i ? 0.09 : -0.05);
+      b.grip(i, hold, centre, i ? 0.1 : 0.13, clasp);
       b.elbow(i, [-d, -0.35, 0.2], clasp);
     }
   }
-  // The free hand comes down ahead of the shoulder and takes the attacker's
-  // weight off the opponent, then pushes back up.
-  const post = span(t, -0.14, -0.005, 0.24, 0.5);
-  if (post) {
-    const palm = a.beside(0.66, 0.44, 0);
-    palm.y = 0.065;
-    a.hand(0, palm, post);
-    a.elbow(0, [0.9, 0.1, -0.5], post);
-    a.curl(0, 0.05, post);
+  for (const i of [0, 1]) a.elbow(i, [i ? -0.3 : 0.3, 1, 0.1], span(t, -0.24, -0.16, -0.06, 0.1));
+  // The hands slip out from under the ribs to either side, one ahead of the
+  // other, and take the attacker's weight on the opponent's belly. Then they
+  // come up over the thighs, not back through them, until the attacker is on
+  // the way up. The front boot comes through between the opponent's legs.
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    const press = span(t, -0.14 + 0.03 * i, 0.04 + 0.03 * i, 0.28, 0.6);
+    const clear = span(t, 0.28, 0.6, 0.9, 1.4);
+    a.hand(i, a.beside(0.42, 0.24 * d, 0.24), clear);
+    a.elbow(i, [d, 0.45, -0.2], span(t, -0.06, 0.1, 0.9, 1.4));
+    if (!press) continue;
+    const centre = b.actor.origin
+      .clone()
+      .lerp(b.actor.waist, 0.7)
+      .addScaledVector(b.across, -0.06 * d);
+    const hold = centre
+      .clone()
+      .addScaledVector(b.front, 0.25)
+      .addScaledVector(b.across, -0.06 * d)
+      .addScaledVector(b.spine, -0.04);
+    a.grip(i, hold, centre, 0.18, press);
+    a.clutch(i, press);
+    a.curl(i, 0.1, press);
+    // The palm turns flat once it is down, and is loose again before it lifts.
+    a.ease(i, span(t, -0.02, 0.12, 0.12, 0.34));
+  }
+  a.step(1, 0.12, span(t, 0.72, 0.9, 1.25, 1.7));
+  for (const i of [0, 1]) {
+    b.step(i, i ? -0.24 : 0.24, span(t, 0.5, 0.75, 1, 1.3));
+    b.knee(i, [i ? -1.3 : 1.3, 0, 1], 0.8 * span(t, 0, 0.22, 0.95, 1.3));
   }
 }
 
@@ -1087,8 +1131,8 @@ function driverGrips(a, b, t) {
   // The kicking leg stays in the attacker's hands: at the belly, then on the
   // hip as they turn underneath. The other one hooks round as it leaves the
   // canvas. Both boots hang in front of the thighs until the tip over.
-  const caught = span(t, -3.6, -3.46, -1.08, -0.9);
-  const hooked = span(t, -2.1, -1.88, -1.06, -0.88);
+  const caught = span(t, -3.6, -3.46, -1.2, -0.95);
+  const hooked = span(t, -2.1, -1.88, -1.2, -0.95);
   const turned = smooth(t, -3.0, -2.45);
   // The leg swings from in front to behind, and dips as it passes the side.
   const pass = span(t, -3.2, -2.8, -2.6, -2.2);
@@ -1096,22 +1140,22 @@ function driverGrips(a, b, t) {
   const stoop = Math.max(0, a.actor.origin.y - b.actor.origin.y) * turned * (1 - smooth(t, -2.1, -1.7));
   const boot = a.beside(
     mix(0.36, 0.1, turned),
-    mix(0.05, 0.3, turned),
+    mix(0.05, 0.38, turned) + 0.15 * Math.sin(Math.PI * turned),
     mix(0.02, -0.12, turned) - (stoop + 0.3 * pass),
   );
   if (caught) b.foot(1, boot, caught);
-  if (hooked) b.foot(0, a.beside(0.1, -0.3, -0.12), hooked);
+  if (hooked) b.foot(0, a.beside(0.1, -0.38, -0.12), hooked);
   const near = span(t, -3.66, -3.46, -1.95, -1.7),
-    far = span(t, -3.64, -3.44, -2.9, -2.6);
-  if (near) a.grip(0, boot.clone().addScaledVector(up, -0.02), boot, 0.06, near);
+    far = span(t, -3.64, -3.44, -3.05, -2.6);
+  if (near) a.grip(0, boot.clone().addScaledVector(up, -0.05), boot, 0.06, near);
   if (far) a.grip(1, boot.clone().addScaledVector(up, 0.07), boot, 0.06, far);
   // The palms roll round the ankle as it goes by, and close on it again after.
   for (const i of [0, 1]) a.ease(i, 1 - span(t, -3.4, -3.1, -2.5, -2.0));
   // Reach back over the shoulders for the opponent's arms and keep hold of
   // them until the body has gone over.
-  const hook = span(t, -1.75, -1.48, -0.6, -0.42);
+  const hook = span(t, -1.75, -1.4, -0.6, -0.42);
   // Then lock both arms round the chest for the drop.
-  const lock = span(t, -0.46, -0.28, 0.12, 0.3);
+  const lock = span(t, -0.46, -0.28, 0.02, 0.3);
   for (const i of [0, 1]) {
     const d = i ? 1 : -1;
     if (hook) {
@@ -1141,9 +1185,9 @@ function driverGrips(a, b, t) {
       const centre = b.actor.waist.clone().lerp(b.actor.chest, 0.55);
       const hold = centre
         .clone()
-        .addScaledVector(b.front, 0.15 + 0.05 * b.actor.scale.x)
-        .addScaledVector(b.across, -d * 0.03)
-        .addScaledVector(b.spine, i ? 0.06 : -0.06);
+        .addScaledVector(b.front, 0.12)
+        .addScaledVector(b.across, d * 0.17 * b.actor.scale.x)
+        .addScaledVector(b.spine, i ? 0.03 : -0.03);
       a.grip(i, hold, centre, 0.17, lock);
       a.elbow(i, [-d * 1.4, -0.1, 0.1], lock);
     }
@@ -1163,9 +1207,9 @@ function driverGrips(a, b, t) {
         .clone()
         .lerp(b.actor.chest, 1.6)
         .addScaledVector(b.front, 0.2)
-        .addScaledVector(b.across, -d * 0.1);
+        .addScaledVector(b.across, -d * 0.02);
       b.hand(i, hold, cling);
-      b.elbow(i, [-d * 1.2, -0.73, -1.03], cling);
+      b.elbow(i, [-d * 0.5, -0.73, 1], cling);
       b.curl(i, 0.6, cling);
     }
     // They drop on to both palms, outside the attacker's legs.
@@ -1185,9 +1229,8 @@ function cutterGrips(a, b, t) {
   const kick = span(t, -3.48, -3.37, -3.33, -3.22);
   if (kick) {
     const belly = b.actor.origin.clone().lerp(b.actor.waist, 0.62);
-    a.foot(1, belly.addScaledVector(b.front, 0.13 + 0.05 * b.actor.scale.x), kick);
+    a.foot(1, belly.addScaledVector(b.front, 0.34), kick);
   }
-  const hold = span(t, -2.6, -2.2, -0.68, -0.5);
   // From a lock round the waist, past the flanks, to a push under the thighs.
   const slide = smooth(t, -1.34, -1.02);
   // Over the shoulder and round the back of the head, all the way down.
@@ -1196,13 +1239,17 @@ function cutterGrips(a, b, t) {
   const lead = span(t, -1.02, -0.82, 0.3, 0.7);
   for (const i of [0, 1]) {
     const d = i ? 1 : -1;
+    // The reaching hand lets go first. It comes round in front as the
+    // attacker turns, out of the way of the body on its way down.
+    const hold = span(t, -2.6, -2.2, i ? -0.82 : -0.76, i ? -0.66 : -0.56);
     a.elbow(i, [-d * 0.55, 0.45, 0.9], lead);
+    a.elbow(i, [-d, 0, 0.3], span(t, -2.6, -2.2, -1.3, -1.0));
     if (hold) {
-      const waist = b.actor.origin.clone().lerp(b.actor.waist, 0.62 - 0.3 * slide);
+      const waist = b.actor.origin.clone().lerp(b.actor.waist, mix(1.4, 0.32, slide));
       const belly = waist
         .clone()
-        .addScaledVector(b.front, 0.17 * b.actor.scale.x + 0.03)
-        .addScaledVector(b.across, d * 0.075 * b.actor.scale.x);
+        .addScaledVector(b.front, 0.22)
+        .addScaledVector(b.across, d * 0.2 * b.actor.scale.x);
       const thigh = b.thigh(1 - i, 0.16);
       const palm = thigh
         .clone()
@@ -1212,6 +1259,8 @@ function cutterGrips(a, b, t) {
       const at = belly.lerp(palm, slide).addScaledVector(b.across, d * round);
       a.grip(i, at, waist.lerp(thigh, slide), 0.15 - 0.04 * slide, hold);
       a.ease(i, 1 - smooth(t, -0.86, -0.68));
+      // Palms up under the thighs for the push.
+      a.roll(i, -1, slide * hold);
     }
     if (head) {
       const centre = b.actor.head;
@@ -1220,8 +1269,11 @@ function cutterGrips(a, b, t) {
         .addScaledVector(b.front, -0.1)
         .addScaledVector(b.spine, i ? -0.02 : 0.08)
         .addScaledVector(b.across, i ? 0.03 : -0.03);
-      a.grip(i, at, centre, 0.11, head);
+      // The knuckles stay off the canvas.
+      const clear = up.clone().multiplyScalar(0.05 * smooth(t, -0.12, 0));
+      a.grip(i, at.add(clear), centre.clone().add(clear), 0.11, head);
       a.clutch(i, head);
+      a.roll(i, -1, head);
       a.curl(i, 0.5, head);
     }
   }

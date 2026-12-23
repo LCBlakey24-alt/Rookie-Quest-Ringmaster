@@ -11,6 +11,11 @@ import { gripSurface } from "./ringside-hands.mjs";
 import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
+import { pressContact, pressHold } from "./ringside-press.mjs";
+import { suplexContact } from "./ringside-suplex.mjs";
+import { fitSubmission } from "./ringside-submission.mjs";
+import { chokeContact, chokeHold } from "./ringside-chokeslam.mjs";
+import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
@@ -27,7 +32,10 @@ function body(p, { scale, joints }, side) {
   const origin = new Vector3(s * p.x, p.y * scale.y, s * p.z);
   const torso = Array.from({ length: 5 }, () => new Matrix4());
   poseRig(torso, joints, p, true);
-  const vector = (delta) => delta.applyAxisAngle(up, -angle).divide(scale);
+  const rooted = (delta) => delta.applyAxisAngle(up, -angle).divide(scale);
+  // Limb goals are set before a carried body is turned over. See tumble().
+  const untumble = p.tumble?.clone().invert();
+  const vector = (delta) => (untumble ? rooted(delta).applyMatrix4(untumble) : rooted(delta));
   const point = (j, base = j) =>
     joints[j].clone().applyMatrix4(torso[base]).multiply(scale).applyAxisAngle(up, angle).add(origin);
   const waist = point(2),
@@ -62,7 +70,7 @@ function body(p, { scale, joints }, side) {
     const previousY = p.y;
     p.x += s * delta.x;
     p.z += s * delta.z;
-    p.y += local.y;
+    p.y += delta.y / scale.y;
     for (const foot of p.feet) {
       const plant = 1 - smooth(foot.y + previousY, 0.09, 0.21);
       foot.addScaledVector(local, -plant);
@@ -226,10 +234,7 @@ function carry(a, b, key, t, form) {
     follow(a, b, windowAt(t, pop ? 0.08 : 0.292, pop ? 0.18 : 0.409, 0.78, 0.977));
     follow(b, a, windowAt(t, pop ? 0.13 : 0.347, pop ? 0.2 : 0.423, 0.501, 0.567));
   }
-  // Tuck before the wrist crosses the bend axis and let the elbow
-  // unfold after the hand has let go. Cutting this at release pops the
-  // elbow even if the wrist itself has a continuous trajectory.
-  if (key === "suplex") b.p.elbows[0].x -= 0.57 * windowAt(t, 0.455, 0.516, 0.552, 0.608);
+  if (key === "suplex") return suplexContact(a, b, t);
   // The pop-up catch meets the runner's hips as both boots plant.
   // It holds the thighs through most of the drive down and lets go late.
   const grip = pop ? windowAt(t, 0.232, 0.268, 0.553, 0.612) : windowAt(t, 0.161, 0.259, 0.514, 0.572);
@@ -243,12 +248,12 @@ function carry(a, b, key, t, form) {
   const across = b.shoulders[0].clone().sub(b.shoulders[1]).normalize();
   const front = across.clone().cross(b.neck.clone().sub(b.waist)).normalize();
   const arc = Math.sin(Math.PI * lifting);
+  // The keyframes seat the receiver on a full-size male rig's shoulders.
+  // Raise or lower them for the lifter's actual shoulder height.
+  const seated = pop ? windowAt(t, 0.33, 0.4, 0.53, 0.6) : windowAt(t, 0.39, 0.45, 0.53, 0.6);
+  const rise = a.p.y * (a.scale.y - 1) + a.shoulderRest * a.scale.y - 0.499 - b.p.y * (b.scale.y - 1);
+  if (seated) b.move(up.clone().multiplyScalar((rise + (pop ? 0 : 0.03)) * seated));
   if (pop) {
-    // The keyframes seat the runner on a full-size male rig's shoulders.
-    // Raise or lower the runner for the attacker's actual shoulder height.
-    const seat = windowAt(t, 0.33, 0.4, 0.53, 0.6);
-    const rise = a.p.y * (a.scale.y - 1) + a.shoulderRest * a.scale.y - 0.499 - b.p.y * (b.scale.y - 1);
-    if (seat && rise) b.move(up.clone().multiplyScalar(rise * seat));
     // Non-physical anchors only. Palms meet the waist and move to the outside
     // of the hips for the toss. They let go while the knees come over the
     // head, then take the outside of the thighs on the shoulders and slide
@@ -294,11 +299,11 @@ function carry(a, b, key, t, form) {
     const ride = windowAt(t, 0.42, 0.475, 0.514, 0.572);
     for (const i of [0, 1]) {
       const d = i ? 1 : -1;
-      const waist = b.origin.clone().lerp(b.waist, 0.62 - 0.2 * seat);
+      const waist = b.origin.clone().lerp(b.waist, 1.2 - 0.78 * seat);
       const belly = waist
         .clone()
         .addScaledVector(front, 0.17 * b.scale.x + 0.03)
-        .addScaledVector(across, d * 0.075 * b.scale.x);
+        .addScaledVector(across, d * 0.17 * b.scale.x);
       const bone = b.hips[1 - i].clone().lerp(b.knees[1 - i], 0.06 + 0.21 * seat - 0.2 * drive);
       const axis = b.knees[1 - i]
         .clone()
@@ -308,13 +313,15 @@ function carry(a, b, key, t, form) {
       out.addScaledVector(axis, -out.dot(axis)).normalize();
       const side = bone
         .clone()
-        .addScaledVector(out, 0.128 * b.scale.x * (1 - 0.4 * drive))
-        .addScaledVector(up, 0.045 * seat - 0.11 * drive);
+        .addScaledVector(out, 0.128 * b.scale.x)
+        .addScaledVector(up, 0.045 * seat - 0.16 * drive);
       // Reach round the outside of the waist before locking under the belly.
       // Slide round the flank, outside the hips, on the way to the thigh.
       const wrap = 0.17 * (1 - smooth(t, 0.235, 0.29)) + 0.14 * Math.sin(Math.PI * seat);
       const hold = belly.lerp(side, seat).addScaledVector(across, d * wrap);
       gripSurface(a, i, hold, waist.lerp(bone, seat), 0.15 - 0.03 * seat, grip);
+      // Under the thighs the elbows drop, so the legs lie over the arms.
+      a.p.elbows[i].lerp(new Vector3(-d * 0.3, -0.9, 0.45), windowAt(t, 0.4, 0.45, 0.6, 0.7));
       if (hug) {
         const leg = a.hips[i].clone().lerp(a.knees[i], 0.55);
         const outward = a.hips[i]
@@ -323,8 +330,14 @@ function carry(a, b, key, t, form) {
           .setY(0)
           .normalize();
         const behind = a.origin.clone().sub(b.origin).setY(0).normalize();
-        const back = leg.clone().addScaledVector(outward, 0.075).addScaledVector(behind, 0.085);
+        // Round the outside of the legs on the way in and out.
+        const back = leg
+          .clone()
+          .addScaledVector(outward, 0.075 + 0.3 * Math.sin(Math.PI * hug ** 0.6))
+          .addScaledVector(behind, 0.085);
         gripSurface(b, 1 - i, back, leg, 0.1, hug);
+        // Forearms turned out, so the palms and not the knuckles hold on.
+        b.p.roll[1 - i] += (-0.4 - b.p.roll[1 - i]) * hug;
         // Elbows out, so the forearms come round the outside of the legs.
         b.p.elbows[1 - i].lerp(new Vector3(d * 0.9, -0.3, -0.45), hug);
       }
@@ -344,65 +357,6 @@ function carry(a, b, key, t, form) {
       const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
       gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, ride);
     }
-  } else if (key === "chokeslam") {
-    // Set the high hand against the upper chest and brace the outside hip.
-    const chest = b.waist
-      .clone()
-      .lerp(b.neck, 0.575)
-      .addScaledVector(front, 0.201)
-      .addScaledVector(across, 0.103);
-    const hip = b.origin
-      .clone()
-      .lerp(b.waist, 0.35)
-      .addScaledVector(across, -0.218)
-      .addScaledVector(front, 0.133);
-    const pec = b.waist.clone().lerp(b.neck, 0.575).addScaledVector(across, 0.073);
-    gripSurface(a, 1, chest, pec, 0.158, grip);
-    // The elbow stays out to the side as the arm goes up. Pointing it back
-    // would line it up with the arm itself, and it would flip over the top.
-    // The forearm turns the palm forward, onto the chest.
-    a.p.elbows[1].lerp(new Vector3(-0.9, -0.1, 0.3), grip);
-    a.p.roll[1] += 0.4 * grip;
-    const crest = b.origin.clone().lerp(b.waist, 0.35).addScaledVector(across, -0.083);
-    gripSurface(a, 0, hip, crest, 0.12, grip);
-    b.reach(b.p.hands[0], a.shoulders[1].clone().lerp(b.chest, 0.54), grip);
-  } else {
-    // Roll around the waistband during inversion. The receiver drapes
-    // the free arm across the lifter's shoulders as the near arm hooks.
-    const waist = b.waist
-      .clone()
-      .lerp(b.origin, 0.29)
-      .addScaledVector(across, 0.171 - 0.081 * lifting + 0.048 * arc)
-      .addScaledVector(front, 0.119 - 0.219 * lifting);
-    const shoulder = b.shoulders[0]
-      .clone()
-      .addScaledVector(across, 0.087)
-      .addScaledVector(front, 0.1 - 0.042 * lifting);
-    // Slide onto the trapezius during the drive. Reaching straight to
-    // the far shoulder here stretches the arm through the lifter’s chest.
-    const tuck = windowAt(t, 0.235, 0.309, 0.39, 0.443);
-    const pad = a.shoulders[1].clone().lerp(a.shoulders[0], 0.36 * tuck);
-    const wrap = pad
-      .clone()
-      .addScaledVector(up, 0.098 + 0.035 * tuck)
-      .addScaledVector(across, -0.054)
-      .addScaledVector(across.clone().cross(up), -0.082 * tuck);
-    const belt = b.waist.clone().lerp(b.origin, 0.29).addScaledVector(across, 0.034);
-    gripSurface(a, 0, waist, belt, 0.14, grip);
-    gripSurface(a, 1, shoulder, b.shoulders[0], 0.1, grip);
-    gripSurface(b, 0, wrap, pad, 0.082, grip);
-    // Turn each palm towards what it holds. The far hand reaches over the
-    // shoulder palm down, and the receiver's draped palm turns back in as the
-    // body goes over. The belt hand hooks its fingers inside the waistband, so
-    // its palm stays outward and does not follow the waist past the wrist.
-    a.p.grips[0].hooked = smooth(t, 0.36, 0.42);
-    a.p.roll[1] += 0.8 * windowAt(t, 0.161, 0.2, 0.28, 0.35);
-    b.p.roll[0] -= 0.4 * windowAt(t, 0.3, 0.35, 0.42, 0.485);
-    b.p.elbows[0].x += 0.49 * grip;
-    // While inverted, the draped elbow rides up over the outside of the
-    // lifter's near shoulder. Pointing it out from the receiver's own side
-    // would drive the upper arm through the lifter's chest.
-    b.p.elbows[0].lerp(new Vector3(-0.85, 0.47, -0.5), windowAt(t, 0.3, 0.35, 0.43, 0.47));
   }
 }
 
@@ -419,6 +373,7 @@ export function activePoses(m, tracks, rigs, frame, M, member = 0, crew) {
   const poses = sample(frame);
   reactToImpact(poses, rigs, m, frame, M, sample);
   fitCover(poses, rigs, frame, m, M, body);
+  fitSubmission(poses, rigs, frame, m, M, body);
   fitPinSupport(poses, rigs, frame, m, M);
   return poses;
 }
@@ -473,11 +428,15 @@ function backBump(poses, frame, m, M) {
       // After a chokeslam the protective hand goes back to the throat.
       if (key === "chokeslam" && side !== offense && d !== (beat.variant || (side ? -1 : 1))) continue;
       const slap = new Vector3(d * 0.664, 0.17, -0.04).applyQuaternion(base);
+      // On a suplex the lifter's head comes down beside the near shoulder. That
+      // arm stays up in front of the chest until the shoulder is past it.
+      const inside = key === "suplex" && side !== offense && !i;
+      const out = share * (inside ? smooth(dt, -0.2, 0.05) * (1 - smooth(dt, 0.2, 0.52)) : open);
       slap.y = Math.min(slap.y, slap.y + (mat + 0.062 - slap.y) * press);
-      p.hands[i].lerp(slap, open * share);
+      p.hands[i].lerp(slap, out);
       // The point of the elbow faces the mat and out past the shoulder, square
       // to the arm. Along the arm, a small wobble would roll the whole forearm.
-      p.elbows[i].lerp(new Vector3(d * 0.5, 0.45, -0.7), open * share);
+      p.elbows[i].lerp(new Vector3(d * 0.5, 0.45, -0.7), out);
       p.curl[i] *= 1 - relax * share;
     }
     p.nod += 0.32 * tuck * share;
@@ -540,7 +499,19 @@ export function contact(poses, rigs, frame, m, M, sample) {
     }
   }
   // A slam's own keyframes keep the pair apart while they are in the hold.
-  separate(a, b, isSlam(beat) ? 1 - slamHold(beat, u) : isFlip(beat) ? 1 - flipHold(beat, u) : 1);
+  const pressed = !beat && m.move === "power" && !M.decision(m);
+  const held = isSlam(beat)
+    ? slamHold(beat, u)
+    : beat?.key === "chokeslam"
+      ? chokeHold(beat, u)
+      : isFlip(beat)
+        ? flipHold(beat, u)
+        : pressed
+          ? pressHold(t)
+          : beat?.key === "hold"
+            ? headlockHold(u)
+            : 0;
+  separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
     if (lock) {
@@ -551,23 +522,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
       const gap = sample && (() => impactGap(sample, rigs, { ...frame, t: at }, side, type));
       strike(actors[side], actors[1 - side], t - at, type, false, false, gap);
     }
-    if (!M.decision(m) && m.move === "power" && t > 16.6 && t < 20.1) {
-      const w = windowAt(t, 16.62, 17.208, 19.45, 19.818);
-      const driver = actors[m.winner],
-        other = actors[1 - m.winner];
-      // Rotate the two supports underneath the horizontal torso as it
-      // clears the shoulders. Keep the wrist outside the body's centre.
-      const over = smooth(t, 17.55, 18.42);
-      const near = new Vector3(m.winner ? 1 : -1, 0, 0);
-      const support = (anchor, depth) =>
-        anchor
-          .clone()
-          .addScaledVector(near, (1 - over) * depth)
-          .addScaledVector(up, -over * depth);
-      driver.reach(driver.p.hands[0], support(other.waist, 0.157), w);
-      driver.reach(driver.p.hands[1], support(other.shoulders[0], 0.116), w);
-      driver.p.elbows[1].x -= 0.87 * windowAt(t, 17.47, 18.27, 19.45, 19.88);
-    }
+    if (pressed) pressContact(actors[m.winner], actors[1 - m.winner], m.winner, t);
     return;
   }
   const { offense, key } = beat;
@@ -580,16 +535,18 @@ export function contact(poses, rigs, frame, m, M, sample) {
     tie(a, b, w);
     tie(b, a, w);
   } else if (key === "hold") {
-    const w = windowAt(u, 0.105, 0.239, 0.755, 0.903);
-    const hand = lead.chest.clone().lerp(receiver.waist, 0.42).addScaledVector(up, -0.104);
-    lead.reach(lead.p.hands[0], hand, w);
-    receiver.reach(receiver.p.hands[1], hand, w);
-    lead.reach(lead.p.hands[1], hand.clone().lerp(receiver.shoulders[1], 0.39), w);
+    headlockContact(lead, receiver, beat, u);
   } else if (isSlam(beat)) {
     slamContact(lead, receiver, beat, u);
   } else if (isFlip(beat)) {
     flipContact(lead, receiver, beat, u);
-  } else if (["powerbomb", "suplex", "chokeslam"].includes(key)) {
+  } else if (key === "chokeslam") {
+    chokeContact(lead, receiver, beat, u);
+    // Eye to eye at the throat, then up at them in the air.
+    const s = (u - beat.landing) * beat.length;
+    follow(lead, receiver, windowAt(s, -3.9, -3.5, 1.4, 2.6));
+    follow(receiver, lead, windowAt(s, -3.7, -3.3, -0.8, -0.45));
+  } else if (["powerbomb", "suplex"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
   for (const [at, side, type, miss] of beat.hits) {

@@ -27,7 +27,10 @@ async function* replay({ styles, rigs: names, move, winner }, step = 1) {
     joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
     scale: new Vector3(side ? 0.92 : 1.14, name === "female" ? 0.93 : 1, 1),
   }));
-  const turned = (matrix) => new Quaternion().setFromRotationMatrix(matrix);
+  // A body carried across an opponent is turned as a whole outside its build's
+  // width, which stretches the matrix a little. Unnormalised, two equal turns
+  // would then read as up to 50 degrees apart.
+  const turned = (matrix) => new Quaternion().setFromRotationMatrix(matrix).normalize();
   const solve = (time) => {
     const frame = run.at(time);
     const bodies = activePoses(m, tracks, rigs, frame, M).map((p, side) => {
@@ -137,11 +140,16 @@ test("a gripping palm faces the body it holds", async () => {
     }
   assert.ok(holds.size >= 8, "the matches show the holds");
   // 1 points straight at the hold. The choking hand used to face away from it.
-  const firm = { "chokeslam lifter hand 1": 0.7, "suplex lifter hand 1": 0.57 };
+  // From the far corner the left hand has the throat and the right the hip.
+  const firm = {
+    "chokeslam lifter hand 0": 0.65,
+    "chokeslam lifter hand 1": 0.62,
+    "suplex lifter hand 1": 0.57,
+    // The arm is round the neck, so its hand reaches past what it holds.
+    "suplex lifter hand 0": 0.3,
+  };
   for (const key of Object.keys(firm)) assert.ok(holds.has(key), `${key} is in the matches`);
   for (const [key, { sum, frames }] of holds) {
-    // Fingers inside the waistband leave this palm on the outside.
-    if (key === "suplex lifter hand 0") continue;
     const least = firm[key] ?? 0.4;
     assert.ok(sum / frames > least, `${key} faces its hold by ${(sum / frames).toFixed(2)}, not ${least}`);
   }

@@ -2529,7 +2529,9 @@ test("tag partners follow continuous paths on both sides of the exchange", async
         assert.ok(Math.hypot(last.x - now.x, last.y - now.y, last.z - now.z) < 0.09);
         last = now;
       }
-      assert.ok(member ? at(16).x > -1 : at(16).x < -2);
+      // The fresh partner has taken over. The other is out on the apron.
+      const { x, z } = at(16);
+      assert.ok(member ? x > -1 : Math.abs(x) + Math.abs(z) > 3.454);
     }
   }
 });
@@ -2963,6 +2965,11 @@ test("the paired solver tracks different heights, preserves misses and is indepe
     assert.ok(Math.hypot(rising.x - fallen[0].x, rising.z - fallen[0].z) < 0.12, "glides while kneeling");
     assert.ok(hips(line.start + 0.97 * line.length).y > 0.77, "not up for the handover");
     assert.deepEqual(read(run.at(strike)), atHit);
+    const along = (a, b, p) => {
+      const way = b.clone().sub(a);
+      const part = Math.max(0, Math.min(1, p.clone().sub(a).dot(way) / way.lengthSq()));
+      return a.clone().lerp(b, part).distanceTo(p);
+    };
     // Clearance is measured between the animated skull pivots throughout recovery too.
     for (const key of ["suplex", "powerbomb", "chokeslam"]) {
       const beat = { ...moves.find((b) => b.key === key), offense: 0 };
@@ -2970,9 +2977,11 @@ test("the paired solver tracks different heights, preserves misses and is indepe
       if (key === "suplex") {
         for (const u of [0.26, 0.27]) {
           const [a, b] = read(sample(u));
-          const chest = a[2].clone().lerp(a[3], 0.65);
-          const forearm = b[6].clone().lerp(b[7], 0.5);
-          assert.ok(forearm.distanceTo(chest) > 0.18, "draped arm crosses the chest");
+          // The draped arm goes over the near shoulder and behind the neck.
+          const throat = a[3].clone().lerp(a[4], 0.5);
+          assert.ok(along(b[6], b[7], throat) > 0.08, "draped arm crosses the throat");
+          const chest = a[1].clone().lerp(a[2], 0.6);
+          for (const j of [6, 7]) assert.ok(b[j].y > chest.y + 0.2, "draped arm crosses the chest");
           assert.ok(b[7].y - a[11].y > 0.11, "wrist falls below the upper shoulder");
         }
       }
@@ -3003,10 +3012,16 @@ test("the paired solver tracks different heights, preserves misses and is indepe
         assert.ok(gap >= min && gap <= max, key + " wrist " + wrist + " gap " + gap);
       };
       if (key === "chokeslam") {
-        grip(13, lifted[2].clone().lerp(lifted[3], 0.63), 0.17, 0.27);
-        grip(7, lifted[0], 0.22, 0.29);
+        // One wrist in front of the throat, the other outside the near hip.
+        grip(13, lifted[3], 0.08, 0.17);
+        grip(7, lifted[0], 0.2, 0.32);
       } else if (key === "suplex") {
-        grip(13, lifted[5], 0.08, 0.14);
+        // The near arm is locked round the neck and the far hand has the ribs.
+        // The opponent's draped arm lies behind the lifter's neck, never in it.
+        grip(7, lifted[3], 0.08, 0.2);
+        grip(13, lifted[2], 0.12, 0.3);
+        const throat = lifter[3].clone().lerp(lifter[4], 0.5);
+        assert.ok(along(lifted[6], lifted[7], throat) > 0.08, "draped forearm passes through the neck");
         // Check continuity across the exact end of contact, which can
         // otherwise hide a popped elbow inside a fast 60 Hz frame.
         const release = (0.714 * (0.62 - 0.572)) / 0.13;

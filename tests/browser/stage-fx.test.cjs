@@ -202,7 +202,7 @@ test("each pyro style fires where it belongs and burns out", async (t) => {
     for (const [x, y, z] of lit) {
       assert.ok(y >= 0.29 - 1e-6, style + " above the stage");
       if (style === "gerbs") {
-        assert.ok(Math.abs(x) > 1.6 && Math.abs(x) < 4.2 && y < 6.2, "gerbs stand either side of the walker");
+        assert.ok(Math.abs(x) > 0.95 && Math.abs(x) < 4.2 && y < 6.2, "gerbs stand either side of the walker");
         assert.ok(z > -15.6 && z < -14.4, "gerbs at the stage front");
       }
       if (style === "cascade") {
@@ -219,6 +219,39 @@ test("each pyro style fires where it belongs and burns out", async (t) => {
   for (let i = 0; i < tone.count; i++)
     if (position.getY(i) > -3) ((blue += tone.getZ(i)), (red += tone.getX(i)));
   assert.ok(blue > red * 1.3);
+});
+
+// The columns used to stand just outside the picture of the pose, and every
+// streak was a line one pixel wide that the house lights then dimmed.
+test("the close cameras see the sparks, and the house lights leave them bright", async (t) => {
+  const { T, build } = await setup(t);
+  const { entranceShots, entranceCamera } = await fx();
+  const { scene, house } = build(true);
+  const camera = new T.PerspectiveCamera(36, 16 / 9, 0.1, 100);
+  for (const style of ["gerbs", "cascade", "comets", "fountains"])
+    for (const shot of Object.keys(entranceShots)) {
+      let most = 0;
+      for (let time = 0.4; time < 1.6; time += 0.1) {
+        house.animate(3, 0.8, sample, { ...blank, pyro: { style, time } });
+        const { from, aim } = entranceCamera(1.28 + time, 0, -14.4, 0.29, { shot });
+        camera.position.set(...from);
+        camera.lookAt(...aim);
+        camera.updateMatrixWorld();
+        // Well inside the picture, not a glimpse at its edge.
+        const seen = sparks(scene).filter((p) => {
+          const q = new T.Vector3(...p).project(camera);
+          return Math.abs(q.x) < 0.8 && Math.abs(q.y) < 0.9 && Math.abs(q.z) < 1;
+        });
+        most = Math.max(most, seen.length);
+      }
+      if (process.env.VERBOSE) console.log(style, shot, most);
+      assert.ok(most > 90, `${style} in the ${shot} shot: ${most} sparks`);
+    }
+  // Below three quarters the spare alpha marks something that is its own lamp.
+  const { material } = scene.getObjectByName("Entrance pyro trails");
+  assert.equal(material.blendSrcAlpha, T.ZeroFactor);
+  assert.equal(material.blendDstAlpha, T.OneMinusSrcAlphaFactor);
+  assert.equal(scene.getObjectByName("Waterfall glow").material.blendDstAlpha, T.OneFactor);
 });
 
 test("pyro is local, fades gently, and has no periodic or sudden light spikes", async (t) => {

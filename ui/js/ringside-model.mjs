@@ -9,6 +9,7 @@ import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
 import { skinPixels, spreadSkin } from "./ringside-skin.mjs";
 import { sculptFor } from "./ringside-sculpt.mjs";
+import { hairFall, hairUniforms, hairVertex } from "./ringside-hair.mjs";
 import { wearFragment, wears, wearUniforms, wearVertex } from "./ringside-wear.mjs";
 
 const base = "../assets/ringside/";
@@ -111,6 +112,10 @@ attribute vec4 tone;
 varying vec4 hue;
 ${wearUniforms}
 #endif
+#if !defined(BODY) && !defined(BOOTS) && !defined(GEAR)
+#define HAIR
+${hairUniforms}
+#endif
 varying vec3 bind, n, world;
 varying vec2 tc;
 void main(){
@@ -124,7 +129,7 @@ void main(){
   #endif
   bind=position;
   tc=uv;
-  vec3 shaped=position;
+  vec3 shaped=position,facing=normal;
   #ifdef BODY
     // Rib motion, upper arm contraction and a moving brow. Limit deformation
     // to the body in rest space so expressions survive the skinning step.
@@ -185,10 +190,17 @@ void main(){
     #endif
   }
   #endif
+  #ifdef HAIR
+  ${hairVertex}
+  #endif
   vec4 here=modelMatrix*bone*vec4(shaped,1.);
+  #ifdef HAIR
+  // Lay what reaches the mat along it.
+  if(strands>0.)here.y=max(here.y,fall.w+.02*(eyeLine-position.y));
+  #endif
   // normalMatrix accounts for the build's non-uniform scale. Return
   // to world space for the arena lights, which do not orbit with the camera.
-  n=(normalMatrix*mat3(bone)*normal)*mat3(viewMatrix);
+  n=(normalMatrix*mat3(bone)*facing)*mat3(viewMatrix);
   world=here.xyz;
   gl_Position=projectionMatrix*viewMatrix*here;
 }`;
@@ -211,7 +223,7 @@ uniform mat4 toLight;
 varying vec3 bind,n,world;
 varying vec2 tc;
 uniform vec3 hairTone, browTone, beardTone;
-uniform float hairLevel;
+uniform float hairLevel, hairFade;
 #if defined(BODY) && !defined(SCULPT)
 varying vec4 hue;
 uniform vec4 warpaint;
@@ -538,8 +550,12 @@ void main(){
         else c*=vec3(.65,.59,.57);
       }else{
         // Keep the painted strands and give them the wrestler's own colour.
-        float strand=dot(tex.rgb,vec3(.3,.59,.11))/hairLevel;
-        vec3 dye=mix(vec3(dot(hairTone,vec3(.3,.59,.11))),hairTone,.84)*.66;
+        // The long sheet is painted from pale at the crown to black at the
+        // ends. Take out most of that fade, or blonde hair ends up black.
+        float ends=mix(.026,.165,smoothstep(.1,.74,tc.y))+.1*smoothstep(.09,.04,tc.y);
+        float painted=mix(hairLevel,ends,hairFade);
+        float strand=dot(tex.rgb,vec3(.3,.59,.11))/painted;
+        vec3 dye=mix(vec3(dot(hairTone,vec3(.3,.59,.11))),hairTone,.96)*.66;
         c=dye*(.34+.66*min(strand,2.4));
       }
       float grain=texture2D(surfaceTile,tc*vec2(4.,.46)).a;
@@ -574,7 +590,8 @@ void main(){
   float wrap=max(0.,(k+.32)/1.32);
   vec3 diffuse=c*(vec3(.48,.495,.52)*house+vec3(.63,.60,.56)*truss*wrap+(.082+bounce)*N.y);
   diffuse+=c*vec3(.08,.018,.008)*(1.-wrap);
-  lit=mix(lit,diffuse,skin);
+  // Light also passes into hair, so its far side is not black.
+  lit=mix(lit,diffuse,max(skin,strands));
   float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
   float glint=max(dot(N,normalize(L+V)),.0);
   float spec=pow(glint,mix(36.,14.,skin));
@@ -688,6 +705,8 @@ export async function wrestler(actor) {
     stage = new T.Vector3(),
     // Off until somebody walks out. A new Vector4 would start fully on.
     gel = new T.Vector4(0, 0, 0, 0),
+    fall = new T.Vector4(1, 0, 0, -9),
+    nape = new T.Vector3(),
     toLight = new T.Matrix4();
   const a = actor.look,
     id = Number(actor.uid?.slice(2));
@@ -759,6 +778,8 @@ export async function wrestler(actor) {
         load,
         stage,
         gel,
+        fall,
+        strands: Number(part === "long01"),
         shadowMap: null,
         toLight,
         wrist,
@@ -780,6 +801,7 @@ export async function wrestler(actor) {
         hairTone: rgb(dyed ? a.hairColour : "#2b1d15"),
         browTone: brow,
         hairLevel: dyed ? levels[hair] || 0.1 : 0,
+        hairFade: Number(dyed && part === "long01"),
         warpaint: new T.Vector4(...rgb(stripeColour || "#000000"), ["band", "slash"].indexOf(stripe) + 1),
         wear,
         brawn,
@@ -911,6 +933,10 @@ export async function wrestler(actor) {
       body.position.set(pose.x * (side ? -1 : 1), pose.y * body.scale.y, pose.z * (side ? -1 : 1));
       body.rotation.y = ((side ? -1 : 1) * Math.PI) / 2 + pose.yaw;
       poseRig(palette, pivots, pose);
+      if (hair === "long01") {
+        nape.copy(pivots[3]).applyMatrix4(palette[3]);
+        fall.fromArray(hairFall(palette[2], body.position.y + nape.y * body.scale.y));
+      }
       if (paired) body.updateMatrix();
       else drape(pose, t);
     },

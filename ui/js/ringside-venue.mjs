@@ -92,21 +92,27 @@ function board(show, banner) {
 // from the time since the cue, so a seek shows the same sparks. `room`
 // gives the stage's width and the top of the main screen.
 function pyro(scene, room) {
-  const count = 720;
+  const count = 1800;
   // Each spark is a bright head and a short streak back along its path, the
   // way a broadcast camera's shutter smears a spark in flight. Heads keep at
   // least a couple of pixels so the far end of a wide shot still sparkles.
   const heads = new Float32Array(count * 3),
-    trails = new Float32Array(count * 6),
+    tails = new Float32Array(count * 3),
     headColour = new Float32Array(count * 3),
-    trailColour = new Float32Array(count * 6);
+    widths = new Float32Array(count);
   const headGeo = new T.BufferGeometry(),
-    trailGeo = new T.BufferGeometry();
+    trailGeo = new T.InstancedBufferGeometry();
   headGeo.setAttribute("position", new T.BufferAttribute(heads, 3));
   headGeo.setAttribute("tone", new T.BufferAttribute(headColour, 3));
-  trailGeo.setAttribute("position", new T.BufferAttribute(trails, 3));
-  trailGeo.setAttribute("color", new T.BufferAttribute(trailColour, 3));
-  const glow = { vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false };
+  trailGeo.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3),
+  );
+  trailGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  trailGeo.setAttribute("head", new T.InstancedBufferAttribute(heads, 3));
+  trailGeo.setAttribute("tail", new T.InstancedBufferAttribute(tails, 3));
+  trailGeo.setAttribute("tone", new T.InstancedBufferAttribute(headColour, 3));
+  trailGeo.setAttribute("width", new T.InstancedBufferAttribute(widths, 1));
   const spray = new T.Points(
     headGeo,
     new T.ShaderMaterial({
@@ -120,7 +126,37 @@ function pyro(scene, room) {
         float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c,1.-smoothstep(.25,1.,r));}`,
     }),
   );
-  const streaks = new T.LineSegments(trailGeo, new T.LineBasicMaterial(glow));
+  // A streak is a ribbon turned to the camera: white hot along the middle,
+  // coloured at the edges and thinning towards the tail. It covers a little of
+  // what is behind it, so gold still reads as gold against a bright wall.
+  const streaks = new T.Mesh(
+    trailGeo,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
+      // A spark makes its own light. Lowering the picture's spare alpha says so,
+      // and the house lights then leave it bright against the dark stage.
+      blendSrcAlpha: T.ZeroFactor,
+      blendDstAlpha: T.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec3 head;attribute vec3 tail;attribute vec3 tone;attribute float width;
+        varying vec3 c;varying vec2 q;void main(){
+        c=tone;q=position.xy;
+        vec3 a=(modelViewMatrix*vec4(tail,1.)).xyz,b=(modelViewMatrix*vec4(head,1.)).xyz;
+        vec2 run=b.xy-a.xy;float far=length(run);vec2 along=far>1e-4?run/far:vec2(0.,1.);
+        float w=max(width,.0011*-b.z);
+        vec3 eye=mix(a,b,q.y);
+        eye.xy+=vec2(-along.y,along.x)*q.x*w*(.35+.65*q.y)+along*(q.y*2.-1.)*w;
+        gl_Position=projectionMatrix*vec4(eye,1.);}`,
+      fragmentShader: `varying vec3 c;varying vec2 q;void main(){
+        float body=1.-q.x*q.x;float heat=body*body*q.y;
+        float a=body*(.15+.85*q.y)*max(c.r,max(c.g,c.b));
+        gl_FragColor=vec4((c*(.9+.6*heat)+vec3(.38*heat*heat)*max(c.r,max(c.g,c.b)))*body*(.15+.85*q.y),.6*a);}`,
+    }),
+  );
   spray.frustumCulled = streaks.frustumCulled = false;
   spray.name = "Entrance pyro";
   streaks.name = "Entrance pyro trails";
@@ -130,16 +166,21 @@ function pyro(scene, room) {
   // A gerb's spray is too dense to count: each column also gets a soft
   // glowing core, bright at the nozzle and fading towards the top.
   const core = surface(64, 256, (c, w, h) => {
-    c.save();
-    c.scale(w / h, 1);
-    const g = c.createRadialGradient(h / 2, h, 0, h / 2, h, h);
-    g.addColorStop(0, "rgba(255,255,255,0.9)");
-    g.addColorStop(0.35, "rgba(255,255,255,0.3)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = g;
-    c.fillRect(0, 0, h, h);
-    c.restore();
+    const across = c.createLinearGradient(0, 0, w, 0);
+    for (const [at, a] of [[0, 0], [0.2, 0.06], [0.38, 0.4], [0.5, 1], [0.62, 0.4], [0.8, 0.06], [1, 0]])
+      across.addColorStop(at, `rgba(255,255,255,${a})`);
+    c.fillStyle = across;
+    c.fillRect(0, 0, w, h);
+    // Thin it out towards the top and round off the foot.
+    const up = c.createLinearGradient(0, h, 0, 0);
+    for (const [at, a] of [[0, 0], [0.03, 0.9], [0.35, 0.45], [1, 0]]) up.addColorStop(at, `rgba(255,255,255,${a})`);
+    c.globalCompositeOperation = "destination-in";
+    c.fillStyle = up;
+    c.fillRect(0, 0, w, h);
   });
+  // The nearest nozzles stand just clear of the outstretched arms, where the
+  // close camera on the pose can see them.
+  const inner = 1.46;
   const columns = [];
   for (let k = 0; k < 6; k++) {
     const glow = new T.Sprite(
@@ -152,23 +193,54 @@ function pyro(scene, room) {
       }),
     );
     glow.center.set(0.5, 0);
-    glow.position.set((k % 2 ? 1 : -1) * (2.22 + 0.47 * Math.floor(k / 2)), 0.29, -14.98);
+    glow.position.set((k % 2 ? 1 : -1) * (inner + 0.47 * Math.floor(k / 2)), 0.29, -14.98);
     glow.visible = false;
     glow.name = "Gerb";
     scene.add(glow);
     columns.push(glow);
   }
   // The waterfall pours from under the portal header, behind the wrestler.
-  const header = 3.38;
+  // It is wider than the doorway, so it runs out of a close shot on both sides.
+  const header = 3.38,
+    pour = Math.min(2.4, room.portalWidth / 2 - 0.15);
+  // So many sparks close together light the smoke between them, which hides
+  // some of the wall behind and lets the gold stand out.
+  const curtain = new T.Mesh(
+    new T.PlaneGeometry(2 * pour, 2.9),
+    new T.MeshBasicMaterial({
+      map: surface(64, 256, (c, w, h) => {
+        const g = c.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "rgba(255,255,255,1)");
+        g.addColorStop(0.35, "rgba(255,255,255,0.72)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+      }),
+      color: 0xb8762e,
+      transparent: true,
+      blending: T.CustomBlending,
+      blendSrcAlpha: T.ZeroFactor,
+      blendDstAlpha: T.OneFactor,
+      depthWrite: false,
+    }),
+  );
+  curtain.position.set(0, header - 1.45, -16.38);
+  curtain.visible = false;
+  curtain.name = "Waterfall glow";
+  scene.add(curtain);
   const pylon = room.portalWidth / 2 + 0.4;
   // How long each style burns, the colour and height of its local glow, and how
-  // long a streak each spark leaves.
+  // long and how wide a streak each spark leaves.
   const styles = {
-    fountains: { burn: 2.35, tint: [1, 0.72, 0.39], y: 2, streak: 0.045 },
-    gerbs: { burn: 2.3, tint: [1, 0.62, 0.3], y: 3.2, streak: 0.06 },
-    cascade: { burn: 3.2, tint: [1, 0.9, 0.7], y: header - 0.4, streak: 0.06 },
-    comets: { burn: 2.1, tint: null, y: 1.6, streak: 0.05 },
+    fountains: { burn: 2.35, tint: [1, 0.72, 0.39], y: 2, streak: 0.05, width: 0.007 },
+    gerbs: { burn: 2.3, tint: [1, 0.62, 0.3], y: 3.2, streak: 0.028, width: 0.01 },
+    cascade: { burn: 3.2, tint: [1, 0.9, 0.7], y: header - 0.4, streak: 0.09, width: 0.007 },
+    comets: { burn: 2.1, tint: null, y: 1.6, streak: 0.05, width: 0.011 },
   };
+  const nozzles = 24;
+  // The first of a comet entrance's sparks make up the tails.
+  const comets = 720,
+    tailOf = (i) => Math.floor(i / 8) / 90;
   // Where spark i is `time` seconds after ignition, and how long it has been
   // alight, or null before it is lit or after it has gone out.
   function spark(style, i, time) {
@@ -183,7 +255,7 @@ function pyro(scene, room) {
       if (t < 0 || h < 0) return null;
       const spread = t * (0.35 + 0.25 * ((i * 0.29) % 1));
       return [
-        d * (2.22 + 0.47 * column) + spread * Math.cos(i * 2.39),
+        d * (inner + 0.47 * column) + spread * Math.cos(i * 2.39),
         0.29 + h,
         -14.98 + spread * Math.sin(i * 2.39) * 0.6,
         t,
@@ -192,31 +264,45 @@ function pyro(scene, room) {
     if (style === "cascade") {
       // A waterfall across the entrance. Sparks fall slowly in the air's
       // drag and go out before they reach the stage.
-      const t = time - ((i * 0.1377) % 1) * 2.4;
+      const t = time - ((i * 0.1377) % 1) ** 1.5 * 2.3;
       const h = header - (0.9 + 0.6 * r) * t - 0.9 * t * t;
       if (t < 0 || h < 0.35 + 1.2 * r) return null;
+      // They pour from a row of nozzles as strands that fray on the way down.
+      const strand = ((i % nozzles) + 0.5) / nozzles;
       return [
-        (r * 2 - 1) * (room.portalWidth / 2 - 0.15) + 0.12 * t * Math.sin(i * 1.7),
+        (strand * 2 - 1) * pour + (0.012 + 0.085 * t) * Math.sin(i * 1.7),
         h,
         -16.36 + 0.3 * t * ((i * 0.37) % 1),
         t,
       ];
     }
     if (style === "comets") {
-      // Eight comets cross from the side pylons, each with a fading tail.
+      // Eight comets cross from the side pylons, each with a fading tail, and
+      // shed embers that hang and sink behind them.
       const comet = i % 8,
-        tail = Math.floor(i / 8) / 90;
-      const t = time - comet * 0.17 - tail * 0.16;
-      const side = comet % 2 ? 1 : -1;
-      const h = 0.6 + t * (5.2 + 0.4 * (comet % 3)) - 4.905 * t * t;
-      if (t < 0 || h < 0.3) return null;
-      return [side * (pylon - t * (2.9 + 0.3 * (comet % 4))), h, -15.6 + t * 1.1, 0];
+        side = comet % 2 ? 1 : -1;
+      const path = (t) => [
+        side * (pylon - t * (2.9 + 0.3 * (comet % 4))),
+        0.6 + t * (5.2 + 0.4 * (comet % 3)) - 4.905 * t * t,
+        -15.6 + t * 1.1,
+      ];
+      if (i < comets) {
+        const t = time - comet * 0.17 - tailOf(i) * 0.34;
+        const at = path(t);
+        return t < 0 || at[1] < 0.3 ? null : [...at, 0];
+      }
+      const shed = ((i * 0.1377) % 1) * 1.05;
+      const t = time - comet * 0.17 - shed;
+      const at = path(shed);
+      const h = at[1] - 0.35 * t - 0.9 * t * t;
+      if (t < 0 || t > 0.35 + 0.4 * r || h < 0.3) return null;
+      return [at[0] - side * 0.5 * t + 0.35 * t * Math.sin(i * 2.39), h, at[2] + 0.3 * t * Math.cos(i * 2.39), 0.6 + 1.6 * t];
     }
     const t = time - ((i * 0.1377) % 1) * 0.85;
     const h = t * (4.4 + 3.7 * r) - 4.905 * t * t;
     if (t < 0 || h < 0) return null;
     return [
-      d * (2.22 + 0.47 * (i % 3) + t * (r * 2 - 0.61)),
+      d * (inner + 0.47 * (i % 3) + t * (r * 2 - 0.61)),
       0.29 + h,
       -14.98 + Math.sin(i * 123) * 0.88 * t,
       t,
@@ -224,17 +310,17 @@ function pyro(scene, room) {
   }
   function colour(style, i, tint) {
     const r = (i * 0.61933) % 1;
-    if (style === "gerbs") return [1, 0.62 + r * 0.33, 0.2 + r * 0.35];
-    if (style === "cascade") return [1, 0.78 + 0.17 * r, 0.42 + 0.3 * r];
+    if (style === "gerbs") return [1, 0.52 + r * 0.33, 0.12 + r * 0.3];
+    if (style === "cascade") return [1, 0.68 + 0.2 * r, 0.26 + 0.3 * r];
     if (style === "comets") {
-      const glow = 1 - Math.floor(i / 8) / 90;
+      const glow = i < comets ? (1 - tailOf(i)) ** 1.4 : 0.8;
       const [cr, cg, cb] = tint ?? [1, 0.72, 0.39];
       return [glow * (0.35 + 0.65 * cr), glow * (0.35 + 0.65 * cg), glow * (0.35 + 0.65 * cb)];
     }
     return [1, 0.27 + r * 0.68, 0.055 + r * 0.45];
   }
   return function animate({ style, time }, tint) {
-    const { burn, tint: lampTint, y, streak } = styles[style] ?? styles.fountains;
+    const { burn, tint: lampTint, y, streak, width } = styles[style] ?? styles.fountains;
     spray.visible = streaks.visible = time >= 0 && time < burn;
     // Ease the local glow up/down. Never change the whole-scene exposure.
     const envelope = smooth(time, 0, 0.4) * (1 - smooth(time, burn - 0.7, burn));
@@ -245,8 +331,10 @@ function pyro(scene, room) {
       // The core climbs with the first sparks and fades as the gerb dies.
       const reach = time < 1 ? Math.max(0.05, 9.9 * time - 4.905 * time * time) : 5;
       glow.scale.set(0.6, reach, 1);
-      glow.material.opacity = 0.65 * envelope;
+      glow.material.opacity = 0.9 * envelope;
     }
+    curtain.visible = spray.visible && style === "cascade";
+    curtain.material.opacity = 0.72 * envelope * smooth(time, 0.25, 1);
     if (!spray.visible) return;
     light.color.setRGB(...(lampTint ?? tint ?? [1, 0.72, 0.39]));
     light.position.y = y;
@@ -254,7 +342,8 @@ function pyro(scene, room) {
       const head = spark(style, i, time);
       if (!head) {
         heads.set([0, -4, 0], i * 3);
-        trails.set([0, -4, 0, 0, -4, 0], i * 6);
+        tails.set([0, -4, 0], i * 3);
+        widths[i] = 0;
         continue;
       }
       // A spark lit less than a streak ago trails back only to where it lit.
@@ -264,13 +353,12 @@ function pyro(scene, room) {
       const c = colour(style, i, tint).map((v) => v * cool * envelope);
       heads.set(head.slice(0, 3), i * 3);
       headColour.set(c, i * 3);
-      trails.set(head.slice(0, 3), i * 6);
-      trails.set(back.slice(0, 3), i * 6 + 3);
-      trailColour.set(c, i * 6);
-      trailColour.set([c[0] * 0.25, c[1] * 0.2, c[2] * 0.15], i * 6 + 3);
+      tails.set(back.slice(0, 3), i * 3);
+      widths[i] = style === "comets" && i < comets ? 0.01 + 0.032 * (1 - tailOf(i)) ** 2 : width;
     }
-    headGeo.attributes.position.needsUpdate = headGeo.attributes.tone.needsUpdate = true;
-    trailGeo.attributes.position.needsUpdate = trailGeo.attributes.color.needsUpdate = true;
+    for (const a of [headGeo.attributes, trailGeo.attributes])
+      for (const name of ["position", "head", "tail", "tone", "width"])
+        if (a[name] && a[name].count >= count) a[name].needsUpdate = true;
   };
 }
 

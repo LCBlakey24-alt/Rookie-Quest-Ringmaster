@@ -282,6 +282,23 @@
       if (left > 0) return who + " throws " + rival + " up and turns underneath.";
       return who + " catches " + rival + " on the way down with a cutter.";
     }
+    if (key === "suplex" && left < 3) {
+      if (left > 1.6) return who + " hooks the head for a suplex.";
+      if (left > 0) return who + " lifts " + rival + " straight up.";
+    }
+    if (key === "chokeslam" && left < 3.7) {
+      if (left > 1.4) return who + " has " + rival + " by the throat.";
+      if (left > 0) return who + " hoists " + rival + " into the air.";
+    }
+    if (b.form === "popup" && left < 4) {
+      if (left > 2.7) return rival + " charges at " + who + ".";
+      if (left > 0) return who + " throws " + rival + " up out of the charge.";
+      return who + " drives " + rival + " down with a pop-up powerbomb.";
+    }
+    if (key === "powerbomb" && !b.form && left < 3.4) {
+      if (left > 1.8) return who + " doubles " + rival + " over for a powerbomb.";
+      if (left > 0) return who + " lifts " + rival + " shoulder high.";
+    }
     if (u < 0.31) {
       if (ai.swing) return who + " breaks up " + rival + "’s run.";
       if (ai.energy[offense] < 0.32 && ai.rest) return who + " slows things down to catch a breath.";
@@ -289,20 +306,20 @@
       if (ai.setup === "cover") return who + " goes straight back to work after the kickout.";
       if (ai.setup === "wristlock") return who + " closes in again after the rope break.";
       if (ai.run >= 3) return who + " keeps the pressure on " + rival + ".";
-      if (ai.kind === "air" && ["dropkick", "rebound"].includes(key))
-        return who + " makes space to build up speed.";
+      if (ai.kind === "air" && key === "dropkick") return who + " steps back and lines up " + rival + ".";
+      if (ai.kind === "air" && key === "rebound") return who + " makes space to build up speed.";
       if (ai.kind === "mat" && ["drag", "turn", "hold"].includes(key))
         return who + " closes the distance to wrestle inside.";
     }
     if (key === "dropkick" && u >= b.landing) return who + " lands the dropkick. Both hit the mat.";
     if (key === "rebound" && u < 0.695) return who + " builds up speed off the ropes.";
     if (key === "knee" && u < 0.49) return who + " pulls " + rival + " in by the wrist.";
-    if (lifts.includes(key) && u < b.landing) return who + " gets underneath " + rival + " for the lift.";
+    if (lifts.includes(key) && u < b.landing) return who + " closes in on " + rival + ".";
     const lines = {
       drag: "pulls the arm and drags the fight across the ring.",
       turn: "turns the wrist to take control of the arm.",
       clinch: "ties up at close range.",
-      hold: "keeps the pressure on in the hold.",
+      hold: u < 0.76 ? "grinds " + rival + " down in a side headlock." : "lets go of the headlock.",
       body: "works the body to wear down " + rival + ".",
       flurry: "strings the strikes together.",
       knee: "drives a knee into the body.",
@@ -421,7 +438,13 @@
       const who = lead ? z : a;
       line = who + " goes on the attack.";
       if (t >= 20.82)
-        line = M.pin(m) ? who + " presses the shoulders to the mat." : who + " tightens the hold.";
+        line = M.pin(m)
+          ? who + " presses the shoulders to the mat."
+          : t < M.locked
+            ? who + " goes after the arm."
+            : t < M.taps[0]
+              ? who + " leans back on a cross armbar."
+              : (lead ? a : z) + " taps out!";
       else if (t >= 20.25) line = "A heavy landing shakes the ring.";
       else if (m.move === "aerial" && t >= 16.7)
         line = who + (t >= 19.155 ? " dives from the top rope!" : " heads for the top rope.");

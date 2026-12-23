@@ -1,6 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringside-canvas.mjs";
-import { throwPhase } from "./ringside-throws.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
 import { rampHeight, walkPosition } from "./ringside-footwork.mjs";
@@ -12,11 +11,12 @@ import { broadcastFocus } from "./ringside-focus.mjs";
 import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
-import { isFlip } from "./ringside-flips.mjs";
+import { broadcastShot } from "./ringside-broadcast.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
+import { gaps, pull, ringside } from "./ringside-corner.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import {
   entranceCamera,
@@ -30,7 +30,7 @@ import {
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
-function tension(ropes, pads, action, m, t, sample) {
+function tension(ropes, pads, action, m, t, sample, parted = []) {
   const b = sample?.beat;
   const corner = m.winner === 1 ? 1 : -1;
   const climbing = m.move === "aerial" && !window.RingsideMatch.decision(m);
@@ -55,9 +55,11 @@ function tension(ropes, pads, action, m, t, sample) {
   for (const { rope, u, v, y, base } of ropes) {
     let push = 0,
       spot = 0;
-    const pull = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
+    const whip = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
+    // Someone stepping through holds the top rope up and the middle one down.
+    const open = parted.filter(({ side }) => v < 0 && (side ? 1 : -1) * u > 0);
     for (const point of action) {
-      const contact = ease(u * point.x + v * point.z, 2.03, 2.41);
+      const contact = open.length ? 0 : ease(u * point.x + v * point.z, 2.03, 2.41);
       if (contact > push) {
         push = contact;
         spot = v * point.x - u * point.z;
@@ -76,8 +78,9 @@ function tension(ropes, pads, action, m, t, sample) {
       const amp = push * (y > 0.5 ? 0.31 : 0.11) * Math.exp(-0.35 * (spot - x) ** 2);
       const stretch = near ? Math.exp(-2.6 * (x - corner * v * 3.245) ** 2) : 0;
       // Local axes of the rotated cylinder are vertical, tangent and radial.
-      const sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
-      const deflection = w * (amp + (pull ? 0.137 * ringOut : 0));
+      let sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
+      if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (u > 0 ? 1 : -1), gap);
+      const deflection = w * (amp + (whip ? 0.137 * ringOut : 0));
       for (let j = i; j < i + row; j++) {
         strand.setX(j, base[j * 3] + sag);
         strand.setZ(j, base[j * 3 + 2] + deflection);
@@ -197,13 +200,9 @@ function ring(scene, show) {
     if (i % 2) add(...kit.stairs, x * 4.34, -1.02, -0.554, x > 0 ? Math.PI : 0);
   }
   // A long lens behind the near corner otherwise puts a post directly
-  // over the impact. Fade the hardware as a unit instead of cutting off
-  // ropes halfway across the shot with the camera's near plane.
-  const foreground = nearPost.map((mesh) => ({
-    mesh,
-    solid: mesh.material,
-    faded: Object.assign(mesh.material.clone(), { transparent: true, opacity: 0.06, depthWrite: false }),
-  }));
+  // over the impact. Take the whole post out of the shot instead of cutting
+  // off ropes halfway across it with the camera's near plane. Even a faint
+  // one shows, as the ghost of a turnbuckle lying on the pale canvas.
   return {
     fence,
     cloth,
@@ -212,7 +211,7 @@ function ring(scene, show) {
     skirt,
     sponsor: kit.sponsor,
     adapt(camera, ringside, clearCorner) {
-      for (const { mesh, solid, faded } of foreground) mesh.material = clearCorner ? faded : solid;
+      for (const mesh of nearPost) mesh.visible = !clearCorner;
       for (const { rope, solid, faded } of ropes) {
         if (faded) rope.material = ringside || clearCorner ? faded : solid;
       }
@@ -237,7 +236,11 @@ function direct(camera, m, t, action, c, M, style, screenTop) {
     wide = end && t >= 17.2 && t < 20.55;
   const cover = end && t >= 20.55 && t < 23.22;
   const mode = c.dataset.angle || "broadcast";
-  if ((mode === "broadcast" || mode === "impact") && end && m.move === "aerial" && t >= 17 && t < 18.82) {
+  const directed = mode === "broadcast" || mode === "impact";
+  // Which way round is the winner's opponent.
+  const front = m.winner ? -1 : 1;
+  let centre = mid;
+  if (directed && end && m.move === "aerial" && t >= 17 && t < 18.82) {
     // Track the post from inside the ropes and cut wide before takeoff.
     const side = m.winner ? 1 : -1;
     const rise = ease(t, 17.2, 18.58);
@@ -268,31 +271,47 @@ function direct(camera, m, t, action, c, M, style, screenTop) {
     distance = 6.76 + 0.49 * leap - 2.35 * dive;
     aim = 1.49 + 0.28 * leap - 1.07 * dive;
   } else if (wide) {
-    angle = 0.33;
+    // The kick lands broadside. On the slam, walk round to the opponent's side
+    // as they go overhead, or the winner's back would hide the landing.
+    angle = front * (m.move === "power" ? -0.05 + 0.99 * ease(t, 17.1, 19.1) : 0.2);
     distance = m.move === "kick" ? 4.12 : m.move === "power" ? 5.24 : 6.91;
     height = 2.03;
     aim = m.move === "kick" ? 1.041 : 1.464;
   } else if (cover && M.pin(m)) {
-    // See the inside forearm and both shoulders through the count.
+    // From the head end: both faces, the shoulders on the mat and the hand
+    // that counts. The leg hook needs more of the raised leg in the frame.
     const hook = style === "hook";
     const pan = 0.125 * ease(t, 20.56, 22.81);
-    angle = (m.winner ? 1 : -1) * (hook ? 1.09 - pan : -0.823 + pan);
-    distance = hook ? 2.52 : 2.7;
-    height = hook ? 1.84 : 2.26;
-    aim = 0.402;
+    angle = front * ((hook ? 1.18 : 0.88) - pan);
+    distance = hook ? 3.24 : 3.05;
+    height = 2.1;
+    aim = 0.27;
+    centre += front * 0.34;
   } else if (cover) {
-    angle = (m.winner ? 1 : -1) * 0.278;
-    distance = 2.69;
-    height = 1.34;
-    aim = 0.507;
+    // The armbar from the head end: the stretched arm in profile between the
+    // two faces, and the hand that taps. Close in as the winner sits down.
+    const close = ease(t, 20.95, 21.8);
+    angle = front * (0.92 + 0.26 * close - 0.08 * ease(t, 21.9, 22.9));
+    distance = 3.75 - 0.7 * close;
+    height = 2 - 0.28 * close;
+    aim = 0.84 - 0.48 * close;
+    centre += front * 0.3;
   } else if (t >= 23.22) {
     const rise = ease(t, 23.22, 24.61);
     aim = 0.66 + 0.633 * rise;
     distance = 4.38 - 0.195 * rise;
     height = 1.81;
     angle = (m.winner ? 1 : -1) * (0.238 + 0.107 * rise);
+    if (end && !M.pin(m)) {
+      // Stay with the hold as it comes off, and pull out as the winner gets up.
+      const up = ease(t, 23.22, 24.5);
+      angle = front * (1.1 - 0.4 * up);
+      distance = 3.05 + 1.55 * up;
+      height = 1.72 + 0.2 * up;
+      aim = 0.36 + 0.68 * up;
+      centre += front * 0.3 * (1 - up);
+    }
   }
-  let centre = mid;
   if (mode === "arena") {
     distance = 15.56;
     angle = 0.25;
@@ -338,7 +357,8 @@ function direct(camera, m, t, action, c, M, style, screenTop) {
   }
   camera.position.set(centre + Math.sin(angle) * distance, height, Math.cos(angle) * distance);
   camera.lookAt(centre, aim, 0);
-  return (mode === "broadcast" || mode === "impact") && wide && m.move === "aerial";
+  // The near ropes and post would cross the finish, the count or the bell.
+  return directed && t > 15.29;
 }
 // The historical report stores the official's billing, independent of today's staff.
 export function refereeCast(name) {
@@ -477,6 +497,8 @@ export function arena(show) {
     };
     const pair = walk || practice ? null : activePoses(m, tracks, rigs, frame, M, active, crew);
     const finale = pair?.finale;
+    // Whoever waits on the apron follows the match, on its own clock.
+    const corner = pair && ringside(pair, clock, sample?.since);
     const hit = practice ? null : landing(m, frame, M);
     // Cache the solved contact, never a previous playback frame. Successive
     // beats can use the same throw at different ends of the ring.
@@ -509,7 +531,7 @@ export function arena(show) {
             : member === active
               ? pair[side]
               : (side === m.winner && finale?.partner) ||
-                positions(m, side, tracks[side], t, M, member, actor.body.scale);
+                positions(m, side, tracks[side], t, M, member, actor.body.scale, corner);
       if (finale && !ref && member !== active && side !== m.winner) dejected(p, party.s);
       if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height, actor.rig.joints);
       actor.update(p, walk || practice ? 0 : side, clock, !practice && !walk && !ref && member === active);
@@ -578,7 +600,8 @@ export function arena(show) {
     }
     const screens = screenCue(m, sample, t, allowShake);
     house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, screens);
-    set.stretch(action, m, t, sample);
+    const parted = pair ? gaps(m, sample?.since ?? t - M.tagAt, finale?.entry) : [];
+    set.stretch(action, m, t, sample, parted);
     // The skirt swings after each landing. Its slow flutter in the hall's
     // air is ambient motion, so it follows the reduced-motion setting.
     set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
@@ -640,78 +663,10 @@ export function arena(show) {
         screen.dataset.shot = view.name;
       }
       if (!close && beat?.key && directed) {
-        const high = ["suplex", "powerbomb", "chokeslam"].includes(beat.key);
-        const x = (action[0].x + action[1].x) * 0.5;
-        const s = beat.offense ? -1 : 1;
-        if (high) {
-          const suplex = beat.key === "suplex";
-          const r = throwPhase(beat.key, sample.u, beat.length, beat.form);
-          const dt = (sample.u - beat.landing) * beat.length;
-          // Hold the wide composition through release. Let the wrestlers
-          // fall through the frame before following them onto the mat.
-          const lift = ease(r, 0.274, 0.426) * (1 - ease(dt, -0.22, 0.39));
-          const fall = ease(dt, -0.235, 0.324) * (1 - ease(r, 0.688, 0.919));
-          const range = 4.15 + lift * (suplex ? 1.82 : 1.17) + (suplex ? 0.55 * fall : 0);
-          const pan = s * (0.245 - 0.45 * ease(sample.u, 0.162, 0.859));
-          camera.position.set(
-            x + range * Math.sin(pan),
-            2.59 + 0.706 * lift + 0.199 * fall,
-            range * Math.cos(pan),
-          );
-          camera.lookAt(x, 1.015 + lift * (suplex ? 0.473 : 0.194) - fall * (suplex ? 0.549 : 0.325), 0);
-        } else if (beat.key === "dropkick") {
-          // Broadside for the double boot. Keep both backs in frame as
-          // they fall apart, then move closer as they get to their knees.
-          const dt = (sample.u - beat.landing) * beat.length;
-          const wide = ease(dt, -1.15, 0.04) * (1 - ease(dt, 1.24, 2.68));
-          const down = ease(dt, -0.28, 0.24) * (1 - ease(dt, 1.12, 2.54));
-          const range = 4.08 + 0.88 * wide;
-          clearCorner = true;
-          camera.position.set(x - s * (1.46 - 0.69 * wide), 2.31 - 0.44 * down, range);
-          camera.lookAt(x, 1.02 - 0.49 * down, 0);
-        } else if (beat.attempt) {
-          const z = (action[0].z + action[1].z) * 0.5;
-          const flip = isFlip(beat);
-          const low = flip
-            ? ease(sample.u, 0.29, 0.43) * (1 - ease(sample.u, 0.66, 0.84))
-            : beat.key === "cover"
-              ? ease(sample.u, 0.12, 0.335) * (1 - ease(sample.u, 0.71, 0.907))
-              : 0;
-          const dolly = 0.26 * Math.sin(Math.PI * sample.u);
-          if (beat.key === "cover") {
-            // Keep the near strand behind the broadcast lens during the count.
-            camera.near = 1.52;
-            camera.updateProjectionMatrix();
-          }
-          if (flip) {
-            // The opponent ends up folded over the attacker's lap. Swing round
-            // to the head end, past the raised boots, for a clear view of both
-            // faces and of the count. The near ropes would cross this shot.
-            clearCorner = true;
-            camera.position.set(x + s * (0.79 + 0.99 * low), 2.127 + 0.02 * low, z + 4.13 - 1.2 * low);
-            camera.lookAt(x + s * 0.44 * low, 1.008 - 0.68 * low, z);
-          } else {
-            camera.position.set(
-              x + s * (0.79 - 2.37 * low),
-              2.127 - 0.21 * low,
-              z + 4.13 - 2.098 * low - dolly * (1 - low),
-            );
-            camera.lookAt(x, 1.008 - 0.582 * low, z);
-          }
-        } else {
-          const wide = beat.key === "rebound";
-          const follow = wide ? ease(sample.u, 0.403, 0.657) * (1 - ease(sample.u, 0.813, 0.989)) : 0;
-          const dist = wide ? 7.46 - 3.02 * follow : 4.38;
-          const angle = wide
-            ? s * (0.42 - 0.81 * follow)
-            : beat.variant * 0.17 + 0.139 * Math.sin(clock * 0.87);
-          camera.position.set(
-            x + Math.sin(angle) * dist,
-            wide ? 3.576 - 1.308 * follow : 2.162,
-            Math.cos(angle) * dist,
-          );
-          camera.lookAt(x, 1.02 - 0.115 * follow, 0);
-        }
+        const view = broadcastShot(beat, sample.u, action, clock);
+        clearCorner = true;
+        camera.position.set(...view.from);
+        camera.lookAt(...view.aim);
       }
       // Get below the top rope for a clear view of where the back lands.
       // Keep the camera still during the first bounce so the dip is visible.

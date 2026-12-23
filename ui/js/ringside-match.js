@@ -132,6 +132,9 @@
   const decision = (m) => m.winner < 0 || /dq|count.out|interference|ref mistake/i.test(m.finish);
   const tagAt = 13.4,
     count = [21.25, 22.03, 22.81],
+    // A hold is on from the first of these, and gives way at the taps.
+    locked = 21.9,
+    taps = [22.42, 22.63, 22.84],
     bell = 23.18,
     closing = 25.55;
   const pin = (m) => !decision(m) && !/submission/i.test(m.finish);
@@ -143,7 +146,7 @@
     if (!(m.winner >= 0)) return null;
     // A partner has further to walk, and the official further to go round.
     if (!m.belt?.awarded) {
-      const w = m.tags ? 0.7 : 0;
+      const w = m.tags ? 0.9 : 0;
       return { length: 9 + w, take: 3.2 + w, lift: 3.6 + w, raised: 4.4 + w, drop: 6.7 + w };
     }
     const second = m.tags ? 1.2 : 0,
@@ -206,6 +209,7 @@
         list.push({ at, sound: "corner", options: { kind } });
     }
     if (pin(m)) for (const at of count) list.push({ at, sound: "mat" });
+    else if (!decision(m)) for (const at of taps) list.push({ at, sound: "tap" });
     return list.sort((a, b) => a.at - b.at);
   }
   const frame = (t, x, y = 0.925, z = 0, r = 0, lean = 0.11, yaw = Math.atan2(z, Math.max(0.3, -x))) => [
@@ -247,11 +251,22 @@
     ];
     if (m.tags)
       track.push(
-        frame(12.22, -1.72, 0.92, 0.03),
-        frame(13.08, -2.28, 0.93, 0.05, 0, 0.04, 0.25),
-        frame(tagAt, -2.39, 0.91, 0, 0, 0, 0.48),
-        frame(13.77, -2.27, 0.93, -0.1),
-        frame(14.95, -0.9, 0.91),
+        // Turn and reach for the partner beyond the far ropes. The way out
+        // again starts where that partner comes through them.
+        ...(m.cage
+          ? [
+              frame(12.22, -1.72, 0.92, 0.03),
+              frame(13.08, -2.28, 0.93, 0.05, 0, 0.04, 0.25),
+              frame(tagAt, -2.39, 0.91, 0, 0, 0, 0.48),
+              frame(13.77, -2.27, 0.93, -0.1),
+            ]
+          : [
+              frame(12.18, -1.12, 0.92, 0.03, 0, 0.1, 0),
+              frame(12.98, -1.5, 0.91, a ? -0.6 : 0.6, 0, 0.16, a ? -2.75 : 2.75),
+              frame(tagAt, -1.584, 0.89, a ? -0.735 : 0.735, 0, 0.26, a ? -2.95 : 2.95),
+              frame(14.36, -2.14, 0.92, a ? -0.26 : 0.26, 0, 0.12, 0),
+            ]),
+        frame(14.95, m.cage ? -0.9 : -1.26, 0.91),
       );
     else
       track.push(
@@ -316,28 +331,46 @@
         );
       else
         track.push(
-          frame(16.5, -0.52),
-          frame(17.11, -0.29, 0.84, 0, 0, 0.45),
-          frame(17.62, -0.235, 0.656, 0, 0, 0.56),
-          frame(17.84, -0.232, 0.781, 0, 0, 0.435),
-          frame(18.23, -0.228, 0.947, 0, 0, -0.04),
-          frame(18.78, -0.235, 0.962, 0, 0, -0.085),
-          frame(19.25, -0.24, 0.826, 0, 0, -0.09),
-          frame(19.56, -0.195, 0.956, 0, 0, 0.04),
-          frame(19.96, -0.312, 0.8, 0, 0, 0.53),
-          frame(20.25, -0.382, 0.605, 0, 0, 0.64),
+          // Scoop, press and turn. ringside-press.mjs holds the detail.
+          frame(16.61, -0.5, 0.92, 0, 0, 0.14, 0),
+          frame(17.3, -0.24, 0.74, 0, 0, 0.26, 0),
+          frame(17.86, -0.18, 0.92, 0, 0, 0, 0),
+          frame(18.46, 0.05, 0.95, 0.23, 0, 0.02, 0.68),
+          frame(19.12, 0.27, 0.945, 0.6, 0, 0.03, 1.5),
+          frame(19.62, 0.3, 0.95, 0.67, 0, 0, Math.PI / 2),
+          frame(20.25, 0.4, 0.78, 0.66, 0.18, 0.4, Math.PI / 2),
         );
-      const hold = pin(m) ? cover : [-0.34, 0.495, 0.326, 0.51, 0.66, 0.69];
-      track.push(
-        frame(20.72, ...hold),
-        frame(22.9, ...hold),
-        frame(23.29, -0.31, 0.47, 0.44, 0.48, 0.54, 0.35),
-        frame(23.86, -0.685, 0.817, 0.46, 0, 0.33, 0.07),
-        frame(24.55, -0.87, 0.963, 0.435, 0, -0.062, -0.66),
-        frame(duration, -0.89, 0.96, 0.43, 0, -0.045, -0.8),
-      );
+      if (pin(m))
+        track.push(
+          frame(20.72, ...cover),
+          frame(22.9, ...cover),
+          frame(23.29, -0.31, 0.47, 0.44, 0.48, 0.54, 0.35),
+          frame(23.86, -0.685, 0.817, 0.46, 0, 0.33, 0.07),
+          frame(24.55, -0.87, 0.963, 0.435, 0, -0.062, -0.66),
+          frame(duration, -0.89, 0.96, 0.43, 0, -0.045, -0.8),
+        );
+      else {
+        // To the near shoulder for the hold, and away again after the bell.
+        // ringside-submission.mjs plays the hold itself in between.
+        const turn = Math.PI;
+        // Clear of the opponent's legs first, then up to the shoulder.
+        if (m.move === "kick")
+          track.push(frame(20.5, -0.38, 0.87, 0.52, 0, 0.2, 0.2), frame(20.78, 0.18, 0.87, 0.8, 0, 0.26, 0.4));
+        if (m.move === "power") track.push(frame(20.74, 0.7, 0.85, 0.84, 0, 0.3, Math.PI / 2));
+        track.push(
+          frame(21.14, 0.8, 0.82, 0.84, 0.1, 0.4, Math.PI / 2),
+          frame(23.6, 0.8, 0.9, 0.75, 0.06, 0.16, Math.PI / 2),
+          frame(24.6, 0.78, 0.9, 0.75, 0.06, 0.16, Math.PI / 2 + 0.1),
+          // One corner turns to the camera. The other goes round by the boots.
+          // Both are still by the end, so the celebration starts from rest.
+          ...(a
+            ? [frame(24.86, 0.6, 0.93, 0.8, 0, 0.08, turn), frame(25.22, 0.22, 0.95, 0.9, 0, 0, 4.3)]
+            : [frame(24.86, 0.56, 0.93, 0.76, 0, 0.08, turn), frame(25.22, 0.14, 0.95, 0.78, 0, 0, turn)]),
+          frame(duration, a ? 0.22 : 0.14, 0.95, a ? 0.9 : 0.78, 0, 0, a ? 4.3 : turn),
+        );
+      }
     } else {
-      const fall = [-0.33, 0.142, 0, m.move === "power" ? Math.PI * 1.5 : -Math.PI * 0.5, 0, 0];
+      const fall = [-0.33, 0.142, 0, -Math.PI * 0.5, 0, 0];
       if (m.move === "aerial")
         track.push(
           frame(16.14, -0.57, 0.955, 0, -0.28, -0.18),
@@ -357,15 +390,13 @@
         );
       else
         track.push(
-          frame(16.61, -0.7, 0.906),
-          frame(17.14, -0.33, 0.91, 0, 0.23, 0.42),
-          frame(17.62, -0.276, 0.919, 0, 0.63, 0.28),
-          frame(18.16, -0.07, 1.874, 0, 1.39, 0.085),
-          frame(18.75, -0.022, 2.008, 0, 1.57, 0.06),
-          frame(19.25, -0.042, 1.858, 0, 1.598, 0),
-          frame(19.62, -0.168, 2.038, 0, 1.97, 0),
-          frame(19.95, -0.49, 1.517, 0, 3.395, 0),
-          frame(20.15, -0.42, 0.696, 0, 4.38, 0),
+          frame(16.61, -0.6, 0.92),
+          frame(17.0, -0.36, 0.92, -0.04),
+          frame(17.3, -0.29, 0.92, -0.13),
+          frame(17.95, -0.23, 1.35, 0.16, -1.28, 0, 0),
+          frame(18.56, 0.06, 2.15, -0.12, -Math.PI / 2, 0, 0),
+          frame(19.62, -0.12, 2.17, -0.53, -Math.PI / 2, 0, 0),
+          frame(20.0, -0.25, 1.4, -0.2, -Math.PI / 2, 0, 0),
           frame(20.25, ...fall),
         );
       track.push(
@@ -408,7 +439,11 @@
       return decision(m)
         ? "The official calls for the bell"
         : !pin(m)
-          ? "Submission locked in!"
+          ? t < locked
+            ? "Looking for the submission"
+            : t < taps[0]
+              ? "Submission locked in!"
+              : "Tap out!"
           : t < count[0]
             ? "Cover!"
             : t < count[1]
@@ -477,7 +512,7 @@
     clinch: "Collar and elbow",
     flurry: "Striking exchange",
     counter: "Counter combination",
-    hold: "Arm control",
+    hold: "Side headlock",
     body: "Body shots",
     wristlock: "Standing wristlock",
     cover: "Pin attempt",
@@ -485,6 +520,7 @@
   };
   // Later moves share the place of an older one on the match clock.
   const formTitles = {
+    popup: "Pop-up powerbomb",
     spinebuster: "Spinebuster",
     driver: "Back-to-back driver",
     cutter: "Pop-up cutter",
@@ -578,6 +614,8 @@
       walk = full ? 14 : 0;
     const shift = walk + extra,
       end = bell + shift;
+    // When a tag is made, on the programme's own clock.
+    let swap = walk + tagAt;
     const chapters = [],
       sounds = [],
       spans = [],
@@ -617,6 +655,7 @@
       const count = Math.max(4, Math.round(extra / pace));
       const total = extra / count;
       const middle = Math.ceil(count * 0.5);
+      swap += middle * total;
       // New shows use the frozen roster from the night. Older reports
       // and the animation audit retain their original seeded programme.
       const plan = m.context && window.RingsideAI.plan(m, count, middle, total);
@@ -736,7 +775,7 @@
         // back this way, whichever corner the attacker comes from. The draw
         // still happens, so every later beat stays where it was.
         let variant = pick(2) ? 1 : -1;
-        if (formTitles[form]) variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
+        if (form && form !== "popup") variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
         const title = formTitles[form] || titles[key];
         add(start, title);
         append(start, total, anchor, {
@@ -791,10 +830,12 @@
       const u = beat ? local / beat.length : 0;
       if (beat?.key) {
         // In a managed match, don't announce a successful reversal before
-        // the reply lands. Preserve the original timing of older reports.
-        const last = beat.hits.find(([f]) =>
-          beat.ai ? u + 1e-9 >= f && (u - f) * beat.length < 0.72 : Math.abs(u - f) < 0.072,
-        );
+        // the reply lands. Each strike is named as it lands and stays up until
+        // the next one, so the title doesn't flick back in between. Preserve
+        // the original timing of older reports.
+        const last = beat.ai
+          ? beat.hits.filter(([f]) => u + 1e-9 >= f).at(-1)
+          : beat.hits.find(([f]) => Math.abs(u - f) < 0.072);
         label = last?.[3]
           ? "Ducks under"
           : last
@@ -811,7 +852,8 @@
       if (attempt) {
         const point = (f) => beat.start + f * beat.length;
         if (time + 1e-9 >= point(attempt.escape)) {
-          label = u >= 0.8 ? "Back to their feet" : attempt.counts ? "Kickout!" : "Rope break!";
+          // Nobody goes down in a standing wristlock.
+          label = !attempt.counts ? "Rope break!" : u >= 0.8 ? "Back to their feet" : "Kickout!";
         } else if (attempt.counts && u > (beat.form ? attempt.impact : 0.33)) {
           call = attempt.counts.filter((f) => time + 1e-9 >= point(f)).length;
           label = [beat.form ? beat.title + "!" : "Cover!", "One…", "Two…"][call];
@@ -836,6 +878,7 @@
         running,
         full,
       };
+      if (m.tags) frame.since = time - swap;
       if (beats) frame.desk = window.RingsideAI.desk(m, beats, frame);
       return frame;
     }
@@ -857,6 +900,8 @@
     duration,
     tagAt,
     count,
+    locked,
+    taps,
     bell,
     opening,
     closing,
