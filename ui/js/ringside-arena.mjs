@@ -550,6 +550,8 @@ export function arena(show) {
     screen.dataset.barricade = house.room.barricade;
     screen.dataset.stage = house.room.design.id;
     screen.dataset.ramp = house.room.design.ramp;
+    screen.dataset.floor = house.room.design.floor ?? "house";
+    screen.dataset.beams = house.room.design.beams;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;

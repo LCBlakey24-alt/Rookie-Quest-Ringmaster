@@ -139,7 +139,10 @@ const shots = process.env.HALL_SCREENSHOTS;
     assert.equal(await page.isDisabled("#stageReset"), true);
     const before = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
     await page.click(".stage-list summary");
-    assert.equal(await page.locator("[data-stage]").count(), 15);
+    assert.equal(
+      await page.locator("[data-stage]").count(),
+      await page.evaluate(() => RingmasterArenaLayout.STAGES.length),
+    );
     await page.click('[data-stage="castle"]');
     assert.equal(await page.textContent("#stageName"), "Castle");
     assert.equal(await page.getAttribute('[data-stage="castle"]', "aria-pressed"), "true");
@@ -149,12 +152,20 @@ const shots = process.env.HALL_SCREENSHOTS;
     await page.waitForFunction(() => document.getElementById("stageArt").naturalWidth === 480);
     await page.selectOption("#part-lasers", "stage");
     await page.selectOption("#rampChoice", "runway");
+    // The floor can be one great screen, and moving lights can stand along it.
+    assert.equal(await page.isDisabled("#movesChoice"), true, "nothing to move yet");
+    await page.selectOption("#floorChoice", "screen");
+    await page.selectOption("#beamsChoice", "sky");
+    await page.selectOption("#movesChoice", "wave");
     const castle = {
       barricade: "hexagon",
       ringside: 2.8,
       hall: "armoury",
       stage: "castle",
       ramp: "runway",
+      floor: "screen",
+      beams: "sky",
+      moves: "wave",
       parts: { lasers: "stage" },
     };
     assert.deepEqual(await date(), castle);
@@ -165,17 +176,23 @@ const shots = process.env.HALL_SCREENSHOTS;
     assert.equal(await page.inputValue("#rampChoice"), "runway");
     assert.equal(await page.inputValue("#part-lasers"), "stage");
     await page.click("#stageReset");
-    const { ramp, parts, ...plainCastle } = castle;
+    const { ramp, floor, beams, parts, ...rest } = castle;
+    const { moves, ...plainCastle } = rest;
+    assert.equal(moves, "wave");
     assert.deepEqual(await date(), plainCastle, "its own ramp and lights are back");
     await page.selectOption("#part-lasers", "stage");
     await page.selectOption("#rampChoice", "runway");
-    assert.deepEqual(await date(), { ...plainCastle, ramp, parts });
+    await page.selectOption("#floorChoice", floor);
+    await page.selectOption("#beamsChoice", beams);
+    assert.deepEqual(await date(), { ...plainCastle, ramp, parts, floor, beams });
     assert.ok(!asked3D.some((url) => /ringside-(venue|arena|stage)|three\.module/.test(url)));
     await go(report);
     await watch("castle");
     const canvas = page.locator("#ringside canvas");
     assert.equal(await canvas.getAttribute("data-stage"), "castle");
     assert.equal(await canvas.getAttribute("data-ramp"), "runway");
+    assert.equal(await canvas.getAttribute("data-floor"), "screen");
+    assert.equal(await canvas.getAttribute("data-beams"), "sky");
     // The first show was held before a stage was chosen, and still is.
     await go(report + "?view=last&week=1");
     await watch("archive-stage");

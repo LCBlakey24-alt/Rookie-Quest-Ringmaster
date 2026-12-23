@@ -132,7 +132,7 @@ export function mount(piece, frame, share) {
     half = thickness(frame) / 2;
   let next;
   if (piece.kind === "screen" || piece.kind === "tube") {
-    const gap = piece.kind === "tube" ? piece.thick / 2 + 0.02 : undefined;
+    const gap = piece.kind === "tube" ? (piece.thick ?? 0.08) / 2 + 0.02 : undefined;
     const facing = turned([0, 0, 1], piece.turn);
     next = piece.angled
       ? { ...piece, at: plus(point, times(facing, half + (gap ?? 0.14))) }
