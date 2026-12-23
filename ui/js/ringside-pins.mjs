@@ -4,6 +4,7 @@
 import { Vector3 } from "../vendor/three/three.module.min.js";
 import { gripSurface } from "./ringside-hands.mjs";
 import { isFlip } from "./ringside-flips.mjs";
+import { chestDepth, kneeDepth } from "./ringside-physique.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const mix = (a, b, u) => a + (b - a) * u;
@@ -57,7 +58,8 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   top.twist = mix(top.twist, dir * (tired ? -0.078 : -0.024), hold);
   top.look = mix(top.look, dir * (tired ? -1.03 : -0.34), hold);
   top.nod = mix(top.nod, tired ? 0.15 : -0.1, hold);
-  const depth = (tired ? 0.306 : 0.369) + (tired ? 0.005 : 0.003) * breathe;
+  const depth =
+    (tired ? 0.306 : 0.369) + (tired ? 0.005 : 0.003) * breathe + chestDepth(scale) + chestDepth(lower);
   top.y = mix(top.y, (back.y * lower.y + depth) / scale.y, hold);
 
   // Leave the near leg a clear lane. Step around the ankles before
@@ -158,13 +160,19 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     // Retarget to the solved knee (including the actor's scale) every
     // frame. Contact closes around the calf only after the scoop.
     const knee = outer.knees[inside];
-    const cuff = 0.023 + (0.065 + 1.2 * (1 - lower.y)) * (scale.x - 0.92) + 0.043 * (lower.x - 0.92);
+    // A smaller hand closes nearer the calf.
+    const cuff =
+      0.023 +
+      (0.065 + 1.2 * (1 - lower.y)) * (scale.x - 0.92) +
+      0.043 * (lower.x - 0.92) +
+      kneeDepth(lower) -
+      0.4 * (1 - scale.y) * (1.14 - scale.x);
     const wrist = knee.clone().add(world(-0.145, -0.119, cuff));
     const slide = ease(lift, 0.29, 0.83);
     const scoop = world(0.112, 0.602, -0.29)
       .lerp(world(-0.068, 0.337 - 0.048 * broad, 0.088 + 0.069 * broad * ease(lift, 0.804, 0.939)), slide)
       .lerp(wrist, ease(lift, 0.78, 1));
-    gripSurface(actor, inside, scoop, knee, 0.082, reach);
+    gripSurface(actor, inside, scoop, knee, 0.082 + kneeDepth(lower), reach);
     top.elbows[inside].lerp(v(dir * 0.96, 0.1, -0.047), reach);
     // The scoop sweeps the arm through that line. Ride the elbow up and over
     // it, so it comes down on the outside of the leg without flipping.

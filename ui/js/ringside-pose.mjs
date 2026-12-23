@@ -2223,6 +2223,16 @@ function reachable(joint, base, start, mid, tip, perp, axis) {
   ];
 }
 
+// The collarbone and shoulder blade carry the joint with the arm, up and in as
+// the elbow rises past the ribs. An arm that hangs, guards or reaches straight
+// ahead leaves the shoulder where it was.
+const shoulderTravel = { up: 0.052, inward: 0.02 };
+function girdle(arm, chest, d) {
+  arm.normalize().applyQuaternion(chest.clone().invert());
+  const raised = smooth(arm.y, 0.3, 0.97);
+  const { up, inward } = shoulderTravel;
+  return v(-d * inward * raised, up * raised, 0).applyQuaternion(chest);
+}
 export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
   const place = (i, at, q) => {
     const shift = b[i].clone().applyQuaternion(q).negate().add(at);
@@ -2278,6 +2288,10 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
           turnLimit,
         );
       let [mid, tip, perp, axis] = solve();
+      if (!leg) {
+        start.add(girdle(mid.clone().sub(start), chest, d));
+        [mid, tip, perp, axis] = solve();
+      }
       // A boot out of the hip's reach falls short. Aim at where it fell and
       // solve again, so the knee's turn is limited about the new line too.
       const settle = () => {

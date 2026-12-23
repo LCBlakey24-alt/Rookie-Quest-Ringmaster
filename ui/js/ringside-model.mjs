@@ -7,6 +7,7 @@ import { bodyDetail } from "./ringside-detail.mjs";
 import { castLayer, gelLight, keyLight } from "./ringside-keylight.mjs";
 import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
+import { girth, physique, roundJoints, roundUniforms, skullWidth } from "./ringside-physique.mjs";
 import { skinPixels, spreadSkin } from "./ringside-skin.mjs";
 import { sculptFor } from "./ringside-sculpt.mjs";
 import { hairFall, hairUniforms, hairVertex } from "./ringside-hair.mjs";
@@ -103,12 +104,17 @@ uniform mat4 bones[${jointCount}];
 uniform vec3 expression;
 uniform vec3 effort;
 uniform vec2 load;
-uniform float eyeLine, kind, mask;
+uniform float eyeLine, kind, mask, skull;
 #if defined(BODY) || defined(BOOTS)
 attribute vec4 weights, joints;
 #endif
+#ifdef BODY
+${roundUniforms}
+#endif
 #if defined(BODY) && !defined(SCULPT)
 attribute vec4 tone;
+// Where each point sits on the packed body, before the build shapes it.
+attribute vec3 rest;
 varying vec4 hue;
 ${wearUniforms}
 #endif
@@ -122,26 +128,34 @@ void main(){
   #if defined(BODY) || defined(BOOTS)
   mat4 bone=bones[int(joints.x)]*weights.x+bones[int(joints.y)]*weights.y+
            bones[int(joints.z)]*weights.z+bones[int(joints.w)]*weights.w;
+  #ifdef BODY
+  bone=rounded(bone);
+  #endif
   #elif defined(GEAR)
   mat4 bone=mat4(1.);
   #else
   mat4 bone=bones[4];
   #endif
-  bind=position;
+  #if defined(BODY) && !defined(SCULPT)
+  vec3 origin=rest;
+  #else
+  vec3 origin=position;
+  #endif
+  bind=origin;
   tc=uv;
   vec3 shaped=position,facing=normal;
   #ifdef BODY
     // Rib motion, upper arm contraction and a moving brow. Limit deformation
     // to the body in rest space so expressions survive the skinning step.
-    float chest=smoothstep(.16,.36,position.y)*(1.-smoothstep(.43,.56,position.y))*
-                (1.-smoothstep(.145,.254,abs(position.x)));
+    float chest=smoothstep(.16,.36,origin.y)*(1.-smoothstep(.43,.56,origin.y))*
+                (1.-smoothstep(.145,.254,abs(origin.x)));
     shaped+=normal*(effort.x*chest);
-    float flex=position.x>0.?effort.y:effort.z;
-    float bicep=(1.-smoothstep(.044,.114,length(vec2(abs(position.x)-.327,position.y-.405))));
+    float flex=origin.x>0.?effort.y:effort.z;
+    float bicep=(1.-smoothstep(.044,.114,length(vec2(abs(origin.x)-.327,origin.y-.405))));
     shaped+=normal*(flex*bicep*.011);
     // Tension follows grip force, even when the elbow is extended.
-    float squeeze=position.x>0.?load.x:load.y;
-    float muscle=1.-smoothstep(.04,.122,length(vec3(abs(position.x),position.yz)-vec3(.48,.26,.123)));
+    float squeeze=origin.x>0.?load.x:load.y;
+    float muscle=1.-smoothstep(.04,.122,length(vec3(abs(origin.x),origin.yz)-vec3(.48,.26,.123)));
     shaped+=normal*(squeeze*(.005*muscle+.003*bicep));
     #ifndef SCULPT
     hue=tone;
@@ -149,14 +163,14 @@ void main(){
     #endif
   #else
     if(kind==4.){
-      float ends=1.-smoothstep(-.29,-.068,position.y-eyeLine);
+      float ends=1.-smoothstep(-.29,-.068,origin.y-eyeLine);
       shaped.z+=ends*effort.x*3.;
     }
   #endif
-  float face=position.y-eyeLine;
+  float face=origin.y-eyeLine;
   #ifndef SCULPT
-  if(face>-.13&&position.z>.078){
-    float x=abs(position.x);
+  if(face>-.13&&origin.z>.078){
+    float x=abs(origin.x);
     float eye=1.-smoothstep(.011,.027,abs(x-.035));
     float wince=expression.z;
     // Keep the eyebrow cards on the skin as the inner corners draw in.
@@ -165,7 +179,7 @@ void main(){
     #ifdef BODY
       float brow=eye*(1.-smoothstep(.006,.022,abs(face-.028)));
       shaped.y-=brow*(.005*expression.y+.002*expression.x+furrow);
-      shaped.x-=position.x*brow*pinch*.085*wince;
+      shaped.x-=origin.x*brow*pinch*.085*wince;
       // Close both lids towards a common seam, keeping their order.
       float eyelid=eye*(1.-smoothstep(.005,.021,abs(face)));
       shaped.y-=eyelid*(face+.002)*.99*expression.x;
@@ -173,9 +187,9 @@ void main(){
       shaped.y+=cheek*wince*.003;
       // Rotate the lower lip and chin slightly down and back from the jaw hinge.
       float mouth=eyeLine>.8?.070:.075;
-      float jaw=wince*(1.-smoothstep(.058,.088,x))*smoothstep(.08,.16,position.z)*
+      float jaw=wince*(1.-smoothstep(.058,.088,x))*smoothstep(.08,.16,origin.z)*
                 (1.-smoothstep(-.006,.004,face+mouth))*smoothstep(-.13,-.112,face);
-      shaped.y-=(position.z-.079)*.069*jaw;
+      shaped.y-=(origin.z-.079)*.069*jaw;
       shaped.z+=(face+.032)*.069*jaw;
       shaped.y-=.006*expression.y*(1.-smoothstep(.008,.036,abs(face+.082)))*(1.-smoothstep(.032,.061,x));
     #else
@@ -184,19 +198,20 @@ void main(){
       if(kind==3.)shaped.z-=.004*eye*expression.x;
       if(kind==6.){
         shaped.y-=furrow;
-        shaped.x-=position.x*pinch*.085*wince;
+        shaped.x-=origin.x*pinch*.085*wince;
         shaped.z+=pinch*.003*wince;
       }
     #endif
   }
   #endif
   #ifdef HAIR
+  shaped.x*=skull;
   ${hairVertex}
   #endif
   vec4 here=modelMatrix*bone*vec4(shaped,1.);
   #ifdef HAIR
   // Lay what reaches the mat along it.
-  if(strands>0.)here.y=max(here.y,fall.w+.02*(eyeLine-position.y));
+  if(strands>0.)here.y=max(here.y,fall.w+.02*(eyeLine-origin.y));
   #endif
   // normalMatrix accounts for the build's non-uniform scale. Return
   // to world space for the arena lights, which do not orbit with the camera.
@@ -228,6 +243,9 @@ uniform float hairLevel, hairFade;
 varying vec4 hue;
 uniform vec4 warpaint;
 ${wearUniforms}
+#endif
+#ifdef BOOTS
+uniform float wear;
 #endif
 ${keyLight}
 ${gelLight}
@@ -286,6 +304,14 @@ void main(){
   // rubber underfoot and tongue stay fixed to the bind-space silhouette.
   vec3 leather=vec3(.065,.072,.092);
   c=mix(leather,kind==5.?vec3(.092,.098,.11):primary,max(0.,tc.x));
+  if(kind!=5.&&tc.x>0.){
+    // Behind the toe cap this is the leather of the shaft painted on the leg.
+    vec3 ink=vec3(.055,.061,.082);
+    vec3 shaft=wear>.5?(kind==1.?ink*1.5:mix(ink,primary,.86)):mix(ink,primary,.65);
+    if(abs(bind.x)>(wear>.5?.247:.239))shaft=wear>.5&&kind==1.?primary:ink;
+    if(wear>.5&&abs(abs(bind.x)-.247)<.004)shaft=accent;
+    c=mix(c,shaft,smoothstep(.1,.5,tc.x));
+  }
   c=mix(c,kind==5.?vec3(.16,.17,.19):accent,tc.y);
   if(tc.x<0.){
     c=leather*(1.+tc.x);
@@ -674,9 +700,24 @@ export function likeness(actor) {
     phase: pick() * 6.28,
   };
 }
-async function sculpt(geo, model, features) {
+async function sculpt(geo, model, features, build, pivots) {
   const file = model + "-face.bin";
   const data = await asset(file, async () => new Int16Array(await (await read(file)).arrayBuffer()));
+  const { attributes: packed, index } = geo;
+  const figure = await asset(model + "-" + build, async () =>
+    physique(
+      {
+        position: packed.position.array,
+        normal: packed.normal.array,
+        joints: packed.joints.array,
+        weights: packed.weights.array,
+        index: index.array,
+      },
+      pivots.map((v) => v.toArray()),
+      model === "female",
+      build,
+    ),
+  );
   const shape = geo.clone(),
     { position, normal } = shape.attributes;
   let offset = 0;
@@ -688,12 +729,18 @@ async function sculpt(geo, model, features) {
       for (let j = 0; j < 3; j++) normal.array[v + j] += (strength * data[offset++]) / 12000;
     }
   }
+  // The features sit on the packed head. Keep them, and the paint, there.
+  shape.setAttribute("rest", position.clone());
+  for (let i = 0; i < position.array.length; i++) {
+    position.array[i] += figure.position[i] - packed.position.array[i];
+    normal.array[i] += figure.normal[i] - packed.normal.array[i];
+  }
   shape.normalizeNormals();
   return shape;
 }
 
 export function buildWidth({ build }) {
-  return build === "Heavy" ? 1.14 : build === "Lean" ? 0.92 : 1.01;
+  return girth[build] ?? girth.Athletic;
 }
 
 export async function wrestler(actor) {
@@ -702,6 +749,8 @@ export async function wrestler(actor) {
   const expression = new T.Vector3(),
     effort = new T.Vector3(),
     load = new T.Vector2(),
+    turns = Array.from({ length: 17 }, () => new T.Vector4()),
+    cap = new T.Vector2(),
     stage = new T.Vector3(),
     // Off until somebody walks out. A new Vector4 would start fully on.
     gel = new T.Vector4(0, 0, 0, 0),
@@ -773,6 +822,8 @@ export async function wrestler(actor) {
         forearm = wrist.clone().sub(pivots[6]).normalize();
       const uniforms = {
         bones: palette,
+        turns,
+        cap,
         expression,
         effort,
         load,
@@ -792,6 +843,7 @@ export async function wrestler(actor) {
         complexion,
         neckline,
         eyeLine: model === "male" ? 0.757 : 0.824,
+        skull: skullWidth(a),
         mask: Number(a.hair === "Mask"),
         costume,
         attire: a.official ? 0 : ["Sash", "Fringe"].indexOf(a.attire) + 1,
@@ -816,7 +868,10 @@ export async function wrestler(actor) {
         fragmentShader,
         side: T.DoubleSide,
       });
-      const shape = part || sculpted ? geo : await sculpt(geo, model, features);
+      const shape =
+        part || sculpted
+          ? geo
+          : await sculpt(geo, model, features, a.build in girth ? a.build : "Athletic", pivots);
       if (!part && !sculpted && wear && map?.image)
         shape.setAttribute(
           "tone",
@@ -933,6 +988,7 @@ export async function wrestler(actor) {
       body.position.set(pose.x * (side ? -1 : 1), pose.y * body.scale.y, pose.z * (side ? -1 : 1));
       body.rotation.y = ((side ? -1 : 1) * Math.PI) / 2 + pose.yaw;
       poseRig(palette, pivots, pose);
+      roundJoints(palette, turns, cap);
       if (hair === "long01") {
         nape.copy(pivots[3]).applyMatrix4(palette[3]);
         fall.fromArray(hairFall(palette[2], body.position.y + nape.y * body.scale.y));

@@ -19,8 +19,8 @@ float trunkHem(float x){return -.142+.4*max(x-.02,0.);}
 
 export const wearVertex = `
   if(wear>.5){
-    float wx=abs(position.x),wy=position.y;
-    float lift=.007*kneePad(wy)*step(wx,.33)+.005*elbowPad(position);
+    float wx=abs(origin.x),wy=origin.y;
+    float lift=.007*kneePad(wy)*step(wx,.33)+.005*elbowPad(origin);
     // Loose shorts stand away from the thigh, more towards the hem.
     if(wear>2.5&&wear<3.5&&wx<.3){
       float drop=clamp((.05-wy)/.31,0.,1.);
@@ -29,9 +29,9 @@ export const wearVertex = `
     shaped+=normal*lift;
   }
   if(whiskers>0.){
-    float under=position.y-eyeLine;
+    float under=origin.y-eyeLine;
     float chin=(1.-smoothstep(-.098,-.08,under))*smoothstep(-.168,-.142,under)*
-               smoothstep(.045,.09,position.z)*(1.-smoothstep(.066,.088,abs(position.x)));
+               smoothstep(.045,.09,origin.z)*(1.-smoothstep(.066,.088,abs(origin.x)));
     shaped+=(normal*.009+vec3(0.,-.006,.003))*chin*smoothstep(.5,1.,whiskers);
   }
 `;
@@ -50,10 +50,10 @@ float anatomy(vec3 p){
     cut+=front*2.6*crease(x,.009)*span(y,.36,.49,.02);
     cut+=front*2.6*crease(x,.008)*span(y,.135,.34,.015);
     float rows=crease(y-.188,.0075)+crease(y-.241,.0075)+crease(y-.294,.0075);
-    cut+=front*2.3*rows*(1.-smoothstep(.055,.074,x))*smoothstep(.002,.012,x);
+    cut+=front*1.5*rows*(1.-smoothstep(.055,.074,x))*smoothstep(.002,.012,x);
     cut+=front*2.6*crease(x-.078-.08*(y-.2)*(y-.2),.011)*span(y,.13,.325,.02);
     float ribs=sin((y+.62*x)*165.);
-    cut+=1.3*smoothstep(.2,1.,ribs)*span(x,.118,.168,.012)*span(y,.235,.345,.015)*smoothstep(-.02,.05,z);
+    cut+=.7*smoothstep(.2,1.,ribs)*span(x,.118,.168,.012)*span(y,.235,.345,.015)*smoothstep(-.02,.05,z);
     cut+=front*2.4*crease(y-.052-.62*(x-.05),.011)*span(x,.06,.158,.012);
     cut+=4.*crease(length(vec2(x,(y-.132)*.75)),.0085)*front;
     cut+=back*4.2*crease(x,.013)*span(y,.1,.5,.03);
@@ -62,8 +62,8 @@ float anatomy(vec3 p){
     cut+=back*1.8*crease(y-.545+.95*x,.015)*span(x,.03,.15,.02);
   }else{
     float mid=.13-.113*y,off=x-mid;
-    cut+=front*1.9*crease(abs(off+.004)-.035,.0095)*span(y,-.36,-.13,.03);
-    cut+=back*2.1*crease(off,.012)*span(y,-.37,-.16,.03);
+    cut+=front*1.1*crease(abs(off+.004)-.035,.013)*span(y,-.36,-.13,.03);
+    cut+=back*1.3*crease(off,.015)*span(y,-.37,-.16,.03);
     cut+=back*2.3*crease(off,.011)*span(y,-.77,-.62,.03);
   }
   return cut*brawn;

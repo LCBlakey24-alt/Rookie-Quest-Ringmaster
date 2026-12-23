@@ -1,5 +1,6 @@
 // Compare the two weighted, indexed body meshes after contact, reaction
-// and canvas movement. No facial morphs, live shader bulge, hair or gear.
+// and canvas movement, each in the shape its build is drawn in. No facial
+// morphs, live shader bulge, hair or gear.
 //   node tools/audit_pinfalls.mjs near hook 0 male female .446 --gaps
 //   node tools/audit_pinfalls.mjs power press 1 female:1.14 male:0.92 21.25
 //   node tools/audit_pinfalls.mjs --all [near|kick|power|aerial] [hook|press] [--counts] [--strict]
@@ -13,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { Box3, Matrix4, Ray, Triangle, Vector3 } from "../ui/vendor/three/three.module.min.js";
 import { poseRig } from "../ui/js/ringside-pose.mjs";
 import { activePoses } from "../ui/js/ringside-contact.mjs";
+import { girth, physique, unpack } from "../ui/js/ringside-physique.mjs";
 import { landing, footprints, canvasDeck, followCanvas } from "../ui/js/ringside-canvas.mjs";
 
 globalThis.window = {};
@@ -62,13 +64,16 @@ function detailed(node) {
 
 function mesh(model, width) {
   const data = read(model + ".bin");
-  const joints = JSON.parse(read(model + ".json")).map((p) => new Vector3(...p));
+  const pivots = JSON.parse(read(model + ".json"));
+  const joints = pivots.map((p) => new Vector3(...p));
+  const build = Object.keys(girth).find((k) => girth[k] === width) ?? "Athletic";
+  const shape = physique(unpack(data), pivots, model === "female", build).position;
   const matrices = joints.map(() => new Matrix4());
   const scale = new Vector3(width, model === "female" ? 0.93 : 1, 1);
   const n = data.readUInt32LE(0);
   const vertices = Array.from({ length: n }, (_, i) => {
     const offset = 4 + 24 * i;
-    const position = new Vector3(...[0, 2, 4].map((j) => data.readInt16LE(offset + j) / 12000));
+    const position = new Vector3().fromArray(shape, 3 * i);
     const weights = [0, 1, 2, 3]
       .map((k) => [matrices[data[offset + 16 + k]], data[offset + 20 + k] / 255])
       .filter(([, w]) => w);
@@ -243,11 +248,9 @@ const teams = [
 function player(person, name) {
   const [model, width = person === 0 ? 0.92 : 1.14] = name.split(":");
   if (!["male", "female"].includes(model) || !(Number(width) > 0)) throw Error("Invalid rig: " + name);
-  const key = person + model;
+  const key = person + model + Number(width);
   if (!cache.has(key)) cache.set(key, mesh(model, Number(width)));
-  const actor = cache.get(key);
-  actor.rig.scale.x = Number(width);
-  return actor;
+  return cache.get(key);
 }
 
 function scenario(move, coverStyle, pinner, top, bottom) {
