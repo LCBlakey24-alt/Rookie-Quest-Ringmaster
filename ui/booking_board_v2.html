@@ -282,6 +282,14 @@
       .brief-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
       .brief-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
       .brief-choices label{font-size:12px;color:var(--muted)}
+      .hall-setup{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:16px;margin:12px 0;padding:12px 14px;border:1px solid #2a3448;border-radius:10px}
+      .hall-setup legend{padding:0 6px;font-weight:700;color:var(--gold)}
+      .hall-controls{display:grid;gap:10px;align-content:start}
+      .hall-controls label{font-size:12px;color:var(--muted)}
+      .hall-controls output{float:right;color:var(--text);font-weight:700}
+      .hall-controls input[type=range]{width:100%;accent-color:var(--gold)}
+      .hall-controls p{margin:0}
+      .hall-plan svg{display:block;width:100%;height:auto}
       .ring-preview{margin:0 0 12px}
       .ring-preview canvas{display:block;width:100%;height:auto;border-radius:4px}
       .ring-preview figcaption{margin-top:6px}
@@ -566,7 +574,7 @@
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/arena-layout.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script>
     <script src="js/ringside-context.js"></script>
     <script src="js/stories.js"></script><script src="js/promotion.js"></script>
     <script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script>
@@ -1040,6 +1048,7 @@
         document.getElementById("dateBrief").innerHTML=`<div class="brief-head"><h3>Tonight's money · Week ${showDate.week}</h3><div class="small">${e(showDate.special?"Special event":"Weekly show")} at the ${e(showDate.venue.toLowerCase())} · ${p.capacity.toLocaleString()} seats at ${money(showDate.ticket)} · projected crowd <b>${p.attendance.toLocaleString()}</b></div></div>
 ${alerts}
 <div class="brief-choices"><label>Venue <select id="venueChoice" ${showDate.special?"disabled":""}>${(showDate.special?["special"]:RingmasterCalendar.WEEKLY_VENUES).map(id=>{const v=RingmasterCalendar.VENUES[id];return `<option value="${id}" ${id===showDate.venueId?"selected":""}>${e(v.name)} · ${v.capacity.toLocaleString()} seats · hire ${money(v.hire)}</option>`}).join("")}</select></label><label>Tickets <select id="priceChoice">${Object.values(RingmasterCalendar.PRICES).map(x=>`<option value="${x.id}" ${x.id===showDate.priceId?"selected":""}>${e(x.name)}</option>`).join("")}</select></label><label>Name on the ring <select id="ringSponsor"><option value="">No ring sponsor</option>${RingmasterSponsors.available().map(x=>`<option value="${x.id}" ${ring?.id===x.id?"selected":""}>${e(x.name)} · about ${money(RingmasterSponsors.quote(x,p.attendance,"ring"))}${x.family?" · family brand":""}${(r=>r.deals?` · ${e(RingmasterSponsors.relationLabel(r))}`:"")(RingmasterSponsors.relationship(x.id))}</option>`).join("")}</select></label></div>
+<fieldset class="hall-setup"><legend>Ringside</legend><div class="hall-controls"><label>Barricade <select id="barricadeChoice">${RingmasterArenaLayout.BARRICADES.map(x=>`<option value="${x.id}" ${x.id===showDate.arena.barricade?"selected":""}>${e(x.name)}</option>`).join("")}</select></label><label>Space between ring and barricade <output id="ringsideMetres" for="ringsideChoice">${showDate.arena.ringside.toFixed(1)} m</output><input id="ringsideChoice" type="range" min="${RingmasterArenaLayout.SPACE.least}" max="${RingmasterArenaLayout.SPACE.most}" step="${RingmasterArenaLayout.SPACE.step}" value="${showDate.arena.ringside}"></label><p class="small" id="barricadeNote">${e(RingmasterArenaLayout.BARRICADES.find(x=>x.id===showDate.arena.barricade).note)}. For 3D matches, at no cost. Later shows keep it until you change it.</p></div><div id="hallPlan" class="hall-plan"></div></fieldset>
 ${ring?`<figure class="ring-preview"><canvas id="ringPreview" data-sponsor="${e(ring.id)}" width="1152" height="168" role="img" aria-label="${e(ring.name)} artwork for the ring apron: ${e(ring.tagline)}"></canvas><figcaption class="small">On the ring in 3D matches: ${e(ring.name)} hangs on two sides, your show on the other two.</figcaption></figure>`:""}
 <div class="ledger" aria-label="Tonight's money">
 ${row("Gate",p.gate,"",`${p.attendance.toLocaleString()} fans`)}${row("Merchandise",fin.merchandise,"",`at a steady show, ${money(fin.perHead)} a head`)}${tv?row("TV rights",tv.fee,'data-tv-fee',`${e(tv.network)} · a show under ${RingmasterTv.TERMS.floor} is a strike (${RingmasterTv.read().deal.strikes} of ${RingmasterTv.TERMS.strikesToCancel} so far)`):""}${sponsorTotal?row("Sponsors",sponsorTotal,"",`${deals.length} segment${deals.length===1?"":"s"}${ring?" and the ring":""}`):""}
@@ -1051,6 +1060,12 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
 <p class="small muted-note">Running the show confirms this date. Venue and gate are settled once, with the night report.</p>`;
         const ringPreview=document.getElementById("ringPreview");
         if(ringPreview)import("./js/ringside-apronart.mjs").then(({hasArt,printPanel})=>{if(hasArt(ring))printPanel(ringPreview,{sponsor:ring});else ringPreview.closest("figure").remove();});
+        const hallPlan=document.getElementById("hallPlan"),space=document.getElementById("ringsideChoice");
+        const drawPlan=()=>import("./js/arena-preview.mjs").then(({floorPlanSvg})=>{hallPlan.innerHTML=floorPlanSvg({barricade:document.getElementById("barricadeChoice").value,ringside:Number(space.value)});});
+        drawPlan();
+        document.getElementById("barricadeChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{arena:{barricade:ev.target.value}});document.getElementById("barricadeNote").firstChild.data=RingmasterArenaLayout.BARRICADES.find(x=>x.id===ev.target.value).note+". For 3D matches, at no cost. Later shows keep it until you change it.";drawPlan();};
+        space.oninput=()=>{document.getElementById("ringsideMetres").value=Number(space.value).toFixed(1)+" m";drawPlan();};
+        space.onchange=()=>RingmasterCalendar.setPlan(showDate.week,{arena:{ringside:Number(space.value)}});
         document.getElementById("venueChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{venue:ev.target.value});render();};
         document.getElementById("priceChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{price:ev.target.value});renderDateBrief();};
         document.getElementById("ringSponsor").onchange=ev=>{RingmasterSponsors.setRing(showDate.week,ev.target.value);renderDateBrief();render();};

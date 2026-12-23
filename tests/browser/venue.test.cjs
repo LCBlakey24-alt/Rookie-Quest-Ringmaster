@@ -72,12 +72,14 @@ test("booked rooms scale from training school to stadium with a clear wide shot"
 
 test("big rooms seat fans on the floor and keep the ringside crew clear of the ramp and the ring", async (t) => {
   const { build } = await setup(t);
+  const { clearance } = await import("../../ui/js/hall-plan.mjs");
   for (const [tier, floorFans] of [
     ["school", false],
     ["arena", true],
     ["stadium", true],
   ]) {
-    const { scene } = build({ venueTier: tier });
+    const { scene, house } = build({ venueTier: tier });
+    const { shape, wall } = house.room;
     const seats = scene.children
       .filter((obj) => obj.geometry?.attributes.part && obj.geometry.attributes.seat)
       .flatMap((obj) => {
@@ -96,15 +98,15 @@ test("big rooms seat fans on the floor and keep the ringside crew clear of the r
     assert.equal(crew.filter(([, , , n]) => n === "Commentary team").length, 5);
     assert.equal(crew.filter(([, , , n]) => n === "Ringside crew").length, 4);
     for (const [x, y, z] of crew) {
-      const r = Math.hypot(x, z);
-      assert.ok(r > 4.4 && r < 6.2, tier + " crew between the apron and the barricade");
+      assert.ok(Math.max(Math.abs(x), Math.abs(z)) > 3.6, tier + " crew clear of the ring");
+      assert.ok(clearance(shape, wall, x, z) < -0.2, tier + " crew inside the barricade");
       assert.ok(Math.abs(x) > 2.3 || z > -3, tier + " crew clear of the ramp");
       assert.ok(Math.abs(y + 1.03) < 1e-6, tier + " crew on the floor");
     }
     // Floor seats sit inside the first riser of the bowl, on the flat floor.
     const floor = fans.filter(([x, y, z]) => Math.abs(y + 1.03) < 1e-6 && Math.hypot(x, z) > 7.5);
     assert.equal(floor.length > 150, floorFans, tier + " floor seats");
-    for (const [x, , z] of fans) assert.ok(Math.hypot(x, z) > 6.9, tier + " fans behind the barricade");
+    for (const [x, , z] of fans) assert.ok(clearance(shape, wall, x, z) > 0.6, tier + " fans behind the barricade");
   }
 });
 
@@ -410,6 +412,9 @@ test("the over-ring frame is square to the ropes, hangs from the roof and stays 
     for (const motion of [true, false]) {
       const { scene, house } = build({ venueTier, productionModules: everything(venueTier) }, motion);
       const rig = scene.getObjectByName("Over-ring lighting frame");
+      // As in a match, with the hall turned to the ring.
+      scene.rotation.y = Math.PI / 4;
+      scene.updateMatrixWorld();
       const solids = [];
       rig.traverse((o) => o.isInstancedMesh && solids.push(o));
       const points = solids.flatMap((set) => {
@@ -430,12 +435,12 @@ test("the over-ring frame is square to the ropes, hangs from the roof and stays 
       const ceiling = scene.children.find((o) => o.rotation.x === Math.PI / 2).position.y;
       assert.ok(box.min.y > 7.7, "far over the wrestlers, even in a powerbomb or on the top rope");
       assert.ok(Math.abs(box.max.y - ceiling) < 0.01, "the cables reach the roof");
-      // Turned with the ring: its corners sit over the posts, on the centre lines.
+      // Square to the ring: its corners sit over the posts, on the centre lines.
       const far = points.reduce((a, b) => (Math.hypot(b.x, b.z) > Math.hypot(a.x, a.z) ? b : a));
       assert.ok(Math.min(Math.abs(far.x), Math.abs(far.z)) < 0.5, "corners over the ring posts");
       const views = {
         overhead: [36, [Math.sin(0.7) * 1.5, 11.79, Math.cos(0.7) * 1.5], [0, 0.39, 0]],
-        hard: [36, [Math.sin(0.37) * 7.56, 3.43, Math.cos(0.37) * 7.56], [0, 1.08, 0]],
+        hard: [36, [-Math.SQRT1_2 * 7.56, 3.43, Math.SQRT1_2 * 7.56], [0, 1.08, 0]],
         mat: [36, [-1.2, 1.435, 4.3], [0, 1.35, 0]],
       };
       for (const [name, [fov, from, to]] of Object.entries(views)) {
@@ -516,7 +521,8 @@ test("the standing area keeps its fans behind the barriers, off the ramp, the st
 test("the stands are closed beside the stage and their aisles are lit in the larger rooms", async (t) => {
   const { T, build } = await setup(t);
   const { openingEntrance } = await import("../../ui/js/ringside-stagefx.mjs");
-  const { inSection, standRow } = await import("../../ui/js/ringside-crowd.mjs");
+  const { inSection } = await import("../../ui/js/ringside-crowd.mjs");
+  const { bayPoint } = await import("../../ui/js/hall-plan.mjs");
   for (const venueTier of ["school", "hall", "fieldhouse", "theatre", "arena", "stadium"]) {
     const { scene, house } = build({ venueTier });
     const solid = [];
@@ -549,19 +555,20 @@ test("the stands are closed beside the stage and their aisles are lit in the lar
     const m = new T.Matrix4(),
       p = new T.Vector3();
     const floor = { arena: 4, stadium: 6 }[venueTier] ?? 0;
-    const rows = Array.from({ length: house.rows }, (_, r) => standRow(r, floor));
+    // Both sides of every aisle, on a step's edge.
+    const [{ bays, rows }] = house.room.stands;
+    const edges = rows.flatMap(({ distance, y }) =>
+      bays.flatMap((bay) => [0.063, 0.937].map((u) => ({ ...bayPoint(bay, distance - 0.42, u), y: y - 0.09 }))),
+    );
     assert.ok(lamps.count > 20 * (house.rows - floor));
     for (let i = 0; i < lamps.count; i++) {
       lamps.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);
       assert.ok(inSection(p.x, p.z), "clear of the ramp and stage");
-      // On a step's edge, within reach of the line between two sections.
-      const r = Math.hypot(p.x, p.z);
       assert.ok(
-        rows.some(({ radius, y }) => Math.abs(radius - 0.42 - r) < 1e-4 && Math.abs(y - 0.09 - p.y) < 1e-4),
+        edges.some((e) => Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 1e-4),
+        "in an aisle, not under a seat",
       );
-      const across = ((Math.atan2(p.x, p.z) * 12) / Math.PI + 24) % 1;
-      assert.ok(Math.min(across, 1 - across) < 0.07, "in an aisle, not under a seat");
     }
   }
 });

@@ -25,6 +25,7 @@ function setup() {
       fs.readFileSync(`ui/js/ringmaster-${name}.js`, "utf8"),
       context,
     );
+  vm.runInContext(fs.readFileSync("ui/js/arena-layout.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/calendar.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/talent.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("ui/js/roster.js", "utf8"), context);

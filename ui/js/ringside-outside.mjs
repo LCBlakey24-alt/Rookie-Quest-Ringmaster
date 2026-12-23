@@ -15,6 +15,7 @@ import { Vector3 } from "../vendor/three/three.module.min.js";
 import { soleDepth } from "./ringside-boots.mjs";
 import { through, parted, ropes } from "./ringside-corner.mjs";
 import { flip, looseLegs, mix, pieces, smooth, span, track, turnBack, view } from "./ringside-slams.mjs";
+import { clearance, floorPlan, wall } from "./hall-plan.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const up = v(0, 1, 0);
@@ -27,7 +28,30 @@ export const ground = { mat: -0.995, floor: -1.02 };
 const line = 2.44,
   apron = 2.66,
   mats = 4.11;
-export const barricade = { x: 6.28, top: -0.078 };
+// The barricade stands where the show has it. The script is written for the
+// usual space, so `beyond` is how much further out it is than that.
+export const barricade = {
+  top: -0.078,
+  get x() {
+    return floorPlan.wall;
+  },
+};
+const beyond = () => floorPlan.wall - wall;
+// How far each of them is carried along by it: all the way out for the throw
+// and the chops, both together on the way back, and not at all by the ring.
+const back = (t) => 1 - smooth(t, 11.5, 12.8);
+const carried = {
+  lead: (t) => smooth(t, 7.95, 9.2) * back(t),
+  opponent: (t) => smooth(t, 7.86, 8.72) * back(t),
+};
+// A root path with that added.
+const further = (root, share, extra) =>
+  extra
+    ? (t) => {
+        const [x, ...rest] = root(t);
+        return [x + extra * share(t), ...rest];
+      }
+    : root;
 const under = (x) => {
   if (x > apron + 0.1) return mix(ground.mat, ground.floor, smooth(x, mats - 0.03, mats + 0.03));
   return ground.mat * smooth(x, apron - 0.02, apron + 0.1);
@@ -420,199 +444,224 @@ const receiverRoot = pieces(
   ],
 );
 
-const run = steps(leadRoot, 1, 1.95, 4, { level: 0, wide: 0.14, hop: 0.12 }),
-  brake = steps(leadRoot, 1.95, 2.45, 2, { level: 0 }),
-  close = steps(leadRoot, 5.95, 6.45, 2, { first: 1, wide: 0.2 }),
-  chase = steps(leadRoot, 7.74, 9.24, 6),
-  round = steps(leadRoot, 10.95, 11.87, 4, { first: 1, wide: 0.17 }),
-  march = steps(leadRoot, 11.87, 13.02, 5, { first: 1 });
-const lead = {
-  root: leadRoot,
-  level: track([[0, 0], [5.3, 0], [5.6, mat], ...leadIn.level]),
-  boots: [0, 1].map((i) => {
-    const d = i ? -1 : 1;
-    return [
-      [-9, -9, -0.6, -0.12, 0, d * 0.175, d * 0.158, 0],
-      ...run[i],
-      ...brake[i],
-      i ? [3.36, 3.62, 1.84, -0.42, -1.3, -0.17, 0, 0] : [3.56, 3.8, 1.72, -0.42, -1.7, 0.17, 0.06, 0],
-      [i ? 3.76 : 3.86, i ? 3.94 : 4, standing(exit.start, i)],
-      // The next stretch, up to the apron, is the crossing's own.
-      [4.5, 4.51, standing(exit.until, i)],
-      [5.2, 5.66, 3.21, -0.68, -0.42, d * 0.2, d * 0.07, mat, soleDepth, 0, 0],
-      ...close[i],
-      ...chase[i],
-      ...round[i],
-      ...march[i],
-      ...leadIn.boots[i],
-    ];
-  }),
-  loose: [0, 1].map((i) => {
-    const d = i ? -1 : 1;
-    return track([
-      [5.2, 0, d * 0.17, -0.74, 0, 0, d * 0.26, 0, 1],
-      [5.32, 1, d * 0.17, -0.7, -0.04 + 0.1 * d, 0.3, d * 0.26, 0, 1],
-      [5.5, 1, d * 0.17, -0.82, 0.02 + 0.08 * d, 0.2, d * 0.26, 0, 1],
-      [5.64, 0, d * 0.18, -0.85, 0.06 * d, 0, d * 0.26, 0, 1],
-      ...leadIn.loose[i],
-    ]);
-  }),
-  hands: [
-    track([
-      [0, 0.185, 0.38, 0.44],
-      [1, 0.2, 0.36, 0.42],
-      [1.3, 0.28, 0.24, 0.3],
-      [1.7, 0.3, 0.36, 0.4],
-      [1.95, 0.34, 0.24, 0.16],
-      [2.2, 0.36, 0.34, 0.34],
-      [3.4, 0.3, 0.36, 0.42],
-      [4, 0.34, 0.2, 0.2],
-      [4.93, 0.34, 0.3, 0.3],
-      [5.2, 0.44, 0.24, 0.26],
-      [5.44, 0.56, 0.44, 0.12],
-      [5.72, 0.42, 0.16, 0.3],
-      [6.2, 0.28, 0.24, 0.34],
-      [6.6, 0.22, 0.4, 0.5],
-      [7.6, 0.2, 0.42, 0.4],
-      [8.04, 0.2, 0.44, 0.38],
-      [8.2, 0.2, 0.46, 0.56],
-      [8.4, 0.26, 0.24, 0.36],
-      [9.1, 0.24, 0.34, 0.4],
-      // The front hand measures the distance, then pulls in.
-      [9.5, 0.16, 0.42, 0.52],
-      [9.76, 0.26, 0.26, 0.2],
-      [10.1, 0.22, 0.34, 0.4],
-      [10.36, 0.16, 0.42, 0.52],
-      [10.61, 0.26, 0.26, 0.2],
-      [11, 0.3, 0.26, 0.3],
-      [11.7, 0.34, 0.12, 0.2],
-      [12.2, 0.34, 0.1, 0.12],
-      [12.8, 0.34, 0.14, 0.3],
-      ...leadIn.hands[0],
-    ]),
-    track([
-      [0, -0.186, 0.495, 0.27],
-      [1, -0.24, 0.42, 0.24],
-      [1.35, -0.4, 0.3, 0.06],
-      [1.62, -0.66, 0.42, -0.14],
-      [1.8, -0.72, 0.5, 0],
-      [1.95, -0.56, 0.52, 0.36],
-      [2.12, 0.04, 0.5, 0.36],
-      [2.35, -0.06, 0.42, 0.36],
-      [2.7, -0.16, 0.38, 0.4],
-      [3.4, -0.3, 0.36, 0.42],
-      [4, -0.34, 0.2, 0.2],
-      [4.93, -0.34, 0.3, 0.3],
-      [5.2, -0.44, 0.24, 0.26],
-      [5.44, -0.56, 0.5, 0.08],
-      [5.72, -0.42, 0.16, 0.3],
-      [6.2, -0.28, 0.24, 0.34],
-      [6.6, -0.22, 0.4, 0.5],
-      [7.6, -0.2, 0.42, 0.4],
-      [8.04, -0.2, 0.44, 0.38],
-      [8.2, -0.2, 0.46, 0.56],
-      [8.4, -0.28, 0.2, 0.3],
-      [9.1, -0.28, 0.3, 0.3],
-      [9.4, -0.48, 0.48, 0.12],
-      [9.58, -0.66, 0.56, -0.2],
-      [9.68, -0.52, 0.52, 0.3],
-      [9.75, -0.14, 0.42, 0.56],
-      [9.9, 0.12, 0.16, 0.38],
-      [10.12, -0.24, 0.22, 0.2],
-      [10.26, -0.48, 0.5, 0.1],
-      [10.42, -0.68, 0.6, -0.22],
-      [10.53, -0.52, 0.54, 0.3],
-      [10.6, -0.14, 0.42, 0.56],
-      [10.75, 0.14, 0.12, 0.36],
-      [10.92, -0.12, 0.12, 0.26],
-      [11.1, -0.24, 0.28, 0.28],
-      [11.4, -0.3, 0.36, 0.4],
-      [12.8, -0.3, 0.3, 0.4],
-      [13.06, -0.26, 0.24, 0.52],
-      ...leadIn.hands[1],
-    ]),
-  ],
+const lead = (extra) => {
+  const root = further(leadRoot, carried.lead, extra);
+  const run = steps(root, 1, 1.95, 4, { level: 0, wide: 0.14, hop: 0.12 }),
+    brake = steps(root, 1.95, 2.45, 2, { level: 0 }),
+    close = steps(root, 5.95, 6.45, 2, { first: 1, wide: 0.2 }),
+    chase = steps(root, 7.74, 9.24, 6),
+    round = steps(root, 10.95, 11.87, 4, { first: 1, wide: 0.17 }),
+    march = steps(root, 11.87, 13.02, 5, { first: 1 });
+  return {
+    root,
+    level: track([[0, 0], [5.3, 0], [5.6, mat], ...leadIn.level]),
+    boots: [0, 1].map((i) => {
+      const d = i ? -1 : 1;
+      return [
+        [-9, -9, -0.6, -0.12, 0, d * 0.175, d * 0.158, 0],
+        ...run[i],
+        ...brake[i],
+        i ? [3.36, 3.62, 1.84, -0.42, -1.3, -0.17, 0, 0] : [3.56, 3.8, 1.72, -0.42, -1.7, 0.17, 0.06, 0],
+        [i ? 3.76 : 3.86, i ? 3.94 : 4, standing(exit.start, i)],
+        // The next stretch, up to the apron, is the crossing's own.
+        [4.5, 4.51, standing(exit.until, i)],
+        [5.2, 5.66, 3.21, -0.68, -0.42, d * 0.2, d * 0.07, mat, soleDepth, 0, 0],
+        ...close[i],
+        ...chase[i],
+        ...round[i],
+        ...march[i],
+        ...leadIn.boots[i],
+      ];
+    }),
+    loose: [0, 1].map((i) => {
+      const d = i ? -1 : 1;
+      return track([
+        [5.2, 0, d * 0.17, -0.74, 0, 0, d * 0.26, 0, 1],
+        [5.32, 1, d * 0.17, -0.7, -0.04 + 0.1 * d, 0.3, d * 0.26, 0, 1],
+        [5.5, 1, d * 0.17, -0.82, 0.02 + 0.08 * d, 0.2, d * 0.26, 0, 1],
+        [5.64, 0, d * 0.18, -0.85, 0.06 * d, 0, d * 0.26, 0, 1],
+        ...leadIn.loose[i],
+      ]);
+    }),
+    hands: [
+      track([
+        [0, 0.185, 0.38, 0.44],
+        [1, 0.2, 0.36, 0.42],
+        [1.3, 0.28, 0.24, 0.3],
+        [1.7, 0.3, 0.36, 0.4],
+        [1.95, 0.34, 0.24, 0.16],
+        [2.2, 0.36, 0.34, 0.34],
+        [3.4, 0.3, 0.36, 0.42],
+        [4, 0.34, 0.2, 0.2],
+        [4.93, 0.34, 0.3, 0.3],
+        [5.2, 0.44, 0.24, 0.26],
+        [5.44, 0.56, 0.44, 0.12],
+        [5.72, 0.42, 0.16, 0.3],
+        [6.2, 0.28, 0.24, 0.34],
+        [6.6, 0.22, 0.4, 0.5],
+        [7.6, 0.2, 0.42, 0.4],
+        [8.04, 0.2, 0.44, 0.38],
+        [8.2, 0.2, 0.46, 0.56],
+        [8.4, 0.26, 0.24, 0.36],
+        [9.1, 0.24, 0.34, 0.4],
+        // The front hand measures the distance, then pulls in.
+        [9.5, 0.16, 0.42, 0.52],
+        [9.76, 0.26, 0.26, 0.2],
+        [10.1, 0.22, 0.34, 0.4],
+        [10.36, 0.16, 0.42, 0.52],
+        [10.61, 0.26, 0.26, 0.2],
+        [11, 0.3, 0.26, 0.3],
+        [11.7, 0.34, 0.12, 0.2],
+        [12.2, 0.34, 0.1, 0.12],
+        [12.8, 0.34, 0.14, 0.3],
+        ...leadIn.hands[0],
+      ]),
+      track([
+        [0, -0.186, 0.495, 0.27],
+        [1, -0.24, 0.42, 0.24],
+        [1.35, -0.4, 0.3, 0.06],
+        [1.62, -0.66, 0.42, -0.14],
+        [1.8, -0.72, 0.5, 0],
+        [1.95, -0.56, 0.52, 0.36],
+        [2.12, 0.04, 0.5, 0.36],
+        [2.35, -0.06, 0.42, 0.36],
+        [2.7, -0.16, 0.38, 0.4],
+        [3.4, -0.3, 0.36, 0.42],
+        [4, -0.34, 0.2, 0.2],
+        [4.93, -0.34, 0.3, 0.3],
+        [5.2, -0.44, 0.24, 0.26],
+        [5.44, -0.56, 0.5, 0.08],
+        [5.72, -0.42, 0.16, 0.3],
+        [6.2, -0.28, 0.24, 0.34],
+        [6.6, -0.22, 0.4, 0.5],
+        [7.6, -0.2, 0.42, 0.4],
+        [8.04, -0.2, 0.44, 0.38],
+        [8.2, -0.2, 0.46, 0.56],
+        [8.4, -0.28, 0.2, 0.3],
+        [9.1, -0.28, 0.3, 0.3],
+        [9.4, -0.48, 0.48, 0.12],
+        [9.58, -0.66, 0.56, -0.2],
+        [9.68, -0.52, 0.52, 0.3],
+        [9.75, -0.14, 0.42, 0.56],
+        [9.9, 0.12, 0.16, 0.38],
+        [10.12, -0.24, 0.22, 0.2],
+        [10.26, -0.48, 0.5, 0.1],
+        [10.42, -0.68, 0.6, -0.22],
+        [10.53, -0.52, 0.54, 0.3],
+        [10.6, -0.14, 0.42, 0.56],
+        [10.75, 0.14, 0.12, 0.36],
+        [10.92, -0.12, 0.12, 0.26],
+        [11.1, -0.24, 0.28, 0.28],
+        [11.4, -0.3, 0.36, 0.4],
+        [12.8, -0.3, 0.3, 0.4],
+        [13.06, -0.26, 0.24, 0.52],
+        ...leadIn.hands[1],
+      ]),
+    ],
+  };
 };
 
 // --- the opponent ----------------------------------------------------------
-const giveGround = steps(receiverRoot, 1.2, 1.86, 3, { level: 0, forward: 0.06 }),
-  stumble = steps(receiverRoot, 7.8, 8.7, 6, { wide: 0.15 }),
-  dragged = steps(receiverRoot, 11.4, 12.84, 6, { wide: 0.15, first: 1 });
-const receiver = {
-  root: receiverRoot,
-  level: track([[0, 0], [2, 0], [2.3, ropes.top], [2.52, ropes.top], [3.02, mat], ...receiverIn.level]),
-  boots: [0, 1].map((i) => {
-    const d = i ? -1 : 1;
-    return [
-      [-9, -9, 1.75, 0.25, PI, d * 0.175, d * 0.158, 0],
-      ...giveGround[i],
-      [2, 3.04, 3.36, 0.25, PI, d * 0.18, d * 0.03, mat, soleDepth, 0, 0],
-      // One knee stays up while they lie there. The other leg slides out.
-      ...(i ? [[3.98, 4.5, 3.5, 0.25, PI, -0.18, 0.46, mat, 0.075, -1.2, 0.02]] : []),
-      ...(i ? [[5.9, 6.4, 3.34, 0.25, PI, -0.2, 0.02, mat, soleDepth, 0, 0.04]] : []),
-      [i ? 7.1 : 7.34, i ? 7.32 : 7.56, 3.66, 0.24, PI, d * 0.17, d * 0.06, mat],
-      ...stumble[i],
-      // Braced out in front, with the weight on the barricade.
-      [i ? 8.94 : 8.76, i ? 9.12 : 8.94, 6.07, 0.13, PI, d * 0.21, 0.34 + 0.05 * d, mat, soleDepth, 0, 0.04],
-      ...dragged[i],
-      ...receiverIn.boots[i],
-    ];
-  }),
-  loose: [0, 1].map((i) => {
-    const d = i ? -1 : 1,
-      late = i ? 0.03 : 0;
-    return track([
-      [1.98 + late, 0, d * 0.17, -0.86, 0.08, 0, d * 0.26, 0, 1],
-      [2.1 + late, 1, d * 0.17, -0.8, 0.26, 0.3, d * 0.26, 0, 1],
-      [2.3 + late, 1, d * 0.17, -0.74, 0.36, 0.4, d * 0.3, 0, 1],
-      [2.5 + late, 1, d * 0.16, -0.78, 0.3, 0.5, d * 0.3, 0, 1],
-      [2.68 + late, 1, d * 0.15, -0.8, 0.24, 0.5, d * 0.3, 0, 1],
-      [2.84 + late, 1, d * 0.16, -0.78, 0.26, 0.4, d * 0.3, 0, 1],
-      [2.96, 1, d * 0.17, -0.8, 0.2, 0.2, d * 0.3, 0, 1],
-      [3.05, 0, d * 0.17, -0.86, 0.1, 0, d * 0.3, 0, 1],
-      // Both heels come up as the back lands.
-      [3.46, 0, d * 0.18, -0.6, 0.42, 0, d * 0.4, 0, 1],
-      [3.62 + late, 1, d * 0.2, -0.5, 0.5 - 0.05 * d, 0.2, d * 0.4, 0, 1],
-      [3.76 + late, 1, d * 0.2, -0.52, 0.46 - 0.05 * d, 0.2, d * 0.4, 0, 1],
-      [3.98 + late, 0, d * 0.2, -0.5, 0.2, 0, d * 0.4, 0, 1],
-      ...receiverIn.loose[i],
-    ]);
-  }),
-  hands: [1, -1].map((d, i) =>
-    track([
-      d > 0 ? [0, 0.185, 0.38, 0.44] : [0, -0.186, 0.495, 0.27],
-      [1.2, d * 0.25, 0.32, 0.38],
-      [1.65, d * 0.38, 0.2, 0.26],
-      [1.95, d * 0.5, 0.22, 0.12],
-      [2.1, d * 0.52, 0.3, 0.1],
-      [2.4, d * 0.42, 0.1, 0],
-      [2.9, d * 0.4, 0.62, 0.2],
-      [3.06, d * 0.42, 0.44, 0.34],
-      [3.3, d * 0.5, 0.2, 0.2],
-      [3.52, d * 0.62, 0.16, -0.02],
-      [3.6, d * 0.66, 0.16, -0.08],
-      [3.8, d * 0.6, 0.18, 0.02],
-      d > 0 ? [4.08, 0.52, 0.04, 0.08] : [4.08, -0.5, 0.5, 0.18],
-      // One hand goes to the small of the back, the other to the head.
-      d > 0 ? [4.4, 0.36, -0.06, 0.02] : [4.4, -0.2, 0.7, 0.2],
-      d > 0 ? [5.4, 0.36, -0.06, 0.04] : [5.4, -0.2, 0.68, 0.22],
-      [5.9, d * 0.4, 0.06, -0.02],
-      [6.5, d * 0.34, -0.02, 0.02],
-      [6.9, d * 0.38, 0.12, 0.28],
-      [7.6, d * 0.38, 0.06, 0.16],
-      [7.9, d * 0.5, 0.26, 0.24],
-      [8.2, d * 0.56, 0.4, 0.2],
-      [8.6, d * 0.6, 0.42, -0.06],
-      [8.8, d * 0.62, 0.42, -0.2],
-      [11.1, d * 0.6, 0.4, -0.1],
-      [11.5, d * 0.3, 0.3, 0.34],
-      [11.9, d * 0.24, 0.42, 0.42 + 0.04 * i],
-      [12.55, d * 0.26, 0.44, 0.44],
-      [12.76, d * 0.28, 0.6, 0.4],
-      ...receiverIn.hands[i],
-    ]),
-  ),
+const receiver = (extra) => {
+  const root = further(receiverRoot, carried.opponent, extra);
+  const giveGround = steps(root, 1.2, 1.86, 3, { level: 0, forward: 0.06 }),
+    stumble = steps(root, 7.8, 8.7, 6, { wide: 0.15 }),
+    dragged = steps(root, 11.4, 12.84, 6, { wide: 0.15, first: 1 });
+  return {
+    root,
+    level: track([[0, 0], [2, 0], [2.3, ropes.top], [2.52, ropes.top], [3.02, mat], ...receiverIn.level]),
+    boots: [0, 1].map((i) => {
+      const d = i ? -1 : 1;
+      return [
+        [-9, -9, 1.75, 0.25, PI, d * 0.175, d * 0.158, 0],
+        ...giveGround[i],
+        [2, 3.04, 3.36, 0.25, PI, d * 0.18, d * 0.03, mat, soleDepth, 0, 0],
+        // One knee stays up while they lie there. The other leg slides out.
+        ...(i ? [[3.98, 4.5, 3.5, 0.25, PI, -0.18, 0.46, mat, 0.075, -1.2, 0.02]] : []),
+        ...(i ? [[5.9, 6.4, 3.34, 0.25, PI, -0.2, 0.02, mat, soleDepth, 0, 0.04]] : []),
+        [i ? 7.1 : 7.34, i ? 7.32 : 7.56, 3.66, 0.24, PI, d * 0.17, d * 0.06, mat],
+        ...stumble[i],
+        // Braced out in front, with the weight on the barricade.
+        [
+          i ? 8.94 : 8.76,
+          i ? 9.12 : 8.94,
+          6.07 + extra,
+          0.13,
+          PI,
+          d * 0.21,
+          0.34 + 0.05 * d,
+          mat,
+          soleDepth,
+          0,
+          0.04,
+        ],
+        ...dragged[i],
+        ...receiverIn.boots[i],
+      ];
+    }),
+    loose: [0, 1].map((i) => {
+      const d = i ? -1 : 1,
+        late = i ? 0.03 : 0;
+      return track([
+        [1.98 + late, 0, d * 0.17, -0.86, 0.08, 0, d * 0.26, 0, 1],
+        [2.1 + late, 1, d * 0.17, -0.8, 0.26, 0.3, d * 0.26, 0, 1],
+        [2.3 + late, 1, d * 0.17, -0.74, 0.36, 0.4, d * 0.3, 0, 1],
+        [2.5 + late, 1, d * 0.16, -0.78, 0.3, 0.5, d * 0.3, 0, 1],
+        [2.68 + late, 1, d * 0.15, -0.8, 0.24, 0.5, d * 0.3, 0, 1],
+        [2.84 + late, 1, d * 0.16, -0.78, 0.26, 0.4, d * 0.3, 0, 1],
+        [2.96, 1, d * 0.17, -0.8, 0.2, 0.2, d * 0.3, 0, 1],
+        [3.05, 0, d * 0.17, -0.86, 0.1, 0, d * 0.3, 0, 1],
+        // Both heels come up as the back lands.
+        [3.46, 0, d * 0.18, -0.6, 0.42, 0, d * 0.4, 0, 1],
+        [3.62 + late, 1, d * 0.2, -0.5, 0.5 - 0.05 * d, 0.2, d * 0.4, 0, 1],
+        [3.76 + late, 1, d * 0.2, -0.52, 0.46 - 0.05 * d, 0.2, d * 0.4, 0, 1],
+        [3.98 + late, 0, d * 0.2, -0.5, 0.2, 0, d * 0.4, 0, 1],
+        ...receiverIn.loose[i],
+      ]);
+    }),
+    hands: [1, -1].map((d, i) =>
+      track([
+        d > 0 ? [0, 0.185, 0.38, 0.44] : [0, -0.186, 0.495, 0.27],
+        [1.2, d * 0.25, 0.32, 0.38],
+        [1.65, d * 0.38, 0.2, 0.26],
+        [1.95, d * 0.5, 0.22, 0.12],
+        [2.1, d * 0.52, 0.3, 0.1],
+        [2.4, d * 0.42, 0.1, 0],
+        [2.9, d * 0.4, 0.62, 0.2],
+        [3.06, d * 0.42, 0.44, 0.34],
+        [3.3, d * 0.5, 0.2, 0.2],
+        [3.52, d * 0.62, 0.16, -0.02],
+        [3.6, d * 0.66, 0.16, -0.08],
+        [3.8, d * 0.6, 0.18, 0.02],
+        d > 0 ? [4.08, 0.52, 0.04, 0.08] : [4.08, -0.5, 0.5, 0.18],
+        // One hand goes to the small of the back, the other to the head.
+        d > 0 ? [4.4, 0.36, -0.06, 0.02] : [4.4, -0.2, 0.7, 0.2],
+        d > 0 ? [5.4, 0.36, -0.06, 0.04] : [5.4, -0.2, 0.68, 0.22],
+        [5.9, d * 0.4, 0.06, -0.02],
+        [6.5, d * 0.34, -0.02, 0.02],
+        [6.9, d * 0.38, 0.12, 0.28],
+        [7.6, d * 0.38, 0.06, 0.16],
+        [7.9, d * 0.5, 0.26, 0.24],
+        [8.2, d * 0.56, 0.4, 0.2],
+        [8.6, d * 0.6, 0.42, -0.06],
+        [8.8, d * 0.62, 0.42, -0.2],
+        [11.1, d * 0.6, 0.4, -0.1],
+        [11.5, d * 0.3, 0.3, 0.34],
+        [11.9, d * 0.24, 0.42, 0.42 + 0.04 * i],
+        [12.55, d * 0.26, 0.44, 0.44],
+        [12.76, d * 0.28, 0.6, 0.4],
+        ...receiverIn.hands[i],
+      ]),
+    ),
+  };
 };
+// Both parts, written out once for each space.
+const scripts = new Map();
+function script() {
+  const extra = beyond();
+  if (!scripts.has(extra)) scripts.set(extra, { lead: lead(extra), receiver: receiver(extra) });
+  return scripts.get(extra);
+}
 
 // --- the pose --------------------------------------------------------------
 const names = ["yaw", "pitch", "spine", "twist", "nod", "look"];
@@ -646,7 +695,7 @@ function blend(p, q, w) {
 function attacker(stance, t, scale) {
   still = stance;
   const w = smooth(t, 3.86, 4.02) * (1 - smooth(t, exit.until - 0.02, exit.until + 0.14));
-  const p = keyed(lead, stance, t, scale);
+  const p = keyed(script().lead, stance, t, scale);
   if (w) blend(p, crossing(stance, scale, Math.max(exit.start, Math.min(exit.until, t))), w);
   // Knees out over the boots in the drop and while bending down.
   const squat = Math.max(span(t, 5.6, 5.76, 5.86, 6.1), 0.7 * span(t, 6.4, 6.7, 7, 7.3));
@@ -662,7 +711,7 @@ function attacker(stance, t, scale) {
 }
 
 function opponent(stance, t, scale) {
-  const p = keyed(receiver, stance, t, scale);
+  const p = keyed(script().receiver, stance, t, scale);
   const down = span(t, 3.3, 3.6, 6.6, 7);
   const slump = span(t, 8.75, 9.05, 11.2, 11.5);
   for (const i of [0, 1]) {
@@ -927,6 +976,23 @@ const shots = [
   [14.96, wide],
   [Infinity, null],
 ];
+// The low camera slides along towards the middle where a barricade that comes
+// in at the corner would otherwise be in front of it. In the hall, a fight goes
+// over the side across from the ramp or the one on its right.
+function inFront(camera, offense, x, z) {
+  if (camera !== low) return z;
+  const { shape, wall: out } = floorPlan;
+  const past = (along) => clearance(shape, out, offense ? -x : along, offense ? along : x) + 0.32;
+  if (past(z) <= 0) return z;
+  let near = 0,
+    far = z;
+  for (let i = 0; i < 24; i++) {
+    const mid = (near + far) / 2;
+    if (past(mid) < 0) near = mid;
+    else far = mid;
+  }
+  return near;
+}
 // Viewers who chose the ringside camera stay with the one in the aisle.
 export function outsideShot(beat, u, angle) {
   const t = outsideClock(beat, u);
@@ -935,7 +1001,11 @@ export function outsideShot(beat, u, angle) {
   if (!camera) return null;
   const [x, y, z] = camera.from(t),
     [ax, ay, az] = camera.aim(t);
-  const from = toRing(beat.offense, x, z),
-    aim = toRing(beat.offense, ax, az);
+  // Both move with the barricade: the low one stays in front of it, and the
+  // picture follows whoever is carried out there.
+  const extra = beyond(),
+    out = camera === low ? (extra < 0 ? 0.9 : 0.3) * extra : 0.5 * extra;
+  const from = toRing(beat.offense, x + out, inFront(camera, beat.offense, x + out, z + out)),
+    aim = toRing(beat.offense, ax + extra * carried.opponent(t), az);
   return { from: [from.x, y, from.z], aim: [aim.x, ay, aim.z] };
 }
