@@ -88,7 +88,7 @@ const shots = process.env.WORLD_SCREENSHOTS;
     await page.goto(base + "world_shows.html?company=NG");
     await page.waitForSelector(".world-show");
     const finale = await watch("ng-finale");
-    assert.deepEqual([finale.hall, finale.stage], ["ballroom", "petals"]);
+    assert.deepEqual([finale.hall, finale.stage], ["ballroom", "beads"]);
     assert.match(finale.bout, /Perry Vale vs\. Cleo Keel/);
     assert.equal(await page.textContent("#returnReport"), "Back to the shows");
     await page.click("#returnReport");
