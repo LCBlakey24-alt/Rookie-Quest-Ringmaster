@@ -168,7 +168,11 @@ export function clothesline(p, lead, { u, beat }) {
     if (first) p.hands[i].lerp(v(d * 0.612, 0.258, -0.02), roll);
     else p.hands[i].lerp(v(d * 0.142, 0.456, 0.29), roll);
     p.hands[i].lerp(first ? v(d * 0.319, -0.063, -0.127) : v(d * 0.219, 0.261, 0.28), sit);
-    p.hands[i].lerp(v(d * 0.293, 0.113, 0.416), kneel);
+    // Push up off the front knee. The hand that was on the mat comes to it
+    // round the outside of the thigh, and the other knee passes under its arm.
+    p.hands[i].lerp(first ? v(d * 0.3, 0.33, 0.36) : v(d * 0.293, 0.2, 0.416), kneel);
+    if (first && g > 0.819) p.hands[i].x += d * 0.8 * sit * (1 - sit);
+    if (!first) p.hands[i].y += 0.17 * pulse(g, 0.808, 0.826, 0.832, 0.846);
     p.hands[i].applyAxisAngle(across, p.pitch);
     p.elbows[i].x += d * (flat + 0.69 * sit);
     p.curl[i] = mix(p.curl[i], 0.115, flat);

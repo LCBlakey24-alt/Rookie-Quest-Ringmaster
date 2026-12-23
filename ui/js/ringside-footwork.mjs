@@ -118,6 +118,9 @@ export function footwork(p, at, t, scale, { phase = 0, spacing = 0.175, lead = 0
   const shift = -sway * speed * Math.sin(((t + phase) * Math.PI) / step);
   p.x -= s * shift;
   p.z -= c * shift;
+  // Only somebody upright walks from the hips. Falling, the pose has its own.
+  const upright =
+    smooth((p.y - (p.floor || 0) - 0.7) / 0.12) * (1 - smooth((Math.abs(p.pitch || 0) - 0.15) / 0.35));
   for (let i = 0; i < 2; i++) {
     const d = i ? -1 : 1;
     const offset = step * i - phase;
@@ -161,7 +164,12 @@ export function footwork(p, at, t, scale, { phase = 0, spacing = 0.175, lead = 0
       clamp(c * x - s * z, 0.427),
     );
     p.y += bob * stride * 0.53;
-    p.twist += d * arc * stride * 0.067;
+    // The hip goes with its own leg and drops while that leg is in the air.
+    // The shoulders turn the other way.
+    const ahead = direction === "advance" ? 1 : direction === "retreat" ? -1 : 0;
+    p.twist += d * arc * stride * (ahead < 0 ? -0.03 : 0.067);
+    p.hipYaw -= d * ahead * arc * stride * 0.1 * upright;
+    p.hipRoll -= d * arc * stride * 0.045 * upright;
   }
   // Let the pelvis yield slightly on a long step, before the knee runs
   // out of extension. Leave the authored airborne and mat poses alone.

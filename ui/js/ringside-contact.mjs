@@ -219,6 +219,17 @@ function tie(a, b, w) {
   a.p.roll[1] -= 0.67 * w;
 }
 
+// Sat on the shoulders, the receiver steadies themselves on the lifter's head,
+// between their own knees. The shoulder caps are under the thighs.
+function crown(a, b, i, d, across, w) {
+  const skull = a.head.clone().addScaledVector(up, 0.095);
+  const palm = skull
+    .clone()
+    .addScaledVector(across, d * 0.1)
+    .addScaledVector(up, 0.085);
+  gripSurface(b, 1 - i, palm, skull, 0.1, w);
+}
+
 // A separate pitch keeps a deliberate look up or down from triggering the
 // blink and strain response associated with an impact nod.
 function follow(a, b, w) {
@@ -259,7 +270,7 @@ function carry(a, b, key, t, form) {
     // Non-physical anchors only. Palms meet the waist and move to the outside
     // of the hips for the toss. They let go while the knees come over the
     // head, then take the outside of the thighs on the shoulders and slide
-    // under them on the drive. The receiver's palms ride the shoulder caps.
+    // under them on the drive. The receiver's palms rest on the lifter's head.
     const toss = smooth(t, 0.285, 0.335),
       wrap = smooth(t, 0.372, 0.43),
       drive = smooth(t, 0.47, 0.55);
@@ -284,8 +295,7 @@ function carry(a, b, key, t, form) {
         .addScaledVector(out, 0.112 * b.scale.x * (1 - 0.5 * drive))
         .addScaledVector(up, 0.045 * wrap - 0.11 * drive);
       gripSurface(a, i, flank.lerp(side, toss), waist.lerp(bone, toss), 0.17 - 0.052 * toss, held);
-      const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
-      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, windowAt(t, 0.375, 0.43, 0.514, 0.572));
+      crown(a, b, i, d, across, windowAt(t, 0.375, 0.43, 0.514, 0.572));
     }
   } else if (key === "powerbomb") {
     // Standing headscissors. The arms reach over the bent receiver's back
@@ -296,7 +306,7 @@ function carry(a, b, key, t, form) {
     const seat = smooth(t, 0.395, 0.44),
       drive = smooth(t, 0.47, 0.55);
     // The receiver holds the backs of the lifter's thighs until the flip,
-    // then rides the shoulder caps.
+    // then steadies on the head.
     const hug = windowAt(t, 0.17, 0.25, 0.322, 0.35);
     const ride = windowAt(t, 0.42, 0.475, 0.514, 0.572);
     for (const i of [0, 1]) {
@@ -356,8 +366,7 @@ function carry(a, b, key, t, form) {
       b.reach(b.p.hands[1 - i], wide, swing);
       // Elbows behind the arms, clear of every line the arms swing through.
       b.p.elbows[1 - i].lerp(new Vector3(d * 0.5, -0.4, -0.9), Math.max(swing, ride));
-      const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
-      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, ride);
+      crown(a, b, i, d, across, ride);
     }
   }
 }

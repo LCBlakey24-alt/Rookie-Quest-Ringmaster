@@ -87,21 +87,29 @@ export function dropkick(p, lead, frame, scale) {
     const lag = first ? 0 : 0.056;
     const hand = p.hands[i],
       foot = p.feet[i];
+    const fold = smooth(age, 0.826, 1.282);
+    const arc = first ? 0 : 4 * fold * (1 - fold);
     const draw = pulse(t, -0.734, -0.402, -0.323, -0.116);
     if (lead) {
-      hand.lerp(v(d * 0.249, 0.08, -0.035), draw);
-      p.elbows[i].x += d * 0.332 * draw;
+      // Swing the arms back past the outside of the thighs.
+      hand.lerp(v(d * 0.4, 0.1, -0.13), draw);
+      p.elbows[i].lerp(v(d * 0.7, 0.1, -1), draw);
       hand.lerp(v(d * 0.358, 0.244, 0.448), spring * (1 - smooth(t, 0.029, 0.265)));
     } else hand.lerp(v(d * 0.376, 0.154, 0.266), guard);
     const slap = pulse(elapsed, -0.089, 0.009, 0.026, 0.126);
     const palm = pulse(elapsed, 0.03 + lag, 0.14 + lag, 0.175 + lag, 0.394 + lag);
     hand.lerp(v(d * 0.508, 0.167, -0.056 - 0.036 * slap + 0.112 * palm), mat);
     if (!first) hand.lerp(v(d * 0.18, lead ? 0.131 : 0.31, 0.352), turn);
-    hand.lerp(v(d * 0.287, 0.108, 0.403), kneel);
+    // Push up off the front knee. The other arm hangs free.
+    hand.lerp(first ? v(d * 0.3, 0.4, 0.33) : v(d * 0.287, 0.108, 0.403), kneel);
     hand.applyAxisAngle(across, p.pitch);
+    // The second heel sweeps through under its own forearm.
+    if (!first) hand.y += 0.2 * bend * arc;
     if (first) {
       const post = pulse(age, 0.471, 0.725, 0.79, 1.255);
       hand.lerp(v(d * 0.339, 0.061 - p.y, -0.132), post);
+      // Off the mat, the hand comes round the outside of the raised thigh.
+      if (age > 0.79) hand.x += d * 0.9 * post * (1 - post);
       p.tension[i] += 0.4 * post;
     }
     p.elbows[i].x += d * (mat + 0.624 * sit);
@@ -125,8 +133,6 @@ export function dropkick(p, lead, frame, scale) {
     const free = smooth(t, lead ? 0.084 : 0.052, lead ? 0.369 : 0.341);
     foot.lerp(heel, free * (1 - smooth(age, 0.838, 1.342)));
     p.shoe[i] += 0.198 * kick;
-    const fold = smooth(age, 0.826, 1.282);
-    const arc = first ? 0 : 4 * fold * (1 - fold);
     const step = first ? mix(0.518, 0.329, fold) : mix(0.441, -0.372, fold);
     foot.lerp(v(d * (0.214 + 0.289 * arc), soleDepth - p.y + 0.051 * arc, step), bend);
     p.shoe[i] = mix(p.shoe[i], -p.pitch + (first ? 0 : 0.745 * fold), bend);
