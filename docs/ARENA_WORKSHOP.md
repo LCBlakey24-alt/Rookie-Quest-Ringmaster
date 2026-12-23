@@ -42,6 +42,24 @@ saves, apply charges, change the booking ledger, or alter a completed report.
 - Static preview rendering on interaction/resize only; no animation loop or
   flashing lights. The layout is game art, not real-world rigging advice.
 
+## Build a stage
+
+Open **Arena Workshop → Build your own stage, piece by piece**, or **Stage, ramp and lights → Build a stage** on the booking board. The page shows the real 3D building, and everything in it is what a match will draw.
+
+1. **Pick a building and a start.** Begin with nothing or with any of the ready-made stages that are made of separate pieces.
+2. **Put up a frame.** Screens, lamps and tubes stay switched off until there is a frame to hold them.
+3. **Add pieces.** Pieces come from the [stage kit](ARENA_ASSETS.md): frames, screens, light tubes, moving lamps, speakers, decks and steps. Drag a piece, or type its place, turn, lean, size and colour. **Copy to the other side** makes the matching piece.
+4. **Clip lights on.** A lamp or tube can go anywhere along its frame, at any angle, and moves with it. A lamp keeps still or follows one of seven movements. A tube keeps still, breathes, runs or waves.
+5. **Set the ramp.** Choose its shape, its floor (metal, video screen, lighting squares and more) and the lights along it.
+6. **Hang things over the ring.** The **Over the ring** area holds frames, screens and lamps on cables from the roof. Low buildings have no room for it.
+7. **Save.** The stage goes to the booking board under **Stage, ramp and lights → Your own stages**, with a picture of it.
+
+A promotion can keep twelve stages, each with up to 160 pieces. They are free and change no result, ticket sale or bill. A show keeps the stage it was held on, even if you change or delete the design later. A stage made in a big building is cut down to fit a smaller one, and the page says how many pieces were left out. On a computer without 3D graphics the page says so and leads back to the booking board.
+
+The rules are game art, not rigging advice. A screen always sits flat against its frame. If a change would push a frame through a screen, the screen comes out in front on brackets, or the change is refused with a reason.
+
+To check a change, run `node --test tests/browser/stage-build.test.cjs` and, with the server running, `node tests/browser/stage-builder.cjs`. The second one builds a stage, books it, runs the show and finds it in the 3D match.
+
 ## What reaches a match
 
 All nine optional parts reach a 3D match when bought or hired in Production &
@@ -49,10 +67,10 @@ Sponsors for the booked date: moving-head stage lights, ramp light bars, the
 16:9 main screen, portrait banners, the over-ring frame, the standing-area
 fence, and the electronic ring aprons, ring posts and barricade. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
 
-A downloaded Workshop layout still does not reach a match. The match places each
+A downloaded Workshop layout still does not reach a match. A stage from the [stage builder](#build-a-stage) does. The match places each
 part on its own stage, so positions can differ from the preview, and the
 over-ring frame hangs from the roof instead of standing on posts. Five and
-six-sided rings and stage styles are still Workshop previews.
+six-sided rings and the three starter styles are still Workshop previews.
 
 The same [apron artwork](RINGSIDE.md#ring-apron-artwork) hangs in a match, but
 the sponsor there is the one sold as **Name on the ring** on the booking board.
