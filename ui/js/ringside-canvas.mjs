@@ -8,6 +8,7 @@ import {
   Vector3,
 } from "../vendor/three/three.module.min.js";
 import { poseRig } from "./ringside-pose.mjs";
+import { flatBack } from "./ringside-slams.mjs";
 
 export const canvasWidth = 5.43;
 const segments = 80;
@@ -24,7 +25,7 @@ export function landing(m, frame, M) {
     if (beat.landing == null) return null;
     dt = (u - beat.landing) * beat.length;
     receiver = 1 - beat.offense;
-    kind = beat.key;
+    kind = flatBack(beat) ? beat.key : beat.form;
   } else {
     if (M.decision(m)) return null;
     const first = m.move === "aerial" && t < 20.25;
@@ -47,6 +48,7 @@ export function footprints(event, poses, rigs) {
   const { kind, receiver } = event;
   const strength = {
     powerbomb: 1.08,
+    driver: 0.7,
     suplex: 0.91,
     chokeslam: 1,
     cover: 0.72,
@@ -55,7 +57,9 @@ export function footprints(event, poses, rigs) {
     kick: 0.82,
     aerial: 1.14,
   };
-  const sides = kind === "suplex" || kind === "dropkick" ? [receiver, 1 - receiver] : [receiver];
+  // A sit-out loads the deck under the attacker's seat as well.
+  const both = ["suplex", "dropkick", "driver"].includes(kind);
+  const sides = both ? [receiver, 1 - receiver] : [receiver];
   return sides.map((side) => {
     const p = poses[side],
       { joints, scale } = rigs[side];

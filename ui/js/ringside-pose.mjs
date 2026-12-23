@@ -13,6 +13,7 @@ import {
   walkPosition,
 } from "./ringside-footwork.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
+import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -681,7 +682,7 @@ const bombReceiver = [
   [0.964, -0.965, 0.91, turn, 0.16],
   [1, -0.94, 0.92, turn, 0.12],
 ];
-function carry({ key: kind, length, variant, landing, form }, lead, u, pose, scale) {
+function carry({ key: kind, length, variant, landing, form }, lead, u, pose, scale, line) {
   const suplex = kind === "suplex",
     bomb = kind === "powerbomb";
   // Only the classic powerbomb finishes on the knees. The standing pop-up
@@ -781,6 +782,8 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       a.z += 0.17 * stand + (lead ? 0.43 : 0.74) * arc;
       a.yaw = 2.49 * smooth(r, 0.545, 0.726) * (1 - smooth(r, 0.707, 0.946));
     }
+    // A slam that turned before the drop gets up along its own line.
+    line?.(a, r);
     return a;
   };
   const p = { ...stance(), ...at(u) };
@@ -1313,6 +1316,26 @@ function shortArmKnee(lead, { beat, u }, scale) {
 }
 
 // The move on its own clock, before the handover at either end.
+// The spinebuster lands where a classic powerbomb does, astride and on the
+// knees, so both get up with the same recovery from there.
+function slam(beat, lead, u, pose, scale) {
+  const p = slamPose(stance(), beat, lead, u, scale);
+  const w = slamSettle(beat, lead, u);
+  if (!w) return p;
+  const up = carry({ ...beat, form: undefined }, lead, u, pose, scale, (root, r) =>
+    slamLine(beat, lead, r, root),
+  );
+  // The two may count the same lie a whole turn apart. Take the short way.
+  for (const key of ["yaw", "pitch"]) up[key] -= Math.round((up[key] - p[key]) / (2 * Math.PI)) * 2 * Math.PI;
+  for (const key of Object.keys(up)) {
+    if (typeof up[key] === "number") up[key] = mix(p[key], up[key], w);
+    else if (typeof up[key][0] === "number")
+      for (const i of [0, 1]) up[key][i] = mix(p[key][i], up[key][i], w);
+    else for (const i of [0, 1]) up[key][i].copy(p[key][i].clone().lerp(up[key][i], w));
+  }
+  return up;
+}
+
 function perform(side, frame, M, scale) {
   const { beat: b, u } = frame;
   const { offense, key, hits, fatigue, variant, length } = b;
@@ -1327,6 +1350,7 @@ function perform(side, frame, M, scale) {
   if (key === "cover") return nearFall(lead, frame, M, scale);
   if (key === "knee") return shortArmKnee(lead, frame, scale);
   if (key === "dropkick") return dropkick(stance(), lead, frame, scale);
+  if (isSlam(b)) return slam(b, lead, u, M.pose, scale);
   if (["suplex", "powerbomb", "chokeslam"].includes(key)) return carry(b, lead, u, M.pose, scale);
   const phase = (r) => smooth(r, 0.154, 0.805);
   function at(r) {
@@ -1734,7 +1758,9 @@ function officialRoute(sec, clock, t, sample, sign, decision) {
     } else if (beat.landing != null) {
       const lane = beat.key === "rebound" || beat.key === "dropkick";
       const w = envelope(r, 0.118, 0.34, beat.landing + 0.018, 0.92);
-      x = mix(x, sign * (lane ? 0.232 : 0.767), w);
+      // Leave the far ropes to an opponent who is sent into them.
+      const side = beat.form === "spinebuster" ? -0.62 : lane ? 0.232 : 0.767;
+      x = mix(x, sign * side, w);
       z = mix(z, -2.094, w);
     }
   } else {
@@ -1898,13 +1924,15 @@ function kickLean(b, p) {
     const standing = smooth(hip.y - p.feet[1 - i].y, 0.5, 0.6);
     const reach = p.feet[i].clone().sub(hip);
     const raised = smooth(reach.y, -0.35, -0.25);
-    if (!standing || !raised) continue;
+    // A leg held out to the side needs no lean, and has no forward angle.
+    const front = smooth(reach.z / Math.max(1e-6, Math.hypot(reach.x, reach.z)), 0.25, 0.6);
+    if (!standing || !raised || !front) continue;
     const u = b[9 + i * 6].distanceTo(hip),
       l = b[10 + i * 6].distanceTo(b[9 + i * 6]);
     const length = Math.min(reach.length(), u + l);
     const above = Math.acos(Math.max(-1, Math.min(1, (length * length + u * u - l * l) / (2 * length * u))));
     const flex = Math.atan2(reach.z, -reach.y) + above;
-    lean = Math.max(lean, standing * raised * (flex - radians(hipSwing.flexion - 4)));
+    lean = Math.max(lean, standing * raised * front * (flex - radians(hipSwing.flexion - 4)));
   }
   return upright * Math.min(leanCap, lean);
 }

@@ -413,6 +413,8 @@
     cover: "Pin attempt",
     knee: "Short-arm knee",
   };
+  // Two more slams share the powerbomb's place on the match clock.
+  const slamTitles = { spinebuster: "Spinebuster", driver: "Back-to-back driver" };
   const hitName = {
     clothesline: "Clothesline",
     dropkick: "Both boots connect!",
@@ -501,7 +503,8 @@
       end = bell + shift;
     const chapters = [],
       sounds = [],
-      spans = [];
+      spans = [],
+      bombs = {};
     const add = (at, title) => chapters.push({ at, title });
     const cue = (at, sound, options) => sounds.push({ at, sound, options });
     const append = (start, length, t, info = {}) => spans.push({ start, length, t, ...info });
@@ -620,12 +623,26 @@
         } else if (attempt)
           cue(start + total * attempt.escape + 0.055, "crowd", { heat: key === "cover" ? 1 : 0.8 });
         else cue(start + 0.51 * total, "crowd", { heat: ai?.heat ?? 0.3 + progress * 0.33 });
-        const title = titles[key];
-        add(start, title);
         // An agile opponent charges in and is popped up into the powerbomb.
         // Read from the roster, so no seeded draw or later beat changes.
         const popup =
           key === "powerbomb" && /fly|lucha|aerial|strik/i.test(m.teams[1 - offense][active].look.style);
+        let form = popup ? "popup" : undefined;
+        // Newer reports take turns between two slams. One who likes to kick
+        // has the kick caught, one who stands and fights is run off the
+        // ropes. Each attacker's own turn sets which comes first.
+        if (key === "powerbomb" && m.context?.moves >= 1) {
+          const { uid } = m.teams[offense][active];
+          const turn = (bombs[uid] = (bombs[uid] ?? [...String(uid)].reduce((n, c) => n + c.charCodeAt(0), 0)) + 1);
+          if (turn % 2) form = popup ? "driver" : "spinebuster";
+        }
+        // Both are worked to the hard camera: off the far ropes and turned
+        // back this way, whichever corner the attacker comes from. The draw
+        // still happens, so every later beat stays where it was.
+        let variant = pick(2) ? 1 : -1;
+        if (slamTitles[form]) variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
+        const title = slamTitles[form] || titles[key];
+        add(start, title);
         append(start, total, anchor, {
           key,
           offense,
@@ -634,9 +651,9 @@
           fatigue,
           ai,
           attempt,
-          variant: pick(2) ? 1 : -1,
+          variant,
           title,
-          ...(popup && { form: "popup" }),
+          ...(form && { form }),
         });
       }
       add(15.44 + shift, "Finish sequence");
