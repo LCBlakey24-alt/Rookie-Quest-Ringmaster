@@ -17,6 +17,7 @@ import { aimAt, lampAt } from "./lamp-plan.mjs";
 import { assemble } from "./ringside-build.mjs";
 import { plus } from "./stage-build.mjs";
 import { ideas } from "./stage-ideas.mjs";
+import { dress, eventSets, rig } from "./event-stages.mjs";
 
 const deck = 0.27,
   header = 3.41;
@@ -1531,6 +1532,17 @@ export const stages = {
   // Lists of pieces that can be taken apart in the Arena Workshop.
   ...Object.fromEntries(
     Object.entries(ideas).map(([id, idea]) => [id, (kit, place) => assemble(kit, place, idea(place))]),
+  ),
+
+  // One for each big event, with its emblem where the main screen would be.
+  ...Object.fromEntries(
+    Object.entries(eventSets).map(([id, plan]) => [
+      id,
+      (kit, place) => {
+        assemble(kit, place, rig(place, plan));
+        dress(kit, place, id);
+      },
+    ]),
   ),
 };
 // Build a ready-made stage. Returns the update for the parts that move.

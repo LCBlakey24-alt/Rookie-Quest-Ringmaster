@@ -145,7 +145,11 @@ function draw(set, place, piece, order) {
         break;
       }
       // The largest whole picture that fits, wide or upright. Never cropped.
-      const [shape, ratio] = w >= h ? ["wall", 16 / 9] : ["banner", 9 / 16];
+      const [shape, ratio] = piece.board
+        ? ["strip", 1 / 0.436]
+        : w >= h
+          ? ["wall", 16 / 9]
+          : ["banner", 9 / 16];
       const wide = min(w, h * ratio);
       picture(shape, ...to(0, 0, 0.012), wide, wide / ratio, [across, up], way);
       break;

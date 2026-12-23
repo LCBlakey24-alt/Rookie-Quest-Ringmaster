@@ -596,7 +596,8 @@ export function arena(show) {
       colour: stageColour,
       second,
       design: "shafts",
-      wash: 0.75,
+      // Low enough for a set to keep colours of its own.
+      wash: 0.34,
       haze: 0.35,
       pyro: null,
       aim: null,

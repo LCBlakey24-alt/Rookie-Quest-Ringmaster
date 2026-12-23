@@ -188,7 +188,8 @@ void main(){
     c=mix(c*.6,mix(c,vec3(1.,.93,.78),.55)*run,mix(.33,on,keep));
     glow=max(glow,mix(.33,on,keep));
   }else{
-    c*=.93+.14*mottle(m*3.+seed*5.);
+    // Wear in the paint, which light from inside washes out.
+    c*=mix(.93+.14*mottle(m*3.+seed*5.),1.,min(1.,glow*1.3));
   }
   // Light from the lamps at the front of the stage, stronger low down, from the
   // house above, and along the edges from behind.
@@ -442,6 +443,7 @@ export function solids(light, flare = () => {}) {
       );
     },
     // A flat shape cut from a sheet, facing the ring: [x, y] corners in order.
+    // One that is `bare` has only its front, for what is laid on another.
     plate(outline, z, depth, colour, o = {}) {
       const flat = outline.map(([x, y]) => new T.Vector2(x, y));
       if (T.ShapeUtils.isClockWise(flat)) flat.reverse();
@@ -458,7 +460,7 @@ export function solids(light, flare = () => {}) {
         triangles: cut,
       };
       const faces = [front];
-      for (const ring of [flat, ...holes])
+      for (const ring of o.bare ? [] : [flat, ...holes])
         ring.forEach((a, i) => {
           const b = ring[(i + 1) % ring.length],
             run = a.distanceTo(b);

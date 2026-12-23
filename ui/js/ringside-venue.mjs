@@ -15,6 +15,7 @@ import { stagePlan } from "./stage-plan.mjs";
 import { solids, stageLight } from "./ringside-solids.mjs";
 import { kitSet, lampRig } from "./ringside-kit.mjs";
 import { buildStage } from "./ringside-stages.mjs";
+import { crestSize } from "./event-stages.mjs";
 import { fitted } from "./stage-tools.mjs";
 import { litFloor, stageParts } from "./ringside-stageparts.mjs";
 import { squaresFloor, videoFloor } from "./ringside-ramplights.mjs";
@@ -995,6 +996,11 @@ function raisedWalk(scene, room, set, light, feed) {
 // or as tall as the roof allows, that can carry an entrance picture whole.
 export function screenFor(room, hired) {
   const width = room.portalWidth;
+  // A big event has its emblem there, and its screens to either side.
+  if (room.design.crest) {
+    const size = 2 * crestSize(room.outdoors ? 60 : room.roof - Math.max(0, room.rise) - 0.3, room.stageWidth / 2);
+    return { hired, crest: true, width: size, height: size };
+  }
   if (!hired) return { hired, width, height: width * 0.436 };
   const height = Math.min((width * 9) / 16, room.roof - screenBase - 0.25);
   return { hired, width: (height * 16) / 9, height };
@@ -1010,6 +1016,7 @@ function entrance(scene, room, set, show, screen, feed) {
   box(0, 3.57, -16.41, 4.26, 0.054, 0.043, accent);
   const { width, height } = screen;
   const centre = screenBase + height / 2;
+  if (!screen.crest) {
   box(0, centre, -16.93, width + 0.19, height + 0.15, 0.48, 0x070915);
   const map = feed.screen(screen.hired ? "wall" : "strip");
   mesh(
@@ -1028,6 +1035,7 @@ function entrance(scene, room, set, show, screen, feed) {
     }
     for (const y of [screenBase - 0.05, screenBase + height + 0.05])
       box(0, y, -16.68, width + 0.19, 0.07, 0.09, y > centre ? accent : steel);
+  }
   }
   if (room.design.id === "house") stageSet(set, room, screen);
   for (const d of [-1, 1]) {
@@ -1443,6 +1451,7 @@ export function stagePlaces(room, screen) {
       wide: room.stageWidth / 2,
       portal: room.portalWidth / 2,
       screen: screen.width / 2,
+      hired: screen.hired,
       top,
       high: Math.min(room.outdoors ? 60 : room.roof - Math.max(0, room.rise) - 0.3, top + 3.2),
       ground: -1.03 - room.rise,
@@ -1458,11 +1467,14 @@ export function stagePlaces(room, screen) {
 
 // Draws a ready-made stage or one of your own, and whatever hangs over the ring.
 // `scenes` has the group each goes in. Gives back what to call for every frame.
-function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}) {
+function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}, second) {
   const { design, trim } = room;
   if (design.id === "house") return null;
   const places = stagePlaces(room, screen);
-  const colours = { trim, accent: parseInt(String(room.accent).replace("#", ""), 16) || 0xd4af37 };
+  const number = (colour, other) => parseInt(String(colour).replace("#", ""), 16) || other;
+  const accent = number(room.accent, 0xd4af37);
+  // The show's two colours, for what is painted in them.
+  const colours = { trim, accent, a: accent, b: number(second, trim) };
   // The builder shows a design as it stands, with whatever is wrong with it.
   const all = design.build ? (design.exact ? design.build.pieces : fitted(design.build, places)) : null;
   const draw = (stage, place, name, pieces) => {
@@ -1569,7 +1581,7 @@ export function venue(scene, show) {
   let parts = readyStage(room.design.build ? own : { stage, ring: scene }, room, light, main, standing, feed, (x, y, z, size) => {
     spot.set(x, y, z).add(stage.position);
     set.flare(spot.x, spot.y, spot.z, size);
-  });
+  }, show.second);
   const dressing = stageParts({
     scene,
     stage,
@@ -1619,7 +1631,7 @@ export function venue(scene, show) {
       lot.clear();
     }
     const design = { ...room.design, id: "custom", build, exact: true };
-    parts = build ? readyStage(own, { ...room, design }, light, main, standing, feed) : null;
+    parts = build ? readyStage(own, { ...room, design }, light, main, standing, feed, undefined, show.second) : null;
   };
   return {
     tier,
