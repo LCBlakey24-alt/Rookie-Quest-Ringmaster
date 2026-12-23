@@ -733,8 +733,9 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 // One picture over the whole stage, for scenery built of screens. An emblem over
 // the door is the middle of it, so that is where they stand. Where there is a
 // screen over the door they stand on both sides of it instead, with their heads
-// at `beside` of the height. The rest of the scenery is cut into odd shapes, so it gets their name in rows as tall
-// as a person and nothing that has to be read whole.
+// at `beside` of the height. The rest of the scenery is cut into odd shapes, so
+// it gets their name in rows as tall as a person and nothing that has to be read
+// whole.
 function scene(c, w, h, kit, { card, team, s, beside }) {
   const side = kit.sides[team],
     { rgb, folk } = side,
@@ -772,9 +773,10 @@ function scene(c, w, h, kit, { card, team, s, beside }) {
         name = won ? "flex" : pose(k),
         near = name === "close";
       const picture = member.shots[name],
-        top = h * (beside ?? 0.03),
         push = 1 + 0.02 * Math.min(since, 6),
-        size = h * (beside != null ? 0.76 : folk.length > 1 ? 0.62 : near ? 0.94 : 0.76) * push;
+        size = h * (beside != null ? 0.76 : folk.length > 1 ? 0.62 : near ? 0.94 : 0.76) * push,
+        // Raised hands go up past the head, which stays where it is.
+        top = h * (beside ?? 0.03) - (beside != null && name === "flex" ? 0.14 * size : 0);
       // Hung by the head, which keeps clear of the top of the shape.
       if (picture) {
         const lit = !won && k === 0 ? smooth(since, 0.3, 0.9) : 1;
@@ -787,11 +789,12 @@ function scene(c, w, h, kit, { card, team, s, beside }) {
   draw(shot, kit.motion ? since : 1, shown);
   // From the belt down their colour closes over them, and their name goes by on
   // both sides of the doorway.
-  const floor = c.createLinearGradient(0, h * 0.5, 0, h * 0.64);
+  const belt = h * Math.max(0.5, (beside ?? 0) + 0.31);
+  const floor = c.createLinearGradient(0, belt, 0, belt + h * 0.13);
   floor.addColorStop(0, css(rgb, 0.24, 0));
   floor.addColorStop(1, css(rgb, 0.24, 1));
   c.fillStyle = floor;
-  c.fillRect(0, h * 0.5, w, h * 0.5);
+  c.fillRect(0, belt, w, h - belt);
   c.save();
   c.translate(0, h * 0.67);
   const names = [news, ...folk.map((m) => m.last)].filter(Boolean).join("  ");

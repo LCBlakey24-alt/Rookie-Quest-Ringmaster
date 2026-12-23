@@ -1495,7 +1495,10 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
       light.home.value = feed.screen("home");
       const up = (across * 9) / 16;
       light.span.value.set(-across / 2, 0.27, across, up);
-      if (!design.crest) feed.stand(Math.max(0.04, 1.03 - (Math.min(place.high, place.top + 0.7) - 0.27) / up));
+      if (!design.crest) {
+        const head = Math.min(place.high, place.top + 0.7) - design.faces;
+        feed.stand(Math.max(0.04, 1.03 - (head - 0.27) / up));
+      }
     }
     const kit = solids(light, flare, screens());
     const equipment = kitSet(light),

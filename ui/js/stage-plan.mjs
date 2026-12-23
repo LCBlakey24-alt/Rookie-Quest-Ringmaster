@@ -63,7 +63,9 @@ export const stages = {
   spider: { ramp: "slope", floor: "steel", parts: {}, tall: true },
   serpent: { ramp: "slope", floor: "matting", parts: {}, tall: true },
   // Laid out like the great television sets, in stage-classics.mjs. The main
-  // screen is a `share` of its usual size, so that there is room round it.
+  // screen is a `share` of its usual size, so that there is room round it. The
+  // giant faces of an entrance stand this many metres lower where the top of the
+  // stage would cut across them.
   revs: { ramp: "slope", floor: "steel", beams: "both", moves: "fan", parts: {}, tall: true, share: 0.74 },
   header: {
     ramp: "slope",
@@ -73,6 +75,7 @@ export const stages = {
     parts: {},
     tall: true,
     share: 0.74,
+    faces: 1,
   },
   ovals: {
     ramp: "slope",
@@ -211,6 +214,7 @@ export function stagePlan(show, tier = show?.venueTier) {
     round: Boolean(usual.round),
     crest: Boolean(usual.crest),
     share: usual.share ?? 1,
+    faces: usual.faces ?? 0,
     tall: Boolean(build ? build.pieces.some(({ over, at }) => !over && at[1] > 9) : usual.tall),
     parts: spots,
     beams: beams.includes(chosen.beams) ? chosen.beams : (usual.beams ?? "off"),
