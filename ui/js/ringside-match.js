@@ -143,7 +143,7 @@
     if (!(m.winner >= 0)) return null;
     // A partner has further to walk, and the official further to go round.
     if (!m.belt?.awarded) {
-      const w = m.tags ? 0.7 : 0;
+      const w = m.tags ? 0.9 : 0;
       return { length: 9 + w, take: 3.2 + w, lift: 3.6 + w, raised: 4.4 + w, drop: 6.7 + w };
     }
     const second = m.tags ? 1.2 : 0,
@@ -247,11 +247,22 @@
     ];
     if (m.tags)
       track.push(
-        frame(12.22, -1.72, 0.92, 0.03),
-        frame(13.08, -2.28, 0.93, 0.05, 0, 0.04, 0.25),
-        frame(tagAt, -2.39, 0.91, 0, 0, 0, 0.48),
-        frame(13.77, -2.27, 0.93, -0.1),
-        frame(14.95, -0.9, 0.91),
+        // Turn and reach for the partner beyond the far ropes. The way out
+        // again starts where that partner comes through them.
+        ...(m.cage
+          ? [
+              frame(12.22, -1.72, 0.92, 0.03),
+              frame(13.08, -2.28, 0.93, 0.05, 0, 0.04, 0.25),
+              frame(tagAt, -2.39, 0.91, 0, 0, 0, 0.48),
+              frame(13.77, -2.27, 0.93, -0.1),
+            ]
+          : [
+              frame(12.18, -1.12, 0.92, 0.03, 0, 0.1, 0),
+              frame(12.98, -1.5, 0.91, a ? -0.6 : 0.6, 0, 0.16, a ? -2.75 : 2.75),
+              frame(tagAt, -1.584, 0.89, a ? -0.735 : 0.735, 0, 0.26, a ? -2.95 : 2.95),
+              frame(14.36, -2.14, 0.92, a ? -0.26 : 0.26, 0, 0.12, 0),
+            ]),
+        frame(14.95, m.cage ? -0.9 : -1.02, 0.91),
       );
     else
       track.push(
@@ -583,6 +594,8 @@
       walk = full ? 14 : 0;
     const shift = walk + extra,
       end = bell + shift;
+    // When a tag is made, on the programme's own clock.
+    let swap = walk + tagAt;
     const chapters = [],
       sounds = [],
       spans = [],
@@ -622,6 +635,7 @@
       const count = Math.max(4, Math.round(extra / pace));
       const total = extra / count;
       const middle = Math.ceil(count * 0.5);
+      swap += middle * total;
       // New shows use the frozen roster from the night. Older reports
       // and the animation audit retain their original seeded programme.
       const plan = m.context && window.RingsideAI.plan(m, count, middle, total);
@@ -844,6 +858,7 @@
         running,
         full,
       };
+      if (m.tags) frame.since = time - swap;
       if (beats) frame.desk = window.RingsideAI.desk(m, beats, frame);
       return frame;
     }

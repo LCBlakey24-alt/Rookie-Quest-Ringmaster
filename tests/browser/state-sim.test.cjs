@@ -2529,7 +2529,9 @@ test("tag partners follow continuous paths on both sides of the exchange", async
         assert.ok(Math.hypot(last.x - now.x, last.y - now.y, last.z - now.z) < 0.09);
         last = now;
       }
-      assert.ok(member ? at(16).x > -1 : at(16).x < -2);
+      // The fresh partner has taken over. The other is out on the apron.
+      const { x, z } = at(16);
+      assert.ok(member ? x > -1 : Math.abs(x) + Math.abs(z) > 3.454);
     }
   }
 });

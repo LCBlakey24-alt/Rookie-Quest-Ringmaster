@@ -8,6 +8,7 @@
 import { Vector3 } from "../vendor/three/three.module.min.js";
 import { official, officialRoute, positions } from "./ringside-pose.mjs";
 import { beltGrips, beltSize } from "./ringside-belt.mjs";
+import { gate, place as cornerSpot, ringside } from "./ringside-corner.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const mix = (a, b, u) => a + (b - a) * u;
@@ -190,14 +191,21 @@ export function finalePlan(m, tracks, frame, M) {
     turnTo(winner, party.drop + 0.1, party.drop + 1, -0.24 * toRef);
   }
 
-  let partner;
+  let partner, entry;
   if (m.tags) {
     const g = sign(w);
-    partner = [[0, g * -2.22, g * -0.858, -0.42 + (g * Math.PI) / 2]];
+    if (m.cage) partner = [[0, g * -2.22, g * -0.858, -0.42 + (g * Math.PI) / 2]];
+    else {
+      // Through the ropes first, then on across the ring.
+      entry = { start: party.title ? 1.5 : 0.95, length: 1.45 };
+      const { x, z } = cornerSpot(w, 0.74, gate.spent);
+      const facing = Math.atan2(-Math.sign(g * x), 1);
+      partner = [[0, g * x, g * z, facing]];
+    }
     // Wait for the official to pass on the way to the middle.
     const [leave, arrive] = party.title
       ? [party.meet - (w ? 1.3 : 2.7), party.meet + 0.6]
-      : [w ? 1.7 : 0.9, party.take + 0.1];
+      : [entry ? entry.start + entry.length : w ? 1.7 : 0.9, party.take + 0.1];
     walk(
       partner,
       [
@@ -279,13 +287,14 @@ export function finalePlan(m, tracks, frame, M) {
     ref: asTrack(ref, 0, { y: 0, pitch: 0, spine: 0 }, M),
   };
   plan.ref.push([M.closing + 60, ...plan.ref.at(-1).slice(1)]);
+  plan.entry = entry;
   if (partner) {
     // The waiting corner comes from the tag, not from the shared track.
     const corner = { y: 0.95, pitch: 0, spine: 0.045 };
     const rows = asTrack(partner, w, corner, M);
     rows.unshift([M.closing - 9, ...rows[0].slice(1)]);
     rows.push([M.closing + 60, ...rows.at(-1).slice(1)]);
-    plan.partner = Object.assign(rows, { finale: { lower } });
+    plan.partner = Object.assign(rows, { finale: { lower }, gate: entry });
   }
   plans.set(beat, plan);
   return plan;
@@ -493,14 +502,19 @@ function celebrate(p, side, s, plan, folk, rig) {
 function mate(p, side, s, plan, folk, rig) {
   const { party, from, m } = plan;
   const inside = from > 0 ? 1 : 0;
-  // Up on the apron side of the ring until the way is clear.
-  const early = envelope(s, 0.15, 0.8, party.title ? 2.2 : 1.0, party.title ? 3 : 1.5);
-  relax(p, side, folk.t, smooth(s, 0, 0.6), folk.stride.partner);
+  // Arms up out on the apron, then both hands on the ropes to come through.
+  const { entry } = plan;
+  const early = entry
+    ? envelope(s, 0.05, 0.45 * entry.start, 0.5 * entry.start, entry.start - 0.05)
+    : envelope(s, 0.15, 0.8, party.title ? 2.2 : 1.0, party.title ? 3 : 1.5);
+  const clear = entry ? entry.start + entry.length : 0;
+  relax(p, side, folk.t, smooth(s, clear - 0.1, clear + 0.5), folk.stride.partner);
+  for (const grip of p.grips ?? []) if (grip) grip.weight *= 1 - early;
   for (const i of [0, 1]) {
     sweep(p, i, raised(i ? -1 : 1), early);
     p.curl[i] = mix(p.curl[i], 0.95, early);
   }
-  p.look = mix(p.look, -0.3 * Math.sin(0.85 * s), smooth(s, 0.5, 1.4));
+  p.look = mix(p.look, -0.3 * Math.sin(0.85 * s), smooth(s, clear + 0.5, clear + 1.4));
   if (party.title) {
     const belt = folk.belts[1];
     const high = smooth(s, party.lift, party.raised);
@@ -587,6 +601,7 @@ export function dejected(p, s) {
     p.hands[i].lerp(v(d * 0.25, 0.09, 0.06), w);
     p.elbows[i].lerp(v(d, -0.2, -0.55), w);
     p.curl[i] = mix(p.curl[i], 0.4, w);
+    if (p.grips?.[i]) p.grips[i].weight *= 1 - w;
   }
   p.nod += 0.3 * w;
   p.look = mix(p.look, 0.2 * Math.sin(1.7 * s), w);
@@ -698,7 +713,7 @@ export function finalePoses(m, tracks, rigs, frame, M, member, settle, crew) {
   let fourth;
   if (plan.partner) {
     const rig = crew?.partner ?? rigs[w];
-    fourth = positions(m, w, plan.partner, t, M, 1 - member, rig.scale);
+    fourth = positions(m, w, plan.partner, t, M, 1 - member, rig.scale, ringside(pair, clock));
     folk.partner = { rig, place: place(fourth, w, rig.scale) };
     folk.stride.partner = pace(plan.partner, t, M);
   }
@@ -718,7 +733,8 @@ export function finalePoses(m, tracks, rigs, frame, M, member, settle, crew) {
   beaten(pair[1 - w], 1 - w, s, plan);
   if (fourth) mate(fourth, w, s, plan, folk, folk.partner.rig);
   attend(third, s, plan, folk, ref);
-  return Object.assign(pair, { finale: { official: third, partner: fourth, belts: folk.belts, plan } });
+  const entry = plan.entry && { ...plan.entry, side: w, s };
+  return Object.assign(pair, { finale: { official: third, partner: fourth, belts: folk.belts, plan, entry } });
 }
 
 // The broadcast shots of a celebration. One slow move while the winner comes

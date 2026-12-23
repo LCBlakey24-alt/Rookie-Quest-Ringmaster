@@ -16,6 +16,7 @@ import { throwPhase } from "./ringside-throws.mjs";
 import { pressLimbs, pressPose } from "./ringside-press.mjs";
 import { suplexRoots } from "./ringside-suplex.mjs";
 import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
+import { back, enter, gate, leave, reachOut, through, waiting, withdraw } from "./ringside-corner.mjs";
 import { headlock } from "./ringside-headlock.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
@@ -366,14 +367,87 @@ function splash(p, t, scale, cover) {
   }
 }
 
-export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1 }) {
+export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1 }, corner = {}) {
+  // Partners wait on the apron. Inside a cage there is no room out there.
+  if (m.tags && !m.cage) return partnered(m, side, track, t, M, member, scale, corner);
+  return stood(m, side, track, t, M, member, scale);
+}
+
+// One of a tag team, on whichever side of the ropes the tag leaves them.
+// `since` is seconds from the tag on the match's own clock, which keeps going
+// while the choreography clock waits through a long run of exchanges.
+function partnered(m, side, track, t, M, member, scale, { since = t - M.tagAt, clock = t, target }) {
+  const wear = (m.teams?.[side]?.[member]?.fatigue ?? 20) / 100;
+  const wait = (along, more) =>
+    waiting(stance(), side, scale, { clock, along, target, tired: wear, ...more });
+  const at = (span, sec) => Math.max(0, Math.min(1, (sec - span.start) / span.length));
+  const cross = (way, q, along) => through(way, stance(), side, scale, q, along);
+  const normal = () => stood(m, side, track, t, M, member, scale, true);
+  if (track.finale) {
+    // Back through the ropes to join in, then walk the planned route.
+    if (!track.gate) return stood(m, side, track, t, M, member, scale);
+    const sec = t - M.closing;
+    const q = at(track.gate, sec);
+    if (!q) return wait(gate.spent);
+    const w = smooth(sec - track.gate.start - track.gate.length, -0.12, 0.3);
+    return regrip(cross(1, q, gate.spent), w && normal(), w, scale);
+  }
+  if (member) {
+    // The fresh partner waits for the tag, then comes in running.
+    const ready = 1 - smooth(since, enter.start, 0.2);
+    const waits = ready && wait(gate.fresh, { since, tired: 0 });
+    if (ready === 1) return waits;
+    const w = smooth(since - enter.start - enter.length, -0.12, 0.22);
+    if (w === 1) return normal();
+    const p = cross(1, at(enter, since), gate.fresh);
+    return ready ? regrip(waits, p, 1 - ready, scale) : regrip(p, w && normal(), w, scale);
+  }
+  // The tired one makes the tag, goes out, and works back to the corner.
+  if (since < 0.2) {
+    const p = normal();
+    reachOut(p, side, scale, side, since, envelope(since, -0.62, -0.12, 0.03, 0.2));
+    const w = smooth(since, 0, 0.2);
+    return regrip(p, w && withdraw(stance(), side, scale, since), w, scale);
+  }
+  const start = smooth(since, leave.start - 0.05, leave.start + 0.25);
+  if (start < 1) {
+    const p = withdraw(stance(), side, scale, since);
+    return regrip(p, start && cross(-1, 1 - at(leave, since), gate.out), start, scale);
+  }
+  const done = smooth(since - leave.start - leave.length, -0.2, 0.15);
+  const rests = done && wait(back(since), { from: gate.out });
+  if (done === 1) return rests;
+  return regrip(cross(-1, 1 - at(leave, since), gate.out), rests, done, scale);
+}
+
+// Change from one of these poses to the next, holds included.
+function regrip(p, q, w, scale) {
+  if (!w) return p;
+  const [a, b] = [p.grips, q.grips];
+  const brace = mix(p.brace ?? 0, q.brace ?? 0, w);
+  for (const key of ["grips", "brace"]) for (const pose of [p, q]) delete pose[key];
+  blendPose(p, q, w, scale);
+  if (brace) p.brace = brace;
+  for (const i of [0, 1]) {
+    const kept = [
+      [a?.[i], 1 - w],
+      [b?.[i], w],
+    ].filter(([grip, share]) => grip?.weight * share > 0.02);
+    if (!kept.length) continue;
+    const [grip, share] = kept.sort((x, y) => y[0].weight * y[1] - x[0].weight * x[1])[0];
+    (p.grips ??= [])[i] = { ...grip, weight: grip.weight * share };
+  }
+  return p;
+}
+
+function stood(m, side, track, t, M, member, scale, active = !m.tags || member === +(t >= M.tagAt)) {
   const lead = m.winner === side,
     fin = !M.decision(m);
   const normal = (at) => M.pose(track, at);
   // Give partners separate paths via opposite sides of the tag corner.
   // After the bell everyone walks their own route. See ringside-finale.mjs.
   const party = track.finale;
-  const tagged = m.tags && !party;
+  const tagged = m.tags && m.cage && !party;
   const at = tagged
     ? (time) => {
         const a = normal(time);
@@ -385,7 +459,6 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
       }
     : normal;
   const p = { ...stance(), ...at(t) };
-  const active = !m.tags || member === +(t >= M.tagAt);
   p.look = 0.06 * Math.sin(3.1 * t + side);
   p.twist = -0.19 + 0.047 * Math.sin(4.13 * t + side);
   p.y += 0.008 * Math.sin(5.48 * t + side);
@@ -393,11 +466,11 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
   const gait = party && { step: 0.26, swing: 0.89 };
   footwork(p, at, t, scale, { phase: side * 0.075, sway: 0.021, gait });
   for (let i = 0; i < 2; i++) p.hands[i].y += 0.023 * Math.sin(4 * t + 2 * i + side);
-  if (m.tags) {
+  if (tagged) {
     const reach = envelope(t, 12.87, 13.31, 13.43, 13.81);
     p.hands[member ? 1 : 0].lerp(v(member ? -0.402 : 0.4, 0.55, 0.03), reach);
-    if (!active) return p;
   }
+  if (!active) return p;
   const wear = (m.teams?.[side]?.[member]?.fatigue ?? 20) / 100;
   travel(p, at, t, (t + side * 0.075) / 0.305, wear, envelope(t, 1.58, 2.15, 4.1, 4.61));
   const tie = envelope(t, 4.64, 5.18, 6.15, 6.73);
@@ -2127,7 +2200,7 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
     m[i].makeRotationFromQuaternion(q).setPosition(shift);
   };
   const follow = (i, j, q) => place(i, b[i].clone().applyMatrix4(m[j]), q);
-  const lean = torsoOnly ? 0 : kickLean(b, p);
+  const lean = torsoOnly ? 0 : kickLean(b, p) * (1 - (p.brace ?? 0));
   const base = rot(p.pitch - lean);
   const turn = (f) => base.clone().multiply(rot(f * p.spine, f * p.twist));
   place(0, v(0, 0, 0), base);

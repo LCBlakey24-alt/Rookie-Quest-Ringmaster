@@ -17,6 +17,7 @@ import { ringKit } from "./ringside-ring.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
+import { gaps, pull, ringside } from "./ringside-corner.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import {
   entranceCamera,
@@ -30,7 +31,7 @@ import {
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
-function tension(ropes, pads, action, m, t, sample) {
+function tension(ropes, pads, action, m, t, sample, parted = []) {
   const b = sample?.beat;
   const corner = m.winner === 1 ? 1 : -1;
   const climbing = m.move === "aerial" && !window.RingsideMatch.decision(m);
@@ -55,9 +56,11 @@ function tension(ropes, pads, action, m, t, sample) {
   for (const { rope, u, v, y, base } of ropes) {
     let push = 0,
       spot = 0;
-    const pull = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
+    const whip = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
+    // Someone stepping through holds the top rope up and the middle one down.
+    const open = parted.filter(({ side }) => v < 0 && (side ? 1 : -1) * u > 0);
     for (const point of action) {
-      const contact = ease(u * point.x + v * point.z, 2.03, 2.41);
+      const contact = open.length ? 0 : ease(u * point.x + v * point.z, 2.03, 2.41);
       if (contact > push) {
         push = contact;
         spot = v * point.x - u * point.z;
@@ -76,8 +79,9 @@ function tension(ropes, pads, action, m, t, sample) {
       const amp = push * (y > 0.5 ? 0.31 : 0.11) * Math.exp(-0.35 * (spot - x) ** 2);
       const stretch = near ? Math.exp(-2.6 * (x - corner * v * 3.245) ** 2) : 0;
       // Local axes of the rotated cylinder are vertical, tangent and radial.
-      const sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
-      const deflection = w * (amp + (pull ? 0.137 * ringOut : 0));
+      let sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
+      if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (u > 0 ? 1 : -1), gap);
+      const deflection = w * (amp + (whip ? 0.137 * ringOut : 0));
       for (let j = i; j < i + row; j++) {
         strand.setX(j, base[j * 3] + sag);
         strand.setZ(j, base[j * 3 + 2] + deflection);
@@ -473,6 +477,8 @@ export function arena(show) {
     };
     const pair = walk || practice ? null : activePoses(m, tracks, rigs, frame, M, active, crew);
     const finale = pair?.finale;
+    // Whoever waits on the apron follows the match, on its own clock.
+    const corner = pair && ringside(pair, clock, sample?.since);
     const hit = practice ? null : landing(m, frame, M);
     // Cache the solved contact, never a previous playback frame. Successive
     // beats can use the same throw at different ends of the ring.
@@ -505,7 +511,7 @@ export function arena(show) {
             : member === active
               ? pair[side]
               : (side === m.winner && finale?.partner) ||
-                positions(m, side, tracks[side], t, M, member, actor.body.scale);
+                positions(m, side, tracks[side], t, M, member, actor.body.scale, corner);
       if (finale && !ref && member !== active && side !== m.winner) dejected(p, party.s);
       if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height, actor.rig.joints);
       actor.update(p, walk || practice ? 0 : side, clock, !practice && !walk && !ref && member === active);
@@ -574,7 +580,8 @@ export function arena(show) {
     }
     const screens = screenCue(m, sample, t, allowShake);
     house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, screens);
-    set.stretch(action, m, t, sample);
+    const parted = pair ? gaps(m, sample?.since ?? t - M.tagAt, finale?.entry) : [];
+    set.stretch(action, m, t, sample, parted);
     // The skirt swings after each landing. Its slow flutter in the hall's
     // air is ambient motion, so it follows the reduced-motion setting.
     set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);

@@ -220,6 +220,7 @@ async function company() {
   const { poseRig, official, positions } = await import("../../ui/js/ringside-pose.mjs");
   const { afterBell, dejected, finaleShot } = await import("../../ui/js/ringside-finale.mjs");
   const { beltGrips } = await import("../../ui/js/ringside-belt.mjs");
+  const { ringside } = await import("../../ui/js/ringside-corner.mjs");
   const rest = {};
   for (const name of ["male", "female"])
     rest[name] = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
@@ -272,7 +273,8 @@ async function company() {
           official: joints(f?.official ?? official(m, t, M, frame, ref.scale, pair), ref, 0),
         };
         if (m.tags) {
-          const waiting = positions(m, m.winner, tracks[m.winner], t, M, 0, partner.scale);
+          const corner = ringside(pair, frame.time, frame.since);
+          const waiting = positions(m, m.winner, tracks[m.winner], t, M, 0, partner.scale, corner);
           who.partner = joints(f?.partner ?? waiting, partner, m.winner);
         }
         const heading = (side) => (side ? -1 : 1) * (Math.PI / 2) + pair[side].yaw;
@@ -354,16 +356,19 @@ test("everyone leaves the finish without a jump, walks at a walking pace and kee
       const hz = 30;
       for (let k = 0; k < run.celebration * hz - 1; k++) {
         const s = k / hz;
-        const { who } = at(s);
+        const { who, finale } = at(s);
         for (const [person, joints] of Object.entries(who)) {
           const where = `${name} ${person} at ${s.toFixed(2)}`;
           const speed = (j) => joints[j].distanceTo(before[person][j]) * hz;
           assert.ok(speed(0) < 2.3, `${where} hips move ${speed(0).toFixed(2)} m/s`);
           for (const j of [4, 7, 13])
             assert.ok(speed(j) < 5, `${where} joint ${j} ${speed(j).toFixed(2)} m/s`);
-          // Inside the ropes.
+          // Inside the ropes, once a partner has come through them.
           const [{ x, z }] = joints;
-          assert.ok(Math.abs(x) + Math.abs(z) < 3.4, where + " leaves the ring");
+          const entry = person === "partner" && finale?.plan.entry;
+          const through = !entry || s > entry.start + 0.75 * entry.length;
+          if (through) assert.ok(Math.abs(x) + Math.abs(z) < 3.4, where + " leaves the ring");
+          else assert.ok(Math.abs(x) + Math.abs(z) < 3.85, where + " is off the apron");
           assert.ok(joints.every((p) => Number.isFinite(p.x + p.y + p.z)));
         }
         if (k % 3 === 0) {
