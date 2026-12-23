@@ -41,11 +41,21 @@
 
   // Stable workshop IDs shared with the independent arena asset kit.
   // These are fictional incremental show modules, not existing Touring levels
-  // or entire crew/equipment packages.
+  // or entire crew/equipment packages. `detail` says what each one adds to the
+  // 3D match. Buying costs eight hires.
   const PRODUCTION_MODULES = Object.freeze({
-    "stage-lamps": Object.freeze({ id: "stage-lamps", name: "Moving-head stage lights", minimumVenue: "hall", buy: 4800, hire: 600, rating: 0.3 }),
-    "ramp-lights": Object.freeze({ id: "ramp-lights", name: "Ramp light bars", minimumVenue: "hall", buy: 7200, hire: 900, rating: 0.5 }),
-    "side-banners": Object.freeze({ id: "side-banners", name: "Portrait banner screens", minimumVenue: "home", buy: 14400, hire: 1800, rating: 1 }),
+    "stage-lamps": Object.freeze({ id: "stage-lamps", name: "Moving-head stage lights", minimumVenue: "hall", buy: 4800, hire: 600, rating: 0.3,
+      detail: "Two moving beams over the entrance in each wrestler's colour." }),
+    "ramp-lights": Object.freeze({ id: "ramp-lights", name: "Ramp light bars", minimumVenue: "hall", buy: 7200, hire: 900, rating: 0.5,
+      detail: "Six steady light bars along the edges of the ramp." }),
+    "side-banners": Object.freeze({ id: "side-banners", name: "Portrait banner screens", minimumVenue: "home", buy: 14400, hire: 1800, rating: 1,
+      detail: "Two upright screens at the entrance with each wrestler's picture and name." }),
+    "main-screen": Object.freeze({ id: "main-screen", name: "Entrance video wall (16:9)", minimumVenue: "home", buy: 33600, hire: 4200, rating: 2,
+      detail: "A tall screen over the entrance showing each wrestler's picture, name and colours, then the winner." }),
+    "over-ring": Object.freeze({ id: "over-ring", name: "Over-ring lighting frame", minimumVenue: "special", buy: 60000, hire: 7500, rating: 3,
+      detail: "A square truss above the ring with four steady beams. It turns to the winner's colour after the bell." }),
+    "fence": Object.freeze({ id: "fence", name: "Standing area by the ramp", minimumVenue: "hall", buy: 5600, hire: 700, rating: 0.4,
+      detail: "Barriers and standing fans on both sides of the ramp. Adds atmosphere, not ticket sales." }),
   });
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
     week: 1,

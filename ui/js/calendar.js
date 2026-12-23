@@ -58,8 +58,12 @@
       VENUE_ORDER.indexOf(date.venueId) >= VENUE_ORDER.indexOf(item.minimumVenue);
   }
   function moduleProblem(date, id) {
-    return moduleFits(date, id) ? "" :
-      `${modules[id].name} requires ${VENUES[modules[id].minimumVenue].name.toLowerCase()} or a larger booked venue.`;
+    if (moduleFits(date, id)) return "";
+    const { name, minimumVenue } = modules[id],
+      room = VENUES[minimumVenue].name.toLowerCase();
+    return minimumVenue === VENUE_ORDER.at(-1)
+      ? `${name} requires the ${room}.`
+      : `${name} requires the ${room} or a larger booked venue.`;
   }
   function inventoryPreview(date = dateFor(State.getWeek())) {
     const data = readInventory(), modes = data.plan?.week === date.week ? data.plan.modes : {};
@@ -74,7 +78,7 @@
     }
     return { version: 1, week: date.week, venueTier: date.venueTier, items,
       hireCost: items.reduce((n, i) => n + i.hireCost, 0),
-      rating: items.reduce((n, i) => n + i.rating, 0), problems };
+      rating: Math.round(items.reduce((n, i) => n + i.rating, 0) * 10) / 10, problems };
   }
   function editInventory(id, action) {
     return State.transaction(() => {

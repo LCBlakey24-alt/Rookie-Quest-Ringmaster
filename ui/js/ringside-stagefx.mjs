@@ -51,13 +51,52 @@ export function lampAim(from, aim, t, motion) {
   return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(Math.hypot(dx, dz), from.y - target.y) };
 }
 
-// The wide entrance camera backs away ten metres ahead of the walk, which
-// takes it over the ring. A post stands on the centre line at both ends, so
-// it cranes up before the first and clears the ropes, or the cage, from above.
+// The wide entrance camera rides a crane over the ring and draws in from
+// fifteen metres to ten as the wrestler comes down the ramp. It stays above
+// the posts, the ropes and the cage throughout. It starts on the whole stage,
+// screen included, and settles on the wrestler. Returns the camera and the
+// point it looks at.
 export function wideEntrance(z, ground) {
-  const back = z + 10;
-  const low = ground + 1.27;
-  return [0, low + (4.75 - low) * smooth(back, -7.5, -4.2), back];
+  const down = smooth(z, -15.8, -9);
+  const y = 4.95 - 0.2 * down;
+  const from = [0, y, z + 15.2 - 5.2 * down];
+  const aim = 3.85 + (ground + 0.95 - 3.85) * down;
+  return { from, aim: [0, aim, z] };
+}
+
+// Every entrance opens on the whole stage from over the ring, holds it for the
+// music and the first of the pyro, then cuts to the wrestler while the pose is
+// still at its height. `top` is the top
+// edge of the main screen: a taller stage is taken from further back. The
+// camera pushes in slowly; without motion it holds the final framing. Returns
+// null once the cut has been made.
+export const openingShot = 1.6;
+export function openingEntrance(s, side, motion, top) {
+  if (s >= openingShot) return null;
+  const push = motion ? smooth(s, -0.6, openingShot + 0.6) : 1;
+  const across = side ? -1 : 1;
+  const back = 2.2 + 3.4 * Math.max(0, top - 6.8);
+  return {
+    from: [across * (3.3 - 0.6 * push), 5.95 - 0.35 * push, back - (1.4 + 0.12 * back) * push],
+    aim: [0, 0.55 + 0.36 * top, -15.2],
+  };
+}
+
+// What the hired screens show: the team on the ramp through its entrance, then
+// the winners once the bell has gone. `sweep` is the light passing over the
+// art, from nought to one across the entrance.
+export function screenCue(m, sample, t, motion = false) {
+  const beat = sample?.beat;
+  if (beat?.walk != null) {
+    const s = sample.u * beat.length;
+    return {
+      team: beat.walk,
+      weight: smooth(s, 0, 0.6) * (1 - smooth(s, beat.length - 0.9, beat.length - 0.1)),
+      sweep: motion ? s / beat.length : 0,
+    };
+  }
+  if (beat || sample?.practice || !(m.winner >= 0) || t < finishTiming.bell) return null;
+  return { team: m.winner, weight: smooth(t, finishTiming.bell, finishTiming.bell + finishTiming.wash), sweep: 0 };
 }
 
 const hex = /^#[0-9a-f]{6}$/i;

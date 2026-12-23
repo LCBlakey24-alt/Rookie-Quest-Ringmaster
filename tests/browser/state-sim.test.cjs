@@ -1917,7 +1917,18 @@ test("module fit is evaluated against current booked venue; invalid imported pla
   assert.equal(lit.hireCost,600);assert.equal(lit.rating,0.3);
   assert.equal(I.hire("ramp-lights").hireCost,1500);
   assert.equal(I.preview().rating,0.8);
-  I.remove("stage-lamps");I.remove("ramp-lights");
+  // The standing area fits the hall too. Points add up to one decimal place.
+  assert.equal(I.hire("fence").hireCost,2200);
+  assert.equal(I.preview().rating,1.2);
+  assert.throws(()=>I.hire("main-screen"),/home arena/i);
+  I.remove("stage-lamps");I.remove("ramp-lights");I.remove("fence");
+  C.setPlan(1,{venue:"home"});
+  assert.equal(I.hire("main-screen").hireCost,4200);
+  assert.equal(I.preview().rating,2);
+  I.remove("main-screen");
+  // Only the special event's arena can carry the over-ring frame.
+  assert.throws(()=>I.hire("over-ring"),/special event arena/i);
+  for(const venue of ["hall","home","civic"]){C.setPlan(1,{venue});assert.throws(()=>I.buy("over-ring"),/special event arena/i);}
   C.setPlan(1,{venue:"home"});
   I.buy("side-banners");
   const stable=S.exportPrototypeSave(), raw=JSON.stringify(stable.keys);
@@ -1935,6 +1946,35 @@ test("module fit is evaluated against current booked venue; invalid imported pla
   S.startCampaign({...profile,starting_cash:500});
   assert.throws(()=>I.buy("ramp-lights"),/Insufficient/);
   assert.equal(S.getCampaignState().cash,500);
+});
+
+test("every extra module matches a Workshop part and says what it shows; all six fit the special event", async () => {
+  const { OPTIONS, available } = await import("../../ui/js/arena-kit.mjs");
+  const { S, C, F, context } = setup();
+  const I=context.window.RingmasterProductionInventory;
+  assert.deepEqual(Object.keys(I.modules).sort(),OPTIONS.map(o=>o.id).sort());
+  for(const option of OPTIONS){
+    const item=I.modules[option.id];
+    assert.equal(item.id,option.id);assert.equal(item.hire,option.cost,option.id+" costs the same in both");
+    assert.equal(item.buy,8*item.hire);assert.ok(item.detail.length>20);
+    // Wherever it can be booked, the match has room to draw it.
+    for(const date of ["hall","home","civic","special"])if(I.fits({venueId:date},option.id))
+      assert.ok(available(C.VENUES[date].venueTier,option),option.id+" in "+date);
+  }
+  S.startCampaign({ ...profile, starting_cash: 400000 });
+  const date=C.confirmSpecial(1);
+  assert.equal(date.venueId,"special");
+  for(const id of Object.keys(I.modules))I.hire(id);
+  const all=I.preview();
+  assert.equal(all.venueTier,"arena");assert.equal(all.hireCost,15700);assert.equal(all.rating,7.2);
+  assert.equal(all.problems.length,0);
+  assert.equal(F.forecast(date,[]).moduleHire,15700);
+  // Ownership survives export and import, and stops the hire.
+  I.buy("over-ring");
+  const saved=S.exportPrototypeSave();
+  S.startCampaign(profile);S.importPrototypeSave(saved);
+  assert.equal(I.read().owned["over-ring"].cost,60000);
+  assert.equal(I.preview().hireCost,8200);
 });
 
 test("GM decisions use permanent identities across case, order and renames", () => {
