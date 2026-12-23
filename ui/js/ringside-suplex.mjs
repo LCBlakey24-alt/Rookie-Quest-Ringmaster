@@ -36,6 +36,8 @@ export const suplexRoots = {
     [0, -0.94, 0.92],
     [0.16, -0.68, 0.92, 0.1, 0.16],
     // Bent over with the head under the arm, the hips well back.
+    // Duck before stepping in, so the head goes under the arm.
+    [0.205, -0.72, 0.9, 0.75, 0.34],
     [0.25, -0.6, 0.9, 0.92, 0.34],
     [0.325, -0.56, 0.84, 1.12, 0.36],
     [0.355, -0.5, 0.98, 1.36, 0.3],
@@ -85,12 +87,12 @@ export function suplexContact(lead, receiver, t) {
   fit(lead, receiver, t);
   // Once let go, the draped arm lifts off in front of the chest, away from the
   // lifter's head, until the shoulders are past it.
-  const clear = span(t, 0.525, 0.565, 0.6, 0.645);
+  const clear = span(t, 0.525, 0.565, 0.612, 0.65);
   if (clear) {
     const { across, front, spine, elbow } = view(receiver, false);
-    const off = receiver.shoulders[0].clone().addScaledVector(front, 0.4).addScaledVector(spine, -0.14);
+    const off = receiver.shoulders[0].clone().addScaledVector(front, 0.5).addScaledVector(spine, -0.14);
     receiver.reach(receiver.p.hands[0], off.addScaledVector(across, -0.06), clear);
-    elbow(0, [0.9, -0.5, -0.2], clear);
+    elbow(0, [0.5, -0.5, 0.6], clear);
   }
   const hold = span(t, 0.161, 0.259, 0.514, 0.572);
   if (t < 0.145 || t > 0.585) return;
@@ -109,7 +111,10 @@ export function suplexContact(lead, receiver, t) {
     .addScaledVector(a.across, 0.24 * (1 - locked));
   a.grip(0, wrist, neck, 0.12, span(t, 0.145, 0.265, 0.514, 0.572));
   const outside = neck.clone().addScaledVector(a.across, 0.14).addScaledVector(b.front, -0.05);
-  lead.p.elbows[0].lerp(pole(lead, outside.sub(lead.shoulders[0])), span(t, 0.145, 0.262, 0.514, 0.58));
+  const aim = outside.sub(lead.shoulders[0]);
+  // The elbow rises over the ducking head, then clamps down behind it.
+  aim.y += 0.6 * span(t, 0.16, 0.2, 0.225, 0.268);
+  lead.p.elbows[0].lerp(pole(lead, aim), span(t, 0.145, 0.262, 0.514, 0.58));
   a.curl(0, 0.6, hold);
 
   // The far hand has the near side of the trunks. It rides on to the ribs as

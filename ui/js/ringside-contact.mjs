@@ -428,11 +428,15 @@ function backBump(poses, frame, m, M) {
       // After a chokeslam the protective hand goes back to the throat.
       if (key === "chokeslam" && side !== offense && d !== (beat.variant || (side ? -1 : 1))) continue;
       const slap = new Vector3(d * 0.664, 0.17, -0.04).applyQuaternion(base);
+      // On a suplex the lifter's head comes down beside the near shoulder. That
+      // arm stays up in front of the chest until the shoulder is past it.
+      const inside = key === "suplex" && side !== offense && !i;
+      const out = share * (inside ? smooth(dt, -0.2, 0.05) * (1 - smooth(dt, 0.2, 0.52)) : open);
       slap.y = Math.min(slap.y, slap.y + (mat + 0.062 - slap.y) * press);
-      p.hands[i].lerp(slap, open * share);
+      p.hands[i].lerp(slap, out);
       // The point of the elbow faces the mat and out past the shoulder, square
       // to the arm. Along the arm, a small wobble would roll the whole forearm.
-      p.elbows[i].lerp(new Vector3(d * 0.5, 0.45, -0.7), open * share);
+      p.elbows[i].lerp(new Vector3(d * 0.5, 0.45, -0.7), out);
       p.curl[i] *= 1 - relax * share;
     }
     p.nod += 0.32 * tuck * share;
