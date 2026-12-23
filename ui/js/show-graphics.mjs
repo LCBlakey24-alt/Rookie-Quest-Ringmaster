@@ -19,7 +19,7 @@ export const rgbOf = (c, fallback = "#d4af37") =>
   [1, 3, 5].map((i) => parseInt((hex.test(c ?? "") ? c : fallback).slice(i, i + 2), 16) / 255);
 export const css = (rgb, level = 1, alpha = 1) =>
   `rgba(${rgb.map((v) => Math.round(255 * clamp(v * level))).join(", ")}, ${alpha})`;
-const pale = (rgb, by) => rgb.map((v) => mix(v, 1, by));
+export const pale = (rgb, by) => rgb.map((v) => mix(v, 1, by));
 
 export function sheet(w, h, draw) {
   const canvas = document.createElement("canvas");
@@ -43,7 +43,7 @@ export function nameLines(name) {
 
 // Lettering is drawn once and kept, then moved about as a picture. `look` is
 // solid, line (an outline alone) or metal.
-function letterer() {
+export function letterer() {
   const kept = new Map();
   return (text, look = "solid", colour = cream) => {
     const key = [text, look, colour].join("|");
@@ -94,7 +94,7 @@ function letterer() {
 
 // Set words with their capitals `size` tall and their top at `y`. They are
 // squeezed to `most` when longer, by no more than a third before they shrink.
-function set(c, words, x, y, size, { align = 0.5, most = Infinity, alpha = 1 } = {}) {
+export function set(c, words, x, y, size, { align = 0.5, most = Infinity, alpha = 1 } = {}) {
   let tall = size / words.cap,
     wide = tall;
   if (words.run * wide > most) {
@@ -120,7 +120,7 @@ function set(c, words, x, y, size, { align = 0.5, most = Infinity, alpha = 1 } =
 
 // Backgrounds ---------------------------------------------------------------
 
-function path(c, points) {
+export function path(c, points) {
   c.beginPath();
   points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.closePath();
@@ -209,7 +209,7 @@ const worlds = {
 export const designs = Object.keys(worlds);
 
 // `house` keeps the show's own cards on navy, with its colour as the light.
-function backdrop(c, w, h, rgb, design, s, house = false) {
+export function backdrop(c, w, h, rgb, design, s, house = false) {
   const base = c.createLinearGradient(0, 0, w, h);
   const tone = house ? navy.map((v, i) => mix(v, rgb[i], 0.12)) : rgb;
   base.addColorStop(0, css(tone, house ? 0.8 : 0.2));
@@ -223,7 +223,7 @@ function backdrop(c, w, h, rgb, design, s, house = false) {
 }
 
 // Darken the foot of a picture, where the words go.
-function foot(c, w, h, from = 0.5, depth = 0.86) {
+export function foot(c, w, h, from = 0.5, depth = 0.86) {
   const g = c.createLinearGradient(0, h * from, 0, h);
   g.addColorStop(0, "rgba(4, 8, 18, 0)");
   g.addColorStop(1, `rgba(4, 8, 18, ${depth})`);
@@ -232,7 +232,7 @@ function foot(c, w, h, from = 0.5, depth = 0.86) {
 }
 
 // One soft band of light passing over a picture that has settled.
-function sheen(c, w, h, s, length = 2.6) {
+export function sheen(c, w, h, s, length = 2.6) {
   const u = (s % length) / length,
     x = mix(-0.4, 1.4, u) * w;
   const g = c.createLinearGradient(x - h * 0.4, 0, x + h * 0.4, h * 0.25);
@@ -244,7 +244,7 @@ function sheen(c, w, h, s, length = 2.6) {
 }
 
 // A slanted plate behind a line of words.
-function plate(c, x, y, w, h, colour) {
+export function plate(c, x, y, w, h, colour) {
   const lean = h * 0.32;
   c.fillStyle = colour;
   path(c, [
@@ -260,7 +260,7 @@ function plate(c, x, y, w, h, colour) {
 
 // A cut-out of a wrestler is as tall as `height` with its middle at `x` and
 // its foot at `y`.
-function figure(c, picture, x, y, height, { flip = false, alpha = 1 } = {}) {
+export function figure(c, picture, x, y, height, { flip = false, alpha = 1 } = {}) {
   if (!picture || alpha <= 0) return;
   const width = (height * picture.width) / picture.height;
   c.globalAlpha = clamp(alpha);
@@ -400,7 +400,7 @@ function billing(c, w, h, kit, side, s, large = false) {
     },
   );
 }
-const css6 = (rgb) =>
+export const css6 = (rgb) =>
   "#" +
   rgb
     .map((v) =>
@@ -411,7 +411,7 @@ const css6 = (rgb) =>
     .join("");
 
 // Rows of one word running opposite ways behind the wrestler.
-function runners(c, w, h, kit, text, colour, s, rows, alpha = 0.55) {
+export function runners(c, w, h, kit, text, colour, s, rows, alpha = 0.55) {
   const size = (h / rows) * 0.62;
   for (let r = 0; r < rows; r++) {
     const words = kit.words(text, r % 2 ? "solid" : "line", colour);
@@ -550,7 +550,7 @@ function packageTall(c, w, h, kit, side, shot, s) {
 }
 
 // Wipe one picture over another along a slanted edge.
-function over(c, w, h, shown, draw) {
+export function over(c, w, h, shown, draw) {
   if (shown <= 0) return;
   c.save();
   if (shown < 1) {

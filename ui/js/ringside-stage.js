@@ -446,10 +446,26 @@
           update();
         });
     }
-    return function draw(m, t, index, count, sample, use3D = false) {
+    // The opening goes on before the first match and shares its loaded arena.
+    function opening(show, m, t) {
+      const arena = (s) => {
+        if (renderer?.open(c, m, s)) return true;
+        if (renderer) canvas.dataset.scene = "cards";
+        renderer = null;
+        return false;
+      };
+      canvas.dataset.camera = "opening";
+      canvas.dataset.opening = show.draw(c, 1280, 720, t, arena);
+    }
+    function draw(m, t, index, count, sample, use3D = false) {
       if (m !== last || optedIn !== use3D) prepare(m, use3D);
       c.save();
       c.scale(canvas.width / 1280, canvas.height / 720);
+      if (sample?.opening) {
+        opening(sample.opening, m, t);
+        return c.restore();
+      }
+      delete canvas.dataset.opening;
       const over = t >= M.closing && !sample?.beat?.finale;
       if (t < 1.5 || over) {
         canvas.dataset.camera = "billing";
@@ -488,7 +504,8 @@
         else strip(m, t, index, count, sample);
       }
       c.restore();
-    };
+    }
+    return Object.assign(draw, { image });
   }
   window.RingsideStage = stage;
 })();

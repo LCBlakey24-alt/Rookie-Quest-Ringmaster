@@ -1426,7 +1426,7 @@ export function venue(scene, show) {
       air(t, fx.haze, tint, fx.wash, motion);
       audience.animate(t, heat, sample);
       audience.stage.setRGB(...(tint ?? [0, 0, 0])).multiplyScalar(fx.wash);
-      audience.phones.value = walk ? fx.wash : 0;
+      audience.phones.value = walk ? fx.wash : (fx.phones ?? 0);
       glow.tint.value.setRGB(...(tint ?? look.lamp));
       glow.wash.value = tint ? fx.wash : 0;
       beam.tint.value.copy(blue);

@@ -19,6 +19,7 @@ async function book(page, { mode, finish }) {
   await page.click("#addSegment");
   await page.click("#watchShow");
   await page.waitForSelector("#ringside[open] canvas");
+  await page.selectOption("#bout", "0");
   const champion = () =>
     page.evaluate(() => RingmasterState.getTitles().find((t) => t.id === "world").champion);
   assert.equal(await champion(), "L. Cross");
@@ -130,6 +131,7 @@ const chapter = async (page, name) =>
       await page.click('a[href*="view=last"]');
       await page.click("#playMatches");
       await page.waitForSelector("#ringside[open] canvas");
+      await page.selectOption("#bout", "0");
       await paused(page);
       assert.equal((await look(page, start + 3)).caption, result);
       assert.equal(Number(await page.getAttribute("#timecode", "max")), last);
