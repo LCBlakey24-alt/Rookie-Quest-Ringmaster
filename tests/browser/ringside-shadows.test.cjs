@@ -17,8 +17,8 @@ test("one shadow batch follows the skinned boots, ramp, flexing mat and arbitrar
   const [mesh] = scene.children;
   const { geometry } = mesh;
   const { position, ends, penumbra } = geometry.attributes;
-  const draw = (n, actor, walk = false, ground = null) => {
-    batch.begin(walk, ground);
+  const draw = (n, actor, walk = false, ground = null, outside = null) => {
+    batch.begin(walk, ground, outside);
     for (let i = 0; i < n; i++) batch.add(actor);
     batch.end();
   };
@@ -57,8 +57,23 @@ test("one shadow batch follows the skinned boots, ramp, flexing mat and arbitrar
     draw(5, actor, false, deck.height);
     const detailed = geometry.drawRange.count;
     assert.ok(detailed > single * 5);
-    assert.equal(geometry.drawRange.start + detailed, geometry.index.count);
+    assert.ok(geometry.drawRange.start + detailed <= geometry.index.count);
     verify(deck.height);
+    // A fight at ringside: two wrestlers and the referee over two floors fill
+    // the batch, and legs down on the mats do not shade the canvas above them.
+    draw(3, actor, false, deck.height, -0.995);
+    assert.equal(geometry.drawRange.start + geometry.drawRange.count, geometry.index.count);
+    const floors = () => {
+      const n = position.updateRanges[0].count / 3;
+      const down = Array.from({ length: n }, (_, i) => position.getY(i)).filter((y) => y < -0.9);
+      return down.length / n;
+    };
+    assert.equal(floors(), 0.5);
+    actor.body.position.y -= 1.2;
+    actor.body.updateMatrixWorld(true);
+    draw(1, actor, false, deck.height, -0.995);
+    assert.ok(floors() > 0.6, floors() + " of the shadow is on the mats");
+    actor.update(stance(), 1);
     const beat = { length: 7, gait: { start: 1.74, step: 0.293, swing: 0.89 } };
     actor.update(entrance({ beat, u: 0.4 }, 0, actor.body.scale), 0);
     draw(1, actor, true);

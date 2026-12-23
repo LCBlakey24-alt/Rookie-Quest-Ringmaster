@@ -17,6 +17,7 @@ import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs"
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
 import { gaps, pull, ringside } from "./ringside-corner.mjs";
+import { ground, isOutside, outsideFocus, outsideRopes, outsideShot } from "./ringside-outside.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import {
   entranceCamera,
@@ -51,15 +52,22 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
       : window.RingsideMatch.decision(m)
         ? 0
         : kickback(t - 20.25) + (m.move === "aerial" ? kickback(t - 16.71) : 0);
+  const out = outsideRopes(b, sample?.u);
   for (const [pad, rest, x] of pads) pad.position.y = rest - (x === corner ? load * 0.034 : 0);
   for (const { rope, u, v, y, base } of ropes) {
     let push = 0,
       spot = 0;
     const whip = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
     // Someone stepping through holds the top rope up and the middle one down.
-    const open = parted.filter(({ side }) => v < 0 && (side ? 1 : -1) * u > 0);
+    // A fight that goes out over the near ropes works them on its own clock.
+    const exit = v > 0 && out && out.side * u > 0 ? out : null;
+    const open = exit?.gap ? [exit.gap] : parted.filter(({ side }) => v < 0 && (side ? 1 : -1) * u > 0);
+    if (exit) {
+      push = exit.push;
+      spot = exit.along;
+    }
     for (const point of action) {
-      const contact = open.length ? 0 : ease(u * point.x + v * point.z, 2.03, 2.41);
+      const contact = open.length || exit ? 0 : ease(u * point.x + v * point.z, 2.03, 2.41);
       if (contact > push) {
         push = contact;
         spot = v * point.x - u * point.z;
@@ -79,7 +87,8 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
       const stretch = near ? Math.exp(-2.6 * (x - corner * v * 3.245) ** 2) : 0;
       // Local axes of the rotated cylinder are vertical, tangent and radial.
       let sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
-      if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (u > 0 ? 1 : -1), gap);
+      if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (exit || u > 0 ? 1 : -1), gap);
+      if (exit && y > 1) sag += w * (0.1 * exit.load * Math.exp(-1.1 * (x - spot) ** 2) + 0.05 * exit.ring);
       const deflection = w * (amp + (whip ? 0.137 * ringOut : 0));
       for (let j = i; j < i + row; j++) {
         strand.setX(j, base[j * 3] + sag);
@@ -229,7 +238,7 @@ const ease = (t, a, b) => {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
-function direct(camera, m, t, action, c, M, style, screenTop) {
+function direct(camera, m, t, action, c, M, style, screenTop, away) {
   const mid = (action[0].x + action[1].x) * 0.5;
   const gap = action[0].distanceTo(action[1]);
   const end = !M.decision(m),
@@ -356,7 +365,22 @@ function direct(camera, m, t, action, c, M, style, screenTop) {
     camera.updateProjectionMatrix();
   }
   camera.position.set(centre + Math.sin(angle) * distance, height, Math.cos(angle) * distance);
-  camera.lookAt(centre, aim, 0);
+  // The fixed cameras turn or move over to a fight that leaves the ring.
+  const w = directed ? 0 : (away?.lit ?? 0);
+  const { x = 0, z = 0 } = away ?? {};
+  // How far the camera itself moves, and how far its aim does. The overhead
+  // one stays inside the lighting truss.
+  const [slide, turn] = { orbit: [w, w], overhead: [0.18 * w, 0.84 * w], hard: [0, w] }[mode] ?? [0, 0];
+  camera.position.x += x * slide;
+  camera.position.z += z * slide;
+  if (mode === "hard") camera.position.multiplyScalar(1 + 0.24 * w);
+  if (mode === "orbit") camera.position.y -= 0.9 * w;
+  aim += w * ({ orbit: -0.9, arena: -2.6, hard: -0.35 - aim }[mode] ?? 0);
+  // Looking straight down has no upright. Keep the picture the same way round
+  // as the aim passes under the camera.
+  if (mode === "overhead" && w) camera.up.set(-Math.sin(angle), 0, -Math.cos(angle));
+  camera.lookAt(centre + (x - centre) * turn, aim, z * turn);
+  camera.up.set(0, 1, 0);
   // The near ropes and post would cross the finish, the count or the bell.
   return directed && t > 15.29;
 }
@@ -515,7 +539,8 @@ export function arena(show) {
       }
       set.canvas.update(hit, pressure.loads);
     } else set.canvas.update(null);
-    shadows.begin(walk, hit ? set.canvas.height : null);
+    const outside = pair && isOutside(beat);
+    shadows.begin(walk, hit ? set.canvas.height : null, outside ? ground.mat + 0.004 : null);
     cast.forEach((actor, i) => {
       const ref = i === cast.length - 1,
         side = ref ? 0 : +(i >= partnerCount),
@@ -644,7 +669,8 @@ export function arena(show) {
         clearCorner = true;
         screen.dataset.shot = close.shot;
       } else {
-        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house.screenTop);
+        const away = outside ? outsideFocus(beat, sample.u, action) : null;
+        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house.screenTop, away);
       }
       if (finale && directed) {
         const at = (i) => cast[i].body.position;
@@ -662,9 +688,11 @@ export function arena(show) {
         clearCorner = true;
         screen.dataset.shot = view.name;
       }
-      if (!close && beat?.key && directed) {
-        const view = broadcastShot(beat, sample.u, action, clock);
-        clearCorner = true;
+      const aisle = outside && (directed || mode === "mat") && outsideShot(beat, sample.u, mode);
+      if (aisle || (!close && beat?.key && directed)) {
+        const view = aisle || broadcastShot(beat, sample.u, action, clock);
+        if (aisle) screen.dataset.shot = "ringside";
+        clearCorner = !aisle;
         camera.position.set(...view.from);
         camera.lookAt(...view.aim);
       }
@@ -694,7 +722,8 @@ export function arena(show) {
         camera.position.y -= jolt;
       }
     }
-    set.adapt(camera, !walk && !practice && screen.dataset.angle === "mat", clearCorner);
+    const low = !walk && !practice && screen.dataset.angle === "mat" && screen.dataset.shot !== "ringside";
+    set.adapt(camera, low, clearCorner);
     let detailed = 0;
     for (const actor of cast) {
       const close =
@@ -726,10 +755,22 @@ export function arena(show) {
     const focus = subject.sub(camera.position).dot(axis);
     // A follow spot stays on whoever is on the ramp.
     if (walk) spot.set(action[0].x, action[0].z, 2.6, cue.wash);
+    // The truss lamps swing out with a fight that leaves the ring.
+    if (outside) {
+      const { x, z, lit } = outsideFocus(beat, sample.u, action);
+      spot.set(x, z, 3.4, lit);
+    }
     house.dimmed(lights);
     // The stands take the entrance and the winner's colour with the stage.
     const stands = standsLight(house.look.beam, cue, allowShake ? clock : 0);
-    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null, stands);
+    film(
+      camera,
+      focus,
+      width,
+      directed ? (mode === "impact" ? 1.17 : 1) : 0,
+      walk || outside ? spot : null,
+      stands,
+    );
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }

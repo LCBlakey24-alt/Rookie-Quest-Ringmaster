@@ -517,7 +517,42 @@
     wristlock: "Standing wristlock",
     cover: "Pin attempt",
     knee: "Short-arm knee",
+    outside: "Fight at ringside",
   };
+  // A fight outside the ropes takes the time of two exchanges. Its bodies run
+  // on a script of this many seconds (ringside-outside.mjs). Whatever the two
+  // slots have left over goes into the holds, where nobody is moving:
+  // [from, to, share]. `marks` are the script's own cues.
+  const outside = {
+    length: 16.1,
+    holds: [
+      [3.95, 4, 0.1],
+      [9.14, 9.3, 0.4],
+      [10.14, 10.24, 0.2],
+      [11, 11.08, 0.3],
+    ],
+    marks: { line: 1.95, floor: 3.05, back: 3.58, drop: 5.66, wall: 8.7, chops: [9.75, 10.6], safe: 14.05 },
+  };
+  function outsideScript(length) {
+    const spare = Math.max(0, length - outside.length);
+    const knots = [[0, 0]];
+    let late = 0;
+    for (const [from, to, share] of outside.holds) {
+      knots.push([from + late, from]);
+      late += share * spare;
+      knots.push([to + late, to]);
+    }
+    knots.push([length, outside.length]);
+    // The script's seconds on the exchange's own clock.
+    const at = (mark) => {
+      let k = 1;
+      while (k < knots.length - 1 && mark > knots[k][1]) k++;
+      const [a, from] = knots[k - 1],
+        [b, to] = knots[k];
+      return a + ((b - a) * (mark - from)) / (to - from);
+    };
+    return { knots, at };
+  }
   // Later moves share the place of an older one on the match clock.
   const formTitles = {
     popup: "Pop-up powerbomb",
@@ -536,6 +571,7 @@
     cross: "Right cross",
     kick: "Front kick",
     high: "High kick",
+    chop: "Chop",
   };
   function legacyProgram(m, count, pick) {
     const specials = ["drag", "turn", "rebound", "counter", "suplex", "chokeslam", "powerbomb", "hold"];
@@ -653,20 +689,24 @@
       add(walk + 7, "Jab and cross");
       const pace = m.context && m.effort === "push" ? 8.2 : m.context && m.effort === "conserve" ? 9 : 8.6;
       const count = Math.max(4, Math.round(extra / pace));
-      const total = extra / count;
+      const slot = extra / count;
       const middle = Math.ceil(count * 0.5);
-      swap += middle * total;
+      swap += middle * slot;
       // New shows use the frozen roster from the night. Older reports
       // and the animation audit retain their original seeded programme.
-      const plan = m.context && window.RingsideAI.plan(m, count, middle, total);
+      const plan = m.context && window.RingsideAI.plan(m, count, middle, slot);
       const legacy = !plan && legacyProgram(m, count, pick);
       for (let i = 0; i < count; i++) {
         const anchor = i < middle ? 11.56 : 14.95;
-        if (i === middle) add(walk + 11.92 + i * total, m.tags ? "Tag exchange" : "Circling");
-        const start = walk + anchor + i * total;
+        if (i === middle) add(walk + 11.92 + i * slot, m.tags ? "Tag exchange" : "Circling");
+        const start = walk + anchor + i * slot;
         const progress = i / count;
         const active = m.tags && i >= middle ? 1 : 0;
-        const { key, offense, ai, fatigue: base } = plan ? plan[i] : legacy(i, active, progress);
+        const turn = plan ? plan[i] : legacy(i, active, progress);
+        // The exchange before this one is still going on.
+        if (!turn) continue;
+        const { key, offense, ai, fatigue: base, slots = 1 } = turn;
+        const total = slot * slots;
         const fatigue = ai ? ai.energy.map((n) => 1 - n) : base;
         const heavy = /power|brawl/i.test(m.teams[offense][active].look.style);
         let attempt, form;
@@ -703,6 +743,7 @@
         const hits = [];
         // One landing phase for the mat sound, camera and rope recoil.
         let landing = attempt?.impact;
+        let script;
         const hit = (at, side, type, miss = false) => {
           hits.push([at, side, type, miss]);
           if (!miss) cue(start + at * total, "strike");
@@ -732,6 +773,25 @@
                   : ["jab", "cross", "kick", heavy ? "cross" : "high"][pick(4)];
             const slip = key === "counter" && h === Math.ceil(n / 2) - 1;
             hit(0.22 + h * (0.5 / (n - 1)), change ? 1 - offense : offense, slip ? "cross" : type, slip);
+          }
+        } else if (key === "outside") {
+          const { knots, at } = outsideScript(total);
+          const { line, floor, back, drop, wall, chops, safe } = outside.marks;
+          hit(at(line) / total, offense, "clothesline");
+          for (const chop of chops) hit(at(chop) / total, offense, "chop");
+          cue(start + at(floor), "thud");
+          cue(start + at(back), "slam");
+          cue(start + at(floor) + 0.1, "crowd", { heat: 0.95 });
+          cue(start + at(drop), "thud");
+          cue(start + at(wall), "slam");
+          cue(start + at(wall) + 0.06, "crowd", { heat: 0.9 });
+          cue(start + at(safe), "crowd", { heat: 0.7 });
+          script = { knots, wall: at(wall) / total, safe: at(safe) / total };
+          // No count-out, no count. Otherwise it is even, starts once both are
+          // down there and would reach nine just after the second is back in.
+          if (!/no dq|hardcore|last man standing|falls count anywhere/i.test(m.format)) {
+            const first = at(drop) + 0.5;
+            script.count = { start: first, every: (at(safe) - first) / 8, last: 8 };
           }
         } else if (key === "knee") hit(0.49, offense, "knee");
         else if (key === "dropkick") {
@@ -789,6 +849,8 @@
           variant,
           title,
           ...(form && { form }),
+          // A shorter fade at both ends: there is a long way to go.
+          ...(script && { ...script, edge: 1 / total }),
         });
       }
       add(15.44 + shift, "Finish sequence");
@@ -844,6 +906,18 @@
         if (beat.key === "dropkick") {
           if (u < beat.hits[0][0]) label = beat.title;
           else if (u >= beat.landing) label = u < 0.73 ? "Both wrestlers down" : "Back to their feet";
+        }
+        // A fight at ringside is long: each blow is named for a moment, then
+        // the count takes over.
+        if (beat.knots) {
+          if (last && (u - last[0]) * beat.length > 1.6) label = beat.title;
+          if (u >= beat.safe) label = "Back in the ring";
+        }
+        if (beat.count) {
+          const s = u * beat.length - beat.count.start;
+          const number = Math.min(beat.count.last, Math.floor(s / beat.count.every + 1e-9) + 1);
+          if (s >= 0 && u * beat.length < beat.count.start + beat.count.every * beat.count.last)
+            label = "Referee’s count: " + number;
         }
       } else if (beat?.walk != null) label = m.teams[beat.walk].map((x) => x.name).join(" & ");
       else if (beat?.finale?.title && local >= beat.finale.lift) label = crowned(m);

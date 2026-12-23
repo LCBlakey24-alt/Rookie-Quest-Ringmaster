@@ -17,6 +17,7 @@ import { fitSubmission } from "./ringside-submission.mjs";
 import { chokeContact, chokeHold } from "./ringside-chokeslam.mjs";
 import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
+import { isOutside, outsideContact } from "./ringside-outside.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
 const up = new Vector3(0, 1, 0);
@@ -67,7 +68,7 @@ function body(p, { scale, joints }, side) {
   function move(delta) {
     knees = null;
     const local = vector(delta.clone());
-    const previousY = p.y;
+    const previousY = p.y - (p.floor || 0);
     p.x += s * delta.x;
     p.z += s * delta.z;
     p.y += delta.y / scale.y;
@@ -117,7 +118,8 @@ function separate(a, b, weight = 1) {
   if (!weight) return;
   // Correct the deepest overlap, with less displacement for the heavier
   // wrestler or one already braced on the canvas. Preserve planted boots.
-  const mobility = (actor) => (0.08 + smooth(actor.origin.y, 0.17, 0.63)) / actor.scale.x;
+  const height = ({ origin, p, scale }) => origin.y - (p.floor || 0) * scale.y;
+  const mobility = (actor) => (0.08 + smooth(height(actor), 0.17, 0.63)) / actor.scale.x;
   const share = mobility(a) / (mobility(a) + mobility(b));
   clearBody(a, b, share, weight);
   const normal = new Vector3();
@@ -508,9 +510,11 @@ export function contact(poses, rigs, frame, m, M, sample) {
         ? flipHold(beat, u)
         : pressed
           ? pressHold(t)
-          : beat?.key === "hold"
-            ? headlockHold(u)
-            : 0;
+          : isOutside(beat)
+            ? windowAt(u, 1.2 * beat.edge, 1.6 * beat.edge, 1 - 1.6 * beat.edge, 1 - 1.1 * beat.edge)
+            : beat?.key === "hold"
+              ? headlockHold(u)
+              : 0;
   separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
@@ -530,6 +534,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
     receiver = actors[1 - offense];
   if (key === "rebound") return lineContact(lead, receiver, frame);
   if (key === "dropkick") return kickContact(lead, receiver, frame);
+  if (isOutside(beat)) return outsideContact(lead, receiver, beat, u);
   if (key === "clinch") {
     const w = windowAt(u, 0.106, 0.221, 0.779, 0.9);
     tie(a, b, w);

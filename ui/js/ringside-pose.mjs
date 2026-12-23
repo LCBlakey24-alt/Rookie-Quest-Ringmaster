@@ -20,6 +20,7 @@ import { chokeLine, chokePose, chokeSettle, lane as chokeLane, mirrored } from "
 import { back, enter, gate, leave, reachOut, through, waiting, withdraw } from "./ringside-corner.mjs";
 import { headlock } from "./ringside-headlock.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
+import { countOutside, isOutside, officialOutside, outsideFloor, outsidePose } from "./ringside-outside.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -1399,6 +1400,7 @@ function perform(side, frame, M, scale) {
   if (key === "knee") return shortArmKnee(lead, frame, scale);
   if (key === "dropkick") return dropkick(stance(), lead, frame, scale);
   if (isSlam(b)) return slam(b, lead, u, M.pose, scale);
+  if (isOutside(b)) return outsidePose(stance, b, lead, u, scale, side);
   if (key === "chokeslam") return choke(b, lead, u, M.pose, scale);
   if (["suplex", "powerbomb"].includes(key)) return carry(b, lead, u, M.pose, scale);
   const phase = (r) => smooth(r, 0.154, 0.805);
@@ -1513,7 +1515,7 @@ function perform(side, frame, M, scale) {
 
 // Each exchange fades in from, and back out to, a guard over this share
 // of its length. Contacts and grips all fall inside the remainder.
-const edge = 0.12;
+const edgeOf = (beat) => beat.edge ?? 0.12;
 
 // Back-to-back exchanges never return to the shared opening stance. Walk
 // from where the last move's action left this wrestler to where the next
@@ -1527,11 +1529,11 @@ function handover(side, frame, M, scale) {
   if (!other?.key) return null;
   const [a, b] = leaving ? [beat, other] : [other, beat];
   const sec = leaving ? (u - 1) * beat.length : u * beat.length;
-  const before = edge * a.length,
-    after = edge * b.length;
+  const before = edgeOf(a) * a.length,
+    after = edgeOf(b) * b.length;
   const settled = (of, at) => perform(side, { ...frame, beat: of, u: at, prev: null, next: null }, M, scale);
-  const from = settled(a, 1 - edge),
-    to = settled(b, edge);
+  const from = settled(a, 1 - edgeOf(a)),
+    to = settled(b, edgeOf(b));
   const turn = to.yaw - Math.round((to.yaw - from.yaw) / (2 * Math.PI)) * 2 * Math.PI;
   const route = (r) => ({
     x: mix(from.x, to.x, r),
@@ -1629,6 +1631,7 @@ const bumps = {
   dropkick: [0.2, 0.75, "chest"],
   cover: [0, 0.55, "back"],
   knee: [0, 0.5, "ribs"],
+  outside: [0, 0.8, "back"],
 };
 function bump(beat, side) {
   const entry = bumps[beat.key];
@@ -1636,7 +1639,15 @@ function bump(beat, side) {
   if (!level) return null;
   // A near fall is felt from the kickout. The knee doubles its target over
   // on its own clock, so favour the ribs from where that fold lets go.
-  const at = beat.key === "cover" ? beat.attempt.escape : beat.key === "knee" ? 0.68 : beat.landing;
+  // After a fight at ringside it shows once they are back inside.
+  const at =
+    beat.key === "cover"
+      ? beat.attempt.escape
+      : beat.key === "knee"
+        ? 0.68
+        : beat.key === "outside"
+          ? 1 - 2 / beat.length
+          : beat.landing;
   return { level, at, favour: entry[2] };
 }
 
@@ -1719,6 +1730,7 @@ function sell(p, { level, peak, favour, d, since }) {
 }
 
 export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
+  const edge = edgeOf(frame.beat);
   const weight = envelope(frame.u, 0, edge, 1 - edge, 1);
   const link = weight < 1 ? handover(side, frame, M, scale) : null;
   let p = link ? link.pose : rest;
@@ -1726,6 +1738,11 @@ export function exchange(rest, side, frame, M, scale = { x: 1, y: 1 }) {
     const move = perform(side, frame, M, scale);
     p = blendPose(p, move, weight, scale);
     if (move.exertion != null) p.exertion = move.exertion * weight;
+    if (isOutside(frame.beat)) {
+      p.brace = weight;
+      p.grips = move.grips;
+      outsideFloor(p, side, frame.beat.offense, scale);
+    }
   }
   if (link) p.exertion = (p.exertion || 0) + link.effort * (1 - weight);
   const hurt = selling(p, side, frame, weight);
@@ -1816,6 +1833,14 @@ export function officialRoute(sec, clock, t, sample, sign, decision) {
       const side = beat.form === "spinebuster" ? -0.62 : lane ? 0.232 : 0.767;
       x = mix(x, sign * side, w);
       z = mix(z, -2.094, w);
+    } else if (isOutside(beat)) {
+      // Over to the near ropes to count the pair outside, and out of the way
+      // again before they slide in.
+      const near = officialOutside(beat, r);
+      if (near) {
+        const yaw = Math.atan2(-x, -z) - Math.PI / 2;
+        return { x: mix(x, near.x, near.w), z: mix(z, near.z, near.w), yaw: mix(yaw, near.yaw, near.w) };
+      }
     }
   } else {
     const time = t + sec - clock;
@@ -1926,6 +1951,7 @@ export function official(m, t, M, sample, scale = { x: 1, y: 1 }, pair) {
     p.hands[i].lerp(v(d * 0.76, 0.51, 0), warn);
     if (d === s) p.hands[i].lerp(v(d * 0.6, 0.897, 0.225), envelope(t, 23.7, 24.36, 25.34, 26.1));
   }
+  if (isOutside(b)) countOutside(p, b, u);
   return p;
 }
 

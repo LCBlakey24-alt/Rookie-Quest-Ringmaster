@@ -85,6 +85,32 @@
     return options.find(([, weight]) => weight > draw)[0];
   }
 
+  // Whether the fight spills out of the ring, and from which exchange. It takes
+  // two of them, never at an edge of the programme or across the break in the
+  // middle, and only where the rules leave somebody free to go out. Its own
+  // draw, so the tactics below stay as they were for every other match.
+  const spell = { slots: 2, seconds: 16.1, cost: 1.1 };
+  function spill(m, count, middle, seconds) {
+    if (!(m.context.moves >= 4) || m.tags || m.cage || special.test(m.format) || /cage/i.test(m.format))
+      return -1;
+    if (spell.slots * seconds < spell.seconds) return -1;
+    let seed = 2166136261;
+    for (const ch of ["outside", m.context.week, m.index, m.format, ...m.teams.flat().map((a) => a.uid)].join(
+      "|",
+    ))
+      seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const draw = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    draw();
+    const brawlers = m.context.workers.filter((w) => discipline(w.style) === "brawl").length;
+    const chance = /hardcore|no dq|falls count|last man/i.test(m.format) ? 0.9 : 0.34 + 0.24 * brawlers;
+    if (draw() >= chance) return -1;
+    const at = Math.round(count * (0.3 + 0.38 * draw()));
+    // Clear of the reset in the middle on both sides.
+    const free = (i) => i >= 2 && i + spell.slots < count && (i + spell.slots < middle || i > middle);
+    for (let step = 0; step < count; step++) for (const i of [at - step, at + step]) if (free(i)) return i;
+    return -1;
+  }
+
   function plan(m, count, middle, seconds) {
     const { week, workers } = m.context;
     // Form an independent stream for tactics. Adding an extra crowd cue or
@@ -113,7 +139,13 @@
       earlier = canPin && m.stakes && m.minutes >= 18;
     const dropWindow = Math.floor(count * (0.24 + 0.36 * random()));
     let airborne = people.some((w) => w.kind === "air");
+    const spills = spill(m, count, middle, seconds);
     for (let i = 0; i < count; i++) {
+      // The second half of a fight at ringside.
+      if (spills >= 0 && i === spills + 1) {
+        beats.push(null);
+        continue;
+      }
       const member = m.tags && i >= middle ? 1 : 0;
       if (m.tags && i === middle) {
         // Two new wrestlers. Don't inherit the previous pair's exhaustion
@@ -152,7 +184,9 @@
       const pinWindow = progress >= 0.69 && i - lastCover >= 4;
       const earlyWindow = earlier && progress >= 0.4 && progress < 0.58;
       const setUp = leader !== null && (heavy(previous) || pressure > 0.65 || run >= 3);
-      if (cover && ((pinWindow && (setUp || i === count - 1)) || (earlyWindow && setUp))) {
+      if (i === spills) {
+        key = "outside";
+      } else if (cover && ((pinWindow && (setUp || i === count - 1)) || (earlyWindow && setUp))) {
         key = "cover";
         // A pin is an attempt to cash in the last exchange, even when
         // the covering wrestler is eventually going to lose the bout.
@@ -185,7 +219,8 @@
       const swing = leader !== null && lead !== leader && (run >= 2 || key === "counter");
       const offense = key === "counter" ? 1 - lead : lead;
       const energy = pair.map((w) => w.energy);
-      const cost = moves[key]?.cost ?? (key === "counter" ? 0.88 : 0.45);
+      const slots = key === "outside" ? spell.slots : 1;
+      const cost = key === "outside" ? spell.cost : (moves[key]?.cost ?? (key === "counter" ? 0.88 : 0.45));
       const rest = cost < 0.4;
       const heat = limit(
         0.14 +
@@ -200,7 +235,7 @@
         const load = side === lead ? 0.38 + 0.64 * cost : 0.32 + 0.78 * cost;
         // In-ring reserves are temporary. Only the career simulation settles
         // workload, injury risk and the effects of the booked effort.
-        const drain = (seconds / 60) * (0.036 * intensity * load * (1.16 - w.technique * 0.0032));
+        const drain = ((slots * seconds) / 60) * (0.036 * intensity * load * (1.16 - w.technique * 0.0032));
         const recover = rest ? (side === lead ? 0.0038 : 0.0018) : 0;
         w.energy = limit(w.energy - drain + recover, 0.015, 1);
       }
@@ -216,7 +251,7 @@
         rest,
         run: lead === leader ? run + 1 : 1,
       };
-      beats.push({ key, offense, ai });
+      beats.push({ key, offense, ai, ...(slots > 1 && { slots }) });
       pressure = limit((lead === leader ? pressure * 0.6 : 0) + cost * 0.45);
       leader = lead;
       run = ai.run;
@@ -265,6 +300,22 @@
       return u < b.attempt.escape
         ? who + " isolates the wrist. " + rival + " reaches for the ropes."
         : rival + " reaches the rope and forces a break.";
+    if (key === "outside") {
+      const [line, first] = b.hits.map(([f]) => f);
+      if (u < line) return rival + " is backed up to the ropes. " + who + " charges.";
+      if (u < line + 1.6 / b.length) return who + " clotheslines " + rival + " over the top rope!";
+      if (u < line + 3.4 / b.length) return who + " goes out after " + rival + ".";
+      const count = b.count && u * b.length - b.count.start;
+      if (u < b.wall)
+        return b.count ? "Both are outside. The referee starts to count." : "They are fighting at ringside.";
+      if (u < first) return who + " throws " + rival + " into the barricade!";
+      if (u < b.hits[2][0] + 1.3 / b.length) return who + " lights up " + rival + " against the barricade.";
+      if (b.count && count < b.count.every * b.count.last)
+        return who + " rolls " + rival + " back in ahead of the count.";
+      return b.count
+        ? "Both are back in before the count of ten."
+        : who + " brings the fight back into the ring.";
+    }
     // These say what is happening from the first contact, before the general lines.
     const left = (b.landing - u) * b.length;
     if (b.form === "spinebuster" && left < 3.4) {
@@ -352,7 +403,7 @@
       (b) => b.key === "cover",
       (b) => b.ai.swing,
       (b) => b.key === "wristlock",
-      (b) => heavy(b.key),
+      (b) => heavy(b.key) || b.key === "outside",
     ]) {
       const best = beats.reduce(
         (pick, b) => (!chosen.includes(b) && predicate(b) && (!pick || b.ai.heat > pick.ai.heat) ? b : pick),
@@ -370,7 +421,7 @@
     const moments = chosen
       .sort((a, b) => a.start - b.start)
       .map((b) => {
-        const u = (b.attempt?.escape ?? b.landing ?? b.hits.at(-1)?.[0] ?? 0.53) + 0.005;
+        const u = (b.attempt?.escape ?? b.landing ?? b.wall ?? b.hits.at(-1)?.[0] ?? 0.53) + 0.005;
         return { at: b.start + b.length * u - openingBell, text: call(m, b, u) };
       });
     return {
@@ -392,7 +443,9 @@
     }
     const first = beats[0],
       last = beats.at(-1);
-    const handoff = beats[Math.ceil(beats.length / 2)];
+    // The first exchange after the reset in the middle, and the one before it.
+    const second = beats.findIndex((b) => b.t === 14.95);
+    const handoff = beats[second];
     const incoming = m.tags && t >= M.tagAt ? 1 : 0;
     const [a, z] = names(m, incoming);
     if (t < 11.56) {
@@ -416,7 +469,7 @@
       };
     }
     if (t < 14.95) {
-      const prior = beats[Math.ceil(beats.length / 2) - 1].ai;
+      const prior = beats[second - 1].ai;
       return {
         lead: null,
         energy: percent(incoming ? handoff.ai.energy : prior.after),
