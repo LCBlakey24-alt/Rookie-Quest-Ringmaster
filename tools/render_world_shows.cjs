@@ -2,12 +2,14 @@
   Takes the picture of every ready-made show's stage for the World shows page:
 
     python3 -m http.server 3000 --bind 127.0.0.1
-    node tools/render_world_shows.cjs [us-weekly…]
+    node tools/render_world_shows.cjs [us-weekly… castle…]
 
   Each one is the show's own hall, drawn by the game's own 3D code, so run it
   again after changing a stage, a hall or a set-up in ui/js/world-shows.js. A
   big event's stage is built for it alone, so its picture in the booking page's
-  list of stages is taken at the same time.
+  list of stages is taken at the same time. The other stages in that list are
+  taken in an arena, for a show of your own with nothing hired but the main
+  screen. Give the ids of shows or stages to take only those.
   RINGMASTER_URL and CHROMIUM_PATH work as they do for the browser tests.
 */
 const fs = require("node:fs"),
@@ -27,21 +29,42 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
   page.setDefaultTimeout(120000);
   await page.goto(base + "world_shows.html");
   await page.waitForSelector("#grid li");
-  const all = await page.evaluate(() => RingmasterShows.all.map((show) => show.id));
+  const all = await page.evaluate(async () => {
+    const { stages } = await import("./js/stage-plan.mjs");
+    return [
+      ...RingmasterShows.all.map((show) => show.id),
+      ...Object.keys(stages).filter((id) => !stages[id].crest),
+    ];
+  });
   fs.mkdirSync(folder, { recursive: true });
   for (const id of all.filter((show) => !only.length || only.includes(show))) {
     const picture = await page.evaluate(async (id) => {
       const { open } = await import("./js/ringside-arena.mjs"),
         { stageOfEvent } = await import("./js/event-stages.mjs");
-      const night = RingmasterShows.night(RingmasterShows.find(id), await RingmasterTalent.load());
-      const hall = await open(night.show),
+      const event = RingmasterShows.find(id);
+      const { show } = event
+        ? RingmasterShows.night(event, await RingmasterTalent.load())
+        : {
+            show: {
+              ...{ name: "Your Show", promotion: "Your Promotion", week: 1, venueTier: "arena" },
+              ...{ colour: "#ee6a2c", second: "#2f7fd6", arena: { stage: id } },
+              productionModules: {
+                ...{ version: 1, week: 1, venueTier: "arena" },
+                items: [{ id: "main-screen", mode: "hire" }],
+              },
+            },
+          };
+      const hall = await open(show),
         { rise, run } = hall.room;
       const large = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
       large.dataset.quality = "full";
       // From over the ring, looking up the ramp. In an arena the lights over the
       // ring would be in front of the screens, so from the ropes instead.
-      const view =
-        night.show.venueTier === "arena"
+      const view = !event
+        ? // Closer in for the list, where all there is to see is the stage, with
+          // enough light on it for one made of bare frames.
+          { from: [0, 5.2 + rise, -0.2 - run], aim: [0, 4.75 + rise, -15.9 - run], lens: 43.5, wash: 0.85 }
+        : show.venueTier === "arena"
           ? { from: [0, 4.9 + rise, 0.4 - run], aim: [0, 4.7 + rise, -15.9 - run], lens: 52 }
           : { from: [1, 4.3 + rise, 5.4 - run], aim: [0, 3.55 + rise, -15.5 - run], lens: 45 };
       if (!hall.survey(large.getContext("2d"), view, 4)) throw Error("The hall could not be drawn.");
@@ -54,10 +77,14 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
         return small.toDataURL("image/webp", 0.8).split(",")[1];
       };
       // A big event's stage is its own, so this is its picture in the list too.
-      const { stage } = night.show.arena;
-      return { show: picture(640, 360), stage, listed: stageOfEvent[id] === stage && picture(480, 270) };
+      const { stage } = show.arena;
+      return {
+        show: event && picture(640, 360),
+        stage,
+        listed: (!event || stageOfEvent[id] === stage) && picture(480, 270),
+      };
     }, id);
-    fs.writeFileSync(path.join(folder, `${id}.webp`), Buffer.from(picture.show, "base64"));
+    if (picture.show) fs.writeFileSync(path.join(folder, `${id}.webp`), Buffer.from(picture.show, "base64"));
     if (picture.listed)
       fs.writeFileSync(path.join(stages, `${picture.stage}.webp`), Buffer.from(picture.listed, "base64"));
     console.log(id);

@@ -597,7 +597,7 @@ export function arena(show) {
       second,
       design: "shafts",
       // Low enough for a set to keep colours of its own.
-      wash: 0.34,
+      wash: view.wash ?? 0.34,
       haze: 0.35,
       pyro: null,
       aim: null,
