@@ -147,13 +147,13 @@ Choose **Booking → Venue and event artwork → Arena tier** before the show. T
 | Venue | Rows | Floor rows | Spectators |
 | --- | ---: | ---: | ---: |
 | Training school | 3 | 0 | 192 |
-| Community hall | 6 | 0 | 398 |
-| Regional fieldhouse | 9 | 0 | 740 |
-| Civic theatre | 12 | 0 | 1,116 |
-| Broadcast arena | 30 | 4 | 5,252 |
+| Community hall | 6 | 0 | 432 |
+| Regional fieldhouse | 9 | 0 | 724 |
+| Civic theatre | 12 | 0 | 1,128 |
+| Broadcast arena | 30 | 4 | 5,680 |
 | National stadium | 71 | on the pitch | 27,326 |
 
-Those are the seats with each room's usual [barricade](#ringside-layout). Another shape or a wider floor moves the rows and changes the number a little. The [football ground](#buildings) has no corners and seats 15,018. Every seat is taken whatever the ticket sales were.
+Those are the seats with the usual rounded-square [barricade](#ringside-layout). Another shape or a wider floor moves the rows and changes the number a little. The [football ground](#buildings) has no corners and seats 15,018. Every seat is taken whatever the ticket sales were.
 
 The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings, and each room has its own finish:
 
