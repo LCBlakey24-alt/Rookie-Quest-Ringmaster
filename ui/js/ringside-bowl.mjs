@@ -8,7 +8,7 @@ import { wallFinish } from "./ringside-stageset.mjs";
 const steel = 0x344051;
 
 export function grandstands(scene, room, set) {
-  const { look, rows, floor, out, trim, accent, last, radius, roof, stands, open } = room;
+  const { look, rows, floor, trim, accent, last, radius, roof, stands, open } = room;
   const { box, wall, panel, curtain, flare, stepLight } = set;
   const [backWall, shade, light] = look.walls;
   const { shape, bays, rows: lines } = stands[0];
@@ -62,7 +62,8 @@ export function grandstands(scene, room, set) {
     // Close the cut ends of the stands beside the stage, up to each row's
     // floor, so nobody sees out of the building between them and the set. The
     // walkway behind each tier is closed as well, back to the next row or wall.
-    if (distance > 14.3 + out) {
+    // Rows nearer the ring end at the ramp instead.
+    if (crossing(shape, distance, 10.2) > 10) {
       const next = lines[r + 1] ?? { distance: radius + 0.4, y };
       const top = Math.max(y, next.y - 0.61),
         start = -crossing(shape, distance - 0.4, 10.2),

@@ -11,20 +11,12 @@
 (function () {
   const option = (id, name, note) => Object.freeze({ id, name, note });
   const BARRICADES = Object.freeze([
+    option("square", "Rounded square", "Follows the ring, with four rounded corners"),
     option("circle", "Circle", "An even ring of fans, the same distance away all round"),
     option("hexagon", "Hexagon", "Six straight sides, close in at two corners"),
-    option("square", "Rounded square", "Follows the ring, with four rounded corners"),
   ]);
   // Metres from the edge of the ring to the barricade.
   const SPACE = Object.freeze({ least: 2.8, most: 5, usual: 3.6, step: 0.1 });
-  const STANDARD = Object.freeze({
-    school: "square",
-    hall: "hexagon",
-    fieldhouse: "circle",
-    theatre: "circle",
-    arena: "hexagon",
-    stadium: "square",
-  });
   // The buildings to choose from in each size of venue. The first is the usual
   // one. They are kinds of building, not real places.
   const HALLS = Object.freeze({
@@ -932,7 +924,7 @@
     const { halls = {}, ...parts } = clean(choice);
     const list = Object.hasOwn(HALLS, tier) ? HALLS[tier] : null;
     return {
-      barricade: Object.hasOwn(STANDARD, tier) ? STANDARD[tier] : "circle",
+      barricade: "square",
       ringside: SPACE.usual,
       ...(list ? { hall: halls[tier] ?? list[0].id } : {}),
       ...parts,
@@ -974,7 +966,6 @@
     MATS,
     EDGES,
     SPACE,
-    STANDARD,
     HALLS,
     STAGES,
     RAMPS,

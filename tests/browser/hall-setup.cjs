@@ -61,9 +61,9 @@ const shots = process.env.HALL_SCREENSHOTS;
     );
     await go(board);
     // Untouched, each venue has its own usual set-up.
-    assert.deepEqual(await date(), { barricade: "circle", ringside: 3.6, hall: "brick" });
+    assert.deepEqual(await date(), { barricade: "square", ringside: 3.6, hall: "brick" });
     await page.selectOption("#venueChoice", "hall");
-    assert.equal(await page.inputValue("#barricadeChoice"), "hexagon");
+    assert.equal(await page.inputValue("#barricadeChoice"), "square");
     const buildings = () => page.locator("#hallChoice option").allTextContents();
     assert.deepEqual(await buildings(), ["Timber hall", "Bingo hall"]);
     await page.selectOption("#hallChoice", "bingo");
@@ -71,7 +71,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     await page.selectOption("#hallChoice", "timber");
     assert.notEqual(await page.textContent("#hallNote"), about);
     await page.selectOption("#venueChoice", "home");
-    assert.equal(await page.inputValue("#barricadeChoice"), "circle");
+    assert.equal(await page.inputValue("#barricadeChoice"), "square");
     assert.equal(await page.inputValue("#hallChoice"), "brick");
 
     const money = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
@@ -79,7 +79,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     await page.waitForSelector("#hallPlan svg");
     const round = await outline();
     await page.selectOption("#hallChoice", "armoury");
-    await page.selectOption("#barricadeChoice", "square");
+    await page.selectOption("#barricadeChoice", "circle");
     await page.waitForFunction(
       (was) => document.querySelector("#hallPlan svg path").getAttribute("d") !== was,
       round,
@@ -92,7 +92,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     );
     assert.equal(await page.textContent("#ringsideMetres"), "4.4 m");
     assert.match(await page.getAttribute("#hallPlan svg", "aria-label"), /4\.4 metres/);
-    assert.deepEqual(await date(), { barricade: "square", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await date(), { barricade: "circle", ringside: 4.4, hall: "armoury" });
     assert.equal(
       await page.getAttribute("[data-night-estimate]", "data-night-estimate"),
       money,
@@ -100,23 +100,23 @@ const shots = process.env.HALL_SCREENSHOTS;
     );
     if (shots) await page.locator("#dateBrief").screenshot({ path: `${shots}/booking.png` });
     await page.reload();
-    assert.equal(await page.inputValue("#barricadeChoice"), "square");
+    assert.equal(await page.inputValue("#barricadeChoice"), "circle");
     assert.equal(await page.textContent("#ringsideMetres"), "4.4 m");
 
     await go(report);
-    assert.deepEqual(await watch("square"), { barricade: "square", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await watch("circle"), { barricade: "circle", ringside: 4.4, hall: "armoury" });
     await page.click("#advanceWeek");
     await page.waitForURL("**/campaign_dashboard.html");
     const [first] = (await saved()).ringmaster_show_history;
     assert.deepEqual(
       first.calendar.arena,
-      { barricade: "square", ringside: 4.4, hall: "armoury" },
+      { barricade: "circle", ringside: 4.4, hall: "armoury" },
       "saved with the show",
     );
 
     // The next show starts from the same set-up, and can change it.
     await go(board);
-    assert.deepEqual(await date(), { barricade: "square", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await date(), { barricade: "circle", ringside: 4.4, hall: "armoury" });
     await page.selectOption("#barricadeChoice", "hexagon");
     await slide(2.8);
     assert.deepEqual(await date(), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
@@ -124,7 +124,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     assert.deepEqual(await watch("hexagon"), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
     // The first show replays in the hall it was held in.
     await go(report + "?view=last&week=1");
-    assert.deepEqual(await watch("archive"), { barricade: "square", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await watch("archive"), { barricade: "circle", ringside: 4.4, hall: "armoury" });
 
     // A ready-made stage comes with its own ramp and lights, and each of those can
     // be changed. The page shows a picture of it and loads none of the 3D match.

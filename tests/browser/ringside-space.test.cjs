@@ -40,7 +40,7 @@ const people = (scene, named) =>
 
 test("the three barricades have their own outline, all the same distance from the ring", async (t) => {
   const { plan } = await setup(t);
-  assert.deepEqual(plan.barricadeShapes, ["circle", "hexagon", "square"]);
+  assert.deepEqual(plan.barricadeShapes, ["square", "circle", "hexagon"]);
   const at = (kind, degrees, wall = plan.wall) =>
     plan.reach(plan.barricade(kind, wall), wall, (degrees * Math.PI) / 180);
   for (const wall of [5.46, plan.wall, 7.66])
@@ -62,16 +62,14 @@ test("the three barricades have their own outline, all the same distance from th
   assert.ok(Math.abs(plan.wall - plan.barricade("square").depth - 2.2) < 1e-9, "a 2.2 m radius");
 });
 
-test("a show's own choice wins, each hall has a standard one, and nonsense falls back to it", async (t) => {
+test("a show's own choice wins, and without one the barricade is square in every hall", async (t) => {
   const { plan, build } = await setup(t);
-  const standard = tiers.map((tier) => plan.barricadeFor({}, tier));
-  assert.deepEqual(new Set(standard), new Set(plan.barricadeShapes), "every shape is somebody's standard");
   for (const venueTier of tiers) {
     for (const kind of plan.barricadeShapes)
       assert.equal(build({ venueTier, arena: { barricade: kind } }).house.room.barricade, kind);
     for (const arena of [undefined, null, {}, { barricade: "__proto__" }, { barricade: 7, ringside: "3" }]) {
       const { room } = build({ venueTier, arena }).house;
-      assert.equal(room.barricade, plan.barricadeFor({}, venueTier));
+      assert.equal(room.barricade, "square");
       assert.equal(room.wall, plan.wall);
     }
   }

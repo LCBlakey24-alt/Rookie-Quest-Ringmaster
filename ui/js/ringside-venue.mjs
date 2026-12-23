@@ -541,7 +541,7 @@ export function roomFor(show) {
   const tier = tierOf(show);
   const { rows: deep, floor = 0, wings, rig, trim, open: outdoors = false } = rooms[tier];
   // The rows follow the barricade's shape, and move out with it.
-  const kind = barricadeFor(show, tier),
+  const kind = barricadeFor(show),
     wall = wallFor(show),
     out = wall - usualWall;
   const shape = barricade(kind, wall);
