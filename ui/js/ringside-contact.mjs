@@ -11,6 +11,7 @@ import { gripSurface } from "./ringside-hands.mjs";
 import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
+import { pressContact, pressHold } from "./ringside-press.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
@@ -27,7 +28,10 @@ function body(p, { scale, joints }, side) {
   const origin = new Vector3(s * p.x, p.y * scale.y, s * p.z);
   const torso = Array.from({ length: 5 }, () => new Matrix4());
   poseRig(torso, joints, p, true);
-  const vector = (delta) => delta.applyAxisAngle(up, -angle).divide(scale);
+  const rooted = (delta) => delta.applyAxisAngle(up, -angle).divide(scale);
+  // Limb goals are set before a carried body is turned over. See tumble().
+  const untumble = p.tumble?.clone().invert();
+  const vector = (delta) => (untumble ? rooted(delta).applyMatrix4(untumble) : rooted(delta));
   const point = (j, base = j) =>
     joints[j].clone().applyMatrix4(torso[base]).multiply(scale).applyAxisAngle(up, angle).add(origin);
   const waist = point(2),
@@ -62,7 +66,7 @@ function body(p, { scale, joints }, side) {
     const previousY = p.y;
     p.x += s * delta.x;
     p.z += s * delta.z;
-    p.y += local.y;
+    p.y += delta.y / scale.y;
     for (const foot of p.feet) {
       const plant = 1 - smooth(foot.y + previousY, 0.09, 0.21);
       foot.addScaledVector(local, -plant);
@@ -540,7 +544,15 @@ export function contact(poses, rigs, frame, m, M, sample) {
     }
   }
   // A slam's own keyframes keep the pair apart while they are in the hold.
-  separate(a, b, isSlam(beat) ? 1 - slamHold(beat, u) : isFlip(beat) ? 1 - flipHold(beat, u) : 1);
+  const pressed = !beat && m.move === "power" && !M.decision(m);
+  const held = isSlam(beat)
+    ? slamHold(beat, u)
+    : isFlip(beat)
+      ? flipHold(beat, u)
+      : pressed
+        ? pressHold(t)
+        : 0;
+  separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
     if (lock) {
@@ -551,23 +563,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
       const gap = sample && (() => impactGap(sample, rigs, { ...frame, t: at }, side, type));
       strike(actors[side], actors[1 - side], t - at, type, false, false, gap);
     }
-    if (!M.decision(m) && m.move === "power" && t > 16.6 && t < 20.1) {
-      const w = windowAt(t, 16.62, 17.208, 19.45, 19.818);
-      const driver = actors[m.winner],
-        other = actors[1 - m.winner];
-      // Rotate the two supports underneath the horizontal torso as it
-      // clears the shoulders. Keep the wrist outside the body's centre.
-      const over = smooth(t, 17.55, 18.42);
-      const near = new Vector3(m.winner ? 1 : -1, 0, 0);
-      const support = (anchor, depth) =>
-        anchor
-          .clone()
-          .addScaledVector(near, (1 - over) * depth)
-          .addScaledVector(up, -over * depth);
-      driver.reach(driver.p.hands[0], support(other.waist, 0.157), w);
-      driver.reach(driver.p.hands[1], support(other.shoulders[0], 0.116), w);
-      driver.p.elbows[1].x -= 0.87 * windowAt(t, 17.47, 18.27, 19.45, 19.88);
-    }
+    if (pressed) pressContact(actors[m.winner], actors[1 - m.winner], m.winner, t);
     return;
   }
   const { offense, key } = beat;

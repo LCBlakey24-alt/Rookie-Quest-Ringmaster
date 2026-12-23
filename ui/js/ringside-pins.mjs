@@ -40,6 +40,8 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   const load = ease(dt, 0.19, near ? 0.78 : 0.55) * (1 - ease(out, -0.045, 0.32));
   const breathe = Math.sin(4.7 * dt);
   const dive = !near && m.move === "aerial";
+  // A press slam already leaves the winner standing at the opponent's side.
+  const beside = !near && m.move === "power";
   const lift = tired
     ? 0
     : ease(dt, near ? 0.58 : 0.36, near ? 1.28 : 0.87) * (1 - ease(out, near ? -0.09 : 0, 0.33));
@@ -62,7 +64,7 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   // dropping to the knees, then recoil away as the shoulder comes up.
   const step = ease(dt, near ? -0.98 : -0.49, -0.095) * (1 - ease(dt, 0.094, near ? 0.61 : 0.45));
   const leave = ease(out, 0.06, near ? 0.29 : 0.39) * (1 - ease(out, 0.58, 1.18));
-  const away = dive ? 0 : step;
+  const away = dive || beside ? 0 : step;
   const tackle = near ? ease(dt, -0.98, -0.48) * (1 - ease(dt, -0.282, 0.02)) : 0;
   const drive = near ? ease(dt, -1.85, -1.38) * (1 - ease(dt, -0.58, -0.26)) : 0;
   top.x -= 0.148 * drive;
@@ -94,7 +96,10 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   const lay = ease(dt, -0.416, 0.141) * (near ? 1 - ease(out, 0.17, 0.89) : 1);
   const spread = 4 * lay * (1 - lay);
   back.pinRest = lay;
-  const outer = body(back, rigs[1 - lead], 1 - lead);
+  // Someone still turning in the air spreads the arms about their own body.
+  const falling = beside && back.tumble;
+  const outer = body(falling ? { ...back, tumble: null } : back, rigs[1 - lead], 1 - lead);
+  const aloft = falling ? outer.origin.clone().sub(world(0.33, 0.142 * lower.y, 0)) : v(0, 0, 0);
   const inside = dir > 0 ? 0 : 1;
   for (const i of [0, 1]) {
     const side = i === inside ? 1 : -1;
@@ -103,7 +108,7 @@ export function fitCover(poses, rigs, frame, m, M, body) {
       outer.reach(back.hands[i], world(0.51, 1.59 - 0.63 * lay, side * 0.69), brace);
       outer.reach(back.feet[i], world(0.367, 0.115, side * 0.153), drive);
     }
-    outer.reach(back.hands[i], world(1.373, 0.092 + 0.09 * spread, side * 0.346), lay);
+    outer.reach(back.hands[i], world(1.373, 0.092 + 0.09 * spread, side * 0.346).add(aloft), lay);
     back.hands[i].x += (i ? -1 : 1) * 0.635 * spread;
     // The elbows stay down by the mat while the arms sweep out past the sides,
     // and only then settle wide of the head.
@@ -122,7 +127,7 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   // goes under the near knee. The opposite hand stays outside the head.
   const post = 1 - inside;
   const release = ease(out, -0.094, 0.165) * (1 - ease(out, 0.18, 0.586));
-  const clear = Math.max(transfer, step * (dive ? ease(dt, 0, 0.19) : near ? 1 : 0.55));
+  const clear = Math.max(transfer, step * (dive || beside ? ease(dt, 0, 0.19) : near ? 1 : 0.55));
   for (const i of [0, 1]) {
     const side = i === inside ? 1 : -1;
     const d = i ? -1 : 1;

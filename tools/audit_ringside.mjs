@@ -72,6 +72,11 @@ for (const model of ["male", "female"]) {
           .add(new Vector3(p.x, p.y - (p.floor || 0), p.z)),
       );
       if (!a.every((v) => Number.isFinite(v.x + v.y + v.z))) throw Error(where);
+      // Limbs are fitted before a carried body is turned as a whole, and that
+      // turn allows for a width this check leaves out. Measure bones and
+      // hinges in the frame they were fitted in, and everything else as seen.
+      const undo = p.tumble?.clone().invert();
+      const fitted = undo ? rest.map((v, i) => v.clone().applyMatrix4(matrices[i]).applyMatrix4(undo)) : a;
       // Sample the actual transformed sole perimeter independently of
       // the IK floor calculation. The two feet can straddle the deck edge.
       const point = new Vector3();
@@ -104,8 +109,8 @@ for (const model of ["male", "female"]) {
       if (p.rampScale) note("ramp support gap", nearest, where);
       for (const j of [5, 11, 8, 14]) {
         const arm = j === 5 || j === 11;
-        const u = a[j + 1].clone().sub(a[j]),
-          l = a[j + 2].clone().sub(a[j + 1]);
+        const u = fitted[j + 1].clone().sub(fitted[j]),
+          l = fitted[j + 2].clone().sub(fitted[j + 1]);
         note(arm ? "elbow flex" : "knee flex", (u.angleTo(l) * 180) / Math.PI, where);
         note(arm ? "arm below mat" : "leg below mat", -Math.min(a[j + 1].y, a[j + 2].y), where);
         note("head pivot below mat", -a[4].y, where);

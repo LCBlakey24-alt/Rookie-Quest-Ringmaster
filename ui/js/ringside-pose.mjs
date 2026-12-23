@@ -13,6 +13,7 @@ import {
   walkPosition,
 } from "./ringside-footwork.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
+import { pressLimbs, pressPose } from "./ringside-press.mjs";
 import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
@@ -433,14 +434,8 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
   const jump = fin && lead && m.move === "aerial";
   const victory = lead ? smooth(t, 23.54, 24.58) * (party ? 1 - party.lower(t) : 1) : 0;
   const press = fin && m.move === "power";
-  // Keep the receiver on one shoulder. A released press falls about
-  // 1.9 m in 630 ms. Match the existing impact cue and keep velocity
-  // through the last frame, including the handoff to the cover.
   if (press) {
-    if (!lead && t >= 19.62 && t < 20.25) {
-      const r = (t - 19.62) / 0.63;
-      p.y = mix(p.y, mix(2.038, 0.142, r * r), smooth(r, 0, 0.105));
-    }
+    pressPose(p, lead, t, scale);
     if (!lead && t >= 20.25 && t < 20.56) {
       const elapsed = t - 20.25;
       p.y =
@@ -448,32 +443,25 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
         0.009 * envelope(elapsed, 0, 0.021, 0.025, 0.067) +
         0.041 * envelope(elapsed, 0.025, 0.11, 0.119, 0.31);
     }
-    p.z +=
-      0.177 * envelope(t, 16.65, 17.065, 18.046, 18.41) + 0.122 * envelope(t, 18.046, 18.41, 19.53, 20.159);
   }
   const base = rot(p.pitch);
   if (ground || lifting) p.twist *= 1 - Math.max(ground, lifting);
+  if (press && !lead) pressLimbs(p, lead, t, scale);
   for (const [i, d] of [
     [0, 1],
     [1, -1],
   ]) {
     const hand = p.hands[i],
       foot = p.feet[i];
-    if (lifting)
-      grasp(p, i, lifting, envelope(t, 17.26, 17.78, 19.46, 19.79), lead ? lifting : 0.38 * lifting);
-    if (lifting || (lead && fin && m.move === "power" && t > 19.4 && t < 20.68)) {
-      if (lead) {
-        const lift = smooth(t, 17.57, 18.46);
-        // On release swing forward and clear the shoulder before folding the elbow.
-        const release = envelope(t, 19.54, 19.89, 20.25, 20.68);
-        hand.lerp(v(0.128 * d, mix(0.29, 0.969, lift), i ? 0.455 : 0.09), lifting);
-        hand.z += release * 0.33;
-        hand.lerp(v(0.367 * d, 0.02, 0.615), envelope(t, 19.84, 20.236, 20.285, 20.66));
-        p.elbows[i].x += d * 0.39 * release;
-      } else {
-        hand.lerp(v(d * 0.331, 0.395, 0.201), lifting);
-        foot.lerp(v(0.148 * d, -0.85, 0.05 + d * 0.084), lifting);
-      }
+    if (lifting) {
+      grasp(p, i, lifting, envelope(t, 17.2, 17.6, 19.5, 19.68), lead ? lifting : 0.38 * lifting);
+      if (lead) hand.lerp(v(0.24 * d, mix(0.3, 0.98, smooth(t, 17.9, 18.52)), 0.3), lifting);
+    }
+    // Let go upwards and follow through, then reach down into the cover.
+    if (press && lead) {
+      hand.lerp(v(0.45 * d, 0.76, 0.24), envelope(t, 19.62, 19.84, 20, 20.25));
+      hand.lerp(v(0.367 * d, 0.02, 0.615), envelope(t, 20.08, 20.32, 20.34, 20.66));
+      p.elbows[i].x += d * 0.39 * envelope(t, 19.54, 19.89, 20.25, 20.68);
     }
     if (ground) {
       grasp(p, i, ground, lead && !M.pin(m) ? envelope(t, 20.51, 21.04, 22.91, 23.33) : 0);
@@ -505,21 +493,10 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
       local(hand, base);
       local(foot, base);
     }
-    if (press) {
-      const brace = lead ? envelope(t, 16.81, 17.43, 20.12, 20.4) : envelope(t, 16.88, 17.29, 17.62, 17.98);
-      const goal = v(
-        d * (lead ? 0.263 : 0.18) + (p.z - 0.158) / scale.x,
-        soleDepth - p.y,
-        (lead ? -0.171 : -0.288) - p.x + d * 0.061,
-      );
-      foot.lerp(goal, brace);
-      p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
-      p.toe[i] = mix(p.toe[i], d * 0.178, brace);
-      if (!lead) {
-        const rebound = envelope(t, 20.149, 20.337 + 0.036 * i, 20.389, 20.673);
-        foot.y += rebound * (i ? 0.218 : 0.297);
-        foot.z -= 0.11 * rebound;
-      }
+    if (press && !lead) {
+      const rebound = envelope(t, 20.149, 20.337 + 0.036 * i, 20.389, 20.673);
+      foot.y += rebound * (i ? 0.218 : 0.297);
+      foot.z -= 0.11 * rebound;
     }
     // The first heel kicks up under the splash. Let the other leg lag
     // and settle before the cover takes over the knee.
@@ -535,6 +512,7 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
     if (victory) hand.lerp(v(d * 0.383, 1.038, 0.03), victory);
   }
   if (jump) splash(p, t, scale, M.pin(m) ? M.cover : null);
+  if (press && lead) pressLimbs(p, lead, t, scale);
   return p;
 }
 
@@ -2173,7 +2151,7 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
   follow(2, 1, turn(1));
   follow(3, 2, turn(0.66));
   follow(4, 3, base.clone().multiply(rot(0.095 + p.spine * 0.1 + p.nod + (p.gaze || 0), p.look)));
-  if (torsoOnly) return;
+  if (torsoOnly) return tumble(m, p, trunk);
   const rig = joints(b);
   const chest = turn(1);
   for (const [i, d] of [
@@ -2264,4 +2242,14 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
     }
   }
   if (!legsOnly) poseHands(m, b, p);
+  tumble(m, p, legsOnly ? lowerBody : m.keys());
+}
+
+// A wrestler can only pitch forwards and back, because the build's width is a
+// scale along the hips. Someone carried across an opponent is turned as a
+// whole instead, after the limbs are solved in the pitched frame.
+const trunk = [0, 1, 2, 3, 4],
+  lowerBody = [...trunk, 8, 9, 10, 14, 15, 16];
+function tumble(m, p, parts) {
+  if (p.tumble) for (const i of parts) m[i].premultiply(p.tumble);
 }

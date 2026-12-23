@@ -27,7 +27,10 @@ async function* replay({ styles, rigs: names, move, winner }, step = 1) {
     joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
     scale: new Vector3(side ? 0.92 : 1.14, name === "female" ? 0.93 : 1, 1),
   }));
-  const turned = (matrix) => new Quaternion().setFromRotationMatrix(matrix);
+  // A body carried across an opponent is turned as a whole outside its build's
+  // width, which stretches the matrix a little. Unnormalised, two equal turns
+  // would then read as up to 50 degrees apart.
+  const turned = (matrix) => new Quaternion().setFromRotationMatrix(matrix).normalize();
   const solve = (time) => {
     const frame = run.at(time);
     const bodies = activePoses(m, tracks, rigs, frame, M).map((p, side) => {
