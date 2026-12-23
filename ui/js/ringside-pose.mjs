@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3, Euler } from "../vendor/three/three.module.min.js";
-import { clothesline, linePath } from "./ringside-clothesline.mjs";
+import { clothesline, linePath, runShare, runUp } from "./ringside-clothesline.mjs";
 import { travel } from "./ringside-movement.mjs";
 import { dropkick } from "./ringside-dropkick.mjs";
 import { poseHands } from "./ringside-hands.mjs";
@@ -12,6 +12,7 @@ import {
   rampHeight,
   walkPosition,
 } from "./ringside-footwork.mjs";
+import { heft, settleHips, stride, swingArms, walk } from "./ringside-gaits.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { pressLimbs, pressPose } from "./ringside-press.mjs";
 import { suplexRoots } from "./ringside-suplex.mjs";
@@ -44,11 +45,15 @@ export function stance() {
     pitch: 0,
     spine: 0.07,
     twist: -0.15,
+    chestRoll: 0,
+    hipYaw: 0,
+    hipRoll: 0,
     yaw: 0,
     look: 0,
     nod: 0,
     shoe: [0, 0],
     toe: [0.12, -0.12],
+    flex: [0, 0],
     curl: [0.54, 0.61],
     roll: [0, 0],
     tension: [0, 0],
@@ -1456,8 +1461,10 @@ function perform(side, frame, M, scale) {
   p.hands[1].y -= tired * 0.114;
   if (runner) {
     // Give the striking arm back to the clothesline before the wind-up.
-    const motion = envelope(u, 0.14, 0.22, 0.55, 0.645) + envelope(u, 0.773, 0.803, 0.835, 0.879);
+    const motion = envelope(u, 0.14, 0.22, 0.4, 0.46) + envelope(u, 0.773, 0.803, 0.835, 0.879);
     travel(p, (t) => at(t / length), clock, (clock - from) / step, tired, motion);
+    const share = runShare(b, u);
+    if (share) blendPose(p, runUp(stance(), at, b, u, scale, tired), share, scale);
   }
   const grip = envelope(u, 0.079, 0.21, 0.787, 0.89);
   if (paired) {
@@ -1482,7 +1489,8 @@ function perform(side, frame, M, scale) {
     p.hands[1].lerp(v(-0.176, 0.389, 0.49), grip);
     p.twist += 0.246 * grip;
   } else if (key === "rebound" && lead) {
-    const rebound = envelope(u, 0.26, 0.38, 0.45, 0.575);
+    // Arms out along the top rope, chest open, as the ropes take the weight.
+    const rebound = envelope(u, 0.27, 0.4, 0.468, 0.535);
     p.spine -= 0.34 * rebound;
     for (const i of [0, 1]) p.hands[i].lerp(v(i ? -0.56 : 0.56, 0.347, -0.268), rebound);
   }
@@ -1760,17 +1768,18 @@ export function entrance(frame, offset, scale = { x: 1, y: 1 }) {
   const pace = smooth(t, gait.start, gait.start + 0.72);
   p.floor = rampHeight(p.z) / scale.y;
   p.rampScale = scale.y;
-  p.y += p.floor + 0.015 + 0.014 * pace;
-  for (const knee of p.knees) knee.x *= 0.34 - 0.19 * pace;
-  footwork(p, at, t, scale, { gait, phase: -gait.start, spacing: 0.117, lead: 0, sway: 0.037 });
-  // The opposite shoulder advances with the passing leg.
-  const swing = pace * Math.cos(((t - gait.start) * Math.PI) / gait.step);
-  p.twist = 0.135 * swing;
-  p.spine += 0.045 * pace;
+  p.y = 1.01 + p.floor;
+  p.spine = 0.035 + 0.03 * pace;
+  for (const knee of p.knees) knee.x *= 0.45;
+  // Tall and easy, heel to toe, with the shoulders going against the hips.
+  const { lead, amount } = stride(p, at, t, scale, { gait });
+  settleHips(p, scale);
+  for (const foot of p.feet) foot.y -= p.y;
+  const broad = 0.062 + 0.02 * heft(scale);
+  swingArms(p, walk, lead, amount, { scale, wide: broad, swing: 1.1 });
   const pose = envelope(u, 0.015, 0.185, 0.299, 0.455);
   for (const i of [0, 1]) {
     const d = i ? -1 : 1;
-    p.hands[i].set(d * 0.298, -0.02, 0.053 + d * 0.247 * swing);
     const target =
       beat.pose === 0
         ? v(0.45 * d, 0.98, 0)
@@ -1778,7 +1787,7 @@ export function entrance(frame, offset, scale = { x: 1, y: 1 }) {
           ? v(d * 0.716, 0.53, 0.12)
           : v(d * 0.22, i ? 0.986 : 0.221, 0.17);
     p.hands[i].lerp(target, pose);
-    p.curl[i] = mix(0.24, beat.pose === 1 ? 0.05 : 0.97, pose);
+    p.curl[i] = mix(0.36, beat.pose === 1 ? 0.05 : 0.97, pose);
     // Clear the shoulder as the arm sweeps up and back down.
     const arc = Math.sin(Math.PI * pose);
     p.hands[i].x += d * 0.343 * arc;
@@ -2241,11 +2250,19 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
   const follow = (i, j, q) => place(i, b[i].clone().applyMatrix4(m[j]), q);
   const lean = torsoOnly ? 0 : kickLean(b, p) * (1 - (p.brace ?? 0));
   const base = rot(p.pitch - lean);
-  const turn = (f) => base.clone().multiply(rot(f * p.spine, f * p.twist));
-  place(0, v(0, 0, 0), base);
+  // The hips turn and tip with the legs. Up the spine that gives way to the
+  // chest's own turn and tilt, so a walk winds the trunk up and lets it go.
+  const { hipYaw = 0, hipRoll = 0, chestRoll = 0 } = p;
+  const turn = (f) =>
+    base
+      .clone()
+      .multiply(rot(f * p.spine, f * p.twist + (1 - f) * hipYaw, f * chestRoll + (1 - f) * hipRoll));
+  const pelvis = turn(0);
+  place(0, v(0, 0, 0), pelvis);
   follow(1, 0, turn(0.55));
   follow(2, 1, turn(1));
-  follow(3, 2, turn(0.66));
+  // The neck takes out what is left, so the eyes stay level.
+  follow(3, 2, base.clone().multiply(rot(0.66 * p.spine, 0.66 * p.twist, 0.4 * chestRoll)));
   follow(4, 3, base.clone().multiply(rot(0.095 + p.spine * 0.1 + p.nod + (p.gaze || 0), p.look)));
   if (torsoOnly) return tumble(m, p, trunk);
   const rig = joints(b);
@@ -2273,7 +2290,7 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
         l = lower.length();
       const limit = ((leg ? flexion.knee : flexion.elbow) * Math.PI) / 180;
       const reach = Math.sqrt(u * u + l * l + 2 * u * l * Math.cos(limit));
-      const turnLimit = limitTurn(joint, leg ? base : chest);
+      const turnLimit = limitTurn(joint, leg ? pelvis : chest);
       const solve = () =>
         hinge(
           start,
@@ -2295,10 +2312,10 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
       // A boot out of the hip's reach falls short. Aim at where it fell and
       // solve again, so the knee's turn is limited about the new line too.
       const settle = () => {
-        if (!reachable(joint, base, start, mid, tip, perp, axis)[2]) return;
+        if (!reachable(joint, pelvis, start, mid, tip, perp, axis)[2]) return;
         target.copy(tip);
         [mid, tip, perp, axis] = solve();
-        [mid, tip] = reachable(joint, base, start, mid, tip, perp, axis);
+        [mid, tip] = reachable(joint, pelvis, start, mid, tip, perp, axis);
       };
       if (leg) settle();
       // Both bones turn with the hinge, so neither can bend sideways or

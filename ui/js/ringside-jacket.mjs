@@ -821,6 +821,11 @@ export function skirt({ cut, hem, geometry, legs }, under = 0) {
         }
       }
     lean();
+    // The seam at the hips only gives so far. A high thigh takes up the last of
+    // the room between the cloth and the leg instead.
+    for (let r = 1; r <= rows; r++)
+      for (let k = 0; k < columns; k++)
+        push[r][k] = Math.min(push[r][k], 0.027 + step * (1 + 0.72 * (r - 1)));
     const p = position.array;
     for (let k = 0; k < columns; k++) {
       let [x, y, z] = [top[k].x, top[k].y, top[k].z];

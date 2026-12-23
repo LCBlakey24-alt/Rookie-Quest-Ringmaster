@@ -3403,7 +3403,7 @@ test("entrance steps strike the deck and ramp on cue, then stay planted through 
   const { match: M } = studioCareer();
   const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
   const { entrance, poseRig } = await import("../../ui/js/ringside-pose.mjs");
-  const { boots, soleDepth } = await import("../../ui/js/ringside-boots.mjs");
+  const { ball, boots, soleDepth } = await import("../../ui/js/ringside-boots.mjs");
   const { rampHeight } = await import("../../ui/js/ringside-footwork.mjs");
   const teams = ["one", "two"].map((uid) => [{ uid, name: uid, look: { style: "Technician" }, fatigue: 10 }]);
   const m = { teams, minutes: 3, move: "power", winner: 0, finish: "Pin" };
@@ -3437,12 +3437,28 @@ test("entrance steps strike the deck and ramp on cue, then stay planted through 
           .applyMatrix4(palette[j])
           .multiply(scale)
           .add(new Vector3(p.x, p.y * scale.y, p.z));
-      const sole = soles[foot].map(world);
+      // The toes bend at the ball, as in the shader that draws the boot.
+      const bent = (v) => {
+        const past = v.z - rest[j].z - ball,
+          bend = p.flex[foot];
+        if (past <= 0) return v;
+        return new Vector3(v.x, v.y + past * Math.sin(bend), v.z + past * (Math.cos(bend) - 1));
+      };
+      const sole = soles[foot].map((v) => world(bent(v)));
       const heights = sole.map((v) => v.y - rampHeight(v.z));
-      return { ankle: world(rest[j]), low: Math.min(...heights), high: Math.max(...heights) };
+      const at = (z) => world(new Vector3(rest[j].x, rest[j].y - soleDepth, rest[j].z + z));
+      return {
+        ankle: world(rest[j]),
+        low: Math.min(...heights),
+        high: Math.max(...heights),
+        toes: Math.max(...heights.filter((_, i) => soles[foot][i].z > rest[j].z + ball)),
+        heel: at(-0.084),
+        ball: at(ball),
+      };
     };
     const steps = run.sounds.filter((c) => c.sound === "footstep" && run.at(c.at).beat.walk === side);
-    assert.ok(steps.length > 12);
+    // Two and a half steps a second at this pace is a walk, not a shuffle.
+    assert.ok(steps.length >= 12 && steps.length <= 14);
     let previous;
     for (const [i, cue] of steps.entries()) {
       const { foot } = cue.options;
@@ -3450,13 +3466,32 @@ test("entrance steps strike the deck and ramp on cue, then stay planted through 
       const contact = read(cue.at, foot);
       assert.ok(Math.abs(contact.low) < 0.002, model + " missing contact at " + cue.at);
       if (i > 3) {
-        assert.ok(contact.high < 0.002, "sole follows the slope from heel to toe");
-        assert.ok(contact.ankle.z - previous.z > 0.5, "alternate feet move down the ramp");
-        assert.ok(read(cue.at - 0.13, foot).low > 0.035, "swing clears ramp");
+        // The heel lands first with the toes up, and the foot is flat on the
+        // slope soon after.
+        assert.ok(contact.toes > 0.06 && contact.high < 0.14, "lands flat-footed");
+        const flat = read(cue.at + 0.1, foot);
+        assert.ok(flat.high < 0.002, "sole follows the slope from heel to toe");
+        assert.ok(contact.ankle.z - previous.z > 0.75, "alternate feet move down the ramp");
+        // A walking boot passes close to the floor, but never scuffs it.
+        for (let dt = 0.06; dt < 0.3; dt += 0.02)
+          assert.ok(read(cue.at - dt, foot).low > (dt < 0.11 ? 0.025 : 0.008), "swing clears ramp");
+        for (let dt = 0.02; dt < 0.1; dt += 0.02) {
+          const rolling = read(cue.at + dt, foot);
+          assert.ok(rolling.heel.distanceTo(contact.heel) < 0.006, "heel slides as it lands");
+          assert.ok(Math.abs(rolling.low) < 0.002, "boot leaves the ramp as it rolls down");
+        }
       }
-      if (i < steps.length - 1) {
-        const mid = read(cue.at + 0.17, foot);
-        assert.ok(mid.ankle.distanceTo(contact.ankle) < 0.002, "loaded boot moved");
+      if (i > 3 && i < steps.length - 1) {
+        const mid = read(cue.at + 0.1, foot);
+        for (const dt of [0.14, 0.2, 0.26, 0.32, 0.38, 0.43]) {
+          if (cue.at + dt > run.at(cue.at).beat.start + 6.98) continue;
+          const later = read(cue.at + dt, foot);
+          assert.ok(later.ball.distanceTo(mid.ball) < 0.004, "loaded boot moved at " + dt);
+          assert.ok(Math.abs(later.low) < 0.002, "loaded boot leaves the ramp at " + dt);
+          // Up on the ball, the toes stay down and bend.
+          assert.ok(later.toes < 0.012, "stands on the tip of the toes at " + dt);
+        }
+        assert.ok(read(cue.at + 0.43, foot).heel.y - mid.heel.y > 0.03, "heel never comes up");
       }
       assert.deepEqual(read(cue.at, foot), contact, "seek must reconstruct the same plant");
       previous = contact.ankle;

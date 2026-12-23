@@ -1,6 +1,7 @@
 // Both performers use the strike and landing cues as their clock. Sampling
 // either side in isolation must give the same pose as playing through.
 import { Vector3 } from "../vendor/three/three.module.min.js";
+import { heft, run as running, settleHips, stride, swingArms } from "./ringside-gaits.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const across = v(1, 0, 0);
@@ -12,28 +13,77 @@ function smooth(t, a, b) {
 const pulse = (t, a, b, c, d) => smooth(t, a, b) * (1 - smooth(t, c, d));
 const sinceHit = (beat, u) => (u - beat.hits[0][0]) * beat.length;
 
-// Drive past the opponent's shoulder in a separate lane. Keep forward
-// velocity through contact, then shorten the next two steps to brake.
+// Back into the ropes, sink into them and come off at a run. Drive past the
+// opponent's shoulder in a separate lane, faster all the way to contact, then
+// brake over the next two steps. `sunk` is where the ropes give the most.
+const off = { sunk: 0.462, x: -2.42, z: 1.22, x1: 0.172, z1: 0.566, rise: 1.85, brake: 0.44 };
+const runTime = (beat) => (beat.hits[0][0] - off.sunk) * beat.length;
 export function linePath(lead, beat, u) {
   if (!lead) {
     const guard = pulse(u, 0.199, 0.424, 0.559, 0.684);
     return { x: -0.516, y: 0.915 - 0.042 * guard, z: 0, yaw: 0.226 * guard };
   }
   const t = sinceHit(beat, u);
-  const retreat = smooth(u, 0.153, 0.394);
-  const runTime = (beat.hits[0][0] - 0.422) * beat.length;
-  const run = Math.min(1, Math.max(0, 1 + t / runTime));
-  const drive = 1.87 * run ** 2.55;
-  const speed = (2.55 * drive) / runTime;
-  const step = Math.min(0.48, Math.max(0, t));
+  const time = runTime(beat);
+  const back = 0.88 * smooth(u, 0.153, 0.392) + 0.12 * smooth(u, 0.36, off.sunk);
+  const run = Math.min(1, Math.max(0, 1 + t / time));
+  const drive = run ** off.rise;
+  const length = off.x1 - off.x;
+  const speed = (off.rise * length) / time;
+  const step = Math.min(off.brake, Math.max(0, t));
   const reset = smooth(u, 0.762, 0.88);
-  const lane = smooth(u, 0.422, 0.678);
+  const lane = smooth(run, 0.04, 0.94);
   return {
-    x: -0.494 + (-1.204 * retreat + drive + speed * step * (1 - step / 0.96)) * (1 - reset),
-    z: (1.7 * retreat - 1.134 * lane + 0.214 * smooth(t, 0.01, 0.45)) * (1 - smooth(u, 0.79, 0.88)),
-    y: 0.92 - 0.111 * pulse(u, 0.153, 0.394, 0.422, 0.56) - 0.049 * pulse(t, -0.39, -0.195, -0.16, -0.01),
-    yaw: 0.54 * (retreat - lane) + 0.64 * pulse(u, 0.699, 0.767, 0.795, 0.873),
+    x:
+      -0.494 +
+      ((off.x + 0.494) * back + length * drive + speed * step * (1 - step / (2 * off.brake))) * (1 - reset),
+    z: (off.z * back + (off.z1 - off.z) * lane + 0.214 * smooth(t, 0.01, 0.45)) * (1 - smooth(u, 0.79, 0.88)),
+    y: 0.92 - 0.111 * pulse(u, 0.153, 0.394, off.sunk, 0.56) - 0.049 * pulse(t, -0.39, -0.195, -0.16, -0.01),
+    yaw:
+      0.42 * back -
+      0.16 * smooth(run, 0, 0.3) -
+      0.26 * smooth(run, 0.45, 0.96) +
+      0.64 * pulse(u, 0.699, 0.767, 0.795, 0.873),
   };
+}
+
+// How much of the wrestler is running rather than on guard. The boots change
+// over one at a time, sunk in the ropes and again while braking.
+export function runShare(beat, u) {
+  const t = sinceHit(beat, u);
+  return smooth(1 + t / runTime(beat), -0.16, 0.06) * (1 - smooth(t, 0.1, 0.52));
+}
+// The run itself: knees up, elbows bent and driving, chest turning against the
+// hips and leaning into it. The boot across from the swinging arm is down at
+// contact.
+export function runUp(p, path, beat, u, scale, wear) {
+  const at = (time) => path(time / beat.length);
+  const hit = beat.hits[0][0] * beat.length;
+  const time = u * beat.length;
+  const pace = 0.33 + 0.02 * heft(scale) + 0.015 * wear;
+  const start = hit - 0.055 - pace;
+  Object.assign(p, at(time));
+  p.y = 0.995 - 0.03 * wear;
+  p.twist = 0;
+  const { lead, amount } = stride(p, at, time, scale, {
+    clip: running,
+    gait: { start, step: pace, swing: 0 },
+    spacing: 0.085,
+    turnout: 0.06,
+    sway: 0.026,
+    knees: 0.07 * (1 - 0.5 * wear),
+  });
+  p.spine = 0.07 + (0.27 + 0.09 * wear) * amount;
+  p.nod = -0.16 * amount;
+  settleHips(p, scale);
+  p.y -= 0.045 * pulse(time - hit, -0.39, -0.195, -0.16, -0.01);
+  for (const foot of p.feet) foot.y -= p.y;
+  swingArms(p, running, lead, amount, { scale, wide: 0.05, swing: 1.15 - 0.3 * wear });
+  for (const i of [0, 1]) {
+    p.curl[i] = 0.62;
+    p.tension[i] = 0.4 * amount;
+  }
+  return p;
 }
 
 function sweep(p, t) {

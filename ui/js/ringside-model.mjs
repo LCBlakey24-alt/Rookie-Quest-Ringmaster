@@ -108,6 +108,10 @@ uniform float eyeLine, kind, mask, skull;
 #if defined(BODY) || defined(BOOTS)
 attribute vec4 weights, joints;
 #endif
+#ifdef BOOTS
+attribute vec3 fold;
+uniform vec2 toes;
+#endif
 #ifdef BODY
 ${roundUniforms}
 #endif
@@ -144,6 +148,15 @@ void main(){
   bind=origin;
   tc=uv;
   vec3 shaped=position,facing=normal;
+  #ifdef BOOTS
+  // Bend the toes up across the ball of the foot as the heel comes off the
+  // floor. The upper creases there, so it is drawn back less than the sole.
+  float crease=fold.x*(origin.x>0.?toes.x:toes.y);
+  float cr=cos(crease), sr=sin(crease);
+  shaped.y+=fold.y*(cr-1.)+fold.z*sr;
+  shaped.z+=fold.z*(cr-1.)-.5*fold.y*sr;
+  facing.yz=vec2(facing.y*cr+facing.z*sr,facing.z*cr-facing.y*sr);
+  #endif
   #ifdef BODY
     // Rib motion, upper arm contraction and a moving brow. Limit deformation
     // to the body in rest space so expressions survive the skinning step.
@@ -749,6 +762,7 @@ export async function wrestler(actor) {
   const expression = new T.Vector3(),
     effort = new T.Vector3(),
     load = new T.Vector2(),
+    toes = new T.Vector2(),
     turns = Array.from({ length: 17 }, () => new T.Vector4()),
     cap = new T.Vector2(),
     stage = new T.Vector3(),
@@ -827,6 +841,7 @@ export async function wrestler(actor) {
         expression,
         effort,
         load,
+        toes,
         stage,
         gel,
         fall,
@@ -988,6 +1003,7 @@ export async function wrestler(actor) {
       body.position.set(pose.x * (side ? -1 : 1), pose.y * body.scale.y, pose.z * (side ? -1 : 1));
       body.rotation.y = ((side ? -1 : 1) * Math.PI) / 2 + pose.yaw;
       poseRig(palette, pivots, pose);
+      toes.fromArray(pose.flex ?? [0, 0]);
       roundJoints(palette, turns, cap);
       if (hair === "long01") {
         nape.copy(pivots[3]).applyMatrix4(palette[3]);

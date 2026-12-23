@@ -1,5 +1,5 @@
 import clips from "./ringside-clips.mjs";
-import { soleDepth, soleOutline } from "./ringside-boots.mjs";
+import { soleCorners, soleDepth } from "./ringside-boots.mjs";
 
 const mix = (a, b, u) => a + (b - a) * u;
 const clamp = (x, limit) => Math.max(-limit, Math.min(x, limit));
@@ -39,16 +39,16 @@ export function bootFloor(p, foot, d, q) {
     zy = 2 * (y * z + x * w),
     zz = 1 - 2 * (x * x + y * y);
   let height = -Infinity;
-  for (const [a, b] of soleOutline) {
+  for (const [a, h, b] of soleCorners(p.flex?.[d > 0 ? 0 : 1])) {
     const floor = p.rampScale
-      ? rampHeight(p.z + foot.z + zx * d * a - zy * soleDepth + zz * b) / p.rampScale
+      ? rampHeight(p.z + foot.z + zx * d * a + zy * h + zz * b) / p.rampScale
       : p.canvasFloor
         ? p.canvasFloor(
-            foot.x + xx * d * a - xy * soleDepth + xz * b,
-            foot.z + zx * d * a - zy * soleDepth + zz * b,
+            foot.x + xx * d * a + xy * h + xz * b,
+            foot.z + zx * d * a + zy * h + zz * b,
           )
         : p.floor || 0;
-    height = Math.max(height, floor - yx * d * a + yy * soleDepth - yz * b);
+    height = Math.max(height, floor - yx * d * a - yy * h - yz * b);
   }
   // A kneeling pinner can balance on the toe box past the sole's edge.
   return height - p.y + (p.pinToe || 0) * Math.max(0, -yz);
@@ -56,7 +56,7 @@ export function bootFloor(p, foot, d, q) {
 
 // A contact is a point on the floor with its own heading, including the
 // wrestler's stance offset at footfall. All phases can be sampled on seek.
-function anchor(at, t, across, lead) {
+export function anchor(at, t, across, lead) {
   const { x, z, yaw } = at(t);
   const s = Math.sin(yaw),
     c = Math.cos(yaw);

@@ -30,6 +30,17 @@ export const soleOutline = [
   [-0.022, -0.078],
 ];
 
+// The boot bends across the ball of the foot, this far ahead of the ankle.
+// `soleCorners` are the same points with the toes bent up from there.
+export const ball = 0.155;
+const flat = soleOutline.map(([x, z]) => [x, -soleDepth, z]);
+export function soleCorners(bend = 0) {
+  if (!bend) return flat;
+  const s = Math.sin(bend),
+    c = Math.cos(bend);
+  return flat.map(([x, y, z]) => (z > ball ? [x, y + (z - ball) * s, ball + (z - ball) * c] : [x, y, z]));
+}
+
 // One indexed pair for each skeleton. Loft from the sole over the instep and up
 // the shin, closing on the leg so the painted shaft carries straight on. Rows
 // give heel and toe Z, height at heel and toe, roundness, amount of team colour
@@ -61,6 +72,7 @@ export function boots(pivots) {
     uv = [],
     joints = [],
     weights = [],
+    fold = [],
     indices = [];
   const n = soleOutline.length;
   for (const [ankle, sign] of [
@@ -78,6 +90,8 @@ export function boots(pivots) {
       const shin = Math.round(255 * ankleBend * (1 - T.MathUtils.smoothstep(z, 0.072, 0.159)));
       joints.push(ankle, ankle - 1, 0, 0);
       weights.push(255 - shin, shin, 0, 0);
+      // How far this point goes with the toes, and where it is from the crease.
+      fold.push(T.MathUtils.smoothstep(z, ball - 0.02, ball + 0.023), y + soleDepth, z - ball);
       return index;
     }
     function face(a, b, c) {
@@ -134,6 +148,7 @@ export function boots(pivots) {
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   g.setAttribute("joints", new T.Uint8BufferAttribute(joints, 4));
   g.setAttribute("weights", new T.Uint8BufferAttribute(weights, 4, true));
+  g.setAttribute("fold", new T.Float32BufferAttribute(fold, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
   return g;
