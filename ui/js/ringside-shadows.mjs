@@ -5,7 +5,7 @@ import { canvasWidth } from "./ringside-canvas.mjs";
 import { ramp, rampHeight } from "./ringside-footwork.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
 
-const capacity = 5 * 15; // Four wrestlers and the referee.
+const capacity = 6 * 15; // Four wrestlers and the referee, or three on two levels.
 const steps = 12;
 const points = (steps + 1) ** 2;
 const flat = () => 0;
@@ -15,22 +15,23 @@ const slope = (_, z) => rampHeight(z);
 // clear of the canvas and the penumbra broadens as the shadow weakens.
 const vertexShader = `
   attribute vec4 ends, penumbra;
-  varying vec2 ground;
+  varying vec3 ground;
   varying vec4 segment, edge;
   void main(){
-    ground=position.xz;
+    ground=position;
     segment=ends;
     edge=penumbra;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   }`;
 const fragmentShader = `
   uniform float extent;
-  varying vec2 ground;
+  varying vec3 ground;
   varying vec4 segment, edge;
   void main(){
-    if(abs(ground.x)+abs(ground.y)>extent) discard;
+    // The floor round the ring lies a metre below the canvas.
+    if(ground.y>-.5&&abs(ground.x)+abs(ground.z)>extent) discard;
     vec2 axis=segment.zw-segment.xy;
-    vec2 delta=ground-segment.xy;
+    vec2 delta=ground.xz-segment.xy;
     // A segment pointing directly into the light projects to a disc.
     // Blend to its midpoint before the gradient can flip direction.
     float t=clamp(.5+dot(delta-.5*axis,axis)/max(dot(axis,axis),.01),0.,1.);
@@ -79,9 +80,11 @@ export function contactShadows(scene) {
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
   scene.add(mesh);
-  let count, floor, divisions, stride;
-  function begin(walk, height) {
+  let count, floor, divisions, stride, below;
+  // `outside` is the height of the mats, for a fight that has left the ring.
+  function begin(walk, height, outside = null) {
     count = 0;
+    below = outside;
     floor = walk ? slope : height || flat;
     divisions = floor === flat ? 1 : steps;
     stride = (divisions + 1) ** 2;
@@ -93,15 +96,18 @@ export function contactShadows(scene) {
   // the local mat below each joint, including a depression after a fall.
   const a = new T.Vector4(),
     b = new T.Vector4();
-  function project(out, p, radius, strength, above) {
-    const h = Math.max(0, p.y - floor(p.x, p.z) - above);
+  function project(out, p, radius, strength, above, level) {
+    const h = Math.max(0, p.y - (level ?? floor(p.x, p.z)) - above);
     const blur = Math.min(1.12, 2 * radius + 0.038 + h * 0.5);
     return out.set(p.x + h * 0.2, p.z - h * 0.4, blur, strength / (1 + h * (2.6 + h * 3)));
   }
 
-  function cast(from, to, radius, strength, above = radius) {
-    project(a, from, radius, strength, above);
-    project(b, to, radius, strength, above);
+  function cast(from, to, radius, strength, above = radius, level = null) {
+    // Someone over the edge can shade the canvas and the mats.
+    if (below != null && level == null) cast(from, to, radius, strength, above, below);
+    if (below != null && level == null && Math.max(from.y, to.y) < -0.1) return;
+    project(a, from, radius, strength, above, level);
+    project(b, to, radius, strength, above, level);
     let i = count++ * stride;
     const x0 = Math.min(a.x - a.z, b.x - b.z),
       x1 = Math.max(a.x + a.z, b.x + b.z);
@@ -113,7 +119,7 @@ export function contactShadows(scene) {
       for (let col = 0; col <= divisions; col++, i++) {
         let x = x0 + ((x1 - x0) * col) / divisions;
         if (floor === slope) x = Math.max(-1.8, Math.min(1.8, x));
-        positions.setXYZ(i, x, floor(x, z) + 0.005, z);
+        positions.setXYZ(i, x, (level ?? floor(x, z)) + 0.005, z);
         ends.setXYZW(i, a.x, a.y, b.x, b.y);
         penumbra.setXYZW(i, a.z, a.w, b.z, b.w);
       }

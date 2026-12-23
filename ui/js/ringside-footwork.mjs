@@ -47,7 +47,7 @@ export function bootFloor(p, foot, d, q) {
             foot.x + xx * d * a - xy * soleDepth + xz * b,
             foot.z + zx * d * a - zy * soleDepth + zz * b,
           )
-        : 0;
+        : p.floor || 0;
     height = Math.max(height, floor - yx * d * a + yy * soleDepth - yz * b);
   }
   // A kneeling pinner can balance on the toe box past the sole's edge.

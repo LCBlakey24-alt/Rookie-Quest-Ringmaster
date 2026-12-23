@@ -6,6 +6,7 @@ import { poseRig, flexion } from "./ringside-pose.mjs";
 import { landing } from "./ringside-canvas.mjs";
 import { falling, ragdoll } from "./ringside-fall.mjs";
 import { flatBack } from "./ringside-slams.mjs";
+import { isOutside } from "./ringside-outside.mjs";
 
 const step = 1 / 120;
 const interval = 1 / 60;
@@ -148,7 +149,7 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
   const side = down ? beat?.variant || (receiver ? -1 : 1) : kind === "jab" ? 1 : -1;
   const body = kind === "kick" || kind === "knee" || beat?.key === "body";
   const controlled = kind === "knee" || (down && (!beat || beat.attempt));
-  const power = { jab: 0.62, cross: 1, high: 1.16, kick: 0.91, knee: 0.95, clothesline: 1.1 };
+  const power = { jab: 0.62, cross: 1, high: 1.16, kick: 0.91, knee: 0.95, clothesline: 1.1, chop: 0.8 };
   const mass = scale.x * scale.y;
   const force = (power[kind] || 1) * clamp(Math.sqrt(rigs[1 - receiver].scale.x / mass), 0.83, 1.18);
   p.hitReaction = Math.min(1, force * ease(dt / 0.038) * Math.exp(-3.6 * Math.max(0, dt - 0.084))) * release;
@@ -165,7 +166,8 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
 
   // The short-arm knee retains its wrist lock, and the cover owns the
   // hooked leg. Only unlock the limbs that are free to follow through.
-  if (kind === "knee") return;
+  // At ringside the arms have the ropes and the barricade to hold on to.
+  if (kind === "knee" || isOutside(beat)) return;
   function reference(offset) {
     const f = { ...hit.frame };
     if (beat) {

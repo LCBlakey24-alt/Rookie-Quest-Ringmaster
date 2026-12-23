@@ -164,7 +164,7 @@
           if (
             beat?.attempt ||
             (!seen.has(beat?.key) &&
-              (["knee", "dropkick", "counter"].includes(beat?.key) || (in3D && beat?.key === "rebound")))
+              (["knee", "dropkick", "counter", "outside"].includes(beat?.key) || (in3D && beat?.key === "rebound")))
           ) {
             moments.append(option.cloneNode(true));
             seen.add(beat.key);
