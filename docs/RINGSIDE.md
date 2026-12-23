@@ -173,6 +173,44 @@ Two flights of steel steps stand beside the corner posts, square to the ring: on
 
 `tests/browser/ringside-space.test.cjs` checks for every shape and gap that seats and desks stay clear of the wall and the ring, that the barricade is closed except at the ramp, and that the fight reaches the wall with the camera inside it. `tests/browser/hall-setup.test.cjs` checks how the choice is stored. `node tests/browser/hall-setup.cjs` books two shows with different layouts, watches both in 3D, replays the first, then books the stadium and watches a match there.
 
+### Stages, ramps and lights
+
+**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 15 stages** opens a picture of each one.
+
+| Stage | What it is | Comes with |
+| --- | --- | --- |
+| The building's own | The set that goes with the building, as before | Sloping ramp |
+| Light tunnel | Ribs of light opening out from the door, under a sunburst | Lit slope, tubes along the ramp |
+| Steel gantry | Scaffold towers, racks of lamps and gates over the ramp | Steel slope, lamps overhead, struts |
+| Curved wall | One wall of screens wrapped round the door | Lit slope, screens along the ramp |
+| Twin towers | Two lit towers and a gate of lamps | Steel slope, lasers, lamps along the ramp |
+| Castle | Stone walls, round towers and a raised portcullis | Boarded slope, fire everywhere |
+| Neon street | Shop fronts and neon signs at night | Level aisle, lamps on the stage |
+| High rollers | Turning wheels, giant cards and rows of bulbs | Red carpet, lamps along the ramp |
+| Coliseum | Two storeys of arches, ruined on one side | Red carpet, fire, lamps on the stage |
+| Galleon | The side of a wooden ship | Boarded runway, lamps along it |
+| Fairground | A big wheel, a helter-skelter and a striped tent | Level boards, tubes along the aisle |
+| The machine | Gears that turn together, pipes and a furnace | Steel slope, fire, lasers overhead |
+| Scrapyard | Stacked cars, rusty sheets and a crane | Level steel, fire along the aisle |
+| Crystal cave | Shards of lit crystal | Lit runway, lasers on the stage |
+| Hall of screens | Columns of screens with one picture across them all | Lit runway, screens, lasers overhead |
+
+They are our own designs for kinds of set that wrestling shows have used for decades: a castle, a ship, a city street, a tunnel of light. None copies a real show's set, name or logo.
+
+- **Ramp.** A slope down to the floor, a level aisle between the fans, or a runway as high as the canvas that ends at the ring.
+- **Floor.** Steel plate, red carpet, wooden boards, rubber matting, or a lit floor in the wrestler's colour.
+- **Lights.** Light tubes, lamps, lasers, fire, extra screens and struts. Each can go along the ramp, on the stage, overhead, everywhere or nowhere.
+
+Choosing a stage sets its own ramp, floor and lights, and each can then be changed. **Put back this stage's own ramp and lights** undoes the changes. Every stage is built to the size of the building, so a school gym gets a small castle and the stadium a large one. Hired screens, lamps, banners and the standing area still go up around it.
+
+The lights take each wrestler's entrance colour. They lean and sweep over many seconds and never flash, and reduced motion holds them still.
+
+Like the ringside layout, the choice is free, stays for later dates until it is changed, is saved with the show, and changes no result, ticket sale or bill. Shows held before this keep the stage they had.
+
+`tests/browser/stages.test.cjs` builds every stage in every building. It checks that the door, the walk, the picture on the screen and the standing area stay clear, that lasers and fire keep away from the walk, that boots and all three ramps are at the same height, and that nothing moves quickly or keeps moving with reduced motion. `node tests/browser/hall-setup.cjs` chooses a stage on the booking board and watches it in 3D.
+
+Known limits. In an arena the lighting truss over the ring crosses part of the overhead lights in the opening shot. The Arena Workshop does not offer the stages yet. The pictures on the booking board show an arena, whichever building is booked.
+
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 
 The six staff referees have distinct models. Replays use the name recorded in the show report, so a later staffing change leaves an earlier match intact. Older reports with no assigned referee use the default official.
@@ -958,7 +996,7 @@ In order of how much each one hurts the picture, reviewed again on 23 December 2
 
 1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included. Hair has four shapes, so some wrestlers do not match a portrait closely.
 2. **Use of the space.** One [fight at ringside](#fight-at-ringside), always the same exchange, in singles matches only. Nobody uses the steps, the desk or the ramp, there are no tables, chairs or ladders, and a match won by count-out still ends in the ring.
-3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop does not offer the buildings or the ringside layouts.
+3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop does not offer the buildings, the ringside layouts or the stages.
 4. **Empty seats.** The stands are full in 3D whatever the ticket sales were.
 5. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
 6. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
@@ -974,7 +1012,7 @@ Tattoos, cloth that swings on shorts, and sweat that drips are smaller items aft
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
 - `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `stage-plan.mjs` lists the stages, `ringside-stages.mjs` builds them from the shapes and finishes in `ringside-solids.mjs`, and `ringside-stageparts.mjs` adds the lights along the ramp and the stage. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 

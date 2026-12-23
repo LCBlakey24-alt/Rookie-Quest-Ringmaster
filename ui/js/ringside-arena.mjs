@@ -2,7 +2,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringside-canvas.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
-import { rampHeight, walkPosition } from "./ringside-footwork.mjs";
+import { ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
 import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
@@ -508,6 +508,7 @@ export function arena(show) {
   function draw(c, m, t, sample) {
     if (m !== ready || context.isContextLost()) return false;
     useFloorPlan(house.room);
+    useRamp(house.room.design.ramp);
     // The celebration runs on from the last moment of the finish.
     sample = afterBell(sample, M);
     const party = sample?.finale;
@@ -521,6 +522,8 @@ export function arena(show) {
     screen.dataset.rows = house.rows;
     screen.dataset.hall = house.room.hall;
     screen.dataset.barricade = house.room.barricade;
+    screen.dataset.stage = house.room.design.id;
+    screen.dataset.ramp = house.room.design.ramp;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;
@@ -533,9 +536,11 @@ export function arena(show) {
     // A long ramp is walked in two shots. The first keeps the stage where the
     // others have it and moves the ring away. The cut picks the walk up further
     // down the same slope.
+    // A flat one is at the same height all the way.
     const { run, rise } = house.room;
     const upper = walk && run > 0 && sample.u * beat.length < longWalk.cut;
-    hall.position.set(0, upper ? -rise : 0, upper ? run : 0);
+    const deck = rampHeight(ramp.edge) - ramp.top;
+    hall.position.set(0, upper ? deck - rise : 0, upper ? run : 0);
     platform.position.copy(hall.position);
     scene.updateMatrixWorld();
     zoom(lens);
@@ -697,7 +702,7 @@ export function arena(show) {
       const { from, aim } = wide
         ? wideEntrance(z, ground)
         : whole ||
-          openingEntrance(at, beat.walk, allowShake, house.screenTop) ||
+          openingEntrance(at, beat.walk, allowShake, house.screenTop, deck) ||
           (house.room.run && longWalk.shot(at, beat.walk, z, ground, { pair: m.tags, motion: allowShake })) ||
           entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
       camera.position.set(...from);
