@@ -3482,7 +3482,7 @@ test("entrance steps strike the deck and ramp on cue, then stay planted through 
           assert.ok(Math.abs(rolling.low) < 0.002, "boot leaves the ramp as it rolls down");
         }
       }
-      if (i > 3 && i < steps.length - 1) {
+      if (i < steps.length - 1) {
         const mid = read(cue.at + 0.1, foot);
         for (const dt of [0.14, 0.2, 0.26, 0.32, 0.38, 0.43]) {
           if (cue.at + dt > run.at(cue.at).beat.start + 6.98) continue;
