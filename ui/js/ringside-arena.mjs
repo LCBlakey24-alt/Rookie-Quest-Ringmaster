@@ -197,13 +197,9 @@ function ring(scene, show) {
     if (i % 2) add(...kit.stairs, x * 4.34, -1.02, -0.554, x > 0 ? Math.PI : 0);
   }
   // A long lens behind the near corner otherwise puts a post directly
-  // over the impact. Fade the hardware as a unit instead of cutting off
-  // ropes halfway across the shot with the camera's near plane.
-  const foreground = nearPost.map((mesh) => ({
-    mesh,
-    solid: mesh.material,
-    faded: Object.assign(mesh.material.clone(), { transparent: true, opacity: 0.06, depthWrite: false }),
-  }));
+  // over the impact. Take the whole post out of the shot instead of cutting
+  // off ropes halfway across it with the camera's near plane. Even a faint
+  // one shows, as the ghost of a turnbuckle lying on the pale canvas.
   return {
     fence,
     cloth,
@@ -212,7 +208,7 @@ function ring(scene, show) {
     skirt,
     sponsor: kit.sponsor,
     adapt(camera, ringside, clearCorner) {
-      for (const { mesh, solid, faded } of foreground) mesh.material = clearCorner ? faded : solid;
+      for (const mesh of nearPost) mesh.visible = !clearCorner;
       for (const { rope, solid, faded } of ropes) {
         if (faded) rope.material = ringside || clearCorner ? faded : solid;
       }

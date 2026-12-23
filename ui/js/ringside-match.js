@@ -489,6 +489,7 @@
   };
   // Later moves share the place of an older one on the match clock.
   const formTitles = {
+    popup: "Pop-up powerbomb",
     spinebuster: "Spinebuster",
     driver: "Back-to-back driver",
     cutter: "Pop-up cutter",
@@ -740,7 +741,7 @@
         // back this way, whichever corner the attacker comes from. The draw
         // still happens, so every later beat stays where it was.
         let variant = pick(2) ? 1 : -1;
-        if (formTitles[form]) variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
+        if (form && form !== "popup") variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
         const title = formTitles[form] || titles[key];
         add(start, title);
         append(start, total, anchor, {
@@ -795,10 +796,12 @@
       const u = beat ? local / beat.length : 0;
       if (beat?.key) {
         // In a managed match, don't announce a successful reversal before
-        // the reply lands. Preserve the original timing of older reports.
-        const last = beat.hits.find(([f]) =>
-          beat.ai ? u + 1e-9 >= f && (u - f) * beat.length < 0.72 : Math.abs(u - f) < 0.072,
-        );
+        // the reply lands. Each strike is named as it lands and stays up until
+        // the next one, so the title doesn't flick back in between. Preserve
+        // the original timing of older reports.
+        const last = beat.ai
+          ? beat.hits.filter(([f]) => u + 1e-9 >= f).at(-1)
+          : beat.hits.find(([f]) => Math.abs(u - f) < 0.072);
         label = last?.[3]
           ? "Ducks under"
           : last
@@ -815,7 +818,8 @@
       if (attempt) {
         const point = (f) => beat.start + f * beat.length;
         if (time + 1e-9 >= point(attempt.escape)) {
-          label = u >= 0.8 ? "Back to their feet" : attempt.counts ? "Kickout!" : "Rope break!";
+          // Nobody goes down in a standing wristlock.
+          label = !attempt.counts ? "Rope break!" : u >= 0.8 ? "Back to their feet" : "Kickout!";
         } else if (attempt.counts && u > (beat.form ? attempt.impact : 0.33)) {
           call = attempt.counts.filter((f) => time + 1e-9 >= point(f)).length;
           label = [beat.form ? beat.title + "!" : "Cover!", "One…", "Two…"][call];

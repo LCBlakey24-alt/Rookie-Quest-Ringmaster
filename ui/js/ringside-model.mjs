@@ -9,6 +9,7 @@ import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
 import { skinPixels, spreadSkin } from "./ringside-skin.mjs";
 import { sculptFor } from "./ringside-sculpt.mjs";
+import { hairFall, hairUniforms, hairVertex } from "./ringside-hair.mjs";
 import { wearFragment, wears, wearUniforms, wearVertex } from "./ringside-wear.mjs";
 
 const base = "../assets/ringside/";
@@ -111,6 +112,10 @@ attribute vec4 tone;
 varying vec4 hue;
 ${wearUniforms}
 #endif
+#if !defined(BODY) && !defined(BOOTS) && !defined(GEAR)
+#define HAIR
+${hairUniforms}
+#endif
 varying vec3 bind, n, world;
 varying vec2 tc;
 void main(){
@@ -124,7 +129,7 @@ void main(){
   #endif
   bind=position;
   tc=uv;
-  vec3 shaped=position;
+  vec3 shaped=position,facing=normal;
   #ifdef BODY
     // Rib motion, upper arm contraction and a moving brow. Limit deformation
     // to the body in rest space so expressions survive the skinning step.
@@ -185,10 +190,17 @@ void main(){
     #endif
   }
   #endif
+  #ifdef HAIR
+  ${hairVertex}
+  #endif
   vec4 here=modelMatrix*bone*vec4(shaped,1.);
+  #ifdef HAIR
+  // Lay what reaches the mat along it.
+  if(strands>0.)here.y=max(here.y,fall.w+.02*(eyeLine-position.y));
+  #endif
   // normalMatrix accounts for the build's non-uniform scale. Return
   // to world space for the arena lights, which do not orbit with the camera.
-  n=(normalMatrix*mat3(bone)*normal)*mat3(viewMatrix);
+  n=(normalMatrix*mat3(bone)*facing)*mat3(viewMatrix);
   world=here.xyz;
   gl_Position=projectionMatrix*viewMatrix*here;
 }`;
@@ -688,6 +700,8 @@ export async function wrestler(actor) {
     stage = new T.Vector3(),
     // Off until somebody walks out. A new Vector4 would start fully on.
     gel = new T.Vector4(0, 0, 0, 0),
+    fall = new T.Vector4(1, 0, 0, -9),
+    nape = new T.Vector3(),
     toLight = new T.Matrix4();
   const a = actor.look,
     id = Number(actor.uid?.slice(2));
@@ -759,6 +773,8 @@ export async function wrestler(actor) {
         load,
         stage,
         gel,
+        fall,
+        strands: Number(part === "long01"),
         shadowMap: null,
         toLight,
         wrist,
@@ -911,6 +927,10 @@ export async function wrestler(actor) {
       body.position.set(pose.x * (side ? -1 : 1), pose.y * body.scale.y, pose.z * (side ? -1 : 1));
       body.rotation.y = ((side ? -1 : 1) * Math.PI) / 2 + pose.yaw;
       poseRig(palette, pivots, pose);
+      if (hair === "long01") {
+        nape.copy(pivots[3]).applyMatrix4(palette[3]);
+        fall.fromArray(hairFall(palette[2], body.position.y + nape.y * body.scale.y));
+      }
       if (paired) body.updateMatrix();
       else drape(pose, t);
     },
