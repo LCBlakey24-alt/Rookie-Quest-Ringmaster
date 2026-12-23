@@ -21,7 +21,28 @@
     return typeof style === "string" && style ? style : "All-rounder";
   }
 
-  function snapshot(card, roster, week, studio = window.RingmasterState.studio()) {
+  // The title as it stood when the doors opened: which of the names on the
+  // card held it, and the grade of the physical belt. A vacant or interim
+  // title starts with nobody. The settlement that follows never reads this.
+  function beltOf(segment, names, titles, roster) {
+    const title = segment.titleMatch && titles.find((t) => t.id === segment.titleId);
+    if (!title) return;
+    const holders = segment.interim ? [] : window.RingmasterState.holders(title, roster);
+    const held = new Set(holders.map((name) => String(name).toLowerCase()));
+    const grades = typeof Commercial === "undefined" ? [] : Commercial.grades;
+    return {
+      level: Math.max(1, grades.indexOf(title.quality) + 1),
+      champions: names.flatMap((name, i) => (held.has(name.toLowerCase()) ? [i] : [])),
+    };
+  }
+
+  function snapshot(
+    card,
+    roster,
+    week,
+    studio = window.RingmasterState.studio(),
+    titles = window.RingmasterState.getTitles(),
+  ) {
     const designs = new Map(studio.wrestlers.map((w) => [w.id, w]));
     return card.map((source) => {
       const segment = { ...source };
@@ -50,6 +71,8 @@
       // `moves` is the move book this match was booked under. Reports from
       // before a book keep the moves they were watched with.
       segment.matchContext = { version: 1, week, workers, moves: 3 };
+      const belt = beltOf(segment, names, titles, roster);
+      if (belt) segment.matchContext.belt = belt;
       return segment;
     });
   }

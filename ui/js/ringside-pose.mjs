@@ -365,7 +365,10 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
     fin = !M.decision(m);
   const normal = (at) => M.pose(track, at);
   // Give partners separate paths via opposite sides of the tag corner.
-  const at = m.tags
+  // After the bell everyone walks their own route. See ringside-finale.mjs.
+  const party = track.finale;
+  const tagged = m.tags && !party;
+  const at = tagged
     ? (time) => {
         const a = normal(time);
         const waiting = member ? 1 - smooth(time, 13.08, 14.08) : smooth(time, 12.87, 13.83);
@@ -380,7 +383,9 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
   p.look = 0.06 * Math.sin(3.1 * t + side);
   p.twist = -0.19 + 0.047 * Math.sin(4.13 * t + side);
   p.y += 0.008 * Math.sin(5.48 * t + side);
-  footwork(p, at, t, scale, { phase: side * 0.075, sway: 0.021 });
+  // Longer walks than any in the match, so shorter, quicker steps for them.
+  const gait = party && { step: 0.26, swing: 0.89 };
+  footwork(p, at, t, scale, { phase: side * 0.075, sway: 0.021, gait });
   for (let i = 0; i < 2; i++) p.hands[i].y += 0.023 * Math.sin(4 * t + 2 * i + side);
   if (m.tags) {
     const reach = envelope(t, 12.87, 13.31, 13.43, 13.81);
@@ -423,7 +428,7 @@ export function positions(m, side, track, t, M, member = 0, scale = { x: 1, y: 1
     : 0;
   const lifting = fin && m.move === "power" ? envelope(t, 17.06, 17.95, 19.59, 20.02) : 0;
   const jump = fin && lead && m.move === "aerial";
-  const victory = lead ? smooth(t, 23.54, 24.58) : 0;
+  const victory = lead ? smooth(t, 23.54, 24.58) * (party ? 1 - party.lower(t) : 1) : 0;
   const press = fin && m.move === "power";
   // Keep the receiver on one shoulder. A released press falls about
   // 1.9 m in 630 ms. Match the existing impact cue and keep velocity
@@ -1726,7 +1731,7 @@ export function entrance(frame, offset, scale = { x: 1, y: 1 }) {
 // Walk along the far side of the ring, facing the action. Exchanges use
 // the same continuous clock at both edges, including the footwork solver's
 // look-ahead for the next landing. Step clear of a runner or a falling body.
-function officialRoute(sec, clock, t, sample, sign, decision) {
+export function officialRoute(sec, clock, t, sample, sign, decision) {
   const beat = sample?.beat;
   const phase = 0.72 * sec;
   let x = 0.74 * Math.sin(phase),
@@ -1823,7 +1828,7 @@ export function official(m, t, M, sample, scale = { x: 1, y: 1 }, pair) {
     : !decision
       ? envelope(t, 20.01, 20.88, 23.05, 23.97)
       : 0;
-  const route = (sec) => officialRoute(sec, clock, t, sample, s, decision);
+  const route = sample?.route ?? ((sec) => officialRoute(sec, clock, t, sample, s, decision));
   const p = { ...stance(), ...route(clock) };
   const before = route(clock - 0.09),
     after = route(clock + 0.09);

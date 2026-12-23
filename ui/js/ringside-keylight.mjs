@@ -12,6 +12,24 @@ export const texels = 1024;
 // Wrestler meshes opt in to this layer. Nothing else is drawn in the map.
 export const castLayer = 1;
 
+// The share of the key that reaches a point, from the lamp's depth map.
+// A two-texel window slides over the nine texels around the point and
+// each counts by its overlap, so the edge is smooth and does not step
+// as a limb moves across the map.
+// The shader needs the shadowMap and toLight uniforms.
+export const keyLight = `
+float keyLight(vec3 at){
+  vec3 q=(toLight*vec4(at,1.)).xyz*.5+.5;
+  if(q.x<.004||q.x>.996||q.y<.004||q.y>.996||q.z>1.)return 1.;
+  vec2 t=q.xy*${texels}., f=fract(t), base=(floor(t)+.5)/${texels}.;
+  float lit=0.;
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    float w=(i<0?1.-f.x:i>0?f.x:1.)*(j<0?1.-f.y:j>0?f.y:1.);
+    lit+=w*step(q.z-.0012,texture2D(shadowMap,base+vec2(float(i),float(j))/${texels}.).r);
+  }
+  return lit/4.;
+}`;
+
 const rise = 6;
 
 // Place the lamp's view over a point in the ring and return the matrix

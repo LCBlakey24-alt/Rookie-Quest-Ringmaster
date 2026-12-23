@@ -12,6 +12,7 @@ import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
+import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
 const up = new Vector3(0, 1, 0);
 function smooth(x, a, b) {
@@ -381,7 +382,15 @@ function carry(a, b, key, t, form) {
   }
 }
 
-export function activePoses(m, tracks, rigs, frame, M, member = 0) {
+// The celebration walks on from the settled finish. Its result also carries
+// the official, the winner's partner and the belts as `finale`, and takes the
+// real rigs of those two through `crew`.
+export function activePoses(m, tracks, rigs, frame, M, member = 0, crew) {
+  const after = afterBell(frame, M);
+  if (after.finale) {
+    const settle = (routes, f) => activePoses(m, routes, rigs, { ...f, finale: null }, M, member);
+    return finalePoses(m, tracks, rigs, after, M, member, settle, crew);
+  }
   const sample = (f) => pairedPose(m, tracks, rigs, f, M, member);
   const poses = sample(frame);
   reactToImpact(poses, rigs, m, frame, M, sample);

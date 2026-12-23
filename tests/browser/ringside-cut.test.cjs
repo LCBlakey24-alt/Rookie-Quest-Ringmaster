@@ -35,7 +35,13 @@ test("TV coverage keeps the source timeline, chapters, audio and result at 1 to 
       const m = match(minutes, tags);
       const full = M.program(m, true);
       const tv = cut(m, full);
-      assert.ok(tv.duration >= 65 && tv.duration <= 88 && tv.duration <= full.duration);
+      // The match itself keeps its television slot. The celebration follows it whole.
+      const slot = tv.duration - tv.celebration;
+      assert.ok(slot >= 65 && slot <= 88 && tv.duration <= full.duration);
+      assert.ok(tv.celebration > 8 && tv.celebration === full.celebration);
+      const after = tv.closing - tv.celebration;
+      assert.equal(tv.at(after + 1).time, full.closing - full.celebration + 1);
+      assert.ok(tv.at(after + 1).beat.finale);
       assert.equal(tv.at(0).time, 0);
       assert.equal(tv.at(tv.duration).time, full.duration);
       assert.equal(tv.at(tv.closing).time, full.closing);
@@ -76,7 +82,7 @@ test("TV coverage keeps the source timeline, chapters, audio and result at 1 to 
       assert.deepEqual(count, [1, 2]);
       const number = (name) => tv.sounds.filter((c) => c.sound === name).length;
       assert.equal(number("bell"), 2);
-      assert.equal(number("stinger"), 2);
+      assert.equal(number("stinger"), 3);
       assert.equal(number("mat"), 3);
       assert.equal(number("corner"), 7);
       let clock = -1,
@@ -164,7 +170,8 @@ test("AI edits show the report moments and every third of the booked match at ea
       const full = M.program(m, true);
       const tv = cut(m, full);
       assert.equal(tv.summary, full.summary);
-      assert.ok(tv.duration >= 65 && tv.duration <= 88);
+      const slot = tv.duration - tv.celebration;
+      assert.ok(slot >= 65 && slot <= 88);
       const selected = tv.chapters.map((c) => tv.at(c.at)).filter((s) => s.beat?.ai);
       const thirds = new Set(selected.map((s) => Math.floor((3 * s.elapsed) / s.running)));
       assert.equal(thirds.size, 3);

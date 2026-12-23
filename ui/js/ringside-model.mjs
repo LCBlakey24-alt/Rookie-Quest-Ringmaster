@@ -4,7 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { stance, poseRig } from "./ringside-pose.mjs";
 import { waistGear } from "./ringside-gear.mjs";
 import { bodyDetail } from "./ringside-detail.mjs";
-import { castLayer, texels } from "./ringside-keylight.mjs";
+import { castLayer, keyLight } from "./ringside-keylight.mjs";
 import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
 import { skinPixels, spreadSkin } from "./ringside-skin.mjs";
@@ -215,21 +215,7 @@ varying vec4 hue;
 uniform vec4 warpaint;
 ${wearUniforms}
 #endif
-// The share of the key that reaches a point, from the lamp's depth map.
-// A two-texel window slides over the nine texels around the point and
-// each counts by its overlap, so the edge is smooth and does not step
-// as a limb moves across the map.
-float keyLight(vec3 at){
-  vec3 q=(toLight*vec4(at,1.)).xyz*.5+.5;
-  if(q.x<.004||q.x>.996||q.y<.004||q.y>.996||q.z>1.)return 1.;
-  vec2 t=q.xy*${texels}., f=fract(t), base=(floor(t)+.5)/${texels}.;
-  float lit=0.;
-  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-    float w=(i<0?1.-f.x:i>0?f.x:1.)*(j<0?1.-f.y:j>0?f.y:1.);
-    lit+=w*step(q.z-.0012,texture2D(shadowMap,base+vec2(float(i),float(j))/${texels}.).r);
-  }
-  return lit/4.;
-}
+${keyLight}
 #ifdef BODY
 // Reconstruct tangent directions on the deformed skin. Mirrored UV
 // islands and bent limbs can use the same pore tile without a seam.

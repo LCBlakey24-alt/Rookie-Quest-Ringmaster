@@ -121,7 +121,7 @@ test("every part of a wrestler takes the show light and the sweat", async (t) =>
 
 test("the key light's view is centred on the action and matches the athlete shader", async () => {
   const { Vector3, Vector4 } = await import("../../ui/vendor/three/three.module.min.js");
-  const { key, reach, texels, lamp, lampView } = await import("../../ui/js/ringside-keylight.mjs");
+  const { key, reach, texels, lamp, lampView, keyLight } = await import("../../ui/js/ringside-keylight.mjs");
   const source = fs.readFileSync("ui/js/ringside-model.mjs", "utf8");
   // The shadows fall away from the same lamp that lights the skin.
   const [, x, y, z] = source.match(/vec3 L=normalize\(vec3\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\)\);/);
@@ -143,7 +143,10 @@ test("the key light's view is centred on the action and matches the athlete shad
   assert.ok(Math.abs(Math.hypot(edge.x, edge.y) - 1) < 1e-9);
   // Both wrestlers of a hold fit, at half a centimetre a texel or finer.
   assert.ok(reach >= 2.2 && (2 * reach) / texels < 0.0055);
-  assert.match(source, new RegExp("q\\.xy\\*\\$\\{texels\\}\\."));
+  // Skin, boots, gear and the championship belts share one lookup at the map's size.
+  assert.ok(keyLight.includes(`q.xy*${texels}.`));
+  for (const file of ["ringside-model", "ringside-belt"])
+    assert.ok(fs.readFileSync(`ui/js/${file}.mjs`, "utf8").includes("${keyLight}"), file);
 });
 
 test("every part of a wrestler casts a shadow and the skin, boots and gear receive one", async (t) => {

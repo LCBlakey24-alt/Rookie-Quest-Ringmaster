@@ -14,6 +14,8 @@ import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { isFlip } from "./ringside-flips.mjs";
 import { ringKit } from "./ringside-ring.mjs";
+import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
+import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import { openingBell, openingEntrance, screenCue, stageCue, wideEntrance } from "./ringside-stagefx.mjs";
 
@@ -367,6 +369,8 @@ export function arena(show) {
   const subject = new T.Vector3();
   const spot = new T.Vector4();
   let cast = [],
+    worn = [],
+    belts = [],
     ready = null,
     generation = 0,
     pressure = null,
@@ -377,19 +381,37 @@ export function arena(show) {
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
   async function prepare(m) {
     const id = ++generation;
-    const [next, screens] = await Promise.all([
+    const [next, screens, plate] = await Promise.all([
       Promise.all([...m.teams.flat(), ref].map(wrestler)),
       house.load(m),
+      m.belt ? beltArt(m.belt.level) : null,
       set.cloth,
     ]);
     if (id !== generation) return false;
     screens?.();
+    for (const belt of belts) {
+      scene.remove(belt.body);
+      belt.dispose();
+    }
     for (const actor of cast) {
       scene.remove(actor.body);
       actor.dispose();
     }
     cast = next;
     for (const { body } of cast) scene.add(body);
+    // A champion walks in with the title on. It lies on the timekeeper's
+    // table during the match, and a tag team has two.
+    const size = (cast.length - 1) / 2;
+    belts = plate
+      ? Array.from({ length: m.tags ? 2 : 1 }, () => looseBelt(m.belt.level, plate, cast[0]))
+      : [];
+    for (const { body } of belts) scene.add(body);
+    worn = plate
+      ? m.belt.champions
+          .flatMap((side) => cast.slice(side * size, (side + 1) * size))
+          .map((actor) => wearBelt(actor, m.belt.level, plate))
+          .filter(Boolean)
+      : [];
     set.fence.visible = m.cage;
     tracks = [0, 1].map((side) => M.timeline(m, side));
     pressure = null;
@@ -400,6 +422,10 @@ export function arena(show) {
   }
   function draw(c, m, t, sample) {
     if (m !== ready || context.isContextLost()) return false;
+    // The celebration runs on from the last moment of the finish.
+    sample = afterBell(sample, M);
+    const party = sample?.finale;
+    if (party) t = sample.t;
     const screen = c.canvas;
     const width = screen.dataset.quality === "half" ? 640 : 1280;
     if (canvas.width !== width) renderer.setSize(width, (width * 9) / 16, false);
@@ -414,7 +440,13 @@ export function arena(show) {
       walk = beat?.walk != null;
     const practice = sample?.practice;
     const clock = sample?.time ?? t;
-    screen.dataset.action = practice ? "practice" : walk ? "entrance" : beat?.key || "match";
+    screen.dataset.action = practice
+      ? "practice"
+      : walk
+        ? "entrance"
+        : party
+          ? "celebration"
+          : beat?.key || "match";
     set.fence.visible = m.cage && !walk && !practice;
     const active = m.tags && t >= M.tagAt ? 1 : 0;
     // Solve the two active wrestlers together before skinning either rig.
@@ -422,7 +454,12 @@ export function arena(show) {
     const partnerCount = (cast.length - 1) / 2;
     const rigs = [cast[active].rig, cast[active + partnerCount].rig];
     const frame = sample || { t };
-    const pair = walk || practice ? null : activePoses(m, tracks, rigs, frame, M, active);
+    const crew = {
+      official: cast.at(-1).rig,
+      partner: m.tags && cast[m.winner * partnerCount + 1 - active]?.rig,
+    };
+    const pair = walk || practice ? null : activePoses(m, tracks, rigs, frame, M, active, crew);
+    const finale = pair?.finale;
     const hit = practice ? null : landing(m, frame, M);
     // Cache the solved contact, never a previous playback frame. Successive
     // beats can use the same throw at different ends of the ring.
@@ -451,10 +488,12 @@ export function arena(show) {
         : walk
           ? entrance(sample, m.tags ? (member ? -0.578 : 0.578) : 0, actor.body.scale)
           : ref
-            ? official(m, t, M, sample, actor.body.scale, pair)
+            ? (finale?.official ?? official(m, t, M, sample, actor.body.scale, pair))
             : member === active
               ? pair[side]
-              : positions(m, side, tracks[side], t, M, member, actor.body.scale);
+              : (side === m.winner && finale?.partner) ||
+                positions(m, side, tracks[side], t, M, member, actor.body.scale);
+      if (finale && !ref && member !== active && side !== m.winner) dejected(p, party.s);
       if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height, actor.rig.joints);
       actor.update(p, walk || practice ? 0 : side, clock, !practice && !walk && !ref && member === active);
       const { position } = actor.body;
@@ -462,6 +501,17 @@ export function arena(show) {
       shadows.add(actor);
     });
     shadows.end();
+    // Nobody wrestles with the title on. It waits on the table until the
+    // official comes for it, except while the champion wears it to the ring.
+    for (const belt of worn) belt.visible = walk;
+    belts.forEach(({ body, place }, i) => {
+      body.visible = !practice && !(walk && m.belt.champions.length);
+      if (body.visible) place(finale?.belts[i] ?? onTable(i, belts.length));
+    });
+    const carried = worn.some((belt) => belt.visible && belt.parent.visible);
+    const loose = belts.some(({ body }) => body.visible);
+    const lifted = finale?.belts.some((belt) => !belt.flat);
+    screen.dataset.belt = carried ? "worn" : loose ? (lifted ? "held" : "table") : "";
     // Resolve gear only once both wrestlers have their final skinning matrices.
     if (pair) {
       const left = cast[active],
@@ -547,6 +597,22 @@ export function arena(show) {
         screen.dataset.shot = close.shot;
       } else {
         clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house.screenTop);
+      }
+      if (finale && directed) {
+        const at = (i) => cast[i].body.position;
+        const view = finaleShot(finale.plan, party.s, {
+          winner: at(m.winner * partnerCount + active),
+          partner: m.tags ? at(m.winner * partnerCount + 1 - active) : null,
+          official: at(cast.length - 1),
+        });
+        camera.near = 0.075;
+        camera.updateProjectionMatrix();
+        const from = camera.position.clone(),
+          aim = camera.getWorldDirection(axis).multiplyScalar(4.2).add(from);
+        camera.position.set(...view.from).lerp(from, 1 - view.blend);
+        camera.lookAt(aim.lerp(subject.set(...view.aim), view.blend));
+        clearCorner = true;
+        screen.dataset.shot = view.name;
       }
       if (!close && beat?.key && directed) {
         const high = ["suplex", "powerbomb", "chokeslam"].includes(beat.key);
@@ -664,7 +730,9 @@ export function arena(show) {
     if (action[1]) subject.lerp(action[1], 0.5);
     // Show lighting, sweat and the key's cast shadows, around the action.
     const lights = width === 1280;
-    const shadow = lights ? shade(cast, subject) : null;
+    // A belt on the table is outside the lamp's view, but still has to change
+    // to its shadow material with everyone else.
+    const shadow = lights ? shade([...cast, ...belts], subject) : null;
     cast.forEach((actor, i) => {
       const official = i === cast.length - 1,
         side = official ? 0 : +(i >= partnerCount);
