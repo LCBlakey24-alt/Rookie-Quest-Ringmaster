@@ -32,6 +32,7 @@ Every name, logo, wrestler and event is invented. See the [fictional content pol
 - A company is known by its initials, and its weekly show carries them: AWU Uproar, RBW Ruckus. Only a special event has a name of its own.
 - **A weekly show is never in an arena or a stadium.** Those are for special events. A national company runs its weekly show in a fieldhouse or a theatre and its finale in a stadium. A touring company goes up to an arena. A local company runs its weekly show in a school gym or a community hall and books a fieldhouse or a theatre for its finale.
 - Each show has its own building, stage, ramp, lights, barricade and ringside space, all from the choices on the [booking board](RINGSIDE.md#stages-ramps-and-lights). No two shows have the same set-up, and no two companies have the same ring.
+- **No show spends more on its look than it can afford.** See [Budgets](#budgets).
 - The wrestlers are the featured 200 of the scouting directory, RM009 to RM208, ten to a company and nobody in two.
 
 ## Watching one
@@ -53,7 +54,7 @@ All of this is written into the save when the career starts, under `house` in th
 
 Four of the companies used to be rivals under other names. An old save shows the new names, with the same popularity, wrestlers, dates and results. Finished reports keep the words they were saved with.
 
-A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $183,000 for AWU, $176,000 for DWL and $186,000 for TPW, against $127,000 for a career of your own. AWU's figure is the same with and without its screen-built scenery. Before it owned any equipment it ended with $93,000: the extra rating points win a TV deal sooner. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
+A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $154,000 for AWU, $175,000 for DWL and $182,000 for TPW, against $127,000 for a career of your own. Before stages had [a price](RINGSIDE.md#what-a-look-costs), AWU ended with $183,000: it pays for the grandest look. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
 
 ## Each company's design
 
@@ -99,6 +100,22 @@ On World shows, companies hire more for big nights. A touring company has electr
 
 When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 9.1 points and a touring one with 2.3.
 
+## Budgets
+
+Each show's stage, lights, hired equipment and fireworks have to fit a budget worked out from what the night brings in: a well-filled building at that venue's usual ticket price, plus the television money.
+
+| Size | Seats filled | TV, weekly / special | Fireworks, weekly to finale |
+| --- | ---: | ---: | --- |
+| National | 95% | $40,000 / $60,000 | Fountains and a curtain, then the full display, then a stadium sky |
+| Touring | 85% | $5,000 / $12,000 | A few fountains, then fountains and a curtain, then the full display |
+| Local | 75% | None | None, then a few fountains, then fountains and a curtain |
+
+A weekly show can spend 15% of its takings on how it looks, a special event 20% and a season finale 30%. The rest pays for the building, the wrestlers and the crew. So a national finale in a stadium has the most to spend, and a local weekly show in a school gym has a few hundred dollars for a hand-built set and a plain floor. The gym shows gave up moving lights to stay inside it, and Australia's Scrap Iron has a smaller display.
+
+Each show on **Watch world shows** says what it spends, with the list behind it. The prices are the ones [on the booking board](RINGSIDE.md#what-a-look-costs), and hired equipment costs what it does on **Production & Sponsors**. A stage is charged at its full price, as if it were new. What a company owns costs nothing on the night.
+
+A company you take over starts with these looks and pays for them out of its own bank. You can change any of it.
+
 ## Rings
 
 **Building and ringside** on the booking board changes the ropes, pads and posts, the mat, its edge and the logo on it. There are 18 sets of ropes, three plain mats and five edges, free for any career, in the show's own colours. A show with one colour uses cream for the second. A finished show keeps the ropes, mat and edge it was saved with. Until you choose, you get the usual ring, or the company's own.
@@ -108,7 +125,7 @@ When you take over a company it keeps what it owns, at no cost, and uses it at e
 | File | What it holds |
 | --- | --- |
 | `ui/js/world-art.js` | Countries, company names, initials, weekly and finale names, logos |
-| `ui/js/world-shows.js` | Colours, rosters, the 80 shows, `night()` for the player and `career()` for a new career |
+| `ui/js/world-shows.js` | Colours, rosters, the 80 shows, `budget()`, `night()` for the player and `career()` for a new career |
 | `ui/world_shows.html`, `ui/js/world-shows-page.js`, `ui/css/world-shows.css` | The page |
 | `ui/js/show-brands.mjs`, `ui/js/show-patterns.mjs` | Each company's lettering, pattern and layout |
 | `ui/js/show-events.mjs`, `ui/js/event-emblems.mjs`, `ui/js/event-patterns.mjs` | Each special event's title, emblem and pattern |
@@ -124,6 +141,7 @@ The logos are drawn in code. Their lettering is set in open fonts from [Google F
 
 - `tests/browser/world-shows.test.cjs`: names and initials, rosters, building sizes, main events, all 20 opening careers, saves and set-ups.
 - `tests/browser/show-brands.test.cjs`: 20 different designs, fonts and licences, plain mats, saved mat choices, and equipment by size.
+- `tests/browser/show-budget.test.cjs`: every show inside its budget, and what each size can and cannot have.
 - `tests/browser/show-events.test.cjs`: 60 titles, fonts and licences, emblems, patterns, and event colours in a career.
 - `tests/browser/event-stages.test.cjs`: every event stage in every building, its colours and how it moves.
 - `tests/browser/led-ring.test.cjs`: rails, printed panels and post covers in the 3D hall.
@@ -134,6 +152,7 @@ The logos are drawn in code. Their lettering is set in open fonts from [Google F
 ## Limits
 
 - Wrestlers at the 16 companies that aren't your rivals can still be signed from Scouting as free agents.
+- The seats filled and television money on World shows are set by company size. They are not a simulated season.
 - The finale's title match is fixed on the World shows page. In a career, you book it.
 - The name check was a web search for companies with the same names. It is not a trademark search.
 - Most of the roster has drawn portraits. Few have a photo.

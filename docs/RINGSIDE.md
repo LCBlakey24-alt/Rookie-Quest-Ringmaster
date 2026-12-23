@@ -59,7 +59,7 @@ The Booker chooses who wins. A GM commits to the simulation’s decision when th
 
 Then the wrestlers of the first match make their entrances. The match list includes the matches the player cannot replay, and says nothing about who wins.
 
-The fireworks fit the venue. A training school has none, since its roof is too low. A community hall has a few small fountains, and a home arena adds a curtain of sparks over the stage. An arena has them on the stage, along the ramp, on the ring posts and in bursts over the stage, seen from four cameras. A stadium sends shells into the open sky. The opening takes from about 15 seconds in a school to 33 in a stadium.
+The fireworks fit the venue. A training school has none, since its roof is too low. A community hall has a few small fountains, and a home arena adds a curtain of sparks over the stage. An arena has them on the stage, along the ramp, on the ring posts and in bursts over the stage, seen from four cameras. A stadium sends shells into the open sky. That is the most each building can hold. [What goes off](#what-a-look-costs) is what the show paid for, down to nothing at all, and with none booked no sparks go up at an entrance either. The opening takes from about 15 seconds without fireworks to 33 with a stadium's.
 
 It plays with or without 3D. The match cards draw the same fireworks over the venue's photograph. In 3D they go off in the building, stage and ringside layout booked for the night, and every screen shows the title. Titles and match list are the same in both.
 
@@ -224,7 +224,7 @@ Two flights of steel steps stand beside the corner posts, square to the ring: on
 
 ### Stages, ramps and lights
 
-**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 45 stages** opens a picture of each one, and **Or one of the 60 built for the world's big events** opens the stages made for the [ready-made companies' special events](WORLD_SHOWS.md#special-events).
+**Stage, lights and fireworks** on the booking board sets up the entrance for a date. **Choose from 45 stages** opens a picture of each one, and **Or one of the 60 built for the world's big events** opens the stages made for the [ready-made companies' special events](WORLD_SHOWS.md#special-events).
 
 | Stage | What it is | Comes with |
 | --- | --- | --- |
@@ -287,7 +287,30 @@ Choosing a stage sets its own ramp, floor and lights, and each can then be chang
 
 The lights take each wrestler's entrance colour. They lean, sweep and change colour over seconds and never flash, and reduced motion holds them still.
 
-Like the ringside layout, the choice is free, stays for later dates until it is changed, is saved with the show, and changes no result, ticket sale or bill. Shows held before this keep the stage they had.
+The choice stays for later dates until it is changed and is saved with the show. It has [a price](#what-a-look-costs) and adds presentation points. It changes no match result and no ticket sale. Shows held before this keep the stage they had.
+
+### What a look costs
+
+The building's own stage, a plain ramp, the barricade, the ropes and the mat are free. So are the fireworks the crew bring as part of the running costs: a few fountains on a weekly show, fountains and a curtain at a special event. Everything else has a price, shown beside it on the booking board before you choose it.
+
+| Example | School gym | Community hall | Home arena | Theatre | Arena | Stadium |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scrapyard, a small set | $400 | $650 | $1,000 | $1,300 | $3,900 | $7,800 |
+| Castle | $1,000 | $1,700 | $2,500 | $3,350 | $10,050 | $20,100 |
+| Sweeping header, a large set | $1,400 | $2,350 | $3,550 | $4,700 | $14,100 | $28,200 |
+
+- **A stage's price includes its own ramp, floor and lights.** Changing one adds a line to the bill.
+- **A bigger building takes more of everything**, so the same stage costs more there.
+- **A stage you have used before costs a quarter.** It comes out of the truck.
+- **[Screen-built scenery](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) halves a stage's price**, since the artwork is a picture and not a build.
+- **Your own stage** from the [stage builder](ARENA_WORKSHOP.md#build-a-stage) costs by the piece. Screens cost most, and there is an upper limit.
+- **Fireworks** cost $1,500 for fountains and a curtain, $6,000 for the full display and $18,000 for a stadium sky, less 5% for each level of the fireworks package in Touring. A display is booked for one night only, so an expensive one never repeats by itself.
+
+The panel under the stage picture shows tonight's bill, the money in the bank, what a steady night should leave and the points gained. **You cannot run a show whose look and hired equipment cost more than there is in the bank.** **Use the building's own stage, free** always puts that right. The report charges the bill once, as **Stage, lights and fireworks**, and keeps it with the show.
+
+A stage chosen in a career before there were prices now has one. If a finished show used it, it costs the quarter. A finished show from before then keeps its full display.
+
+`bill()` in `ui/js/arena-layout.js` holds the prices. `tests/browser/show-budget.test.cjs` checks them, and `node tests/browser/show-budget.cjs` pays for a night in a real career.
 
 `ringside-stages.mjs` builds the solid stages, `stage-classics.mjs` the eight planned from television sets, and `event-stages.mjs` with `event-scenery.mjs` the 60 for special events. `tests/browser/stage-classics.test.cjs` checks what turns into a screen for each company, that lights, frames and cars never do, and that the torn wall opens and shuts. `tests/browser/event-stages.test.cjs` checks the event stages in every building.
 

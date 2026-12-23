@@ -98,6 +98,10 @@ and cloth, and only the main screen changes.
 **Screen-built centrepiece** does the same for what stands over the doorway, and
 leaves the rest painted.
 
+With screen-built scenery a stage costs
+[half as much to put up](RINGSIDE.md#what-a-look-costs). A show cannot run if its
+hired equipment and its look together cost more than there is in the bank.
+
 **Over-ring lighting frame** is a square truss turned to match the ring, hung
 from the roof on cables. The Workshop preview stands the same frame on posts.
 Four steady beams cross over the canvas and fade out above head height. They
