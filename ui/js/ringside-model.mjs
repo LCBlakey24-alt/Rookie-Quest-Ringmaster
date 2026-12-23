@@ -223,7 +223,7 @@ uniform mat4 toLight;
 varying vec3 bind,n,world;
 varying vec2 tc;
 uniform vec3 hairTone, browTone, beardTone;
-uniform float hairLevel;
+uniform float hairLevel, hairFade;
 #if defined(BODY) && !defined(SCULPT)
 varying vec4 hue;
 uniform vec4 warpaint;
@@ -550,8 +550,12 @@ void main(){
         else c*=vec3(.65,.59,.57);
       }else{
         // Keep the painted strands and give them the wrestler's own colour.
-        float strand=dot(tex.rgb,vec3(.3,.59,.11))/hairLevel;
-        vec3 dye=mix(vec3(dot(hairTone,vec3(.3,.59,.11))),hairTone,.84)*.66;
+        // The long sheet is painted from pale at the crown to black at the
+        // ends. Take out most of that fade, or blonde hair ends up black.
+        float ends=mix(.026,.165,smoothstep(.1,.74,tc.y))+.1*smoothstep(.09,.04,tc.y);
+        float painted=mix(hairLevel,ends,hairFade);
+        float strand=dot(tex.rgb,vec3(.3,.59,.11))/painted;
+        vec3 dye=mix(vec3(dot(hairTone,vec3(.3,.59,.11))),hairTone,.96)*.66;
         c=dye*(.34+.66*min(strand,2.4));
       }
       float grain=texture2D(surfaceTile,tc*vec2(4.,.46)).a;
@@ -586,7 +590,8 @@ void main(){
   float wrap=max(0.,(k+.32)/1.32);
   vec3 diffuse=c*(vec3(.48,.495,.52)*house+vec3(.63,.60,.56)*truss*wrap+(.082+bounce)*N.y);
   diffuse+=c*vec3(.08,.018,.008)*(1.-wrap);
-  lit=mix(lit,diffuse,skin);
+  // Light also passes into hair, so its far side is not black.
+  lit=mix(lit,diffuse,max(skin,strands));
   float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
   float glint=max(dot(N,normalize(L+V)),.0);
   float spec=pow(glint,mix(36.,14.,skin));
@@ -796,6 +801,7 @@ export async function wrestler(actor) {
         hairTone: rgb(dyed ? a.hairColour : "#2b1d15"),
         browTone: brow,
         hairLevel: dyed ? levels[hair] || 0.1 : 0,
+        hairFade: Number(dyed && part === "long01"),
         warpaint: new T.Vector4(...rgb(stripeColour || "#000000"), ["band", "slash"].indexOf(stripe) + 1),
         wear,
         brawn,

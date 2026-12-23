@@ -56,9 +56,9 @@ void main(){
       float a=turn+f*15.08;
       vec3 q=eye(at+vec2(cos(a),sin(a))*sqrt(f)*span*pixel)-p;
       float far=dot(q,q);
-      closed+=max(0.,dot(N,q)-.014+.004*p.z)/(far+.0006)*(1.-smoothstep(reach*reach,4.*reach*reach,far));
+      closed+=max(0.,dot(N,q)-.014+.004*p.z)/sqrt(far+.0006)*(1.-smoothstep(reach*reach,4.*reach*reach,far));
     }
-    open=clamp(1.-.088*closed,0.,1.);
+    open=clamp(1.-.16*closed,0.,1.);
   }
   gl_FragColor=vec4(open,open,open,1.);
 }`;
