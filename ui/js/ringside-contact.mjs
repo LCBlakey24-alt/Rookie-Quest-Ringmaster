@@ -13,6 +13,7 @@ import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { pressContact, pressHold } from "./ringside-press.mjs";
 import { suplexContact } from "./ringside-suplex.mjs";
+import { fitSubmission } from "./ringside-submission.mjs";
 import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
@@ -385,6 +386,7 @@ export function activePoses(m, tracks, rigs, frame, M, member = 0, crew) {
   const poses = sample(frame);
   reactToImpact(poses, rigs, m, frame, M, sample);
   fitCover(poses, rigs, frame, m, M, body);
+  fitSubmission(poses, rigs, frame, m, M, body);
   fitPinSupport(poses, rigs, frame, m, M);
   return poses;
 }

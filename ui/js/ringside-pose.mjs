@@ -502,7 +502,8 @@ function stood(m, side, track, t, M, member, scale, active = !m.tags || member =
   }
   const ground = fin
     ? lead
-      ? envelope(t, 20.18, 20.68, 22.97, 23.94)
+      ? // A winner who takes a hold stays up for it. See ringside-submission.mjs.
+        +M.pin(m) * envelope(t, 20.18, 20.68, 22.97, 23.94)
       : smooth(t, m.move === "aerial" ? 16.17 : 19.78, m.move === "aerial" ? 16.67 : 20.25)
     : 0;
   const lifting = fin && m.move === "power" ? envelope(t, 17.06, 17.95, 19.59, 20.02) : 0;
@@ -539,25 +540,22 @@ function stood(m, side, track, t, M, member, scale, active = !m.tags || member =
       p.elbows[i].x += d * 0.39 * envelope(t, 19.54, 19.89, 20.25, 20.68);
     }
     if (ground) {
-      grasp(p, i, ground, lead && !M.pin(m) ? envelope(t, 20.51, 21.04, 22.91, 23.33) : 0);
+      grasp(p, i, ground, 0);
       if (lead) {
-        hand.lerp(M.pin(m) ? v(d * 0.324, 0.45, 0.255) : v(d * 0.22, 0.018, 0.49), ground);
+        hand.lerp(v(d * 0.324, 0.45, 0.255), ground);
         p.elbows[i].x += d * ground * 0.55;
         const rise = smooth(t, 22.91, 23.42);
         const support = envelope(t, 20.13, 20.66, 22.93, 23.47);
         const planted = v(d * 0.235, -p.y + 0.09, -0.53 + 0.55 * rise + d * 0.14);
-        foot.lerp(M.pin(m) ? v(d * 0.22, -0.82, 0.21) : v(d * 0.26, -0.48, -0.38), ground);
+        foot.lerp(v(d * 0.22, -0.82, 0.21), ground);
         foot.lerp(planted.applyQuaternion(base.clone().invert()), ground * (1 - support));
         p.knees[i].x += d * ground * 0.46;
         // Sweep the trailing boot around the hip when dropping into a cover.
         // Going directly underneath it forces the fully flexed knee to flip.
-        if (m.move === "power" && M.pin(m)) foot.x += d * 0.193 * envelope(t, 20.25, 20.382, 20.416, 20.58);
+        if (m.move === "power") foot.x += d * 0.193 * envelope(t, 20.25, 20.382, 20.416, 20.58);
         p.shoe[i] += 1.05 * ground;
       } else {
-        hand.lerp(
-          v(d * 0.453, 0.092, -0.054 + (!M.pin(m) && i ? 0.21 * Math.abs(Math.sin(t * 9)) : 0.0)),
-          ground,
-        );
+        hand.lerp(v(d * 0.453, 0.092, -0.054), ground);
         foot.lerp(v(d * 0.17, -0.907, -0.052), ground);
         p.elbows[i].x += d * ground * 0.9;
         p.nod += ground * 0.067;

@@ -132,6 +132,9 @@
   const decision = (m) => m.winner < 0 || /dq|count.out|interference|ref mistake/i.test(m.finish);
   const tagAt = 13.4,
     count = [21.25, 22.03, 22.81],
+    // A hold is on from the first of these, and gives way at the taps.
+    locked = 21.9,
+    taps = [22.42, 22.63, 22.84],
     bell = 23.18,
     closing = 25.55;
   const pin = (m) => !decision(m) && !/submission/i.test(m.finish);
@@ -206,6 +209,7 @@
         list.push({ at, sound: "corner", options: { kind } });
     }
     if (pin(m)) for (const at of count) list.push({ at, sound: "mat" });
+    else if (!decision(m)) for (const at of taps) list.push({ at, sound: "tap" });
     return list.sort((a, b) => a.at - b.at);
   }
   const frame = (t, x, y = 0.925, z = 0, r = 0, lean = 0.11, yaw = Math.atan2(z, Math.max(0.3, -x))) => [
@@ -336,23 +340,35 @@
           frame(19.62, 0.3, 0.95, 0.67, 0, 0, Math.PI / 2),
           frame(20.25, 0.4, 0.78, 0.66, 0.18, 0.4, Math.PI / 2),
         );
-      const hold = pin(m) ? cover : [-0.34, 0.495, 0.326, 0.51, 0.66, 0.69];
-      // The press slam leaves the winner at the opponent's side. Shuffle round
-      // the hips on the knees to take a hold.
-      if (m.move === "power" && !pin(m))
+      if (pin(m))
         track.push(
-          frame(20.72, 0.3, 0.6, 0.6, 0.3, 0.5, 1.36),
-          frame(21.18, -0.06, 0.53, 0.56, 0.42, 0.6, 1.06),
-          frame(21.62, ...hold),
+          frame(20.72, ...cover),
+          frame(22.9, ...cover),
+          frame(23.29, -0.31, 0.47, 0.44, 0.48, 0.54, 0.35),
+          frame(23.86, -0.685, 0.817, 0.46, 0, 0.33, 0.07),
+          frame(24.55, -0.87, 0.963, 0.435, 0, -0.062, -0.66),
+          frame(duration, -0.89, 0.96, 0.43, 0, -0.045, -0.8),
         );
-      else track.push(frame(20.72, ...hold));
-      track.push(
-        frame(22.9, ...hold),
-        frame(23.29, -0.31, 0.47, 0.44, 0.48, 0.54, 0.35),
-        frame(23.86, -0.685, 0.817, 0.46, 0, 0.33, 0.07),
-        frame(24.55, -0.87, 0.963, 0.435, 0, -0.062, -0.66),
-        frame(duration, -0.89, 0.96, 0.43, 0, -0.045, -0.8),
-      );
+      else {
+        // To the near shoulder for the hold, and away again after the bell.
+        // ringside-submission.mjs plays the hold itself in between.
+        const turn = Math.PI;
+        // Clear of the opponent's legs first, then up to the shoulder.
+        if (m.move === "kick")
+          track.push(frame(20.5, -0.38, 0.87, 0.52, 0, 0.2, 0.2), frame(20.78, 0.18, 0.87, 0.8, 0, 0.26, 0.4));
+        if (m.move === "power") track.push(frame(20.74, 0.7, 0.85, 0.84, 0, 0.3, Math.PI / 2));
+        track.push(
+          frame(21.14, 0.8, 0.82, 0.84, 0.1, 0.4, Math.PI / 2),
+          frame(23.6, 0.8, 0.9, 0.75, 0.06, 0.16, Math.PI / 2),
+          frame(24.6, 0.78, 0.9, 0.75, 0.06, 0.16, Math.PI / 2 + 0.1),
+          // One corner turns to the camera. The other goes round by the boots.
+          // Both are still by the end, so the celebration starts from rest.
+          ...(a
+            ? [frame(24.86, 0.6, 0.93, 0.8, 0, 0.08, turn), frame(25.22, 0.22, 0.95, 0.9, 0, 0, 4.3)]
+            : [frame(24.86, 0.56, 0.93, 0.76, 0, 0.08, turn), frame(25.22, 0.14, 0.95, 0.78, 0, 0, turn)]),
+          frame(duration, a ? 0.22 : 0.14, 0.95, a ? 0.9 : 0.78, 0, 0, a ? 4.3 : turn),
+        );
+      }
     } else {
       const fall = [-0.33, 0.142, 0, -Math.PI * 0.5, 0, 0];
       if (m.move === "aerial")
@@ -423,7 +439,11 @@
       return decision(m)
         ? "The official calls for the bell"
         : !pin(m)
-          ? "Submission locked in!"
+          ? t < locked
+            ? "Looking for the submission"
+            : t < taps[0]
+              ? "Submission locked in!"
+              : "Tap out!"
           : t < count[0]
             ? "Cover!"
             : t < count[1]
@@ -880,6 +900,8 @@
     duration,
     tagAt,
     count,
+    locked,
+    taps,
     bell,
     opening,
     closing,

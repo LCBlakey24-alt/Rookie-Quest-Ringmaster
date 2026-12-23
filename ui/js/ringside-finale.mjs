@@ -179,7 +179,11 @@ export function finalePlan(m, tracks, frame, M) {
   const winner = start(w);
   // Step round the fallen opponent before turning to the camera.
   const round = fell && w ? [[from * 1.02, 0.18]] : [];
-  walk(winner, [...round, [spot.x, spot.z]], 0.6, fell && w ? 2.9 : 2.5, 0.1 * toRef);
+  // After a hold the winner starts by the shoulder. Set off sooner, ahead of
+  // the official, and go along the legs first.
+  const far = round.length && from * winner[0][1] < 0.4;
+  if (far) round.unshift([from * 0.6, -0.76]);
+  walk(winner, [...round, [spot.x, spot.z]], far ? 0.25 : 0.6, fell && w ? 2.9 : 2.5, 0.1 * toRef);
   if (party.title) {
     turnTo(winner, party.meet - 0.45, party.hand + 0.1, 0.72 * toRef);
     turnTo(winner, party.hand + 0.75, party.lift + 0.1, 0);

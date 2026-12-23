@@ -288,16 +288,29 @@ function direct(camera, m, t, action, c, M, style, screenTop) {
     aim = 0.27;
     centre += front * 0.34;
   } else if (cover) {
-    angle = (m.winner ? 1 : -1) * 0.278;
-    distance = 2.69;
-    height = 1.34;
-    aim = 0.507;
+    // The armbar from the head end: the stretched arm in profile between the
+    // two faces, and the hand that taps. Close in as the winner sits down.
+    const close = ease(t, 20.95, 21.8);
+    angle = front * (0.92 + 0.26 * close - 0.08 * ease(t, 21.9, 22.9));
+    distance = 3.75 - 0.7 * close;
+    height = 2 - 0.28 * close;
+    aim = 0.84 - 0.48 * close;
+    centre += front * 0.3;
   } else if (t >= 23.22) {
     const rise = ease(t, 23.22, 24.61);
     aim = 0.66 + 0.633 * rise;
     distance = 4.38 - 0.195 * rise;
     height = 1.81;
     angle = (m.winner ? 1 : -1) * (0.238 + 0.107 * rise);
+    if (end && !M.pin(m)) {
+      // Stay with the hold as it comes off, and pull out as the winner gets up.
+      const up = ease(t, 23.22, 24.5);
+      angle = front * (1.1 - 0.4 * up);
+      distance = 3.05 + 1.55 * up;
+      height = 1.72 + 0.2 * up;
+      aim = 0.36 + 0.68 * up;
+      centre += front * 0.3 * (1 - up);
+    }
   }
   if (mode === "arena") {
     distance = 15.56;

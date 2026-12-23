@@ -438,7 +438,13 @@
       const who = lead ? z : a;
       line = who + " goes on the attack.";
       if (t >= 20.82)
-        line = M.pin(m) ? who + " presses the shoulders to the mat." : who + " tightens the hold.";
+        line = M.pin(m)
+          ? who + " presses the shoulders to the mat."
+          : t < M.locked
+            ? who + " goes after the arm."
+            : t < M.taps[0]
+              ? who + " leans back on a cross armbar."
+              : (lead ? a : z) + " taps out!";
       else if (t >= 20.25) line = "A heavy landing shakes the ring.";
       else if (m.move === "aerial" && t >= 16.7)
         line = who + (t >= 19.155 ? " dives from the top rope!" : " heads for the top rope.");
