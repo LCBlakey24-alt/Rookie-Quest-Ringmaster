@@ -145,11 +145,11 @@ test("a gripping palm faces the body it holds", async () => {
     "chokeslam lifter hand 0": 0.65,
     "chokeslam lifter hand 1": 0.62,
     "suplex lifter hand 1": 0.57,
+    // The arm is round the neck, so its hand reaches past what it holds.
+    "suplex lifter hand 0": 0.3,
   };
   for (const key of Object.keys(firm)) assert.ok(holds.has(key), `${key} is in the matches`);
   for (const [key, { sum, frames }] of holds) {
-    // Fingers inside the waistband leave this palm on the outside.
-    if (key === "suplex lifter hand 0") continue;
     const least = firm[key] ?? 0.4;
     assert.ok(sum / frames > least, `${key} faces its hold by ${(sum / frames).toFixed(2)}, not ${least}`);
   }
