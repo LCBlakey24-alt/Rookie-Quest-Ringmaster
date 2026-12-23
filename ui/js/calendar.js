@@ -120,6 +120,54 @@
       return inventoryPreview(date);
     });
   }
+  // ---- What the look of a show costs --------------------------------------
+  // The stage, its ramp and lights and the fireworks of a date (`bill` in
+  // arena-layout.js). Nothing is charged until the show settles.
+  const stagingUsual = (date) => Layout.FIREWORKS_USUAL[date.special ? "special" : "weekly"];
+  const fireworksLevel = ({ touringLevels, touringAssets }) =>
+    Number.isInteger(touringLevels?.fireworks) ? touringLevels.fireworks
+      : Array.isArray(touringAssets) && touringAssets.includes("fireworks") ? 5 : 0;
+  // A stage that is already in the truck: the set of a ready-made company's
+  // weekly show, or one that an earlier show in the archive was held on.
+  const setName = (arena) => arena?.stage && (arena.stage === "custom" ? arena.design : arena.stage);
+  // Prices any look for a date. Reads the career once, for a page of prices.
+  function stagingPrices(date) {
+    const designs = State.readJson(State.STORAGE_KEYS.stageDesigns, null)?.designs ?? {},
+      built = new Set([State.getHouse()?.shows.weekly.arena, ...State.getShowHistory().map((show) => show.calendar?.arena)].map(setName)),
+      terms = {
+        screens: inventoryPreview(date).items.some(({ id }) => id === "led-scenery"),
+        included: stagingUsual(date),
+        level: fireworksLevel(State.getCampaignState()),
+      };
+    return (arena) => Layout.bill(arena, date.venueTier, {
+      ...terms,
+      design: arena.stage === "custom" ? designs[arena.design] : undefined,
+      built: Boolean(setName(arena)) && built.has(setName(arena)),
+    });
+  }
+  function stagingPreview(date = dateFor(State.getWeek())) {
+    const { items, cost, rating } = stagingPrices(date)(date.arena),
+      hire = inventoryPreview(date).hireCost,
+      cash = Math.max(0, Number(State.getCampaignState().cash || 0)),
+      money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+    // Nobody builds on credit. The building's own stage is always free.
+    const problem = cost && cost + hire > cash
+      ? `The stage, lights and fireworks cost ${money(cost)}${hire ? ` and the hired equipment ${money(hire)}` : ""}, and there is ${money(cash)} in the bank. Choose a cheaper look, or the building's own stage for nothing.`
+      : "";
+    return { version: 1, week: date.week, items, cost, rating, problem };
+  }
+  // The look every building has for nothing.
+  const PLAIN = Object.freeze({ stage: "house", fireworks: "none" });
+  window.RingmasterStaging = Object.freeze({
+    preview: stagingPreview,
+    // What a date would cost with one part of its look changed.
+    prices(date) {
+      const price = stagingPrices(date);
+      return (arena, part) => price(Layout.complete(Layout.merge(arena, part), date.venueTier, stagingUsual(date)));
+    },
+    plain: (week) => setPlan(week, { arena: PLAIN }),
+  });
+
   window.RingmasterProductionInventory = Object.freeze({
     modules, read: readInventory, modes: showModes, preview: inventoryPreview, fits: moduleFits, problem: moduleProblem,
     buy: id => editInventory(id, "buy"),
@@ -201,7 +249,12 @@
       .map(Number)
       .filter((at) => at <= week && own(at) && same(at))
       .sort((a, b) => b - a)[0];
-    return from === undefined ? Layout.clean(house?.shows[kind].arena) : Layout.clean(plans[from].arena);
+    const usual = Layout.clean(house?.shows[kind].arena);
+    if (from === undefined) return usual;
+    // Fireworks are used up on the night. The next show goes back to the usual ones.
+    const { fireworks, ...look } = Layout.clean(plans[from].arena),
+      tonight = from === week && fireworks ? fireworks : usual.fireworks;
+    return { ...look, ...(tonight ? { fireworks: tonight } : {}) };
   }
   // Which of a company's four shows a date is. The season's last special event is the finale.
   function showKind(week, special = specialWeek(monthOf(week)) === week) {
@@ -287,7 +340,7 @@
       venue: venue.name,
       venueId: venue.id,
       venueTier: venue.venueTier,
-      arena: Layout.complete(arenaChoice(week, special), venue.venueTier),
+      arena: Layout.complete(arenaChoice(week, special), venue.venueTier, stagingUsual({ special })),
       // A ready-made company's own name for the event.
       ...(special && State.getHouse() ? { event: State.getHouse().shows[showKind(week, special)].name } : {}),
       capacity: venue.capacity,

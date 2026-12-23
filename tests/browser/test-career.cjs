@@ -22,6 +22,7 @@ function career(mode) {
     "inbox",
     "sponsors",
     "finance",
+    "tv",
     "broadcast",
     "seasons",
     "owner",
@@ -41,6 +42,7 @@ function career(mode) {
     calendar: window.RingmasterCalendar,
     layout: window.RingmasterArenaLayout,
     stories: window.RingmasterStories,
+    window,
     promotion: vm.runInContext("Promotion", context),
   };
 }

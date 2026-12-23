@@ -87,9 +87,11 @@
     const production = window.RingmasterSim.productionShowEffects(card, setup);
     const productionPackageCost = production.productionCost + production.overrunFine;
     const moduleHire = window.RingmasterProductionInventory.preview(date).hireCost;
-    const productionCost = productionPackageCost + moduleHire;
+    // The stage, its lights and the fireworks.
+    const staging = window.RingmasterStaging.preview(date);
+    const productionCost = productionPackageCost + moduleHire + staging.cost;
     const due = gate.net - payroll.total + finance.net + (tv?.fee || 0) - productionCost;
-    return { gate, payroll, finance, tv, productionCost, productionPackageCost, moduleHire, deals, ring, sponsorTotal, due, net: due + sponsorTotal };
+    return { gate, payroll, finance, tv, productionCost, productionPackageCost, moduleHire, staging, deals, ring, sponsorTotal, due, net: due + sponsorTotal };
   }
 
   function status(cash = State.getCampaignState().cash, weeksInRed = read().weeksInRed) {

@@ -2,8 +2,9 @@
   How a promotion sets up a hall: what it chose for a date, and the usual
   set-up of each room where it chose nothing. The choice is part of a date's
   plan in the calendar and is saved with the show, so an old show replays in the
-  hall it was held in. It changes what 3D matches look like, never a result, a
-  gate or a bill.
+  hall it was held in. It changes what 3D matches look like, never a result or a
+  gate. The building, the barricade and the ring go with the hire. A stage, a ramp,
+  lights and a fireworks display have a price: see `bill`.
 
   The 3D side draws these from hall-plan.mjs, ringside-rooms.mjs and
   stage-plan.mjs, which have the same lists.
@@ -914,6 +915,175 @@
     option("follow", "Following the wrestler", ""),
     option("still", "Keeping still", ""),
   ]);
+  // The display that opens the show, from the smallest to the largest. An
+  // entrance has its own sparks unless there are no fireworks at all.
+  // show-pyro.mjs says what each one fires, and has the same sizes.
+  const FIREWORKS = Object.freeze([
+    option("none", "No fireworks", "The lights go down and the music starts"),
+    option("small", "A few fountains", "Four fountains of sparks and a few crossing shots"),
+    option(
+      "big",
+      "Fountains and a curtain",
+      "A row of fountains, and a curtain of sparks down the front of the stage",
+    ),
+    option(
+      "full",
+      "The full display",
+      "Shells, sparks all the way down the ramp and jets from the ring posts",
+    ),
+    option("sky", "Stadium sky", "The full display, with shells high over the roof"),
+  ]);
+  // The largest display each size of building has the height for.
+  const FIREWORKS_ROOM = Object.freeze({
+    school: 0,
+    hall: 1,
+    fieldhouse: 2,
+    theatre: 2,
+    arena: 3,
+    stadium: 4,
+  });
+  const displaySize = (id) => FIREWORKS.findIndex((item) => item.id === id);
+  const displayFor = (id, tier) =>
+    FIREWORKS[Math.min(displaySize(id), FIREWORKS_ROOM[tier] ?? FIREWORKS.length - 1)].id;
+
+  // ---- What it costs -------------------------------------------------------
+  // Dollars for a community hall. A bigger building takes more of everything.
+  const SCALE = Object.freeze({ school: 0.6, hall: 1, fieldhouse: 1.5, theatre: 2, arena: 6, stadium: 12 });
+  const PRICES = Object.freeze({
+    // A small set, an ordinary one, and one with moving parts or a lot of building in it.
+    set: [300, 600, 1000],
+    ramp: { slope: 0, level: 0, runway: 200, high: 400 },
+    floor: { house: 0, boards: 50, matting: 50, carpet: 50, steel: 100, lit: 300, squares: 500, screen: 900 },
+    beams: { off: 0, ramp: 250, sky: 250, both: 450 },
+    // Each kind of light in one place. Everywhere is two and a half times that.
+    parts: { tubes: 100, lamps: 100, struts: 100, fire: 250, lasers: 300, screens: 400 },
+    everywhere: 2.5,
+    // A piece of the promotion's own stage, up to the price of three large sets.
+    piece: { screen: 40, wall: 40, other: 10 },
+  });
+  // Presentation points for the same things, whatever the building.
+  const POINTS = Object.freeze({
+    set: [0.2, 0.3, 0.5],
+    ramp: { slope: 0, level: 0, runway: 0.1, high: 0.2 },
+    floor: {
+      house: 0,
+      boards: 0.1,
+      matting: 0.1,
+      carpet: 0.1,
+      steel: 0.1,
+      lit: 0.2,
+      squares: 0.2,
+      screen: 0.3,
+    },
+    beams: { off: 0, ramp: 0.2, sky: 0.2, both: 0.3 },
+    part: 0.1,
+  });
+  // A display costs the same wherever it is fired. The crew bring a small one to
+  // any show and a big one to a special event, within the running costs.
+  const FIREWORKS_USUAL = Object.freeze({ weekly: "small", special: "big" });
+  const FIREWORKS_COST = Object.freeze({ none: 0, small: 300, big: 1500, full: 6000, sky: 18000 });
+  const FIREWORKS_POINTS = Object.freeze({ none: 0, small: 0.1, big: 0.5, full: 1, sky: 2 });
+  const words = (text) => text.split(" ");
+  const SMALL_SETS = words(
+    "frames lines slant diamonds gantry city scrapyard petals wreck whitewind raisedfist thermometer corner " +
+      "goalposts owl faultline goldmine hail hotsun tablets loudhailer powercut swords bluefire scorched",
+  );
+  const LARGE_SETS = words(
+    "skyline castle coliseum galleon machine screens concert catwalk whirl upside robots spider serpent revs " +
+      "header quarters split pixels lighthouse shipsbow volcano eclipse parachutes shockwave clock wreckingball " +
+      "furnace giants typhoon dragon elephant craneyard falcon vertigo domes",
+  );
+  // Set again from the truck, a stage costs a quarter. Built from screens, it
+  // needs new pictures and no carpenters, and costs half.
+  const AGAIN = 0.25,
+    ON_SCREENS = 0.5;
+  // Each level of the fireworks package from the Touring shop takes this much off.
+  const PACKAGE = 0.05;
+
+  /*
+    The bill for how a show looks: the stage with the ramp and lights it comes
+    with, anything added to it, and the fireworks. `built` is a stage that has been
+    used before, `screens` that its scenery is made of screens the show already
+    has. A display no larger than `included` is part of the running costs, and
+    `level` is that of the promotion's own fireworks package.
+  */
+  function bill(choice, tier, { design, built = false, screens = false, included = "none", level = 0 } = {}) {
+    const now = stageOf(choice, design),
+      usual = usualStage(clean(choice), design),
+      scale = SCALE[tier] ?? 1,
+      high = tier === "arena" || tier === "stadium";
+    const ramp = now.ramp === "high" && !high ? "runway" : now.ramp;
+    const items = [],
+      name = (list, id) => list.find((item) => item.id === id).name;
+    // What the stage comes with is one line, and what was changed is another each.
+    const set = { cost: 0, rating: 0 };
+    if (now.stage === "custom") {
+      const pieces = design?.pieces ?? [];
+      const worth = pieces.reduce((sum, { kind }) => sum + (PRICES.piece[kind] ?? PRICES.piece.other), 0);
+      set.cost = Math.min(3 * PRICES.set[2], worth);
+      set.rating = POINTS.set[set.cost > PRICES.set[1] ? 2 : set.cost > PRICES.set[0] ? 1 : 0];
+    } else if (now.stage !== STAGES[0].id) {
+      const size = SMALL_SETS.includes(now.stage) ? 0 : LARGE_SETS.includes(now.stage) ? 2 : 1;
+      set.cost = PRICES.set[size];
+      set.rating = POINTS.set[size];
+    }
+    if (screens) set.cost *= ON_SCREENS;
+    const add = (own, id, label, cost, rating) => {
+      if (own) {
+        set.cost += cost;
+        set.rating += rating;
+      } else if (cost) items.push({ id, name: label, cost, rating });
+    };
+    add(now.ramp === usual.ramp, "ramp", name(RAMPS, ramp), PRICES.ramp[ramp], POINTS.ramp[ramp]);
+    add(
+      now.floor === usual.floor,
+      "floor",
+      name(FLOORS, now.floor),
+      PRICES.floor[now.floor],
+      POINTS.floor[now.floor],
+    );
+    add(
+      now.beams === (usual.beams ?? "off"),
+      "beams",
+      "Moving lights beside the ramp",
+      PRICES.beams[now.beams],
+      POINTS.beams[now.beams],
+    );
+    for (const { id, name: label } of PARTS) {
+      const place = now.parts[id];
+      if (place === "off") continue;
+      const cost = PRICES.parts[id] * (place === "all" ? PRICES.everywhere : 1);
+      add(place === (usual.parts[id] ?? "off"), id, label, cost, POINTS.part);
+    }
+    if (built) set.cost *= AGAIN;
+    if (set.cost) {
+      const own = now.stage === "custom";
+      items.unshift({
+        id: "stage",
+        name: own ? (design?.name ?? "Your own stage") : name(STAGES, now.stage),
+        ...set,
+        ...(built ? { built } : {}),
+      });
+    }
+    for (const item of items) item.cost = Math.max(50, Math.round((item.cost * scale) / 50) * 50);
+    const chosen = clean(choice).fireworks,
+      display = chosen && displayFor(chosen, tier);
+    if (display && displaySize(display) > displaySize(included))
+      items.push({
+        id: "fireworks",
+        name: name(FIREWORKS, display),
+        cost:
+          Math.round((FIREWORKS_COST[display] * (1 - PACKAGE * Math.max(0, Math.min(10, level)))) / 50) * 50,
+        rating: FIREWORKS_POINTS[display],
+      });
+    for (const item of items) item.rating = Math.round(item.rating * 10) / 10;
+    return {
+      items,
+      cost: items.reduce((sum, item) => sum + item.cost, 0),
+      rating: Math.round(items.reduce((sum, item) => sum + item.rating, 0) * 10) / 10,
+    };
+  }
+
   const known = (list, id) => list.some((item) => item.id === id);
   const sizeOf = (hall) => Object.keys(HALLS).find((tier) => known(HALLS[tier], hall));
 
@@ -946,6 +1116,7 @@
       ["floor", FLOORS],
       ["beams", BEAMS],
       ["moves", MOVES],
+      ["fireworks", FIREWORKS],
     ])
       if (known(list, choice[part])) out[part] = choice[part];
     if (ownStage(choice)) Object.assign(out, { stage: "custom", design: choice.design });
@@ -984,6 +1155,8 @@
     if (choice.beams !== undefined && !known(BEAMS, choice.beams))
       return "Choose what the ramp lights shine on from the list.";
     if (choice.moves !== undefined && !known(MOVES, choice.moves)) return "Choose a movement on the list.";
+    if (choice.fireworks !== undefined && !known(FIREWORKS, choice.fireworks))
+      return "Choose fireworks on the list.";
     if (choice.parts !== undefined) {
       const chosen =
         choice.parts && typeof choice.parts === "object" ? Object.entries(choice.parts) : [["", ""]];
@@ -993,7 +1166,9 @@
     return "";
   }
   // Everything a show needs, with the room's usual set-up filled in.
-  function complete(choice, tier) {
+  // `usual` is the display of a show that has chosen none. One saved before there
+  // was a choice says nothing, and has as many fireworks as its building can take.
+  function complete(choice, tier, usual) {
     const { halls = {}, ...parts } = clean(choice);
     const list = Object.hasOwn(HALLS, tier) ? HALLS[tier] : null;
     return {
@@ -1001,16 +1176,21 @@
       ringside: SPACE.usual,
       ...(list ? { hall: halls[tier] ?? list[0].id } : {}),
       ...parts,
+      ...(parts.fireworks || usual ? { fireworks: displayFor(parts.fireworks ?? usual, tier) } : {}),
     };
   }
 
+  // A stage as it comes. `design` is one of the promotion's own.
+  const usualStage = ({ stage }, design) =>
+    stage === "custom" && design
+      ? { ramp: "slope", floor: "house", ...clean(design), id: "custom", parts: {} }
+      : (STAGES.find(({ id }) => id === stage) ?? STAGES[0]);
   // The stage a show has, with everything not chosen as the stage comes.
-  function stageOf(choice) {
-    const chosen = clean(choice),
-      own = chosen.stage === "custom" && window.RingmasterStageDesigns?.get(chosen.design),
-      usual = own
-        ? { ramp: "slope", floor: "house", ...clean(own), id: "custom", parts: {} }
-        : (STAGES.find(({ id }) => id === chosen.stage) ?? STAGES[0]);
+  function stageOf(choice, design) {
+    const chosen = clean(choice);
+    if (chosen.stage === "custom") design ??= window.RingmasterStageDesigns?.get(chosen.design);
+    const usual = usualStage(chosen, design),
+      own = usual.id === "custom";
     const {
       ramp = usual.ramp,
       floor = usual.floor,
@@ -1047,7 +1227,11 @@
     PLACES,
     BEAMS,
     MOVES,
+    FIREWORKS,
+    FIREWORKS_ROOM,
+    FIREWORKS_USUAL,
     stageOf,
+    bill,
     clean,
     merge,
     problem,

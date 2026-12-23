@@ -329,7 +329,12 @@ test("a career of your own has the founders and the usual rivals, and a rebrand 
   assert.equal(State.getHouse(), null);
   assert.deepEqual(plain(State.showLook()), { promotion: "Fictional Foundry" }, "in the house colours");
   assert.equal(State.getRoster()[0].name, "Raven Blade");
-  assert.deepEqual(plain(Calendar.dateFor(1).arena), { barricade: "square", ringside: 3.6, hall: "brick" });
+  assert.deepEqual(plain(Calendar.dateFor(1).arena), {
+    barricade: "square",
+    ringside: 3.6,
+    hall: "brick",
+    fireworks: "small",
+  });
   assert.equal(Calendar.RIVALS[0], "American Wrestling Union");
   // An opening cannot be slipped in through the profile.
   State.startCampaign({ brand_name: "Fictional Foundry", starting_cash: 1, house: { country: "US" } });
