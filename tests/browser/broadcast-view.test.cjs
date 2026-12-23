@@ -77,6 +77,55 @@ test("the broadcast camera shows both wrestlers through the key moment of every 
   }
 });
 
+// The clock covers the top of the picture and the caption bar the bottom. On a
+// scale from -1 to 1 up the frame, they leave -0.67 to 0.84 clear.
+test("heads stay under the clock and boots stay in sight through every lift", async () => {
+  const { PerspectiveCamera, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
+  const { broadcastShot } = await import("../../ui/js/ringside-broadcast.mjs");
+  const lens = new PerspectiveCamera(36, 16 / 9, 0.1, 60);
+  const lifts = [
+    ["suplex"],
+    ["chokeslam"],
+    ["powerbomb", null],
+    ["powerbomb", "popup"],
+    ["powerbomb", "spinebuster"],
+    ["powerbomb", "driver"],
+    ["powerbomb", "cutter"],
+  ];
+  for (const [key, form] of lifts) {
+    const each = await stage(booked(pair, 1), key);
+    for (const { label, beat, poses, pair: at } of each(form)) {
+      const turned = form === "spinebuster" || form === "cutter" ? -1 : 1;
+      const variant = turned * (beat.offense ? -1 : 1);
+      for (let dt = -4; dt <= 1.5; dt += 0.1) {
+        const { lead, opponent } = at(dt, variant);
+        const action = poses(dt, variant).map((p, side) => ({
+          x: (side ? -1 : 1) * p.x,
+          z: (side ? -1 : 1) * p.z,
+        }));
+        const { from, aim } = broadcastShot(beat, beat.landing + dt / beat.length, action);
+        lens.position.set(...from);
+        lens.lookAt(...aim);
+        lens.updateMatrixWorld();
+        const height = (q, by) =>
+          q
+            .clone()
+            .add(new Vector3(0, by, 0))
+            .project(lens).y;
+        for (const body of [lead, opponent]) {
+          const when = `${key} ${label} at ${dt.toFixed(1)}`;
+          const crown = height(body[4], 0.15);
+          assert.ok(crown < 0.8, `${when}: head at ${crown.toFixed(2)}`);
+          for (const ankle of [10, 16]) {
+            const sole = height(body[ankle], -0.09);
+            assert.ok(sole > -0.76, `${when}: boot at ${sole.toFixed(2)}`);
+          }
+        }
+      }
+    }
+  }
+});
+
 test("the camera walks round the ring at an operator's pace and is the same from either corner", async () => {
   const { broadcastShot } = await import("../../ui/js/ringside-broadcast.mjs");
   const still = [

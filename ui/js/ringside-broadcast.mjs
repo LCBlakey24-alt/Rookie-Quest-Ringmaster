@@ -113,17 +113,26 @@ export function broadcastShot(beat, u, action, clock = 0) {
   const s = beat.offense ? -1 : 1;
   if (lifts.includes(beat.key)) {
     const suplex = beat.key === "suplex";
+    // Follow the pair towards the near ropes as well as along the ring.
+    const z = (action[0].z + action[1].z) * 0.5;
     const r = throwPhase(beat.key, u, beat.length, beat.form);
     const dt = (u - beat.landing) * beat.length;
     // Hold the wide composition through release. Let the wrestlers
     // fall through the frame before following them onto the mat.
     const lift = ease(r, 0.274, 0.426) * (1 - ease(dt, -0.22, 0.39));
     const fall = ease(dt, -0.235, 0.324) * (1 - ease(r, 0.688, 0.919));
-    const range = 4.15 + lift * (suplex ? 1.82 : 1.17) + (suplex ? 0.55 * fall : 0);
+    // Thrown clear overhead: back and up until the head is under the clock.
+    const thrown =
+      beat.form === "cutter"
+        ? ease(dt, -1.75, -0.85) * (1 - ease(dt, -0.55, 0.25))
+        : beat.form === "popup"
+          ? ease(dt, -3, -2.2) * (1 - ease(dt, -1.9, -1.1))
+          : 0;
+    const range = 4.4 + lift * (suplex ? 2 : 0.92) + (suplex ? 0.45 * fall : 0) + 0.85 * thrown;
     const pan = s * arc(beat)(u)[0];
     return {
-      from: [x + range * Math.sin(pan), 2.59 + 0.706 * lift + 0.199 * fall, range * Math.cos(pan)],
-      aim: [x, 1.015 + lift * (suplex ? 0.473 : 0.194) - fall * (suplex ? 0.549 : 0.325), 0],
+      from: [x + range * Math.sin(pan), 2.59 + 0.706 * lift + 0.199 * fall, z + range * Math.cos(pan)],
+      aim: [x, 0.9 + lift * (suplex ? 0.588 : 0.309) - fall * (suplex ? 0.434 : 0.21) + 0.23 * thrown, z],
     };
   }
   if (beat.key === "dropkick") {
