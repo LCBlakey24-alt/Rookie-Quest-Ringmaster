@@ -49,6 +49,56 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.waitForSelector('#model[data-scene="3d"]', { timeout: 20000 });
     await page.click("#swapView");
     assert.equal(await page.isVisible("#pressPhoto"), true);
+    // Ring wear, hair colour and facial hair show on the ring model. Compare the
+    // middle of the chest, the scalp and the jaw on the real render.
+    assert.ok(await page.isDisabled("#beard"));
+    assert.deepEqual(await page.$$eval("#wear option", (all) => all.map((o) => o.value)), [
+      "Singlet",
+      "Top and tights",
+    ]);
+    const spots = { chest: [372, 245], hair: [366, 84], jaw: [382, 148] };
+    const shown = () => page.waitForSelector('#model[data-scene="3d"]', { timeout: 20000 });
+    const hue = (x, y) =>
+      page.locator("#model").evaluate(
+        (c, [x, y]) => {
+          const { data } = c.getContext("2d").getImageData(x - 4, y - 4, 9, 9);
+          return [0, 1, 2].map((j) => data.filter((_, i) => i % 4 === j).reduce((a, b) => a + b) / 81);
+        },
+        [x, y],
+      );
+    const tint = (id, value) =>
+      page.locator(id).evaluate((el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, value);
+    await page.click('#photoSets button[value=""]');
+    await page.selectOption("#frame", "male");
+    await page.selectOption("#hair", "Crop");
+    await tint("#gear", "#2040d0");
+    await tint("#hairColour", "#1c1717");
+    await shown();
+    const [singlet, dark, shaven] = [
+      await hue(...spots.chest),
+      await hue(...spots.hair),
+      await hue(...spots.jaw),
+    ];
+    assert.ok(singlet[2] > 1.5 * singlet[0], "blue singlet over the chest: " + singlet);
+    await page.selectOption("#wear", "Trunks");
+    await tint("#hairColour", "#dcd3b3");
+    await page.selectOption("#beard", "Full");
+    await shown();
+    const [bare, fair, beard] = [
+      await hue(...spots.chest),
+      await hue(...spots.hair),
+      await hue(...spots.jaw),
+    ];
+    assert.ok(bare[0] > 1.3 * bare[2] && bare[0] > 60, "bare chest in trunks: " + bare);
+    assert.ok(fair[1] > 1.8 * dark[1], "fair hair: " + dark + " to " + fair);
+    assert.ok(Math.abs(beard[1] - shaven[1]) > 12, "beard on the jaw: " + shaven + " to " + beard);
+    await page.selectOption("#frame", "female");
+    assert.equal(await page.inputValue("#wear"), "Singlet");
+    assert.equal(await page.inputValue("#beard"), "None");
+    await page.selectOption("#wear", "Top and tights");
     await page.selectOption("#attire", "Fringe");
     assert.equal(await page.isVisible("#model"), true);
     const before = await fetchSave();
@@ -87,6 +137,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     const actor = keys.ringmaster_studio.wrestlers[0];
     assert.equal(actor.frame, "female");
     assert.equal(actor.attire, "Fringe");
+    assert.deepEqual([actor.wear, actor.beard, actor.hairColour], ["Top and tights", "None", "#dcd3b3"]);
     assert.equal(actor.photo, undefined, "local upload supersedes the selected set");
     assert.equal(actor.id, "CAW-" + "42".repeat(12));
     assert.match(actor.image, /^data:image\/webp;base64,/);
@@ -176,8 +227,10 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         scene,
         { timeout: 20000 },
       );
-    const requestedArena = () => page.evaluate(() =>
-      performance.getEntriesByType("resource").some(e => e.name.endsWith("/ringside-arena.mjs")));
+    const requestedArena = () =>
+      page.evaluate(() =>
+        performance.getEntriesByType("resource").some((e) => e.name.endsWith("/ringside-arena.mjs")),
+      );
     const optIn = async () => {
       await page.click("#matchView");
       await page.click("#risk3D");
@@ -194,19 +247,24 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.click("#matchView");
     assert.match(await page.innerText("#viewWarning"), /at your own risk/);
     await page.keyboard.press("Escape");
-    await page.waitForSelector("#viewWarning", {state:"hidden"});
+    await page.waitForSelector("#viewWarning", { state: "hidden" });
     assert.equal(await requestedArena(), false);
     assert.equal(await page.inputValue("#timecode"), "5.1");
     await optIn();
     await waitScene("3d");
     assert.ok(await page.isVisible("#coverStyle"));
     assert.equal(await page.inputValue("#coverStyle"), "auto");
-    for (const [width, height] of [[390, 844], [640, 360], [1280, 720], [1440, 960]]) {
+    for (const [width, height] of [
+      [390, 844],
+      [640, 360],
+      [1280, 720],
+      [1440, 960],
+    ]) {
       await page.setViewportSize({ width, height });
       assert.ok(
-        await page.locator("#ringside").evaluate(
-          (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
-        ),
+        await page
+          .locator("#ringside")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1),
         "3D controls overflow at " + width,
       );
     }
@@ -427,7 +485,9 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     for (const offset of [2, 4.1, 4.5, 4.9]) {
       await seek(Number(chapter) + offset);
       assert.equal(await landings(), "physics");
-      const physics = await action(), words = await caption(), clock = await page.inputValue("#timecode");
+      const physics = await action(),
+        words = await caption(),
+        clock = await page.inputValue("#timecode");
       await page.selectOption("#chapter", "landings");
       assert.equal(await landings(), "scripted");
       assert.equal(await page.inputValue("#chapter"), "");

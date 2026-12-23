@@ -87,6 +87,14 @@ float contact(float here){
   }
   return total/weight;
 }
+// Skin throws light back into its own folds, so a crease between the shoulder
+// blades turns a deeper red-brown, not black. Cooler, darker surfaces do not.
+vec3 folded(float open,vec3 c){
+  float flesh=smoothstep(.12,.34,(c.r-c.b)/max(c.r,.02))*smoothstep(.06,.2,c.r);
+  float v=mix(open,.3+.7*open,flesh);
+  vec3 a=2.0404*c-.3324,b=.6417-4.7951*c,d=2.7552*c+.6903;
+  return mix(vec3(v),max(vec3(v),((v*a+b)*v+d)*v),flesh);
+}
 void main(){
   vec3 c=texture2D(feed,uv0).rgb;
   float distance=distanceAt(uv0);
@@ -119,7 +127,7 @@ void main(){
     // Video walls flag themselves in the spare channel of the feed. A
     // lamp's core is clipped white, which a paper sign never quite is.
     float glow=max(1.-step(.75,texture2D(feed,uv0).a),smoothstep(.965,1.,light(c)));
-    c*=mix(1.,contact(distance),.85*(1.-glow));
+    c*=mix(vec3(1.),folded(contact(distance),c),.85*(1.-glow));
     // House lights down. The truss lights the ring and spills on to the
     // first rows. A follow spot picks out a wrestler on the ramp.
     vec4 w=toWorld*vec4(uv0*2.-1.,raw*2.-1.,1.);
