@@ -5,6 +5,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { designFor, entranceColour } from "./ringside-stagefx.mjs";
 import { graphics } from "./show-graphics.mjs";
+import { takenBy } from "./show-reel.mjs";
 
 // The picture on each shape, in pixels. A ribbon runs end to end.
 export const shapes = {
@@ -15,6 +16,10 @@ export const shapes = {
   // One side of the ring, and a ring post lying on its side.
   apron: [1216, 192],
   post: [1280, 128],
+  // Everything on the stage that is built of screens, as one picture.
+  stage: [1024, 576],
+  // The show's own artwork for the wall behind the scenery. It stands still.
+  home: [1024, 576],
 };
 // Pictures move on this many times a second, whatever the display does.
 export const rate = 30;
@@ -98,7 +103,8 @@ export function screenMaterial(
 export function videoFeed(show, { motion = false } = {}) {
   const screens = {};
   let art = graphics(show, null, { motion });
-  let last = "";
+  let last = "",
+    drawn = null;
   // `shape` is one of the shapes, or how many times longer than high a board is.
   function screen(shape) {
     if (shape > 0) shape = Math.round(4 * shape) / 4;
@@ -113,6 +119,7 @@ export function videoFeed(show, { motion = false } = {}) {
     map.anisotropy = 4;
     if (shape === "ribbon" || shape === "post") map.wrapS = T.RepeatWrapping;
     screens[shape] = { map, canvas, c: canvas.getContext("2d") };
+    if (shape === "home") drawn = null;
     last = "";
     return map;
   }
@@ -147,8 +154,17 @@ export function videoFeed(show, { motion = false } = {}) {
       const key = JSON.stringify(now);
       if (key === last) return;
       last = key;
-      for (const { map, canvas, c } of Object.values(screens)) {
-        art.draw(c, canvas.width, canvas.height, now);
+      for (const [shape, { map, canvas, c }] of Object.entries(screens)) {
+        // The scenery shows itself until somebody takes it over, and only then
+        // needs a picture.
+        if (shape === "home") {
+          if (drawn === art) continue;
+          art.home(c, canvas.width, canvas.height);
+          drawn = art;
+        } else if (shape === "stage") {
+          if (!takenBy(now)) continue;
+          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true });
+        } else art.draw(c, canvas.width, canvas.height, now);
         map.needsUpdate = true;
       }
     },

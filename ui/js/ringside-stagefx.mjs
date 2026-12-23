@@ -162,14 +162,28 @@ export function wideMatch({ outdoors, run, rise }, screenTop) {
 // The wide entrance camera rides a crane over the ring and draws in from
 // fifteen metres to ten as the wrestler comes down the ramp. It stays above
 // the posts, the ropes and the cage throughout. It starts on the whole stage,
-// screen included, and settles on the wrestler. Returns the camera and the
-// point it looks at.
-export function wideEntrance(z, ground) {
+// screen included, and settles on the wrestler. Returns the camera, the point
+// it looks at and the lens. `top` is the top of the stage above its own deck's
+// usual height: whatever does not fit the usual lens gets a wider one, which
+// closes in over the first steps. `run` is how much further off the stage is.
+export const usualLens = 36;
+export function wideEntrance(z, ground, top = 0, run = 0) {
   const down = smooth(z, -15.8, -9);
-  const y = 4.95 - 0.2 * down;
+  // A stage that stands higher takes the camera up with it.
+  const lift = Math.max(0, ground - 0.27);
+  const y = 4.95 - 0.2 * down + lift;
   const from = [0, y, z + 15.2 - 5.2 * down];
-  const aim = 3.85 + (ground + 0.95 - 3.85) * down;
-  return { from, aim: [0, aim, z] };
+  let aim = 3.85 + lift + (ground + 0.95 - 3.85 - lift) * down,
+    lens = usualLens;
+  const low = Math.atan2(ground - 0.2 - y, 15.2),
+    high = Math.atan2(top + lift + 0.3 - y, 16.7),
+    whole = ((high - low) * 180) / Math.PI;
+  const open = 1 - smooth(z + run, -15.6, -11);
+  if (whole > lens && open) {
+    aim += (y + 15.2 * Math.tan((high + low) / 2) - aim) * open;
+    lens += (whole - lens) * open;
+  }
+  return { from, aim: [0, aim, z], lens };
 }
 
 // Every entrance opens on the whole stage from over the ring, holds it for the

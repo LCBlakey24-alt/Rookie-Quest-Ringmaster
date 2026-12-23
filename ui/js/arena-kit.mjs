@@ -18,6 +18,8 @@ export const OPTIONS = Object.freeze([
   { id: "led-apron", name: "Electronic ring aprons", minimum: 2, count: 4, cost: 3200, description: "A screen along every side of the ring in place of the printed cloth." },
   { id: "led-posts", name: "Electronic ring posts", minimum: 2, count: 4, cost: 1800, description: "Screens on every ring post, from the floor to the top." },
   { id: "led-barricade", name: "Electronic barricade", minimum: 2, count: 3, cost: 6000, description: "One long screen round three sides of ringside." },
+  { id: "led-crest", name: "Screen-built centrepiece", minimum: 2, count: 1, cost: 3000, description: "A strip of screens along the header, for whatever stands over the doorway." },
+  { id: "led-scenery", name: "Screen-built scenery", minimum: 2, count: 2, cost: 9000, description: "Screens in place of the painted flats on both sides of the entrance." },
 ].map(Object.freeze));
 export const PRESETS = Object.freeze({
   local: { name: "Local / minimal", options: ["stage-lamps"] },
@@ -145,6 +147,9 @@ export function layout(tier, selection = [], ringSides = 4) {
     const tag=side<0?"left":"right";
     add("banner-"+tag,"screen",[side*(postX-0.52),2.2,stageZ-0.77],[0.85,2.0,0.18],"stage-post-"+tag,{slot:side<0?"BANNER_LEFT":"BANNER_RIGHT",aspect:9/16});
   }
+  if(selected.has("led-crest"))
+    add("crest-screen","led-wall",[0,beamY,stageZ-.84],[2*postX,.3,.06],"stage-header",{slot:"CREST",facing:0});
+  if(selected.has("led-scenery")) for(const p of pieces) if(p.kind==="backdrop")p.lit=true;
   if(selected.has("over-ring")){
     // The visible rig has four posts and no unsupported floating parts.
     const p=4.5, top=Math.min(8.5,room.height-1);

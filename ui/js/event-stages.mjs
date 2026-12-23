@@ -192,6 +192,13 @@ export function dress(kit, place, id) {
     { r, crest } = at;
   const more = { finish: plan.finish, ...(plan.finish === "crystal" ? { tinted: 0.4 } : {}) };
   if (plan.finish === "cloth") kit.stripes(0.3);
+  // A stage built of screens has a wall of them behind it, up to the top of the
+  // emblem, with a gap where the doorway is.
+  if (place.built === "all") {
+    const wall = (x, y, w, h) => kit.box(x, y, -17.62, w, h, 0.08, 0x0c1220, { finish: "backing" });
+    both((d) => wall((d * (at.to + 1.77)) / 2, (deck + place.top) / 2, at.to - 1.77, place.top - deck));
+    wall(0, (3.41 + place.top) / 2, 3.54, place.top - 3.41);
+  }
   both((d) => {
     kit.box(
       (d * (1.77 + portal)) / 2,

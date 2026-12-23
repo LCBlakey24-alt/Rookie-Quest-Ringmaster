@@ -63,6 +63,10 @@
       detail: "Screens on all four posts from the floor to the top, with names and faces running up them." }),
     "led-barricade": Object.freeze({ id: "led-barricade", name: "Electronic barricade", minimumVenue: "home", buy: 48000, hire: 6000, rating: 2,
       detail: "One long screen all the way round ringside and up both sides of the ramp." }),
+    "led-crest": Object.freeze({ id: "led-crest", name: "Screen-built centrepiece", minimumVenue: "home", buy: 24000, hire: 3000, rating: 1,
+      detail: "Whatever a ready-made stage has over the doorway is cut from screens. Each wrestler's entrance takes it over." }),
+    "led-scenery": Object.freeze({ id: "led-scenery", name: "Screen-built scenery", minimumVenue: "home", buy: 72000, hire: 9000, rating: 2.5,
+      detail: "Everything on a ready-made stage is cut from screens, centrepiece included. One picture of each wrestler spreads across all of it." }),
   });
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
     week: 1,

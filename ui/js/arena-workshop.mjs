@@ -200,7 +200,13 @@ function makeViewer(canvas){
     if(p.kind.startsWith("ring-"))return ringPart(p);
     if(p.kind==="truss")return truss(p);
     if(p.kind==="bracket"){box(p.at,p.size,0x758599);return}
-    if(p.kind==="backdrop"){box(p.at,p.size,0x121923);box([x,y+h/2-.1,z+.10],[w,.10,.06],0x524738);return}
+    if(p.kind==="backdrop"){
+      box(p.at,p.size,0x121923);
+      if(!p.lit){box([x,y+h/2-.1,z+.10],[w,.10,.06],0x524738);return}
+      const geometry=new T.PlaneGeometry(w-.08,h-.08);ringGeometries.push(geometry);
+      const face=new T.Mesh(geometry,reel(1024,Math.round(1024*(h-.08)/(w-.08)),"title"));face.name="Scenery screen";
+      face.position.set(x,y,z+d/2+.006);group.add(face);return;
+    }
     if(p.kind==="curtain"){box(p.at,p.size,0x0e111a);for(let i=0;i<15;i++)box([x-w/2+(i+.5)*w/15,y,z+.06],[w/25,h,.07],i%2?0x161923:0x20212a);return}
     if(p.kind==="screen")return screen(p);
     if(p.kind==="moving-head"){box([x,y-.16,z],[w,.14,d],0x313d4c);box([x,y,z],[w*.72,h*.65,d*.75],0x1c2331);box([x,y,z+d*.39],[w*.52,h*.34,.035],0xc8d9fa,true);return}

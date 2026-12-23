@@ -1552,7 +1552,7 @@ const turnTo = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.
 export function buildStage(kit, id, place, part, pieces) {
   const moving = [];
   const turning = (name, at, build, spin, shift) => {
-    const mesh = part(name, build);
+    const mesh = part(name, build, at);
     mesh.position.set(...at);
     moving.push({ mesh, at, spin, shift });
   };

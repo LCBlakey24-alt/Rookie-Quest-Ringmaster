@@ -730,6 +730,71 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 
 // Cards ---------------------------------------------------------------------
 
+// One picture over the whole stage, for scenery built of screens. The shape over
+// the door is the middle of it, so that is where they stand. The scenery to
+// either side is cut into odd shapes, so it gets their name in rows as tall as
+// a person and nothing that has to be read whole.
+function scene(c, w, h, kit, { card, team, s }) {
+  const side = kit.sides[team],
+    { rgb, folk } = side,
+    won = card === "winner";
+  const { shot, since, shown } = won
+    ? { shot: cuts.length - 1, since: s, shown: 1 }
+    : pictureAt(s, kit.motion);
+  const run = kit.motion ? s : 1;
+  backdrop(c, w, h, rgb, side.design, run);
+  // Their own light behind them, brightest in the middle.
+  const light = c.createRadialGradient(w / 2, h * 0.36, h * 0.05, w / 2, h * 0.4, w * 0.56);
+  light.addColorStop(0, css(pale(rgb, 0.3), 1, 0.7));
+  light.addColorStop(0.45, css(rgb, 0.8, 0.4));
+  light.addColorStop(1, css(rgb, 0.5, 0));
+  c.fillStyle = light;
+  c.fillRect(0, 0, w, h);
+  const news = won ? kit.news || (folk.length > 1 ? "WINNERS" : "WINNER") : "";
+  runners(
+    c,
+    w,
+    h,
+    kit,
+    [...folk.map((m) => m.last), ...(news ? [news] : [])].join("  "),
+    css(pale(won ? kit.show.rgb : rgb, 0.62)),
+    run * 0.7,
+    4,
+    0.6,
+  );
+  const pose = (k) => ["hero", "close", "flex", "hero", "side", "flex", "hero"][k];
+  // One picture of them fades into the next.
+  const draw = (k, since, alpha) =>
+    folk.forEach((member, i) => {
+      const x = w * (folk.length > 1 ? 0.4 + 0.2 * i : 0.5),
+        name = won ? "flex" : pose(k),
+        near = name === "close";
+      const picture = member.shots[name],
+        push = 1 + 0.02 * Math.min(since, 6),
+        size = h * (folk.length > 1 ? 0.62 : near ? 0.94 : 0.76) * push;
+      // Hung by the head, which keeps clear of the top of the shape.
+      if (picture) {
+        const lit = !won && k === 0 ? smooth(since, 0.3, 0.9) : 1;
+        if (lit < 1) figure(c, member.dark(name), x, h * 0.03 + size, size, { alpha, flip: i > 0 });
+        figure(c, picture, x, h * 0.03 + size, size, { alpha: alpha * lit, flip: i > 0 });
+      } else if (alpha > 0.5) photograph(c, member, x, h * 0.36, h * 0.46, 0, rgb, push);
+    });
+  if (shown < 1) draw(shot - 1, cuts[shot] - cuts[shot - 1] + since, 1 - shown);
+  draw(shot, kit.motion ? since : 1, shown);
+  // From the belt down their colour closes over them, and their name goes by on
+  // both sides of the doorway.
+  const floor = c.createLinearGradient(0, h * 0.5, 0, h * 0.64);
+  floor.addColorStop(0, css(rgb, 0.24, 0));
+  floor.addColorStop(1, css(rgb, 0.24, 1));
+  c.fillStyle = floor;
+  c.fillRect(0, h * 0.5, w, h * 0.5);
+  c.save();
+  c.translate(0, h * 0.67);
+  const names = [news, ...folk.map((m) => m.last)].filter(Boolean).join("  ");
+  runners(c, w, h * 0.33, kit, names, css6(pale(won ? kit.show.rgb : rgb, 0.55)), run * 0.7, 3, 0.95);
+  c.restore();
+}
+
 function title(c, w, h, kit, { s }) {
   if (kit.brand.event) return eventTitle(c, w, h, kit, { s });
   const { rgb, second, name, lines, special } = kit.show;
@@ -1184,7 +1249,8 @@ export function graphics(
     card.card === "title" || card.card === "noise" || kit.sides.length ? card : { ...card, card: "title" };
   function paint(c, w, h, card) {
     const one = ready(card);
-    if (w > 9 * h) ribbon(c, w, h, kit, one);
+    if (one.whole) scene(c, w, h, kit, one);
+    else if (w > 9 * h) ribbon(c, w, h, kit, one);
     else if (w > 5.8 * h) side(c, w, h, kit, one);
     else if (w > 2.6 * h) board(c, w, h, kit, one);
     else cards[one.card](c, w, h, kit, one);
@@ -1204,5 +1270,7 @@ export function graphics(
     c.drawImage(kit.spare, 0, 0);
     c.globalAlpha = 1;
   }
-  return { kit, draw, paint };
+  // The show's own artwork, with nothing written on it.
+  const home = (c, w, h) => cloth(c, w, h, kit, 0, { u: h * 0.2, strength: 1 });
+  return { kit, draw, paint, home };
 }

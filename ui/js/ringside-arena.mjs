@@ -848,14 +848,16 @@ export function arena(show) {
       const first = !wide && beat.walk === 0;
       const whole =
         first && (outdoors ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
-      const { from, aim } = wide
-        ? wideEntrance(z, ground)
+      const top = house.screenTop + (design.tall ? 1.1 : 0);
+      const { from, aim, lens } = wide
+        ? wideEntrance(z, ground, top, upper ? 0 : run)
         : whole ||
-          openingEntrance(at, beat.walk, allowShake, house.screenTop + (design.tall ? 1.1 : 0), deck) ||
+          openingEntrance(at, beat.walk, allowShake, top, deck) ||
           (house.room.run && longWalk.shot(at, beat.walk, z, ground, { pair: m.tags, motion: allowShake })) ||
           entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
       camera.position.set(...from);
       axis.set(...aim);
+      if (wide) zoom(lens);
       if (whole) {
         zoom(outdoors ? longWalk.lens : hallLens);
         opened = whole.light ?? 1;
