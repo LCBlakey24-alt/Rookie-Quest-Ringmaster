@@ -93,6 +93,19 @@ function contactSet() {
   return { fit, select, push };
 }
 
+// The outside of the thigh the panels slide over, from the hip joint.
+function outerThigh({ position, rest = position }, packed) {
+  let now = 0,
+    was = 0;
+  for (let i = 0; i < position.count; i++) {
+    const x = Math.abs(rest.getX(i));
+    if (x > 0.3 || Math.abs(rest.getY(i) + 0.15) > 0.03 || x < was) continue;
+    was = x;
+    now = Math.abs(position.getX(i));
+  }
+  return packed + now - was;
+}
+
 export function waistGear(attire, model, mesh) {
   const fringe = attire === "Fringe";
   if (!fringe && attire !== "Sash") return;
@@ -150,6 +163,7 @@ export function waistGear(attire, model, mesh) {
     b.addScaledVector(delta, 1 - share);
   };
   const contacts = contactSet();
+  const thigh = outerThigh(mesh.attributes, model === "female" ? 0.113 : 0.098);
   function update(palette, pivots, pose, time = 0, body, opponent) {
     contacts.fit(palette, pivots, body, opponent);
     for (const { anchors, strips, sign, hip } of panels) {
@@ -211,7 +225,7 @@ export function waistGear(attire, model, mesh) {
                 const press = frame + 1 === steps ? contacts.push(at, sign) : 0;
                 // Slide over the outside of the tapered thigh and the canvas.
                 const along = Math.max(0, Math.min(0.43, delta.subVectors(at, pelvis).dot(leg)));
-                const radius = (model === "female" ? 0.113 : 0.098) - 0.03 * along;
+                const radius = thigh - 0.03 * along;
                 const clearance = radius - press - (at.x - pelvis.x - leg.x * along) * sign;
                 if (clearance > 0) at.x += sign * clearance * Math.min(1, r * 0.31);
                 at.y = Math.max(at.y, (pose.floor || 0) + 0.005 - pose.y);

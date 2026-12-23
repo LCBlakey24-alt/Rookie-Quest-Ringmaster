@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { Vector3, Matrix4 } from "../ui/vendor/three/three.module.min.js";
 import { positions, official, poseRig, entrance, popFree } from "../ui/js/ringside-pose.mjs";
-import { soleOutline, soleDepth } from "../ui/js/ringside-boots.mjs";
+import { soleCorners, soleDepth } from "../ui/js/ringside-boots.mjs";
 import { rampHeight } from "../ui/js/ringside-footwork.mjs";
 import { throws, throwPhase } from "../ui/js/ringside-throws.mjs";
 import { activePoses } from "../ui/js/ringside-contact.mjs";
@@ -84,9 +84,9 @@ for (const model of ["male", "female"]) {
       for (const side of [0, 1]) {
         const ankle = side ? 16 : 10;
         if (p.rampScale || a[ankle].y < 0.3) {
-          for (const [x, z] of soleOutline) {
+          for (const [x, y, z] of soleCorners(p.flex[side])) {
             point
-              .set(side ? -x : x, -soleDepth, z)
+              .set(side ? -x : x, y, z)
               .add(rest[ankle])
               .applyMatrix4(matrices[ankle]);
             const gap = (p.y + point.y) * (p.rampScale || 1) - (p.rampScale ? rampHeight(p.z + point.z) : 0);
@@ -177,8 +177,8 @@ for (const model of ["male", "female"]) {
           const f = frame(u);
           const a = actor(offense, f),
             d = actor(defender, f);
-          // Measure the gripping fingers. The wrist passes under the shin.
-          note("grip to knee", a[offense ? 40 : 25].distanceTo(d[offense ? 15 : 9]), where);
+          // Measure the gripping fingers, behind the knee of the far leg.
+          note("grip to knee", a[offense ? 40 : 25].distanceTo(d[offense ? 9 : 15]), where);
           note("shoulder imbalance", Math.abs(d[5].y - d[11].y), where);
           const hand = ring(ref(f), 0, new Vector3(1, 1, 1))[offense ? 13 : 7];
           note("slap height", hand.y, where);
@@ -365,10 +365,8 @@ for (const model of ["male", "female"]) {
               if (side !== offense && k <= 3) nearest = Math.min(nearest, gap);
               note("hand below canvas", -gap, where + " " + k);
               const ankle = i ? 16 : 10;
-              for (const [x, z] of soleOutline) {
-                const v = new Vector3(i ? -x : x, -soleDepth, z)
-                  .add(rest[ankle])
-                  .applyMatrix4(matrices[ankle]);
+              for (const [x, y, z] of soleCorners(p.flex[i])) {
+                const v = new Vector3(i ? -x : x, y, z).add(rest[ankle]).applyMatrix4(matrices[ankle]);
                 const clearance = (p.y + v.y - p.canvasFloor(v.x, v.z)) * scale.y;
                 note("sole below canvas", -clearance, where + " " + k);
               }
@@ -468,7 +466,7 @@ for (const model of ["male", "female"]) {
 // Hinge caps and floor clearance apply to pivots. The step budgets include
 // high-speed falling bodies and are regression thresholds, not clinical norms.
 const limits = {
-  "grip to knee": 0.155,
+  "grip to knee": 0.22,
   "shoulder imbalance": 0.015,
   "slap height": 0.08,
   "shoulder lift shortfall": 0,

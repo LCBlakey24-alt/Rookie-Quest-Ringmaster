@@ -1002,14 +1002,15 @@ function apply(p, rig, s, authored, sim, w) {
       const bend = sim[j + 1].clone().sub(chord).applyAxisAngle(up, -yaw);
       const kept = hint.clone().normalize();
       // A nearly straight limb has no bend to read. Keep the booked hint then,
-      // or the part of it that lies across the limb. An arm lying on the mat
-      // wobbles by a few centimetres, so it needs more of the hint than a leg.
+      // or the part of it that lies across the limb. Limbs lying on the mat
+      // wobble by a few centimetres. Read as a bend, that spun the kneecap of a
+      // straight leg round between two frames.
       const line = sim[j + 2].clone().sub(sim[j]).normalize().applyAxisAngle(up, -yaw);
       line.applyAxisAngle(tilt, -p.pitch);
       const steady = kept.clone().addScaledVector(line, -kept.dot(line));
       bend
         .applyAxisAngle(tilt, -p.pitch)
-        .addScaledVector(steady, leg ? 0.03 : 0.08)
+        .addScaledVector(steady, leg ? 0.1 : 0.08)
         .normalize();
       // Never turn a joint inside out to follow a nearly straight limb.
       hint.copy(kept.lerp(bend, w * smooth(bend.dot(kept), -0.6, 0)));

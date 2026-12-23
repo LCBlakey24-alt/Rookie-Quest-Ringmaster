@@ -7,6 +7,7 @@
 // the hips down it is loose cloth, hung again from the pose on every frame.
 import * as T from "../vendor/three/three.module.min.js";
 import { castLayer, gelLight, keyLight } from "./ringside-keylight.mjs";
+import { roundUniforms } from "./ringside-physique.mjs";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x, a, b) => {
@@ -820,6 +821,11 @@ export function skirt({ cut, hem, geometry, legs }, under = 0) {
         }
       }
     lean();
+    // The seam at the hips only gives so far. A high thigh takes up the last of
+    // the room between the cloth and the leg instead.
+    for (let r = 1; r <= rows; r++)
+      for (let k = 0; k < columns; k++)
+        push[r][k] = Math.min(push[r][k], 0.027 + step * (1 + 0.72 * (r - 1)));
     const p = position.array;
     for (let k = 0; k < columns; k++) {
       let [x, y, z] = [top[k].x, top[k].y, top[k].z];
@@ -855,6 +861,7 @@ const vertexShader = `
 #ifdef WORN
 uniform mat4 bones[BONES];
 attribute vec4 weights, joints;
+${roundUniforms}
 #endif
 attribute vec4 tag;
 attribute vec3 bind;
@@ -865,6 +872,7 @@ void main(){
   #ifdef WORN
   bone=bones[int(joints.x)]*weights.x+bones[int(joints.y)]*weights.y+
        bones[int(joints.z)]*weights.z+bones[int(joints.w)]*weights.w;
+  bone=rounded(bone);
   #endif
   part=tag;
   flat3=bind;
@@ -998,7 +1006,7 @@ export function wearJacket(actor, wear, belted = false) {
   const skin = actor.body.children[0];
   const { geometry, material } = skin;
   if (!wear || !geometry.attributes.joints || material.defines.SCULPT) return null;
-  const { stage, gel, shadowMap, toLight, bones, surfaceTile, eyeLine } = material.uniforms;
+  const { stage, gel, shadowMap, toLight, bones, turns, cap, surfaceTile, eyeLine } = material.uniforms;
   const pivots = actor.rig.joints;
   const shape = pattern(geometry, pivots, wear.cut, eyeLine.value > 0.8, belted);
   // Shorts stand up to 19 mm off the thigh. Cloth tied at the waist needs more.
@@ -1032,7 +1040,7 @@ export function wearJacket(actor, wear, belted = false) {
     cut: { value: Object.keys(cuts).indexOf(wear.cut) },
   };
   const meshes = [
-    [shape.geometry, { ...defines, WORN: 1, BONES: bones.value.length }, { ...uniforms, bones }],
+    [shape.geometry, { ...defines, WORN: 1, BONES: bones.value.length }, { ...uniforms, bones, turns, cap }],
     [loose.geometry, defines, uniforms],
   ].map(([geometry, defines, uniforms]) => {
     const make = (fragmentShader) =>

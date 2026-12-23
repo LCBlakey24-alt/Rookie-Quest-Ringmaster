@@ -9,7 +9,7 @@
   const opening = Object.freeze({ hold: 2.6, credit: 3.45 });
   // Shared by the entrance pose and the audio track. Each step spends
   // its final fraction in double support before the opposite foot lifts.
-  const gait = Object.freeze({ start: 1.74, step: 0.293, swing: 0.89 });
+  const gait = Object.freeze({ start: 1.74, step: 0.4, swing: 0.75, off: 0.585 });
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const lerp = (a, b, u) => a + (b - a) * u;
   const smooth = (x) => x * x * (3 - 2 * x);

@@ -56,8 +56,12 @@ test("top-rope splash loads the pad, tucks, and lands on the receiver through th
     assert.ok(Math.abs(gap(impact, back) - gap(pressed, receiver)) < 0.025, "diver floated off the ribs");
     assert.ok(frame(20.36)[1].point(16).y > back.point(16).y + 0.12, "receiver did not recoil");
     const [cover, pinned] = frame(21.25);
-    assert.ok(cover.point(7).y < pinned.point(9).y - 0.08, "wrist should pass under the calf");
-    assert.ok(cover.point(25).distanceTo(pinned.point(9)) < 0.155, "fingers lost the hooked leg");
+    const [knee, elbow, wrist] = [pinned.point(15), cover.point(6), cover.point(7)];
+    assert.ok(knee.y > pinned.point(9).y + 0.2, "the far leg should be the one raised");
+    // The whole finish turns round with the winner.
+    const across = (p) => (winner ? -1 : 1) * (p.z - knee.z);
+    assert.ok(across(elbow) > 0.08 && across(wrist) < -0.06, "arm should pass behind the far knee");
+    assert.ok(cover.point(25).distanceTo(knee) < 0.22, "fingers lost the hooked leg");
     assert.deepEqual(frame(20.25)[0].point(0), impact.point(0));
   }
 });

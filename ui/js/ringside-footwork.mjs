@@ -1,5 +1,5 @@
 import clips from "./ringside-clips.mjs";
-import { soleDepth, soleOutline } from "./ringside-boots.mjs";
+import { soleCorners, soleDepth } from "./ringside-boots.mjs";
 
 const mix = (a, b, u) => a + (b - a) * u;
 const clamp = (x, limit) => Math.max(-limit, Math.min(x, limit));
@@ -47,16 +47,16 @@ export function bootFloor(p, foot, d, q) {
     zy = 2 * (y * z + x * w),
     zz = 1 - 2 * (x * x + y * y);
   let height = -Infinity;
-  for (const [a, b] of soleOutline) {
+  for (const [a, h, b] of soleCorners(p.flex?.[d > 0 ? 0 : 1])) {
     const floor = p.rampScale
-      ? rampHeight(p.z + foot.z + zx * d * a - zy * soleDepth + zz * b) / p.rampScale
+      ? rampHeight(p.z + foot.z + zx * d * a + zy * h + zz * b) / p.rampScale
       : p.canvasFloor
         ? p.canvasFloor(
-            foot.x + xx * d * a - xy * soleDepth + xz * b,
-            foot.z + zx * d * a - zy * soleDepth + zz * b,
+            foot.x + xx * d * a + xy * h + xz * b,
+            foot.z + zx * d * a + zy * h + zz * b,
           )
         : p.floor || 0;
-    height = Math.max(height, floor - yx * d * a + yy * soleDepth - yz * b);
+    height = Math.max(height, floor - yx * d * a - yy * h - yz * b);
   }
   // A kneeling pinner can balance on the toe box past the sole's edge.
   return height - p.y + (p.pinToe || 0) * Math.max(0, -yz);
@@ -64,7 +64,7 @@ export function bootFloor(p, foot, d, q) {
 
 // A contact is a point on the floor with its own heading, including the
 // wrestler's stance offset at footfall. All phases can be sampled on seek.
-function anchor(at, t, across, lead) {
+export function anchor(at, t, across, lead) {
   const { x, z, yaw } = at(t);
   const s = Math.sin(yaw),
     c = Math.cos(yaw);
@@ -126,6 +126,9 @@ export function footwork(p, at, t, scale, { phase = 0, spacing = 0.175, lead = 0
   const shift = -sway * speed * Math.sin(((t + phase) * Math.PI) / step);
   p.x -= s * shift;
   p.z -= c * shift;
+  // Only somebody upright walks from the hips. Falling, the pose has its own.
+  const upright =
+    smooth((p.y - (p.floor || 0) - 0.7) / 0.12) * (1 - smooth((Math.abs(p.pitch || 0) - 0.15) / 0.35));
   for (let i = 0; i < 2; i++) {
     const d = i ? -1 : 1;
     const offset = step * i - phase;
@@ -169,7 +172,12 @@ export function footwork(p, at, t, scale, { phase = 0, spacing = 0.175, lead = 0
       clamp(c * x - s * z, 0.427),
     );
     p.y += bob * stride * 0.53;
-    p.twist += d * arc * stride * 0.067;
+    // The hip goes with its own leg and drops while that leg is in the air.
+    // The shoulders turn the other way.
+    const ahead = direction === "advance" ? 1 : direction === "retreat" ? -1 : 0;
+    p.twist += d * arc * stride * (ahead < 0 ? -0.03 : 0.067);
+    p.hipYaw -= d * ahead * arc * stride * 0.1 * upright;
+    p.hipRoll -= d * arc * stride * 0.045 * upright;
   }
   // Let the pelvis yield slightly on a long step, before the knee runs
   // out of extension. Leave the authored airborne and mat poses alone.
