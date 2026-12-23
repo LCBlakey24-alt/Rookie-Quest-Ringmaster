@@ -145,7 +145,9 @@
       ["Kodō Strong Pro", "Japan Ring Wrestling"],
     ].map(([key, name]) => Object.freeze({ key, name })),
   );
-  const RIVALS = COMPANIES.map((company) => company.name),
+  // A ready-made company has rivals of its own, written into its career when it started.
+  const companies = () => State.getHouse()?.rivals.map(({ name }) => ({ key: name, name })) ?? COMPANIES,
+    rivals = () => companies().map((company) => company.name),
     rivalName = (name) => COMPANIES.find((company) => company.key === name)?.name ?? name;
   const TIRED = 60,
     WEEKLY_RECOVERY = 8;
@@ -180,14 +182,25 @@
 
   // How the hall is set up on a date: what was chosen for it, or else what the
   // promotion last chose for an earlier one.
-  function arenaChoice(week) {
+  // A ready-made company comes with a set-up for its weekly show and one for
+  // each month's special event. A change to one of them leaves the others alone.
+  function arenaChoice(week, special = specialWeek(monthOf(week)) === week) {
     const { plans } = read(),
-      own = (at) => Object.keys(Layout.clean(plans[at]?.arena)).length > 0;
+      house = State.getHouse(),
+      kind = house && showKind(week, special),
+      own = (at) => Object.keys(Layout.clean(plans[at]?.arena)).length > 0,
+      same = (at) => !house || at === week || showKind(at) === kind;
     const from = Object.keys(plans)
       .map(Number)
-      .filter((at) => at <= week && own(at))
+      .filter((at) => at <= week && own(at) && same(at))
       .sort((a, b) => b - a)[0];
-    return from === undefined ? {} : Layout.clean(plans[from].arena);
+    return from === undefined ? Layout.clean(house?.shows[kind].arena) : Layout.clean(plans[from].arena);
+  }
+  // Which of a company's four shows a date is. The season's last special event is the finale.
+  function showKind(week, special = specialWeek(monthOf(week)) === week) {
+    const months = WEEKS_PER_SEASON / WEEKS_PER_MONTH,
+      month = (monthOf(week) - 1) % months;
+    return !special ? "weekly" : month === months - 1 ? "finale" : month ? "second" : "first";
   }
 
   function planProblem(week, plan) {
@@ -229,7 +242,7 @@
     const seed = `${State.getTerritorySeed()}/rival/${month}`,
       counter = rivalName(read().specials[month]?.counter);
     const folded = window.RingmasterTerritory ? window.RingmasterTerritory.folded().map((f) => f.name) : [],
-      open = RIVALS.filter((name) => !folded.includes(name));
+      open = rivals().filter((name) => !folded.includes(name));
     if (counter && open.includes(counter) && specialWeek(month)) return { week: specialWeek(month), name: counter, counter: true };
     if (!open.length) return { week: 0, name: "", counter: false };
     return {
@@ -267,7 +280,9 @@
       venue: venue.name,
       venueId: venue.id,
       venueTier: venue.venueTier,
-      arena: Layout.complete(arenaChoice(week), venue.venueTier),
+      arena: Layout.complete(arenaChoice(week, special), venue.venueTier),
+      // A ready-made company's own name for the event.
+      ...(special && State.getHouse() ? { event: State.getHouse().shows[showKind(week, special)].name } : {}),
       capacity: venue.capacity,
       ticket: Math.round(venue.ticket * price.ticket),
       priceId: price.id,
@@ -431,8 +446,12 @@
     FINALE_DRAW,
     seasonOf,
     isFinale,
-    RIVALS: Object.freeze(RIVALS.slice()),
-    COMPANIES,
+    get RIVALS() {
+      return rivals();
+    },
+    get COMPANIES() {
+      return companies();
+    },
     rivalName,
     counterRival,
     WEEKLY,

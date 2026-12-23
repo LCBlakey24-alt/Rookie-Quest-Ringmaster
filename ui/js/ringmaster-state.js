@@ -226,6 +226,11 @@
     },
   ];
 
+  // A locker room before anyone has wrestled.
+  const lockerRoom = () => ({
+    version: 1, records: {}, relations: {}, rights: {}, skips: {}, brackets: {}, meetings: {}, news: [], history: [], lastWeek: 0,
+    teams: openingTeams(),
+  });
   function openingTeams() {
     return [
       {id:"team:wolves",name:"Iron Wolves",members:["RM004","RM008"]},
@@ -443,6 +448,39 @@
     return profile?.territory_seed || profile?.brand_name || "promotion";
   }
 
+  // What a career that took over a ready-made company (world-shows.js) opened
+  // with: its colours, its four shows of a season, the names on its first card
+  // and its rivals. All of it is written into the save when the career starts,
+  // so a later change to the ready-made companies never moves a career. Your
+  // own promotion, and every career from before this, has none.
+  const HOUSE_SHOWS = Object.freeze(["weekly", "first", "second", "finale"]);
+  function houseProblem(house) {
+    const text = (s) => typeof s === "string" && s.trim() !== "" && s.length <= 80,
+      record = (v) => v && typeof v === "object" && !Array.isArray(v),
+      list = (v, most, check) => Array.isArray(v) && v.length > 0 && v.length <= most && v.every(check);
+    if (!record(house) || !text(house.country)) return "The save has an unknown ready-made company.";
+    if (!list(house.colours, 2, (c) => /^#[0-9a-f]{6}$/i.test(c)) || house.colours.length !== 2)
+      return "The company's colours in the save are not valid.";
+    if (!record(house.shows) || !HOUSE_SHOWS.every((kind) => text(house.shows[kind]?.name) && record(house.shows[kind].arena)))
+      return "The company's shows in the save are not valid.";
+    if (!list(house.regulars, 5, text) || house.regulars.length !== 5) return "The company's first card in the save is not valid.";
+    const rivals = house.rivals,
+      signed = Array.isArray(rivals) ? rivals.flatMap((r) => (Array.isArray(r?.roster) ? r.roster : [])) : [];
+    if (!list(rivals, 8, (r) => text(r?.name) && list(r.roster, 60, (id) => /^RM\d{3,4}$/.test(id))) ||
+        new Set(rivals.map((r) => r.name)).size !== rivals.length || new Set(signed).size !== signed.length)
+      return "The rival companies in the save are not valid.";
+    return "";
+  }
+  function getHouse() {
+    return getBrandProfile()?.house || null;
+  }
+  // The colours a show goes out in: the Studio design chosen for it, or else
+  // the ready-made company's own two.
+  function showLook(design) {
+    const colours = getHouse()?.colours;
+    return design || (colours ? { colour: colours[0], second: colours[1] } : undefined);
+  }
+
   // Rebranding changes presentation, never the mode or underlying territory.
   // Only startCampaign or a validated import can set a new identity.
   function setBrandProfile(profile) {
@@ -450,6 +488,10 @@
     if (hasCampaign()) {
       next.mode = getCareerMode();
       next.territory_seed = getTerritorySeed();
+      // A ready-made company keeps its own shows and rivals through a rebrand.
+      const house = getHouse();
+      if (house) next.house = house;
+      else delete next.house;
     } else next.territory_seed = next.brand_name || "promotion";
     return writeJson(STORAGE_KEYS.brandProfile, next);
   }
@@ -865,6 +907,7 @@
       throw new Error("Invalid territory seed in save.");
     if (profile.mode != null && !CAREER_MODES.includes(profile.mode))
       throw new Error("Unknown career mode in save: " + profile.mode);
+    if (profile.house != null && houseProblem(profile.house)) throw new Error(houseProblem(profile.house));
     if (careerModeOf(profile) === "gm") {
       const scripted = scriptedOutcomeIn(keys[STORAGE_KEYS.bookingCard]);
       if (scripted)
@@ -1062,15 +1105,26 @@
     return true;
   }
 
-  function startCampaign(profile) {
+  // `opening` is what a ready-made company brings with it (career() in
+  // world-shows.js). Without it a career starts with the founders.
+  function startCampaign(profile, opening = null) {
     if (!profile || !String(profile.brand_name || "").trim())
       throw new Error("Give your promotion a name.");
     const cash = Number(profile.starting_cash ?? DEFAULT_CAMPAIGN_STATE.cash);
     if (!Number.isFinite(cash) || cash < 0)
       throw new Error("Starting cash must be a positive number or zero.");
+    if (opening && houseProblem(opening.house)) throw new Error(houseProblem(opening.house));
+    const { house: _, ...rest } = profile;
     replaceKeys({
+      ...(opening && {
+        [STORAGE_KEYS.rosterState]: clone(opening.roster),
+        [STORAGE_KEYS.titles]: clone(opening.titles),
+        [STORAGE_KEYS.storylines]: clone(opening.stories),
+        [STORAGE_KEYS.locker]: { ...lockerRoom(), teams: clone(opening.teams) },
+      }),
       [STORAGE_KEYS.brandProfile]: {
-        ...profile,
+        ...rest,
+        ...(opening && { house: clone(opening.house) }),
         mode: careerModeOf(profile),
         brand_name: profile.brand_name.trim(),
         territory_seed: profile.brand_name.trim(),
@@ -1109,6 +1163,11 @@
     getTitles,
     getStories,
     openingTeams,
+    lockerRoom,
+    defaultTitles: clone(defaultTitles),
+    defaultStories: clone(defaultStories),
+    getHouse,
+    showLook,
     holders,
     startCampaign,
     validateSave,

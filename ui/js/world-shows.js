@@ -1369,6 +1369,120 @@
     };
   }
 
+  // What a career opens with when it takes over a company: its ten wrestlers,
+  // three championships, two running stories, tag teams, shows and rivals, for
+  // RingmasterState.startCampaign. The champion, the challenger and the rest
+  // stand where the founders do in a career of your own, so a season is as hard
+  // whichever company you choose. `seed` decides who the rivals sign beyond
+  // their own ten. Nothing is saved here.
+  const RIVALS = 4,
+    RIVAL_ROSTER = 24,
+    WORLDWIDE = Object.freeze(["US", "GB", "MX", "JP"]);
+  function career(country, people, seed) {
+    const State = window.RingmasterState,
+      { colours, ring, roster, champion, title, shows } = promotions[country],
+      brand = (code) => RingmasterWorld.promotions.find((p) => p.country === code),
+      { short } = brand(country),
+      region = (code) => RingmasterWorld.countries.find((c) => c.code === code).region,
+      name = (id) => people.get(id).name,
+      division = (id) => roster.find((ids) => ids.includes(id)),
+      [weekly] = shows,
+      finale = shows.at(-1);
+    const challenger = finale.main.find((side) => !side.includes(champion)).at(-1),
+      stars = [champion, challenger];
+    // Two more from one division for the second title: the weekly main event, if it has nobody from above.
+    const rested = (ids) => ids.length === 2 && !ids.some((id) => stars.includes(id)),
+      free = roster
+        .map((ids) => ids.filter((id) => !stars.includes(id)))
+        .sort((a, b) => b.length - a.length)[0],
+      [holder, hopeful] = rested(weekly.main.flat()) ? weekly.main.flat() : free;
+    const rest = roster.flat().filter((id) => ![...stars, holder, hopeful].includes(id));
+    // Whose place in the founders' eight each of the first eight takes.
+    const places = [
+      "L. Cross",
+      "Victor Kane",
+      "Raven Blade",
+      "J. Strike",
+      "Kayla Stone",
+      "Brick Atlas",
+      "Mara Voltage",
+      "Nova Vale",
+    ];
+    const line = (i) =>
+      State.DEFAULT_ROSTER.find((w) => w.name === places[i]) ?? {
+        popularity: 44 - i,
+        morale: 74,
+        fatigue: 10,
+        momentum: 44,
+        notes: ["Here to learn, and in no hurry."],
+      };
+    const belts = [title, `${short} Breakout Championship`, `${short} Tag Team Championship`];
+    const notes = [
+      `Holds the ${title}.`,
+      `Wants the ${title}.`,
+      `Holds the ${belts[1]}.`,
+      `Wants the ${belts[1]}.`,
+    ];
+    const order = [champion, challenger, holder, hopeful, ...rest];
+    // Pairs from the same division who hold nothing else, by surname.
+    const surname = (id) => name(id).split(" ").at(-1);
+    const teams = [];
+    for (const ids of roster.map((d) => d.filter((id) => id !== champion && id !== holder)))
+      for (let i = 0; i + 1 < ids.length; i += 2)
+        teams.push({
+          id: "team:" + ids[i].toLowerCase(),
+          name: `${surname(ids[i])} and ${surname(ids[i + 1])}`,
+          members: [ids[i], ids[i + 1]],
+        });
+    const names = [title, ...belts.slice(1)],
+      holders = [name(champion), name(holder), teams[0].name];
+    // Companies nearby first, then the ones known everywhere.
+    const near = Object.keys(promotions)
+        .filter((c) => region(c) === region(country))
+        .slice(0, 3),
+      codes = [...new Set([...near, ...WORLDWIDE, "CA"])].filter((c) => c !== country).slice(0, RIVALS);
+    const pool = [];
+    for (let n = 209; n <= 1000; n++)
+      pool.push([window.RingmasterSim.seededValue(`${seed}/pool/${n}`, 0, 99999), n]);
+    pool.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const rivals = codes.map((code, i) => {
+      const own = promotions[code].roster.flat(),
+        more = RIVAL_ROSTER - own.length;
+      return {
+        name: brand(code).name,
+        roster: [...own, ...pool.slice(i * more, (i + 1) * more).map(([, n]) => idAt(n))],
+      };
+    });
+    return {
+      house: {
+        country,
+        colours: [...colours],
+        shows: Object.fromEntries(shows.map((s) => [s.kind, { name: s.name, arena: s.arena }])),
+        regulars: [holder, hopeful, rest[0], champion, challenger].map(name),
+        rivals,
+      },
+      roster: order.map((id, i) => {
+        const { popularity, morale, fatigue, momentum, notes: usual } = line(i),
+          { style, secondary } = people.get(id);
+        return {
+          ...{ id, castingId: id, name: name(id), role: style, secondaryStyle: secondary },
+          ...{ popularity, morale, fatigue, momentum, notes: notes[i] ? [notes[i]] : [...usual] },
+        };
+      }),
+      titles: State.defaultTitles.map((t, i) => ({ ...t, name: names[i], champion: holders[i] })),
+      stories: State.defaultStories.map((s, i) => ({
+        ...s,
+        name: i ? `${surname(hopeful)} chases ${surname(holder)}` : `The road to ${finale.name}`,
+        participants: i
+          ? `${name(holder)} vs. ${name(hopeful)}`
+          : `${name(champion)} vs. ${name(challenger)}`,
+        linkedTitleName: names[i],
+        notes: i ? s.notes : [finale.line],
+      })),
+      teams,
+    };
+  }
+
   window.RingmasterShows = Object.freeze({
     KINDS,
     TIERS,
@@ -1382,5 +1496,6 @@
         .find((s) => s.id === id) ?? null,
     undercard,
     night,
+    career,
   });
 })();

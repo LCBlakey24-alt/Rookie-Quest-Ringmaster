@@ -147,7 +147,7 @@
       .map((d) => {
         const p = Calendar.projection(d, campaign);
         const custom = d.status === "done" ? (d.show.showDesign && d.show.showName) :
-          d.status === "missed" ? "" : S.scheduledShow(d)?.name;
+          d.status === "missed" ? "" : S.scheduledShow(d)?.name || d.event;
         const what = `${custom ? e(custom) + " · " : ""}${d.finale ? `<span data-finale style="color:var(--gold,#d4af37)">Season ${d.season} finale</span> · ` : ""}${d.special ? "Special event" : "Weekly show"} · ${e(d.venue)}`;
         const rival = d.competing
           ? `<br><span style="color:var(--amber,#ffb020)">${e(d.rival)} runs the same night</span>`

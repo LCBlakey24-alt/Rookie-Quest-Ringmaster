@@ -6,6 +6,7 @@
     python -m http.server 3000 &
     node tools/balance_run.cjs [weeks] [style,style,...]
     MODE=gm node tools/balance_run.cjs ...   (General Manager careers, with an owner)
+    COMPANY=GB node tools/balance_run.cjs ...   (take over that country's ready-made company)
 
   Styles:
     default   - the board's default card every week, home arena, standard tickets
@@ -23,6 +24,7 @@ const WEEKS = Number(process.argv[2] || 16);
 const STYLES = (process.argv[3] || "default,sponsored,cheap,premium").split(",");
 const BASE = process.env.RINGMASTER_URL || "http://localhost:3000/ui/";
 const MODE = process.env.MODE === "gm" ? "gm" : "booker";
+const COMPANY = process.env.COMPANY || "";
 const LAUNCH = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
 
 async function play(browser, style) {
@@ -31,7 +33,11 @@ async function play(browser, style) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(BASE + "booking_board_v2.html");
-  await page.evaluate(([name, mode]) => RingmasterState.startCampaign({ brand_name: name, mode, starting_cash: 150000 }), [`Balance ${style}`, MODE]);
+  if (COMPANY) await page.addScriptTag({ url: BASE + "js/world-shows.js" });
+  await page.evaluate(async ([name, mode, company]) => {
+    const opening = company ? RingmasterShows.career(company, await RingmasterTalent.load(), name) : null;
+    RingmasterState.startCampaign({ brand_name: name, mode, country: company || undefined, starting_cash: 150000 }, opening);
+  }, [`Balance ${style}`, MODE, COMPANY]);
   const weeks = [], renewals = [];
   let ended = "";
   for (let i = 0; i < WEEKS; i++) {

@@ -231,7 +231,7 @@ export function stageParts({
       // The stage, and so its screen, may be down on the floor.
       const foot = screenBase + room.rise,
         sight = foot + ((2.3 - foot) * (z + 16.7)) / (room.run + 3 + 16.7);
-      const least = height(z) + 2.75,
+      const least = height(z) + 3.12,
         most = min(sight - 0.2, roof - 0.5),
         open = most < least;
       const head = open ? least + 0.5 : min(height(z) + (outdoors ? 4 : 3.95 + 0.42 * i), most);

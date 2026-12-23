@@ -189,3 +189,194 @@ test("a night is three finished matches, the same every time, and touches no car
   }
   assert.deepEqual(writes, []);
 });
+
+// A career on top of the page's own scripts, with a store of its own.
+function careers() {
+  const data = new Map(),
+    localStorage = {
+      getItem: (k) => data.get(k) ?? null,
+      setItem: (k, v) => data.set(k, String(v)),
+      removeItem: (k) => data.delete(k),
+    },
+    context = vm.createContext({ console, window: { localStorage } });
+  const files = [
+    "ringmaster-state",
+    "ringmaster-sim",
+    "world-art",
+    "arena-layout",
+    "calendar",
+    "talent",
+  ].concat(["roster", "inbox", "sponsors", "finance", "broadcast", "territory", "world-shows"]);
+  vm.runInContext(files.map((n) => fs.readFileSync(`ui/js/${n}.js`, "utf8")).join("\n;"), context);
+  const { window } = context,
+    world = vm.runInContext("RingmasterWorld", context),
+    State = window.RingmasterState;
+  const take = (country, mode = "gm") => {
+    const { name, weekly } = world.promotions.find((p) => p.country === country),
+      opening = window.RingmasterShows.career(country, people, name);
+    State.startCampaign(
+      { brand_name: name, show_name: weekly, country, mode, starting_cash: 200000 },
+      opening,
+    );
+    return plain(opening);
+  };
+  return {
+    data,
+    world,
+    State,
+    take,
+    Calendar: window.RingmasterCalendar,
+    Territory: window.RingmasterTerritory,
+    Roster: window.RingmasterRoster,
+  };
+}
+
+test("taking over any of the 20 companies starts a sound career with its own wrestlers, titles, teams and rivals", () => {
+  const { State, take, Calendar, Territory, Roster } = careers();
+  for (const [country, company] of Object.entries(Shows.promotions)) {
+    const opening = take(country),
+      names = new Set(opening.roster.map((w) => w.name)),
+      ids = opening.roster.map((w) => w.id);
+    assert.deepEqual([...ids].sort(), plain(company.roster).flat().sort(), country);
+    State.validateSave(plain(State.exportPrototypeSave()));
+    // The same standing as the founders, plus two beginners.
+    const popularity = plain(State.getRoster()).map((w) => w.popularity),
+      founders = plain(State.DEFAULT_ROSTER).map((w) => w.popularity);
+    assert.deepEqual(popularity.slice(0, 8).sort(), founders.sort(), country);
+    assert.ok(popularity.slice(8).every((n) => n < Math.min(...founders)));
+    assert.equal(Roster.load().length, 10);
+    // Champions, contenders, teams and the first card are all people on the roster.
+    const [top, second, tag] = opening.titles;
+    assert.equal(top.name, company.title);
+    assert.equal(top.champion, people.get(company.champion).name);
+    assert.ok(names.has(second.champion) && second.champion !== top.champion, country);
+    assert.ok(opening.teams.length >= 3 && opening.teams.some((t) => t.name === tag.champion), country);
+    const partners = opening.teams.flatMap((t) => t.members);
+    assert.equal(new Set(partners).size, partners.length, "nobody is in two teams");
+    assert.ok(partners.every((id) => ids.includes(id) && id !== company.champion));
+    for (const { members } of opening.teams)
+      assert.ok(
+        company.roster.some((division) => members.every((id) => division.includes(id))),
+        country,
+      );
+    for (const story of opening.stories) {
+      const pair = story.participants.split(" vs. ");
+      assert.ok(
+        pair.length === 2 && pair[0] !== pair[1] && pair.every((name) => names.has(name)),
+        story.participants,
+      );
+    }
+    assert.equal(new Set(opening.house.regulars).size, 5);
+    assert.ok(opening.house.regulars.every((name) => names.has(name)));
+    // Four rivals, never yourself, each with its own ten and nobody of yours.
+    const rivals = plain(Territory.read().rivals);
+    assert.equal(rivals.length, 4);
+    assert.ok(!rivals.some((r) => r.name === State.getBrandProfile().brand_name));
+    const theirs = rivals.flatMap((r) => r.roster);
+    assert.equal(new Set([...theirs, ...ids]).size, 4 * 24 + 10, country);
+    for (const { name, roster } of rivals) {
+      const code = World.promotions.find((p) => p.name === name).country;
+      assert.ok(
+        plain(Shows.promotions[code].roster)
+          .flat()
+          .every((id) => roster.includes(id)),
+        name,
+      );
+    }
+    for (let week = 1; week <= 24; week++)
+      assert.ok(
+        ["", ...Calendar.RIVALS].includes(Calendar.dateFor(week).rival),
+        "dates are against those four",
+      );
+  }
+});
+
+test("a company's career opens with its own set-up for each show, and a change to one leaves the others alone", () => {
+  const { State, take, Calendar } = careers();
+  take("GB", "booker");
+  const { shows } = Shows.promotions.GB,
+    stage = (week) => Calendar.dateFor(week).arena.stage;
+  const [weekly, first, second, finale] = shows.map((s) => s.arena.stage);
+  assert.equal(stage(1), weekly);
+  assert.equal(Calendar.dateFor(1).event, undefined);
+  assert.equal(Calendar.dateFor(1).arena.ring, "velvet");
+  // One special event a month: this season's three, then round again.
+  State.setCampaignState({ cash: 900000 });
+  const calendar = { specials: {}, plans: {} };
+  for (const [month, week] of [
+    [1, 3],
+    [2, 7],
+    [3, 12],
+    [4, 15],
+  ])
+    calendar.specials[month] = { week, deposit: 10000, confirmedInWeek: 1 };
+  State.writeJson(State.STORAGE_KEYS.calendar, calendar);
+  assert.deepEqual([3, 7, 12, 15].map(stage), [first, second, finale, first]);
+  assert.deepEqual(
+    [3, 7, 12, 15].map((week) => Calendar.dateFor(week).event),
+    [...shows.slice(1), shows[1]].map((s) => s.name),
+  );
+  Calendar.setPlan(1, { arena: { stage: "tunnel" } });
+  assert.deepEqual([1, 2, 3, 4, 7, 8].map(stage), ["tunnel", "tunnel", first, "tunnel", second, "tunnel"]);
+  assert.equal(Calendar.dateFor(2).arena.ring, "velvet", "the rest of the set-up stays");
+  Calendar.setPlan(3, { arena: { ring: "steel" } });
+  assert.deepEqual(
+    [3, 4, 7, 15].map((week) => Calendar.dateFor(week).arena.ring),
+    ["steel", "velvet", "velvet", "steel"],
+  );
+});
+
+test("a career of your own has the founders and the usual rivals, and a rebrand never loses a company's shows", () => {
+  const { State, take, Calendar, Territory } = careers();
+  State.startCampaign({ brand_name: "Fictional Foundry", country: "US", starting_cash: 200000 });
+  assert.equal(State.getHouse(), null);
+  assert.equal(State.showLook(), undefined);
+  assert.equal(State.getRoster()[0].name, "Raven Blade");
+  assert.deepEqual(plain(Calendar.dateFor(1).arena), { barricade: "circle", ringside: 3.6, hall: "brick" });
+  assert.equal(Calendar.RIVALS[0], "American Wrestling Union");
+  // An opening cannot be slipped in through the profile.
+  State.startCampaign({ brand_name: "Fictional Foundry", starting_cash: 1, house: { country: "US" } });
+  assert.equal(State.getHouse(), null);
+
+  const { house } = take("MX");
+  assert.deepEqual(plain(State.showLook()), { colour: house.colours[0], second: house.colours[1] });
+  assert.deepEqual(plain(State.showLook({ name: "Mine", colour: "#123456" })), {
+    name: "Mine",
+    colour: "#123456",
+  });
+  const before = JSON.stringify(Territory.read());
+  State.setBrandProfile({ brand_name: "A New Name", show_name: "A New Show" });
+  assert.deepEqual(plain(State.getHouse()), house);
+  assert.equal(JSON.stringify(Territory.read()), before);
+  // The save carries it to another browser.
+  const save = plain(State.exportPrototypeSave());
+  take("JP");
+  State.importPrototypeSave(save);
+  assert.deepEqual(plain(State.getHouse()), house);
+  assert.equal(JSON.stringify(Territory.read()), before);
+});
+
+test("a save with a broken ready-made company is refused", () => {
+  const { State, take } = careers();
+  take("DE");
+  const good = plain(State.exportPrototypeSave());
+  State.validateSave(good);
+  for (const spoil of [
+    (h) => (h.colours = ["#ffffff"]),
+    (h) => (h.colours[1] = "red"),
+    (h) => delete h.shows.finale,
+    (h) => (h.shows.weekly.name = ""),
+    (h) => (h.shows.first.arena = null),
+    (h) => h.regulars.pop(),
+    (h) => (h.rivals = []),
+    (h) => (h.rivals[0].roster[0] = "<b>"),
+    (h) => (h.rivals[1].roster[0] = h.rivals[0].roster[0]),
+    (h) => (h.rivals[1].name = h.rivals[0].name),
+    (h) => (h.country = 7),
+  ]) {
+    const bad = plain(good),
+      key = Object.keys(bad.keys).find((k) => bad.keys[k]?.house);
+    spoil(bad.keys[key].house);
+    assert.throws(() => State.validateSave(bad), /in the save|ready-made company/, String(spoil));
+  }
+});

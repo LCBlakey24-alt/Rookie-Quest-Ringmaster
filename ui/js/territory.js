@@ -32,8 +32,11 @@
 
   // Which wrestlers each rival opened the career with: a fixed draw from the
   // featured group, never the founders, never the same wrestler twice.
+  // A ready-made company's career has its rivals' wrestlers written down.
   let drawn = { brand: null, rosters: null };
   function openingRosters() {
+    const house = State.getHouse();
+    if (house) return Object.fromEntries(house.rivals.map(({ name, roster }) => [slug(name), roster]));
     if (drawn.brand === seed()) return drawn.rosters;
     const order = [];
     for (let n = Talent.FOUNDER_COUNT + 1; n <= Talent.FOUNDER_COUNT + Talent.FEATURED_SIZE; n++)

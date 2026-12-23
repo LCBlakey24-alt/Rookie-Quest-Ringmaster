@@ -555,6 +555,7 @@ export function arena(show) {
     screen.dataset.beams = house.room.design.beams;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
+    screen.dataset.ringStyle = show.arena?.ring ?? "house";
     screen.dataset.referee = ref.uid;
     return width;
   }

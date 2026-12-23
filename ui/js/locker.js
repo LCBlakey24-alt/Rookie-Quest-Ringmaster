@@ -72,19 +72,7 @@
   function read() {
     const saved = S.readJson(key);
     if (saved) return saved;
-    const d = {
-      version: 1,
-      records: {},
-      relations: {},
-      rights: {},
-      skips: {},
-      brackets: {},
-      meetings: {},
-      news: [],
-      history: [],
-      lastWeek: 0,
-      teams: S.openingTeams(),
-    };
+    const d = S.lockerRoom();
     const roster = R.load();
     for (const show of S.getShowHistory().slice().reverse()) recordShow(d, show, roster);
     return d;
@@ -375,7 +363,14 @@
         } else {
           adjust(d, id(actor), id(rival), -20);
           mood(rival, -3);
-          tell(face(actor) + " betrayed " + face(rival) + ". Relationship −20. " + face(rival) + " lost 3 morale.");
+          tell(
+            face(actor) +
+              " betrayed " +
+              face(rival) +
+              ". Relationship −20. " +
+              face(rival) +
+              " lost 3 morale.",
+          );
         }
       }
     }
@@ -458,8 +453,11 @@
         if (!wage || cash < wage * 2)
           throw Error("No demand outstanding or insufficient funds for the bonus.");
         S.setCampaignState({ cash: cash - wage * 2 });
-        w.contract = { wage, weeksLeft: w.contract.weeksLeft + 12,
-          renewal: { week, kind: "standard", weeks: 12, bonus: wage * 2 } };
+        w.contract = {
+          wage,
+          weeksLeft: w.contract.weeksLeft + 12,
+          renewal: { week, kind: "standard", weeks: 12, bonus: wage * 2 },
+        };
         mood(w, 15);
         withdrawRequest(w);
         note = `${w.name} signed for 12 extra weeks at $${wage} a week. Bonus $${wage * 2}.`;
