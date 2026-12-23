@@ -1,12 +1,13 @@
 # Supplemental production modules (browser prototype)
 
-Production & Sponsors now offers two independently reusable workshop modules.
+Production & Sponsors now offers three independently reusable workshop modules.
 They are fictional game equipment rather than real purchases. These prototype
 prices and rating benefits are balanced separately from the existing Touring
 levels and the per-show crew/equipment packages:
 
 | Module | Minimum booked venue | Buy once | Hire per show | Presentation |
 | --- | --- | ---: | ---: | ---: |
+| Moving-head stage lights (`stage-lamps`) | Community hall | $4,800 | $600 | +0.3 |
 | Ramp light bars (`ramp-lights`) | Community hall | $7,200 | $900 | +0.5 |
 | Portrait banner screens (`side-banners`) | Home arena | $14,400 | $1,800 | +1 |
 
@@ -36,6 +37,15 @@ steady ramp bars or two portrait displays mounted on the existing stage side fla
 It keeps legacy scenes unchanged, preserves the separate portrait aspect,
 and introduces no animation loops, flashing effects or changes to wrestling
 physics.
+
+Moving-head stage lights hang two fixtures from the ends of the portal header.
+During an entrance both beams take that wrestler's colour, meet on them for the
+pose and follow them down the ramp. Between entrances they rest on the ramp in
+a warm white with a slow sway. Their position and brightness depend only on the
+match clock, and brightness only eases with the existing stage wash. With
+reduced motion the heads stand still and only the colour changes. The light is
+a visible beam and lens: it does not add a new shadow or relight the floor.
+A save that uses this module cannot be imported by an older build.
 
 Tests: `npm test`; serve this checkout and run
 `node tests/browser/production-inventory.cjs` with Playwright/Chromium. The unit

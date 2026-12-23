@@ -43,6 +43,7 @@
   // These are fictional incremental show modules, not existing Touring levels
   // or entire crew/equipment packages.
   const PRODUCTION_MODULES = Object.freeze({
+    "stage-lamps": Object.freeze({ id: "stage-lamps", name: "Moving-head stage lights", minimumVenue: "hall", buy: 4800, hire: 600, rating: 0.3 }),
     "ramp-lights": Object.freeze({ id: "ramp-lights", name: "Ramp light bars", minimumVenue: "hall", buy: 7200, hire: 900, rating: 0.5 }),
     "side-banners": Object.freeze({ id: "side-banners", name: "Portrait banner screens", minimumVenue: "home", buy: 14400, hire: 1800, rating: 1 }),
   });

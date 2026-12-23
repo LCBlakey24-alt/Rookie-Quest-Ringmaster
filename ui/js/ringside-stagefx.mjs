@@ -26,6 +26,40 @@ export function pyroFor(style = "") {
   return "fountains";
 }
 
+// Where a hired stage lamp points: `yaw` about the vertical and `pitch` up
+// from straight down. It rests on the ramp, crossing its partner, and eases
+// on to whoever is walking. The target moves rather than the angles, so the
+// head never spins, and stays in front of the lamp while they step out from
+// under it. Without motion it holds the resting position.
+export function lampAim(from, aim, t, motion) {
+  const side = Math.sign(from.x) || 1;
+  const sway = motion ? 1 : 0;
+  const target = {
+    x: -side * 0.55 + sway * 0.6 * Math.sin(0.31 * t + side),
+    y: -0.3,
+    z: -10.6 + sway * 0.9 * Math.cos(0.23 * t + side),
+  };
+  const weight = motion ? clamp(aim?.weight ?? 0) : 0;
+  if (weight > 0) {
+    const near = Math.max(aim.z, from.z + 0.3);
+    target.x += (aim.x - target.x) * weight;
+    target.y += (aim.y + 0.35 - target.y) * weight;
+    target.z += (near - target.z) * weight;
+  }
+  const dx = target.x - from.x,
+    dz = target.z - from.z;
+  return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(Math.hypot(dx, dz), from.y - target.y) };
+}
+
+// The wide entrance camera backs away ten metres ahead of the walk, which
+// takes it over the ring. A post stands on the centre line at both ends, so
+// it cranes up before the first and clears the ropes, or the cage, from above.
+export function wideEntrance(z, ground) {
+  const back = z + 10;
+  const low = ground + 1.27;
+  return [0, low + (4.75 - low) * smooth(back, -7.5, -4.2), back];
+}
+
 const hex = /^#[0-9a-f]{6}$/i;
 const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 const saturation = (rgb) => (Math.max(...rgb) - Math.min(...rgb)) / Math.max(1e-3, Math.max(...rgb));

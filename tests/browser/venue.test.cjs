@@ -196,3 +196,86 @@ test("only today's supported production modules build steady supported fixtures"
   assert.deepEqual(house.productionModules,["ramp-lights"]);
   assert.equal(scene.getObjectByName("Supplemental portrait banners"),undefined);
 });
+
+test("hired stage lights hang clear of the walk and ease on to each wrestler in their colour", async (t) => {
+  const { T, build } = await setup(t);
+  const { stageCue } = await import("../../ui/js/ringside-stagefx.mjs");
+  const { walkPosition, rampHeight } = await import("../../ui/js/ringside-footwork.mjs");
+  const looks = [{ gear: "#8d1d2c", style: "Powerhouse" }, { gear: "#1c6f8f", style: "Striker" }];
+  const match = { teams: looks.map((look) => [{ look }]), winner: 0 };
+  const manifest = (venueTier) => ({ version: 1, venueTier, week: 7, items: [{ id: "stage-lamps", mode: "hire" }] });
+  for (const venueTier of ["hall", "fieldhouse", "theatre", "arena", "stadium"])
+    for (const motion of [true, false]) {
+      const { scene, house } = build({ venueTier, productionModules: manifest(venueTier) }, motion);
+      assert.deepEqual(house.productionModules, ["stage-lamps"]);
+      const rack = scene.getObjectByName("Supplemental stage lights");
+      assert.equal(rack.children.length, 2);
+      const heads = rack.children.map((fixture) => fixture.getObjectByName("Moving head"));
+      const beam = heads[0].getObjectByName("Stage light beam").material.uniforms;
+      const header = { front: -16.43, bottom: 3.405, top: 3.695 };
+      for (const fixture of rack.children) {
+        // The solid parts, without the beam: inside the portal's width, over
+        // everyone's head and the banner tops, and touching the header.
+        const solid = new T.Box3();
+        fixture.traverse((o) => o.isMesh && o.name !== "Stage light beam" && solid.expandByObject(o));
+        const portal = 6.38 + { hall: 2, fieldhouse: 3, theatre: 4, arena: 5, stadium: 6 }[venueTier] * 0.61;
+        assert.ok(Math.max(Math.abs(solid.min.x), Math.abs(solid.max.x)) < portal / 2 - 0.1, venueTier);
+        assert.ok(Math.min(Math.abs(solid.min.x), Math.abs(solid.max.x)) > 2.3, "clear of the doorway");
+        assert.ok(solid.min.y > 2.8, "above the side banners");
+        assert.ok(solid.min.z < header.front && solid.max.y > header.bottom && solid.max.y < header.top);
+      }
+      function frame(at) {
+        const walk = Math.floor(at / 7);
+        const beat = walk < 2 ? { walk, length: 7 } : null;
+        const sample = beat ? { beat, u: (at % 7) / 7 } : {};
+        const cue = stageCue(match, sample, 0, { motion });
+        const z = walkPosition((at % 7) - 1.3);
+        if (cue.aim) Object.assign(cue.aim, { x: 0, z, y: rampHeight(z) + 1 });
+        house.animate(at, 0.5, sample, cue);
+        scene.updateMatrixWorld();
+        const ways = heads.map((head) => new T.Vector3(0, -1, 0).transformDirection(head.matrixWorld));
+        return { ways, glow: beam.glow.value, tint: beam.tint.value.clone(), z };
+      }
+      let before = frame(0);
+      const start = before;
+      for (let i = 1; i <= 60 * 16; i++) {
+        const now = frame(i / 60);
+        assert.ok(Math.abs(now.glow - before.glow) < 0.012, "brightness only eases");
+        now.ways.forEach((way, k) => {
+          const turn = way.angleTo(before.ways[k]);
+          assert.ok(turn < (motion ? 0.05 : 1e-9), `${venueTier} head turned ${turn} at ${i / 60}`);
+        });
+        before = now;
+      }
+      // On the pose each beam meets the wrestler, in their colour and nobody else's.
+      for (const [at, high, low] of [[1.9, "r", "b"], [8.9, "b", "r"]]) {
+        const now = frame(at);
+        assert.ok(now.tint[high] > 0.9 && now.tint[low] < 0.45, venueTier + " colour");
+        if (!motion) continue;
+        const chest = new T.Vector3(0, rampHeight(now.z) + 1.35, now.z);
+        rack.children.forEach((fixture, k) => {
+          const miss = new T.Ray(fixture.position, now.ways[k]).distanceToPoint(chest);
+          assert.ok(miss < 0.2, `${venueTier} beam misses by ${miss}`);
+        });
+      }
+      const again = frame(0);
+      assert.deepEqual(again.ways, start.ways);
+      assert.equal(again.glow, start.glow);
+    }
+  // Without the hire the hall is exactly as it was.
+  assert.equal(build({ venueTier: "hall" }).scene.getObjectByName("Supplemental stage lights"), undefined);
+});
+
+test("the wide entrance camera passes over the ring posts, ropes and cage", async () => {
+  const { wideEntrance } = await import("../../ui/js/ringside-stagefx.mjs");
+  const { walkPosition, rampHeight } = await import("../../ui/js/ringside-footwork.mjs");
+  let last;
+  for (let i = 0; i <= 420; i++) {
+    const z = walkPosition(i / 60 - 1.3);
+    const at = wideEntrance(z, rampHeight(z));
+    // The cage and its posts stand 3.84 high, 3.8 from the centre.
+    if (Math.abs(at[0]) + Math.abs(at[2]) < 4) assert.ok(at[1] > 4.1, `camera at ${at}`);
+    if (last) assert.ok(Math.hypot(...at.map((n, k) => n - last[k])) < 0.06, "one smooth move");
+    last = at;
+  }
+});

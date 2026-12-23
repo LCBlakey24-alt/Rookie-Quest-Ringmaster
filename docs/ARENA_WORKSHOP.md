@@ -38,6 +38,15 @@ saves, apply charges, change the booking ledger, or alter a completed report.
 - Static preview rendering on interaction/resize only; no animation loop or
   flashing lights. The layout is game art, not real-world rigging advice.
 
+## What reaches a match
+
+A Workshop layout can be downloaded but does not reach a match yet. Three of its parts do, when
+bought or hired in Production & Sponsors for the booked date: moving-head stage
+lights, ramp light bars and portrait banners. See
+[Supplemental production modules](PRODUCTION_INVENTORY.md). The over-ring frame,
+standing-area fence, main screen option and five or six-sided rings are still
+Workshop previews.
+
 ## Next implementation milestones
 
 1. Add individual asset variants and a snap-point editor: 1/2/3 m truss
