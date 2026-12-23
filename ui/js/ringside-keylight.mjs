@@ -30,6 +30,20 @@ float keyLight(vec3 at){
   return lit/4.;
 }`;
 
+// Coloured light from the towers on either side of the stage and from the wall
+// behind. It catches the edges of somebody walking away from it. The follow
+// spot out in the hall lifts their face and front in white. The shader needs
+// the gel uniform: a colour and how strong it is.
+export const gelLight = `
+vec3 stageGel(vec3 N,vec3 c,float fres){
+  if(gel.a<=0.)return vec3(0.);
+  float left=max(dot(N,vec3(-.887,.222,-.405)),0.), right=max(dot(N,vec3(.887,.222,-.405)),0.);
+  float behind=max(dot(N,vec3(0.,.35,-.937)),0.), sides=left*left+right*right;
+  float front=max(dot(N,vec3(0.,.35,.937)),0.);
+  vec3 paint=mix(c,vec3(.55),.3);
+  return gel.a*(gel.rgb*(paint*(.95*sides+.8*behind)+fres*(.5*sides+.42*behind))+c*vec3(.46,.44,.4)*front);
+}`;
+
 const rise = 6;
 
 // Place the lamp's view over a point in the ring and return the matrix

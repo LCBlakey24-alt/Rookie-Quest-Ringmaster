@@ -51,6 +51,58 @@ export function lampAim(from, aim, t, motion) {
   return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(Math.hypot(dx, dz), from.y - target.y) };
 }
 
+// The same wrestler always gets the same one of these.
+function choose(what, member, options) {
+  let h = 2166136261;
+  for (const c of what + (member?.uid ?? member?.name ?? "")) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return options[(h >>> 7) % options.length];
+}
+
+// How the camera follows a wrestler down the ramp once the opening shot has cut
+// to them. Each framing is the camera's distance, angle round the wrestler,
+// height above the ground under them, and the height it looks at. It holds the
+// pose, eases to the walk and ends on the passing leg with the crowd behind.
+const pose = [1.6, 2.1],
+  walk = [2.1, 5.2];
+const walkEnd = [4.57, 0.41, 1.27, 0.95];
+export const entranceShots = {
+  // Close and square on, giving ground as they set off.
+  front: [[3.75, 0, 1.2, 1.22], [3.95, 0.04, 1.2, 1.16]],
+  // From down the ramp, looking up at them against the wall of light.
+  low: [[4.05, 0.17, 0.42, 1.34], [4.2, 0.12, 0.5, 1.24]],
+  // Starts on their other shoulder and comes right round.
+  round: [[3.9, -0.4, 1.4, 1.2], [4.1, -0.3, 1.35, 1.14]],
+  // Alongside, so the walk reads in profile early.
+  beside: [[4, 0.42, 1.05, 1.22], [4.05, 0.45, 1.05, 1.14]],
+};
+export const entranceShotFor = (member) => choose("shot:", member, Object.keys(entranceShots));
+
+// The camera `s` seconds into an entrance and the point it looks at. Partners
+// walk side by side and need more room. Without motion it holds the last framing.
+export function entranceCamera(s, side, z, ground, { shot = "front", pair = false, motion = true } = {}) {
+  const [first, second] = entranceShots[shot];
+  const early = motion ? smooth(s, ...pose) : 1,
+    late = motion ? smooth(s, ...walk) : 1;
+  const [distance, angle, height, aim] = walkEnd.map((end, i) => {
+    const held = first[i] + (second[i] - first[i]) * early;
+    return held + (end - held) * late;
+  });
+  const back = distance + (pair ? 0.51 + 0.55 * (1 - late) : 0),
+    round = (side ? -1 : 1) * angle;
+  // It backs up as far as the ring and stops there, short of the ropes, and
+  // tilts up a little as they walk in to it.
+  const free = z + Math.cos(round) * back,
+    stop = -3.6,
+    soft = 0.45;
+  const at = free < stop - soft ? free : free > stop + soft ? stop : stop - (stop + soft - free) ** 2 / (4 * soft);
+  const near = clamp((free - at) / 2.1);
+  return {
+    // It stays between the ramp's barriers.
+    from: [clamp(Math.sin(round) * back, -2, 2), ground + height + 0.12 * near, at],
+    aim: [0, ground + aim + 0.34 * near, z],
+  };
+}
+
 // The wide entrance camera rides a crane over the ring and draws in from
 // fifteen metres to ten as the wrestler comes down the ramp. It stays above
 // the posts, the ropes and the cage throughout. It starts on the whole stage,
@@ -113,6 +165,11 @@ export function screenCue(m, sample, t, motion = false) {
   return { team: m.winner, weight: smooth(t, finishTiming.bell, finishTiming.bell + finishTiming.wash), sweep: 0 };
 }
 
+// What the wall of light behind the doorway draws. The same wrestler always has
+// the same design. It is worked out from who they are and never saved.
+export const designs = ["arches", "shafts", "columns", "chevrons", "smoke", "lattice"];
+export const designFor = (member) => choose("wall:", member, designs);
+
 const hex = /^#[0-9a-f]{6}$/i;
 const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 const saturation = (rgb) => (Math.max(...rgb) - Math.min(...rgb)) / Math.max(1e-3, Math.max(...rgb));
@@ -133,11 +190,12 @@ export function entranceColour(team, fallback = "#d4af37") {
 // impact-triggered changes of exposure.
 export function stageCue(m, sample, t, { motion = false, colour: showColour } = {}) {
   const beat = sample?.beat;
-  const cue = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
+  const cue = { colour: null, wash: 0, haze: 0, pyro: null, aim: null, design: null };
   if (beat?.walk != null) {
     const s = sample.u * beat.length;
     const team = m.teams[beat.walk];
     cue.colour = entranceColour(team, showColour);
+    cue.design = designFor(team?.[0]);
     cue.wash = smooth(s, 0, entranceTiming.hit) * (1 - smooth(s, beat.length - entranceTiming.fade, beat.length));
     cue.haze = smooth(s, 0, 0.8) * (1 - smooth(s, beat.length - 1.5, beat.length));
     if (motion) {
@@ -152,6 +210,7 @@ export function stageCue(m, sample, t, { motion = false, colour: showColour } = 
   const { bell, wash } = finishTiming;
   if (m.winner >= 0 && t >= bell) {
     cue.colour = entranceColour(m.teams[m.winner], showColour);
+    cue.design = designFor(m.teams[m.winner]?.[0]);
     cue.wash = smooth(t, bell, bell + wash);
   }
   return cue;

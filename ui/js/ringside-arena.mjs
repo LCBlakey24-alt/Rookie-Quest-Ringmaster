@@ -3,7 +3,7 @@ import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringsi
 import { throwPhase } from "./ringside-throws.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
-import { rampHeight } from "./ringside-footwork.mjs";
+import { rampHeight, walkPosition } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
 import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
@@ -16,8 +16,17 @@ import { isFlip } from "./ringside-flips.mjs";
 import { ringKit } from "./ringside-ring.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
+import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
-import { openingBell, openingEntrance, screenCue, stageCue, wideEntrance } from "./ringside-stagefx.mjs";
+import {
+  entranceCamera,
+  entranceShotFor,
+  openingBell,
+  openingEntrance,
+  screenCue,
+  stageCue,
+  wideEntrance,
+} from "./ringside-stagefx.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -371,6 +380,7 @@ export function arena(show) {
   let cast = [],
     worn = [],
     belts = [],
+    coats = [],
     ready = null,
     generation = 0,
     pressure = null,
@@ -393,12 +403,19 @@ export function arena(show) {
       scene.remove(belt.body);
       belt.dispose();
     }
+    for (const coat of coats) coat.jacket?.dispose();
     for (const actor of cast) {
       scene.remove(actor.body);
       actor.dispose();
     }
     cast = next;
     for (const { body } of cast) scene.add(body);
+    // Everybody walks in with something of their own over their ring gear.
+    coats = m.teams.flat().map((member, i) => {
+      const side = +(i >= m.teams[0].length);
+      const belted = Boolean(m.belt?.champions.includes(side));
+      return { actor: cast[i], jacket: wearJacket(cast[i], walkoutWear(member), belted) };
+    });
     // A champion walks in with the title on. It lies on the timekeeper's
     // table during the match, and a tag team has two.
     const size = (cast.length - 1) / 2;
@@ -504,6 +521,19 @@ export function arena(show) {
     // Nobody wrestles with the title on. It waits on the table until the
     // official comes for it, except while the champion wears it to the ring.
     for (const belt of worn) belt.visible = walk;
+    // Jackets and robes come off before the bell.
+    let dressed = "";
+    for (const { actor, jacket } of coats) {
+      if (!jacket) continue;
+      const on = walk && actor.body.visible;
+      jacket.show(on);
+      if (!on) continue;
+      const s = sample.u * beat.length - beat.gait.start;
+      const stride = (walkPosition(s + 0.05) - walkPosition(s - 0.05)) / 0.1;
+      jacket.update(clock, stride, allowShake ? 1 : 0);
+      dressed = jacket.wear.cut;
+    }
+    screen.dataset.wear = dressed;
     belts.forEach(({ body, place }, i) => {
       body.visible = !practice && !(walk && m.belt.champions.length);
       if (body.visible) place(finale?.belts[i] ?? onTable(i, belts.length));
@@ -564,25 +594,20 @@ export function arena(show) {
       camera.lookAt(x, 0.94, z);
       clearCorner = true;
     } else if (walk) {
-      // Track the runway, not each bounce of the hips. Leave the boots above
-      // the lower third as the camera swings around to show the passing leg.
+      // Track the runway, not each bounce of the hips.
       const wide = screen.dataset.angle === "arena";
-      const dist = 5.94 - (m.tags ? 0.86 : 1.37) * ease(sample.u, 0.18, 0.63);
-      const angle = (beat.walk ? -1 : 1) * 0.41 * ease(sample.u, 0.32, 0.82);
       const z = action[0].z,
         ground = rampHeight(z);
       camera.near = 0.075;
       camera.updateProjectionMatrix();
-      const opening =
-        !wide && openingEntrance(sample.u * beat.length, beat.walk, allowShake, house.screenTop);
-      if (wide || opening) {
-        const { from, aim } = opening || wideEntrance(z, ground);
-        camera.position.set(...from);
-        camera.lookAt(...aim);
-      } else {
-        camera.position.set(Math.sin(angle) * dist, ground + 1.27, z + Math.cos(angle) * dist);
-        camera.lookAt(0, ground + 0.95, z);
-      }
+      const at = sample.u * beat.length;
+      const shot = entranceShotFor(m.teams[beat.walk][0]);
+      const { from, aim } = wide
+        ? wideEntrance(z, ground)
+        : openingEntrance(at, beat.walk, allowShake, house.screenTop) ||
+          entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
+      camera.position.set(...from);
+      camera.lookAt(...aim);
     } else {
       const close =
         directed &&
@@ -739,6 +764,9 @@ export function arena(show) {
       const tired = (m.teams[side]?.[i % partnerCount]?.fatigue ?? 20) / 100;
       // The official works the match too, but never as hard.
       actor.light(+lights, sweat(sample, m.minutes, tired) * (official ? 0.3 : 1), shadow);
+      // The stage behind them lights their edges, less as they leave it.
+      const { z } = actor.body.position;
+      actor.tint(cue.colour, walk && !official ? cue.wash : 0, 1 - 0.7 * ease(z, -15.5, -7));
     });
     const focus = subject.sub(camera.position).dot(axis);
     // A follow spot stays on whoever is on the ramp.

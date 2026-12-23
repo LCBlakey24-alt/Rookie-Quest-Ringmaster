@@ -4,7 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { stance, poseRig } from "./ringside-pose.mjs";
 import { waistGear } from "./ringside-gear.mjs";
 import { bodyDetail } from "./ringside-detail.mjs";
-import { castLayer, keyLight } from "./ringside-keylight.mjs";
+import { castLayer, gelLight, keyLight } from "./ringside-keylight.mjs";
 import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
 import { skinPixels, spreadSkin } from "./ringside-skin.mjs";
@@ -204,6 +204,8 @@ uniform vec3 wrist, forearm;
 // The share of show lighting, how wet the skin is, then how much of the
 // key a cast shadow takes away.
 uniform vec3 stage;
+// The colour of the stage behind them on the way to the ring, and its strength.
+uniform vec4 gel;
 uniform sampler2D shadowMap;
 uniform mat4 toLight;
 varying vec3 bind,n,world;
@@ -216,6 +218,7 @@ uniform vec4 warpaint;
 ${wearUniforms}
 #endif
 ${keyLight}
+${gelLight}
 #ifdef BODY
 // Reconstruct tangent directions on the deformed skin. Mirrored UV
 // islands and bent limbs can use the same pore tile without a seam.
@@ -592,7 +595,8 @@ void main(){
   lit+=strands*vec3(.92,.85,.84)*.086*pow(max(dot(N,normalize(B+V)),0.),8.);
   #endif
   lit+=vec3(.5,.76,1.)*(.18+.78*fres)*b*rim;
-  lit+=vec3(1.,.68,.39)*fres*max(dot(N,normalize(vec3(.85,.55,-.15))),.0)*.65*rim;
+  lit+=vec3(1.,.68,.39)*fres*max(dot(N,normalize(vec3(.85,.55,-.15))),.0)*.65*rim*(1.-.8*gel.a);
+  lit+=stageGel(N,c,fres);
   // Fold the brightest highlights back into range so coloured fabrics
   // keep their hue even when a shoulder catches the key light.
   float peak=max(max(lit.r,lit.g),lit.b);
@@ -682,6 +686,8 @@ export async function wrestler(actor) {
     effort = new T.Vector3(),
     load = new T.Vector2(),
     stage = new T.Vector3(),
+    // Off until somebody walks out. A new Vector4 would start fully on.
+    gel = new T.Vector4(0, 0, 0, 0),
     toLight = new T.Matrix4();
   const a = actor.look,
     id = Number(actor.uid?.slice(2));
@@ -752,6 +758,7 @@ export async function wrestler(actor) {
         effort,
         load,
         stage,
+        gel,
         shadowMap: null,
         toLight,
         wrist,
@@ -861,6 +868,11 @@ export async function wrestler(actor) {
       stage.set(share, wet, shadow ? 0.78 : 0);
       meshes[0].material.uniforms.shadowMap.value = shadow ? shadow.map : null;
       if (shadow) toLight.copy(shadow.matrix);
+    },
+    // The stage lights and follow spot on somebody walking out. `near` is how
+    // much of the stage's colour still reaches them.
+    tint(colour, amount, near = 1) {
+      gel.set(...(colour ?? [0, 0, 0]).map((n) => n * near), colour ? amount : 0);
     },
     dispose() {
       if (gear) gear.geometry.dispose();

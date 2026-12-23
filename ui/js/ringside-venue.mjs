@@ -1,6 +1,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { ramp, rampHeight } from "./ringside-footwork.mjs";
 import { lampAim } from "./ringside-stagefx.mjs";
+import { portal } from "./ringside-portal.mjs";
 import { OPTIONS, available } from "./arena-kit.mjs";
 import { inSection, sectorSeats, spectators, staff, standers, standRow } from "./ringside-crowd.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
@@ -1494,6 +1495,7 @@ export function venue(scene, show) {
   const main = screenFor(room, productionModules.includes("main-screen"));
   const feed = videoFeed(show);
   entrance(scene, room, set, show, main, feed);
+  const doorway = portal(scene, look, cloths[look.cloth], show.colour);
   const lamps = supplementalProduction(scene, room, show, productionModules, audience, feed);
   const { beams, haze: beam } = truss(scene, room, set, main);
   ringside(scene, set, audience);
@@ -1555,6 +1557,7 @@ export function venue(scene, show) {
         if (tint) screen.material.color.lerp(lamp.setRGB(...tint), 0.4 * fx.wash);
       }
       if (!motion) t = 0;
+      doorway(t, tint, fx.wash, fx.design);
       lamps?.(t, fx, motion);
       const litEdges = walk && fx.wash > 0;
       if (litEdges || edgeWash) {
