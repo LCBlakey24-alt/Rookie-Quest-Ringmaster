@@ -6,6 +6,7 @@ import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
 import { lookFor, tierOf } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
+import { ringLook } from "./ringside-ringlook.mjs";
 import { apronPlan, chevrons, hasArt, panel, printPromotion, printSponsor } from "./ringside-apronart.mjs";
 
 const tau = 2 * Math.PI;
@@ -24,17 +25,15 @@ function hem(c, w, h, inset, colour, width) {
   c.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
 }
 
-function deck(name, accent) {
+function deck(name, look) {
   const mat = surface(1536, 1536, (c, w) => {
     const r = w / 2;
     const wash = c.createRadialGradient(r, r, 35, r, r, 1000);
-    wash.addColorStop(0, "#b6c1d1");
-    wash.addColorStop(0.72, "#a6b1bf");
-    wash.addColorStop(1, "#7b8ca1");
+    [0, 0.72, 1].forEach((at, i) => wash.addColorStop(at, look.canvas[i]));
     c.fillStyle = wash;
     c.fillRect(0, 0, w, w);
     hem(c, w, w, 9, navy, 18);
-    hem(c, w, w, 24, accent, 6);
+    hem(c, w, w, 24, look.edge, 6);
     hem(c, w, w, 75, "#1e3557ad", 6);
     c.setLineDash([7, 5]);
     hem(c, w, w, 36, "#233d5975", 2);
@@ -60,27 +59,14 @@ function deck(name, accent) {
     }
     // The ring stands diagonally. Face the ink towards the hard camera.
     c.rotate(tau / 8);
-    for (const [radius, width] of [
-      [336, 3],
-      [320, 12],
-      [289, 2],
-    ]) {
-      c.strokeStyle = "#20416530";
-      c.lineWidth = width;
-      const gap = Math.asin(60 / radius);
-      for (const start of [0, Math.PI]) {
-        c.beginPath();
-        c.arc(0, 0, radius, start + gap, start + Math.PI - gap);
-        c.stroke();
-      }
-    }
-    c.fillStyle = "#18345b3a";
+    look.print(c, r);
+    c.fillStyle = look.words;
     c.font = "italic 900 106px Arial";
     c.textAlign = "center";
     c.fillText(name, 0, 33, 823);
     for (const side of [-1, 1]) {
       c.fillRect(-189, side * 72, 378, 4);
-      for (let i = -1; i <= 1; i++) disc(c, i * 31, side * 106, 6, "#20416546");
+      for (let i = -1; i <= 1; i++) disc(c, i * 31, side * 106, 6, look.dots);
     }
     // The linen overlay arrives asynchronously in deck space.
     c.restore();
@@ -93,14 +79,14 @@ function deck(name, accent) {
 export const pleatDepth = 0.016;
 
 // One pleated cloth, and the print that hangs on each side of the ring.
-function apron(name, accent, sponsor) {
+function apron(promotion, sponsor) {
   const print = (draw, design) =>
     new T.MeshPhongMaterial({
       map: surface(panel.width, panel.height, (c, w, h) => draw(c, w, h, design)),
       shininess: 10,
       specular: 0x111a2c,
     });
-  const prints = { promotion: print(printPromotion, { name, accent }) };
+  const prints = { promotion: print(printPromotion, promotion) };
   if (sponsor) prints.sponsor = print(printSponsor, sponsor);
   // Pleats widen below the line of eyelets, keeping the header taut.
   const geometry = new T.PlaneGeometry(5.39, skirt.drop, 120, 16);
@@ -118,7 +104,7 @@ function apron(name, accent, sponsor) {
 
 // Clamp each face to an inset box and offset along the curved normal.
 // Keep the centremost part of the pad flat for the planted soles.
-function cushion(accent) {
+function cushion() {
   const geo = new T.BoxGeometry(0.308, 0.192, 0.342, 10, 8, 10);
   const { position, normal } = geo.attributes;
   const p = new T.Vector3(),
@@ -133,8 +119,11 @@ function cushion(accent) {
     base.addScaledVector(p, 0.043);
     position.setXYZ(i, base.x, base.y, base.z);
   }
+  return geo;
+}
+function cover(cloth, accent) {
   const map = surface(256, 160, (c, w, h) => {
-    c.fillStyle = navy;
+    c.fillStyle = cloth;
     c.fillRect(0, 0, w, h);
     hem(c, w, h, 14, accent, 9);
     c.setLineDash([5, 4]);
@@ -142,7 +131,7 @@ function cushion(accent) {
     c.setLineDash([]);
     chevrons(c, 86, 80, 75, accent);
   });
-  return [geo, new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x394255 })];
+  return new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x394255 });
 }
 
 function cable(colour) {
@@ -197,19 +186,19 @@ function assembly(build) {
 const steel = 0x8996a8,
   enamel = 0x303d54;
 
-function post(accent, levels) {
+function post(accent, levels, paint) {
   return assembly((add) => {
     const collar = (radius, height, y, col) =>
       add(new T.CylinderGeometry(radius, radius, height, 24), col, 0, y, 0);
-    collar(0.078, 2.405, 0.319, enamel);
+    collar(0.078, 2.405, 0.319, paint);
     collar(0.094, 0.056, 1.516, steel);
     collar(0.096, 0.025, 1.485, accent);
-    collar(0.11, 0.068, 0.043, enamel);
+    collar(0.11, 0.068, 0.043, paint);
     collar(0.109, 0.017, 0.087, steel);
     for (const y of levels) {
       collar(0.094, 0.127, y, steel);
       collar(0.097, 0.076, y, navy);
-      add(new T.BoxGeometry(0.092, 0.089, 0.064), enamel, 0, y, -0.088);
+      add(new T.BoxGeometry(0.092, 0.089, 0.064), paint, 0, y, -0.088);
       for (const side of [-1, 1])
         add(new T.CylinderGeometry(0.026, 0.026, 0.014, 6).rotateZ(tau / 4), steel, 0.1 * side, y, 0);
     }
@@ -546,20 +535,27 @@ function mats() {
 
 export function ringKit(show, levels) {
   const accent = show.colour || "#d4af37";
+  const style = ringLook(show.arena?.ring, accent, show.second);
+  const each = (colours, make) => {
+    const made = new Map(colours.map((colour) => [colour, make(colour)]));
+    return colours.map((colour) => made.get(colour));
+  };
   const look = lookFor(show),
     wall = wallFor(show),
     shape = barricade(barricadeFor(show, tierOf(show)), wall);
   const name = show.name.toUpperCase();
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   return {
-    mat: deck(name, accent),
-    apron: apron(name, accent, sponsor),
+    mat: deck(name, style),
+    weave: style.weave,
+    apron: apron({ name, accent, second: show.second }, sponsor),
     sponsor: sponsor?.id || "",
-    pad: cushion(accent),
-    trim: cable(accent),
-    white: cable("#ede5d6"),
-    post: post(accent, levels),
-    stairs: stairs(accent),
+    pad: cushion(),
+    // From the lowest rope up.
+    pads: each(style.pads, (cloth) => cover(cloth, style.stitch(cloth))),
+    ropes: each(style.ropes, cable),
+    post: post(style.band, levels, style.post),
+    stairs: stairs(style.band),
     floor: floor(look.floor, accent, shape, wall),
     lip: lip(canvasWidth / 2),
     mats: mats(),

@@ -209,9 +209,10 @@ const worlds = {
 export const designs = Object.keys(worlds);
 
 // `house` keeps the show's own cards on navy, with its colour as the light.
-export function backdrop(c, w, h, rgb, design, s, house = false) {
+export function backdrop(c, w, h, rgb, design, s, house = false, second = null) {
   const base = c.createLinearGradient(0, 0, w, h);
-  const tone = house ? navy.map((v, i) => mix(v, rgb[i], 0.12)) : rgb;
+  // A show with two colours has the first as its ground and the second as light.
+  const tone = house ? navy.map((v, i) => mix(v, rgb[i], second ? 0.4 : 0.12)) : rgb;
   base.addColorStop(0, css(tone, house ? 0.8 : 0.2));
   base.addColorStop(0.5, css(tone, house ? 1.7 : 0.46));
   base.addColorStop(1, css(tone, house ? 0.7 : 0.16));
@@ -219,7 +220,7 @@ export function backdrop(c, w, h, rgb, design, s, house = false) {
   c.fillRect(0, 0, w, h);
   c.fillStyle = base;
   c.fillRect(0, 0, w, h);
-  (worlds[design] ?? worlds.shafts)(c, w, h, rgb, s);
+  (worlds[design] ?? worlds.shafts)(c, w, h, second ?? rgb, s);
 }
 
 // Darken the foot of a picture, where the words go.
@@ -579,15 +580,17 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 // Cards ---------------------------------------------------------------------
 
 function title(c, w, h, kit, { s }) {
-  const { rgb, name, special } = kit.show;
-  backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true);
+  const { rgb, second, name, special } = kit.show;
+  backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true, second);
   const metal = special ? "#e8c25a" : css6(pale(rgb, 0.4));
   if (w > h) {
     // The last word is the mark, with the rest of the name riding on it.
     const [small, large] = nameLines(name);
     const push = 1 + (kit.motion ? 0.01 * Math.sin(0.5 * s) : 0);
-    const size = h * 0.29 * push,
-      y = h * (small ? 0.53 : 0.5) - size / 2;
+    // An accent on a capital reaches up into the line above.
+    const tall = small && /[\u0300-\u030c]/.test(large.normalize("NFD"));
+    const size = h * (tall ? 0.24 : 0.29) * push,
+      y = h * (tall ? 0.57 : small ? 0.53 : 0.5) - size / 2;
     plate(c, w * 0.08, h * 0.24, w * 0.84, h * 0.54, "rgba(3, 7, 17, 0.62)");
     c.fillStyle = css(pale(rgb, 0.15));
     for (const line of [0.225, 0.785]) c.fillRect(w * 0.12, h * line, w * 0.76, h * 0.012);
@@ -1020,6 +1023,7 @@ export function graphics(
     tint: rgb,
     show: {
       rgb,
+      second: show.second ? rgbOf(show.second) : null,
       name: String(show.name || "Ringmaster").toUpperCase(),
       special: Boolean(show.special),
       sponsor: show.ringSponsor?.name ? show.ringSponsor : null,

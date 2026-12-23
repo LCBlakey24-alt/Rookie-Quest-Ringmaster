@@ -108,7 +108,8 @@ export function opening(
 ) {
   const size = pyroSize[show.venueTier] ?? 1;
   const special = Boolean(show.special);
-  const rgb = rgbOf(show.colour);
+  const rgb = rgbOf(show.colour),
+    second = show.second ? rgbOf(show.second) : null;
   const stars = starsOf(matches, special ? 5 : 3);
   const times = openingTimes({ size, special, stars: stars.length, matches: matches.length, motion });
   const kit = { words: letterer(), motion };
@@ -266,7 +267,7 @@ export function opening(
 
   // The name of the show arrives with a burst of sparks behind it.
   function namePicture(c, w, h, s) {
-    backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true);
+    backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true, second);
     const land = 0.34;
     if (motion && s > land) {
       c.save();
@@ -323,7 +324,7 @@ export function opening(
   function titles(c, w, h, t) {
     // Without motion the name of the show stands for the whole sequence.
     if (!motion) {
-      backdrop(c, w, h, rgb, special ? "shafts" : "arches", 1, true);
+      backdrop(c, w, h, rgb, special ? "shafts" : "arches", 1, true, second);
       return title(c, w, h, 0.6, 0.34);
     }
     const { night, each, name: from } = times;

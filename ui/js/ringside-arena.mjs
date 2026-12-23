@@ -126,8 +126,8 @@ function ring(scene, show, hall) {
     .then(({ image }) => {
       const c = mat.image.getContext("2d");
       c.save();
-      c.globalCompositeOperation = "luminosity";
-      c.globalAlpha = 0.41;
+      c.globalCompositeOperation = kit.weave.mode;
+      c.globalAlpha = kit.weave.alpha;
       c.drawImage(image, 0, 0, mat.image.width, mat.image.height);
       c.restore();
       mat.needsUpdate = true;
@@ -200,12 +200,12 @@ function ring(scene, show, hall) {
     add(new T.CylinderGeometry(0.052, 0.056, 4.24, 10), column, x * 3.743, 1.72, z * 3.743, 0, fence);
     walls.push([wire, u, v, column, x, z]);
     for (const y of levels) {
-      const pad = add(...kit.pad, x * 3.314, y, z * 3.314, angle);
+      const pad = add(kit.pad, kit.pads[levels.indexOf(y)], x * 3.314, y, z * 3.314, angle);
       corners.push([pad, y, x]);
       if (i === 0) nearPost.push(pad);
       const rope = add(
         new T.CylinderGeometry(0.016, 0.016, 4.95, 12, 32, true),
-        y === levels[1] ? kit.white : kit.trim,
+        kit.ropes[levels.indexOf(y)],
         u * 2.44,
         y,
         v * 2.44,
@@ -464,7 +464,8 @@ export function arena(show) {
     finishes;
   const M = window.RingsideMatch;
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
-  const stageColour = rgbOf(show.colour);
+  const stageColour = rgbOf(show.colour),
+    second = show.second ? rgbOf(show.second) : null;
   const lens = camera.fov;
   function zoom(degrees) {
     if (camera.fov === degrees) return;
@@ -578,7 +579,15 @@ export function arena(show) {
     const width = setUp(c.canvas);
     pyrotechnics?.hide();
     clear(s);
-    const cue = { colour: stageColour, design: "shafts", wash: 0.75, haze: 0.35, pyro: null, aim: null };
+    const cue = {
+      colour: stageColour,
+      second,
+      design: "shafts",
+      wash: 0.75,
+      haze: 0.35,
+      pyro: null,
+      aim: null,
+    };
     house.animate(s, 0.5, null, cue, { under: { card: "title", s: 9 }, over: null, weight: 0 });
     zoom(view.lens);
     camera.near = 0.3;
@@ -607,6 +616,7 @@ export function arena(show) {
     const glow = allowShake ? pyrotechnics.fire(s) : 0;
     const cue = {
       colour: stageColour.map((v, i) => v + ([1, 0.72, 0.4][i] - v) * 0.6 * glow),
+      second: second?.map((v, i) => v + ([1, 0.72, 0.4][i] - v) * 0.6 * glow),
       design: "shafts",
       wash: 0.4 + 0.4 * glow,
       haze: 0.25 + 0.75 * glow,
