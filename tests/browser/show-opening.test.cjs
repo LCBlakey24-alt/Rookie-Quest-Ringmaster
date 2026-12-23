@@ -291,3 +291,32 @@ test("odd shows still open", async () => {
       assert.deepEqual(parts, ["titles", "arena", "card"]);
     }
 });
+
+test("the opening's cameras never pass through the crowd", async () => {
+  globalThis.window ??= globalThis;
+  const { roomFor } = await import("../../ui/js/ringside-venue.mjs");
+  const { eachSeat } = await import("../../ui/js/ringside-crowd.mjs");
+  const { openingView } = await import("../../ui/js/ringside-fireworks.mjs");
+  const { pyroSize } = await pyro;
+  // The top of a sign held up in a seat.
+  const raised = 2.35;
+  for (const venueTier of venues)
+    for (const barricade of ["circle", "hexagon", "square"])
+      for (const ringside of [2.8, 3.6, 5]) {
+        const room = roomFor({ name: "Any night", venueTier, arena: { barricade, ringside } });
+        const views = [];
+        for (let s = 0; s < 14.2; s += 0.1)
+          views.push([s, ...openingView(room, 6, pyroSize[venueTier], s).from]);
+        const near = [Math.min(...views.map((v) => v[3])) - 1, Math.max(...views.map((v) => v[3])) + 1];
+        for (const stand of room.stands)
+          eachSeat({ ...stand, open: stand.open ?? room.open }, (seat) => {
+            if (Math.abs(seat.x) > 9 || seat.z < near[0] || seat.z > near[1]) return;
+            for (const [s, x, y, z] of views)
+              if (Math.hypot(seat.x - x, seat.z - z) < 0.75)
+                assert.ok(
+                  y - seat.y > raised + 0.25,
+                  `${venueTier}, ${barricade}, ${ringside} m: ${(y - seat.y).toFixed(2)} m over a seat at ${s.toFixed(1)} s`,
+                );
+          });
+      }
+});
