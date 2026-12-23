@@ -2,7 +2,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringside-canvas.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
-import { ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
+import { highWalk, ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
 import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
@@ -624,10 +624,14 @@ export function arena(show) {
     // others have it and moves the ring away. The cut picks the walk up further
     // down the same slope.
     // A flat one is at the same height all the way.
-    const { run, rise } = house.room;
+    const { run, rise, design, outdoors } = house.room;
     const upper = walk && run > 0 && sample.u * beat.length < longWalk.cut;
+    // A raised walkway is picked up again where it is about to go down.
+    const high = design.ramp === "high",
+      away = !walk ? 0 : upper ? run : high ? highWalk.pick : 0;
+    useRamp(design.ramp, high ? { y: upper ? -rise : 0, z: away } : undefined);
     const deck = rampHeight(ramp.edge) - ramp.top;
-    hall.position.set(0, upper ? deck - rise : 0, upper ? run : 0);
+    hall.position.set(0, upper ? deck - rise : 0, away);
     platform.position.copy(hall.position);
     scene.updateMatrixWorld();
     zoom(lens);
@@ -790,17 +794,17 @@ export function arena(show) {
       const at = sample.u * beat.length;
       const shot = entranceShotFor(m.teams[beat.walk][0]);
       const first = !wide && beat.walk === 0;
-      const whole = first && (run ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
+      const whole = first && (outdoors ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
       const { from, aim } = wide
         ? wideEntrance(z, ground)
         : whole ||
-          openingEntrance(at, beat.walk, allowShake, house.screenTop, deck) ||
+          openingEntrance(at, beat.walk, allowShake, house.screenTop + (design.tall ? 1.1 : 0), deck) ||
           (house.room.run && longWalk.shot(at, beat.walk, z, ground, { pair: m.tags, motion: allowShake })) ||
           entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
       camera.position.set(...from);
       axis.set(...aim);
       if (whole) {
-        zoom(run ? longWalk.lens : hallLens);
+        zoom(outdoors ? longWalk.lens : hallLens);
         opened = whole.light ?? 1;
         // Set out from the ring, which is out along the ramp for this shot.
         camera.position.add(hall.position);

@@ -12,6 +12,11 @@
 //   high    how tall a set may stand here
 //   trim    the room's light colour, and `accent` the show's
 //   turning(name, at, build, move) for a part that moves with the clock
+import { concerts } from "./ringside-concerts.mjs";
+import { lampAt } from "./lamp-plan.mjs";
+import { assemble } from "./ringside-build.mjs";
+import { ideas } from "./stage-ideas.mjs";
+
 const deck = 0.27,
   header = 3.41;
 const { PI, sin, cos, max, min, round, floor, abs } = Math;
@@ -1518,6 +1523,14 @@ export const stages = {
         cabinet(x, top + 0.1 + h / 2, -16.9 + 0.3 * vary(k), 1.14, h);
       }
   },
+
+  // Concert stages, from the modular equipment.
+  ...concerts,
+
+  // Lists of pieces that can be taken apart in the Arena Workshop.
+  ...Object.fromEntries(
+    Object.entries(ideas).map(([id, idea]) => [id, (kit, place) => assemble(kit, place, idea(place))]),
+  ),
 };
 // Build a ready-made stage. Returns the update for the parts that move.
 export function buildStage(kit, id, place, part) {
@@ -1527,8 +1540,16 @@ export function buildStage(kit, id, place, part) {
     mesh.position.set(...at);
     moving.push({ mesh, at, spin, shift });
   };
-  stages[id](kit, { ...place, turning });
-  return (t) => {
+  // The same for a wheel put together from the kit, `rate` radians a second.
+  const wheel = (at, rate, build) => {
+    for (const mesh of place.wheel(at, build)) moving.push({ mesh, at, spin: (t) => rate * t });
+  };
+  stages[id](kit, { ...place, turning, wheel });
+  const { lamps } = place;
+  // `cue` is the entrance's light. Without motion the lamps hold still and only
+  // take its colour.
+  return (t, cue, motion = true) => {
+    lamps?.list.forEach(({ rest }, i) => lamps.set(i, lampAt(rest.look, rest, motion ? t : 0, cue)));
     for (const { mesh, at, spin, shift } of moving) {
       if (spin) mesh.rotation.z = spin(t);
       if (!shift) continue;

@@ -4,11 +4,11 @@
 // with the entrance and moves slowly. Nothing here flashes, and with reduced
 // motion it all holds still.
 import * as T from "../vendor/three/three.module.min.js";
-import { ramp } from "./ringside-footwork.mjs";
+import { ramp, wayHeight } from "./ringside-footwork.mjs";
 import { artwork, solids } from "./ringside-solids.mjs";
 import { isAt } from "./stage-plan.mjs";
 
-const { PI, sin, cos, min, max, round, abs, tan } = Math;
+const { PI, sin, cos, min, max, round, abs } = Math;
 const sides = [-1, 1];
 const alloy = 0x9aa7b8,
   dark = 0x141a24;
@@ -180,7 +180,7 @@ export function stageParts({ scene, stage, room, set, light, screen, screenBase,
   const on = (part, place) => isAt(design, part, place);
   const edge = ramp.edge - room.run,
     crest = ramp.top + room.rise;
-  const height = (z) => crest - (z - edge) * tan(pitch);
+  const height = wayHeight(room);
   const floor = -1.03;
   const wide = stageWidth / 2,
     portal = portalWidth / 2,

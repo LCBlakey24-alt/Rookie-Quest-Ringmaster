@@ -30,6 +30,7 @@ export function seating({
   shape = barricade("circle"),
   out = 0,
   open = inSection,
+  run = 0,
 } = {}) {
   // The floor and the first rows of the bowl use the detailed figure.
   const split = Math.min(rows, Math.max(4, floor + 2));
@@ -37,7 +38,24 @@ export function seating({
     const { radius, ...rest } = standRow(row, floor);
     return { ...rest, row, distance: radius + out, near: row < split };
   });
-  return { open, stands: [{ shape, bays: bays(shape), rows: list }] };
+  const stands = [{ shape, bays: bays(shape), rows: list }];
+  // With the stage further off, there is floor in front of it for more chairs,
+  // close up on both sides of a walkway over their heads. Blocks of eight rows.
+  if (run) {
+    const lines = [];
+    for (let row = 0; ; row++) {
+      const distance = 10.1 + out + row * 0.72 + Math.floor(row / 8) * 1.5;
+      if (distance > 12.2 + run) break;
+      lines.push({ row: rows + row, distance, y: -1.03, flat: true, near: false });
+    }
+    stands.push({
+      shape,
+      bays: bays(shape),
+      rows: lines,
+      open: (x, z) => z < -10.05 && z > -(12.6 + run) && Math.abs(x) > 2.35 && Math.abs(x) < 9.7,
+    });
+  }
+  return { open, stands };
 }
 
 // The seats of one row in one bay, each facing the ring. The crowd and the

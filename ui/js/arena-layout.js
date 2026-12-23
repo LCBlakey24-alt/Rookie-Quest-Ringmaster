@@ -135,11 +135,43 @@
         lasers: "overhead",
       },
     ),
+    stage(
+      "concert",
+      "Concert frame",
+      "Four towers and a square of lighting frame, with video walls and speakers",
+      "slope",
+      "steel",
+      {},
+    ),
+    stage(
+      "catwalk",
+      "Catwalk",
+      "A long lit walk to the ring between raised blocks and hanging screens",
+      "high",
+      "lit",
+      { lamps: "ramp" },
+    ),
+    stage("bow", "Curved frame", "A lighting frame that bows out over a curved, lit deck", "slope", "lit", {
+      tubes: "ramp",
+    }),
+    stage("petals", "Petal steps", "Rounded steps of light under one broad row of lamps", "slope", "lit", {}),
+    stage("robots", "Giant robots", "Two robots made of screens and speakers guard the door", "slope", "steel", {}),
+    stage("spider", "Metal spider", "A spider of lighting frame crouches over the big screen", "slope", "steel", {}),
+    stage("whirl", "Whirlpools", "Small screens spiral out of two great round frames", "runway", "lit", {}),
+    stage("shatter", "Shattered screen", "The big screen has burst, and its pieces hang in the air", "slope", "lit", {}),
+    stage("wreck", "Rig crash", "The lighting rig has come down, and everything still works", "level", "steel", {}),
+    stage("serpent", "Steel serpent", "A great snake of lighting frame coils round the stage", "slope", "matting", {}),
+    stage("upside", "Upside down", "Half of the stage hangs from the ceiling the wrong way up", "runway", "carpet", {}),
   ]);
   const RAMPS = Object.freeze([
     option("slope", "Sloping ramp", "Down from the stage to the ringside floor"),
     option("level", "Level aisle", "Along the floor between the fans"),
     option("runway", "Ring-high runway", "Straight to the ring apron, as high as the canvas"),
+    option(
+      "high",
+      "Walkway over the crowd",
+      "Flat above the fans, then down to the ring. For an arena or a stadium. Smaller buildings use the runway",
+    ),
   ]);
   const FLOORS = Object.freeze([
     option("house", "The building's own", "Goes with the building"),

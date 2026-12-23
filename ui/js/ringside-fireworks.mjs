@@ -3,7 +3,7 @@
 // is placed by the graphics card from the time alone, so the whole display is
 // one draw call and a seek shows the same sparks as playback.
 import * as T from "../vendor/three/three.module.min.js";
-import { ramp } from "./ringside-footwork.mjs";
+import { ramp, wayHeight } from "./ringside-footwork.mjs";
 import { clearance } from "./hall-plan.mjs";
 import { glows, pyroGlow, pyroPlan, pyroSize, sparks } from "./show-pyro.mjs";
 import { shotAt } from "./show-opening.mjs";
@@ -26,7 +26,7 @@ export function firingPoints(room, screenTop) {
     back: edge - 1.9,
     top: screenTop + room.rise,
     roof: room.outdoors ? 90 : room.roof,
-    ramp: (z) => deck - Math.max(0, z - edge) * Math.tan(room.pitch),
+    ramp: wayHeight(room),
     end: room.rampEnd,
     posts: [
       [r, 1.5, r],
@@ -221,7 +221,7 @@ export function openingView(room, screenTop, size, s, motion = true) {
   if (shot === 1) {
     const z = outdoors ? edge + 15 : Math.min(-3.7, edge + 6.4 + 0.42 * room.stageWidth);
     return {
-      from: [mix(1.5, 0.7), deck - Math.tan(room.pitch) * (z - edge) + 2.4, z - 0.9 * u],
+      from: [mix(1.5, 0.7), wayHeight(room)(z) + 2.4, z - 0.9 * u],
       aim: [0, deck + (top - deck) * (outdoors ? 1.25 : 0.56), edge - 2.5],
       lens: outdoors ? 66 : 62,
       light: 1.1,

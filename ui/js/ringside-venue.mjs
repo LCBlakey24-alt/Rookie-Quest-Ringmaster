@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { flatRamps, ramp, rampHeight, useRamp } from "./ringside-footwork.mjs";
+import { flatRamps, highWalk, ramp, rampHeight, useRamp, wayHeight } from "./ringside-footwork.mjs";
 import { designs, lampAim } from "./ringside-stagefx.mjs";
 import { portal } from "./ringside-portal.mjs";
 import { OPTIONS, available } from "./arena-kit.mjs";
@@ -11,6 +11,7 @@ import { bowl, longRamp, stadium, stadiumPlan } from "./ringside-stadium.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
 import { stagePlan } from "./stage-plan.mjs";
 import { solids, stageLight } from "./ringside-solids.mjs";
+import { kitSet, lampRig } from "./ringside-kit.mjs";
 import { buildStage } from "./ringside-stages.mjs";
 import { litFloor, stageParts } from "./ringside-stageparts.mjs";
 import { hallFor, lookFor, tierOf } from "./ringside-rooms.mjs";
@@ -319,8 +320,7 @@ function pyro(scene, room) {
 // One puff of haze, turned to the camera. An upright picture cut by the sloping
 // ramp left a hard line across it, so a puff thins out over the last half metre
 // above the stage and the ramp and is gone where it meets them.
-function puffMaterial(map) {
-  const slope = Math.tan(ramp.pitch).toFixed(6);
+function puffMaterial(map, slope) {
   return new T.ShaderMaterial({
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
@@ -363,7 +363,7 @@ function puffMaterial(map) {
 
 // Low haze hangs over the stage and the ramp through the entrances. It is
 // lit air: brightest where the follow spot and the wash pass through it.
-function haze(scene) {
+function haze(scene, slope) {
   const map = surface(256, 256, (c, w, h) => {
     let seed = 5;
     const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -380,7 +380,7 @@ function haze(scene) {
   });
   const puffs = [];
   for (let k = 0; k < 11; k++) {
-    const puff = new T.Sprite(puffMaterial(map));
+    const puff = new T.Sprite(puffMaterial(map, slope.toFixed(6)));
     puff.name = "Haze";
     const along = (k * 0.6180339) % 1;
     const z = -16.2 + along * 10.6;
@@ -542,14 +542,19 @@ export function roomFor(show) {
   const shape = barricade(kind, wall);
   const look = lookFor(show),
     hall = hallFor(show);
-  const plan = outdoors ? stadiumPlan({ shape, out, kind: hall }) : seating({ rows: deep, floor, shape, out });
-  const rows = plan.stands.reduce((sum, stand) => sum + stand.rows.length, 0);
+  const { ramp: way } = stagePlan(show, tier);
+  const plan = outdoors
+    ? stadiumPlan({ shape, out, kind: hall, high: way === "high" })
+    : seating({ rows: deep, floor, shape, out, run: way === "high" ? highWalk.run : 0 });
+  // Chairs in front of a stage that stands further off are no part of the bowl.
+  const rows = (outdoors ? plan.stands : plan.stands.slice(0, 1)).reduce((sum, stand) => sum + stand.rows.length, 0);
   const last = outdoors ? { radius: bowl.back, y: plan.stands.at(-1).rows.at(-1).y } : standRow(rows - 1, floor);
   if (!outdoors) last.radius += out;
   const radius = last.radius + 2.08;
   const roof = Math.max(rig + 1.74, last.y + 5.31) + (look.lift ?? 0);
   const portalWidth = 6.38 + wings * 0.61;
-  const design = stagePlan(show),
+  const design = stagePlan(show, tier),
+    high = design.ramp === "high",
     level = flatRamps[design.ramp];
   const stageWidth = portalWidth + wings * 1.71;
   return {
@@ -566,9 +571,9 @@ export function roomFor(show) {
     outdoors,
     // How much further away and higher than usual the stage stands, the slope of
     // the way to it, and where that ends: a runway goes right up to the ring.
-    run: outdoors ? longRamp.run : 0,
-    rise: level === undefined ? (outdoors ? longRamp.rise : 0) : level - ramp.top,
-    pitch: level === undefined ? ramp.pitch : 0,
+    run: outdoors ? longRamp.run : high ? highWalk.run : 0,
+    rise: high ? highWalk.crest - ramp.top : level === undefined ? (outdoors ? longRamp.rise : 0) : level - ramp.top,
+    pitch: high ? Math.atan(highWalk.fall) : level === undefined ? ramp.pitch : 0,
     rampEnd: design.ramp === "runway" ? -2.72 : ramp.end,
     wings,
     rig,
@@ -856,6 +861,92 @@ function runway(scene, room, set, light) {
   }
 }
 
+// A walkway above the heads of the crowd, on a frame of its own, that comes
+// down to the floor by the ring. One strip of floor follows the height the
+// boots walk on, over the rounded edge as well.
+function raisedWalk(scene, room, set, light) {
+  const { look, trim, accent, stageWidth, rampEnd: end } = room;
+  const { box, edgeLight } = set;
+  const way = wayHeight(room),
+    edge = ramp.edge - room.run,
+    { crest, brow, soft } = highWalk;
+  box(0, (crest - 1.045) / 2 - 0.01, edge - 2.7, stageWidth, crest + 1.025, 5.4, look.deck);
+  const style = room.design.floor ?? look.ramp;
+  const tread =
+    style === "lit" ? litFloor(light) : style === "steel" ? decking() : walkway(style, surface);
+  // Straight pieces, short ones over the edge.
+  const at = [edge - 3.6, edge];
+  const lay = (to, gap) => {
+    const from = at.at(-1),
+      count = Math.max(1, Math.round((to - from) / gap));
+    for (let i = 1; i <= count; i++) at.push(from + ((to - from) * i) / count);
+  };
+  lay(brow - soft, 1.6);
+  lay(brow + soft, 0.16);
+  lay(end, 1.6);
+  const long = at.at(-1) - edge;
+  const floor = new T.PlaneGeometry(3.6, 1, 1, at.length - 1);
+  const { position, uv, normal } = floor.attributes;
+  at.forEach((z, i) => {
+    const tip = way(z - 0.05) - way(z + 0.05),
+      size = Math.hypot(tip, 0.1);
+    for (const j of [2 * i, 2 * i + 1]) {
+      position.setXYZ(j, position.getX(j), way(z) + 0.001, z);
+      normal.setXYZ(j, 0, 0.1 / size, tip / size);
+      uv.setY(j, 1 - (z - edge) / long);
+    }
+  });
+  floor.computeBoundingSphere();
+  if (tread.map) tread.map.repeat.y *= long / (ramp.end - ramp.edge);
+  mesh(scene, floor, tread, 0, 0, 0).name = "Raised walkway";
+  const cells = Math.round((32 * long) / (ramp.end - ramp.edge));
+  for (let i = 2; i < at.length; i++) {
+    const [a, b] = [at[i - 1], at[i]],
+      z = (a + b) / 2,
+      y = (way(a) + way(b)) / 2,
+      pitch = Math.atan((way(a) - way(b)) / (b - a)),
+      length = (b - a) / Math.cos(pitch) + 0.004;
+    box(0, y - 0.13 * Math.cos(pitch), z - 0.13 * Math.sin(pitch), 3.61, 0.24, length, 0x293649, 0, pitch);
+    for (const d of [-1, 1]) {
+      box(1.6 * d, y + 0.005, z, 0.405, 0.034, length, 0x091222, 0, pitch);
+      for (const x of [1.41, 1.77]) box(x * d, y + 0.011, z, 0.033, 0.042, length, x > 1.6 ? trim : accent, 0, pitch);
+      // A lit line down each side, seen from among the fans.
+      box(1.83 * d, y - 0.14, z, 0.03, 0.055, length, accent, 0, pitch);
+    }
+  }
+  for (const d of [-1, 1]) {
+    for (const x of [1.41, 1.77]) box(x * d, crest + 0.007, edge - 1.1, 0.033, 0.042, 2.2, x > 1.6 ? trim : accent);
+    for (let i = 0; i < cells; i++) {
+      const z = edge + ((i + 0.5) * long) / cells;
+      edgeLight(1.594 * d, way(z) + 0.029, z, trim, Math.atan((way(z - 0.1) - way(z + 0.1)) / 0.2));
+    }
+  }
+  // Lighting frame under both edges, and legs in pairs for as long as there is
+  // room to stand under it. The last stretch is closed in.
+  const kit = kitSet(light);
+  const under = (z) => way(z) - 0.43,
+    foot = -1.03;
+  const low = end - (1.02 - (way(end) - foot)) / highWalk.fall;
+  const beams = [edge + 0.1, brow, low];
+  for (const d of [-1, 1])
+    for (let i = 1; i < beams.length; i++)
+      kit.frame([1.52 * d, under(beams[i - 1]), beams[i - 1]], [1.52 * d, under(beams[i]), beams[i]], { size: 0.3 });
+  const legs = Math.round((low - edge - 1) / 3);
+  for (let i = 0; i <= legs; i++) {
+    const z = edge + 0.9 + ((low - 0.35 - edge - 0.9) * i) / legs;
+    for (const d of [-1, 1]) kit.tower(1.52 * d, z, foot, under(z) - 0.15, { size: 0.3, cap: false });
+    if (under(z) - 0.15 > 0.2) kit.frame([-1.37, under(z), z], [1.37, under(z), z], { size: 0.24 });
+  }
+  scene.add(...kit.meshes("Walkway frame"));
+  const last = end - low;
+  for (const d of [-1, 1])
+    for (let i = 0; i < 10; i++) {
+      const z = low + ((i + 0.5) * last) / 10,
+        tall = way(z) - 0.2 - foot;
+      if (tall > 0.03) box(1.74 * d, foot + tall / 2, z, 0.08, tall, last / 10 + 0.004, 0x141e2e);
+    }
+}
+
 // The stage's own board is a wide strip over the portal showing the event. A
 // hired video wall takes its place: a true 16:9 screen, as wide as the portal
 // or as tall as the roof allows, that can carry an entrance picture whole.
@@ -897,10 +988,10 @@ function entrance(scene, room, set, show, screen, feed) {
   }
   if (room.design.id === "house") stageSet(set, room, screen);
   for (const d of [-1, 1]) {
-    const edge = stageWidth / 2 - 1.8;
+    const edge = room.design.round ? 0 : stageWidth / 2 - 1.8;
     const mid = d * (1.8 + edge / 2);
-    for (const y of [-0.83, 0.18]) box(mid, y, ramp.edge + 0.04, edge, 0.074, 0.15, steel);
-    box(mid, 0.08, ramp.edge + 0.04, edge, 0.028, 0.056, trim);
+    if (edge) for (const y of [-0.83, 0.18]) box(mid, y, ramp.edge + 0.04, edge, 0.074, 0.15, steel);
+    if (edge) box(mid, 0.08, ramp.edge + 0.04, edge, 0.028, 0.056, trim);
     const cells = Math.ceil(edge / 0.84);
     for (let i = 0; i < cells; i++) {
       const x = d * (1.8 + (edge * (i + 0.5)) / cells);
@@ -1021,13 +1112,14 @@ function supplementalProduction(scene, stage, room, show, ids, audience, feed) {
   if (ids.includes("ramp-lights")) {
     const rack = new T.Group();rack.name = "Supplemental ramp lights";
     // Spaced the same on a long ramp, which takes more of them.
+    const way = wayHeight(room);
     const span = ramp.end-ramp.edge+room.run, count = Math.round(3*span/(ramp.end-ramp.edge));
     for (const side of [-1,1]) for (let i=0;i<count;i++) {
       const position = ramp.end - span*(1-(i+0.5)/count);
       const bar = new T.Group();
       bar.name = "Supplemental ramp light "+(side<0?"left ":"right ")+(i+1);
-      bar.position.set(side*1.59,ramp.top+(room.pitch?0:room.rise)-(position-ramp.edge)*Math.tan(room.pitch)+0.075,position);
-      bar.rotation.x=room.pitch;
+      bar.position.set(side*1.59,way(position)+0.075,position);
+      bar.rotation.x=Math.atan(way(position-0.1)-way(position+0.1)>1e-6?(way(position-0.1)-way(position+0.1))/0.2:0);
       box(bar,[0,0,0],[.27,.10,.68],metal);
       box(bar,[0,.061,0],[.18,.022,.60],gold).name = "Steady ramp light lens";
       rack.add(bar);
@@ -1296,7 +1388,7 @@ function truss(scene, room, set, screen) {
 
 // A ready-made stage in place of the building's own. It takes the room there is:
 // the width of the deck, and the height up to the ceiling.
-function readyStage(stage, room, set, light, screen) {
+function readyStage(stage, room, set, light, screen, standing, feed) {
   const { design, stageWidth, portalWidth, roof, trim } = room;
   if (design.id === "house") return null;
   const top = screenBase + screen.height;
@@ -1305,15 +1397,43 @@ function readyStage(stage, room, set, light, screen) {
     spot.set(x, y, z).add(stage.position);
     set.flare(spot.x, spot.y, spot.z, size);
   });
+  const pieces = kitSet(light),
+    lamps = lampRig(light);
   const animate = buildStage(
     kit,
     design.id,
     {
+      kit: pieces,
+      lamps,
+      picture(shape, x, y, z, w, h, cabinets, { yaw = 0, pitch = 0, roll = 0 } = {}) {
+        const panel = new T.Mesh(
+          new T.PlaneGeometry(w, h),
+          screenMaterial(feed.screen(shape), { level: 0.95, size: [w, h], pitch: 0.016, cabinets }),
+        );
+        panel.position.set(x, y, z);
+        panel.rotation.set(pitch, yaw, roll, "YXZ");
+        panel.name = "Stage video";
+        stage.add(panel);
+      },
+      // Everything built round one hub, as separate meshes that turn together.
+      wheel(at, build) {
+        const part = solids(light),
+          equipment = kitSet(light);
+        build(part, equipment);
+        const all = [part.mesh("Wheel"), ...(equipment.count() ? equipment.meshes("Wheel equipment") : [])];
+        for (const one of all) one.position.set(...at);
+        stage.add(...all);
+        return all;
+      },
+      ground: -1.03 - room.rise,
+      // What there is overhead to hang from. An open-air stage brings its own.
+      grid: room.outdoors ? null : roof - room.rise - 0.05,
+      standing,
       wide: stageWidth / 2,
       portal: portalWidth / 2,
       screen: screen.width / 2,
       top,
-      high: Math.min(room.outdoors ? 60 : roof - 0.3, top + 3.2),
+      high: Math.min(room.outdoors ? 60 : roof - Math.max(0, room.rise) - 0.3, top + 3.2),
       trim,
       accent: parseInt(String(room.accent).replace("#", ""), 16) || 0xd4af37,
     },
@@ -1326,6 +1446,8 @@ function readyStage(stage, room, set, light, screen) {
     },
   );
   stage.add(kit.mesh("Ready-made stage"));
+  if (pieces.count()) stage.add(...pieces.meshes("Stage equipment"));
+  if (lamps.count()) stage.add(...lamps.meshes("Stage lamps"));
   return animate;
 }
 
@@ -1348,9 +1470,11 @@ export function venue(scene, show) {
   if (room.outdoors) sky = stadium(scene, room, set, { surface, shaft, board });
   else grandstands(scene, room, set);
   barricades(set, room, productionModules.includes("led-barricade"));
-  useRamp(room.design.ramp);
   const light = stageLight(scene, look);
-  runway(scene, room, set, light);
+  if (room.design.ramp === "high") raisedWalk(scene, room, set, light);
+  else runway(scene, room, set, light);
+  // What stands on the stage takes its height from there.
+  useRamp(room.design.ramp, { y: -room.rise, z: room.run });
   // The stage and everything on it stand together, however long the ramp is.
   const stage = new T.Group();
   stage.name = "Stage";
@@ -1358,7 +1482,7 @@ export function venue(scene, show) {
   scene.add(stage);
   const main = screenFor(room, productionModules.includes("main-screen"));
   set.from(stage.position, () => entrance(stage, room, set, show, main, feed));
-  const parts = readyStage(stage, room, set, light, main);
+  const parts = readyStage(stage, room, set, light, main, productionModules.includes("fence"), feed);
   const dressing = stageParts({
     scene,
     stage,
@@ -1382,7 +1506,8 @@ export function venue(scene, show) {
   );
   glow.base.value.setRGB(...look.lamp);
   const fire = motion ? pyro(stage, room) : null;
-  const air = haze(stage);
+  const air = haze(stage, room.pitch && room.design.ramp !== "high" ? Math.tan(ramp.pitch) : 0);
+  useRamp(room.design.ramp);
   const dim = new T.Color(trim),
     gold = new T.Color(0xffdd93),
     lit = new T.Color(),
@@ -1438,7 +1563,7 @@ export function venue(scene, show) {
       if (fx.design) light.design.value = designs.indexOf(fx.design);
       light.wash.value = tint ? fx.wash : 0;
       light.time.value = t;
-      parts?.(t);
+      parts?.(t, fx, motion);
       dressing(t);
       doorway(t, tint, fx.wash, fx.design);
       sky?.(t, tint, fx.wash);
