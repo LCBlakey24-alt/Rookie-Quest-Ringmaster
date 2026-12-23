@@ -12,6 +12,7 @@ import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { broadcastShot } from "./ringside-broadcast.mjs";
+import { postScreens, sideScreens } from "./ringside-ledring.mjs";
 import { ringKit, stairSpots } from "./ringside-ring.mjs";
 import { apronEdge, useFloorPlan } from "./hall-plan.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
@@ -27,12 +28,14 @@ import {
   longWalk,
   openingBell,
   openingEntrance,
-  screenCue,
   stageCue,
   wholeHall,
   wideMatch,
   wideEntrance,
+  finishTiming,
 } from "./ringside-stagefx.mjs";
+import { photograph } from "./ringside-photos.mjs";
+import { programme } from "./show-reel.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -229,6 +232,8 @@ function ring(scene, show, hall) {
     stretch: (...params) => tension(ropes, corners, ...params),
     skirt,
     sponsor: kit.sponsor,
+    // The near post's screen leaves the shot with the post.
+    dress: ([near]) => nearPost.push(near),
     adapt(camera, ringside, clearCorner) {
       for (const mesh of nearPost) mesh.visible = !clearCorner;
       for (const { rope, solid, faded } of ropes) {
@@ -429,6 +434,11 @@ export function arena(show) {
   const set = ring(platform, show, hall),
     house = venue(hall, show),
     ref = refereeCast(show.refereeName);
+  if (house.productionModules.includes("led-apron")) {
+    set.skirt.hide();
+    sideScreens(platform, house.display);
+  }
+  if (house.productionModules.includes("led-posts")) set.dress(postScreens(platform, house.display));
   scene.background = hall.background;
   scene.fog = hall.fog;
   const shadows = contactShadows(scene);
@@ -459,14 +469,32 @@ export function arena(show) {
   }
   async function prepare(m) {
     const id = ++generation;
+    const casting = Promise.all([...m.teams.flat(), ref].map(wrestler));
+    // Everybody sits for the screens' pictures on their way to the ring. A
+    // picture that cannot be taken leaves the portraits and names.
+    const shoot = async () => {
+      const actors = await casting;
+      let seat = 0;
+      return m.teams.map((team) =>
+        team.map(() => {
+          const actor = actors[seat++];
+          if (id !== generation) return null;
+          try {
+            return photograph(renderer, actor);
+          } catch {
+            return null;
+          }
+        }),
+      );
+    };
     const [next, screens, plate] = await Promise.all([
-      Promise.all([...m.teams.flat(), ref].map(wrestler)),
-      house.load(m),
+      casting,
+      house.load(m, shoot),
       m.belt ? beltArt(m.belt.level) : null,
       set.cloth,
     ]);
     if (id !== generation) return false;
-    screens?.();
+    screens();
     for (const belt of belts) {
       platform.remove(belt.body);
       belt.dispose();
@@ -669,8 +697,13 @@ export function arena(show) {
       const { x, y, z } = hall.worldToLocal(axis.set(at.x, rampHeight(at.z) + 1, at.z));
       Object.assign(cue.aim, { x, y, z });
     }
-    const screens = screenCue(m, sample, t, allowShake);
-    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, screens);
+    const reel = programme(m, sample, t, {
+      bell: finishTiming.bell,
+      clock,
+      sponsor: Boolean(show.ringSponsor?.name),
+    });
+    screen.dataset.showing = (reel.weight < 0.5 ? reel.under : (reel.over ?? reel.under)).card;
+    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, reel);
     const parted = pair ? gaps(m, sample?.since ?? t - M.tagAt, finale?.entry) : [];
     set.stretch(action, m, t, sample, parted);
     // The skirt swings after each landing. Its slow flutter in the hall's

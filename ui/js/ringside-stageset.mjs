@@ -412,7 +412,7 @@ export function stageSet(set, room, screen) {
       const x = d * ((portalWidth + (count - 1) * 0.866) / 2),
         z = -15.22 + (count - 1) * 0.253;
       set.box(x, 2.49, z, count * 0.96, 1.14, 0.12, steel, -d * 0.52);
-      set.panel(x, 2.49, z + 0.106, count * 0.94, 1.034, -d * 0.52);
+      set.plate(x, 2.49, z + 0.106, count * 0.94, 1.034, -d * 0.52);
     }
   }
   surrounds[style]?.(set, screen, roof);

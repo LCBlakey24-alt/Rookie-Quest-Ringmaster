@@ -506,13 +506,13 @@ const ceilings = {
   },
 };
 
-// Four screens back to back with the show's own board, a strip round the foot
+// Four screens back to back showing what the main screen shows, a strip round the foot
 // and the cables that carry it.
 function cube(group, { roof }, { box, glow }, board, y, accent) {
   const wide = 5,
     tall = 2.8,
     middle = y + 0.55 + tall / 2;
-  const art = board(false);
+  const art = board("wall", [wide, tall], 0.026);
   const holder = new T.Group();
   holder.name = "Scoreboard";
   for (let k = 0; k < 4; k++) {

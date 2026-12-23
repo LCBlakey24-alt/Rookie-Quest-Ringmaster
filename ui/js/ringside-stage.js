@@ -184,7 +184,7 @@
       text(show.archive ? "REPLAY" : "ON AIR", 82, 41, 18);
       text(show.name.toUpperCase(), 152, 43, 25, cream, "left", 520, true);
       text(
-        "WEEK " + show.week + "     /     MATCH " + (index + 1) + " OF " + count,
+        (show.special ? "SPECIAL EVENT     /     " : "") + "MATCH " + (index + 1) + " OF " + count,
         1243,
         41,
         20,
@@ -324,7 +324,7 @@
         text(show.name.toUpperCase(), 145, 46, 24, cream, "left", live ? 350 : 550, true);
       }
       text(
-        "WEEK " + show.week + "   /   " + (index + 1) + " OF " + count,
+        "MATCH " + (index + 1) + " OF " + count,
         1248,
         46,
         18,

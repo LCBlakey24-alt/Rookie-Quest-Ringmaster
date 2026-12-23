@@ -15,6 +15,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => /THREE.*error|shader/i.test(m.text()) && errors.push(m.text()));
     await page.goto(base + "main_menu.html");
+    await page.addScriptTag({ url: base + "js/motion.js" });
     const seen = await page.evaluate(async () => {
       const at = (file) => new URL(file, location.href).href;
       const T = await import(at("vendor/three/three.module.min.js"));
@@ -25,7 +26,10 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       const renderer = new T.WebGLRenderer({ canvas, preserveDrawingBuffer: true });
       renderer.setSize(1280, 720, false);
       const scene = new T.Scene();
-      const items = ["main-screen", "side-banners", "over-ring"].map((id) => ({ id, mode: "hire" }));
+      const items = ["main-screen", "side-banners", "over-ring", "led-barricade"].map((id) => ({
+        id,
+        mode: "hire",
+      }));
       const house = venue(
         scene,
         {
@@ -62,14 +66,19 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
           spots.push([Math.round((p.x * 0.5 + 0.5) * 1280), Math.round((p.y * 0.5 + 0.5) * 720)]);
         }
       const pixels = new Uint8Array(1280 * 720 * 4);
-      const picture = (screens, beams = true) => {
-        house.animate(3, 0.5, {}, { colour: null, wash: 0, haze: 0, pyro: null, aim: null }, screens);
+      const event = { under: { card: "title", s: 3 }, over: null, weight: 0 };
+      const picture = (reel, beams = true) => {
+        house.animate(3, 0.5, {}, { colour: null, wash: 0, haze: 0, pyro: null, aim: null }, reel ?? event);
         rig.visible = beams;
         shoot(camera, camera.position.distanceTo(wall.position), 1280, 0, null);
         gl.readPixels(0, 0, 1280, 720, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
         return spots.map(([x, y]) => Array.from(pixels.slice((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3)));
       };
-      const cue = (team, weight, sweep = 0) => ({ team, weight, sweep });
+      const cue = (team, weight, card = "package") => ({
+        under: event.under,
+        over: { card, team, s: 5 },
+        weight,
+      });
       // The light the haze alone adds down the ramp, along three lines.
       const { ramp, rampHeight } = await import(at("js/ringside-footwork.mjs"));
       const hazeOnRamp = () => {
@@ -98,18 +107,140 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
           hazy = read(1);
         return hazy.map((line, k) => line.map((n, i) => n - clear[k][i]));
       };
+      // The barricade from inside the ring, by the colour of its brightest part.
+      const barricade = (reel) => {
+        house.animate(3, 0.5, {}, { colour: null, wash: 0, haze: 0, pyro: null, aim: null }, reel);
+        camera.position.set(0, 1.6, 0);
+        camera.lookAt(3.6, -0.5, 3.6);
+        camera.updateMatrixWorld();
+        shoot(camera, 5, 1280, 0, null);
+        gl.readPixels(0, 0, 1280, 720, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        const sum = [0, 0, 0];
+        let lit = 0;
+        for (let i = 0; i < pixels.length; i += 16) {
+          if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 120) continue;
+          lit++;
+          for (let k = 0; k < 3; k++) sum[k] += pixels[i + k];
+        }
+        return { lit, colour: sum.map((n) => n / Math.max(1, lit)) };
+      };
+      const round = [event, cue(0, 1), cue(1, 1)].map(barricade);
+      camera.position.set(...from);
+      camera.lookAt(...aim);
+      camera.updateMatrixWorld();
       return {
+        round,
         event: picture(null),
         plain: picture(null, false),
         red: picture(cue(0, 1)),
         redPlain: picture(cue(0, 1), false),
         teal: picture(cue(1, 1)),
-        wipe: picture(cue(0, 0.5, 0.05), false),
-        fade: picture(cue(0, 0.5), false),
+        wipe: picture(cue(0, 0.5), false),
+        won: picture(cue(0, 1, "winner"), false),
+        fade: picture(cue(0, 0.5, "winner"), false),
         again: picture(null),
         haze: hazeOnRamp(),
       };
     });
+    // Everything the screens ever play, painted at the feed's own rate and
+    // measured a quarter of the picture at a time. Public guidance on flashing
+    // light counts a swing of a tenth of full brightness and back as a flash,
+    // and allows three in a second. Nothing here may pass half of that.
+    const steady = await page.evaluate(async () => {
+      const at = (file) => new URL(file, location.href).href;
+      const { graphics } = await import(at("js/show-graphics.mjs"));
+      const { programme } = await import(at("js/show-reel.mjs"));
+      const { shapes, rate } = await import(at("js/ringside-video.mjs"));
+      const linear = Array.from({ length: 256 }, (_, i) =>
+        i <= 10 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4,
+      );
+      const member = (name, gear, accent) => ({ name, uid: name, look: { gear, accent, style: "Striker" } });
+      const cast = [
+        member("Ada Redgrave", "#d01818", "#ffffff"),
+        member("Ben Teal", "#f2f2f2", "#111111"),
+        member("Cy Gold", "#101010", "#d4af37"),
+      ];
+      const night = {
+        name: "Friday Night Collision",
+        colour: "#d4af37",
+        ringSponsor: { name: "Ironjaw Tools", colour: "#b3261e" },
+      };
+      const swings = {},
+        moved = {};
+      for (const [shape, [wide, high]] of Object.entries(shapes)) {
+        const w = wide / 4,
+          h = high / 4;
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const c = canvas.getContext("2d", { willReadFrequently: true });
+        const quarters = () => {
+          const { data } = c.getImageData(0, 0, w, h);
+          const sum = [0, 0, 0, 0],
+            count = [0, 0, 0, 0];
+          for (let y = 0; y < h; y += 2)
+            for (let x = 0; x < w; x += 2) {
+              const q = (x < w / 2 ? 0 : 1) + (y < h / 2 ? 0 : 2),
+                i = (y * w + x) * 4;
+              sum[q] +=
+                0.2126 * linear[data[i]] + 0.7152 * linear[data[i + 1]] + 0.0722 * linear[data[i + 2]];
+              count[q]++;
+            }
+          return sum.map((n, q) => n / count[q]);
+        };
+        swings[shape] = moved[shape] = 0;
+        for (let i = 0; i < cast.length; i++) {
+          const m = { teams: [[cast[i]], [cast[(i + 1) % 3]]], winner: 0, label: "Singles" };
+          const parts = [
+            [0, 7, (s) => ({ beat: { walk: 0, length: 7 }, u: s / 7, time: 1.5 + s })],
+            [15.5, 62, (s) => ({ beat: { key: "suplex" }, u: 0.5, time: s })],
+          ];
+          const art = graphics(night, m, { motion: true });
+          for (const [from, to, sample] of parts) {
+            const seen = [];
+            for (let s = from; s < to; s += 1 / rate) {
+              art.draw(c, w, h, programme(m, sample(s), s, { bell: 23, sponsor: true }));
+              seen.push(quarters());
+            }
+            for (let q = 0; q < 4; q++) {
+              const turns = [];
+              let low = seen[0][q],
+                top = low,
+                way = 0;
+              seen.forEach((now, k) => {
+                low = Math.min(low, now[q]);
+                top = Math.max(top, now[q]);
+                if (way <= 0 && now[q] - low >= 0.1) {
+                  turns.push(k);
+                  way = 1;
+                  top = now[q];
+                } else if (way >= 0 && top - now[q] >= 0.1) {
+                  turns.push(k);
+                  way = -1;
+                  low = now[q];
+                }
+              });
+              for (const k of turns)
+                swings[shape] = Math.max(swings[shape], turns.filter((n) => n >= k && n < k + rate).length);
+            }
+          }
+          // With reduced motion the one picture stands still between its fades.
+          const still = graphics(night, m, { motion: false });
+          const frame = (s) => {
+            still.draw(c, w, h, programme(m, parts[0][2](s), s, { bell: 23 }));
+            return c.getImageData(0, 0, w, h).data;
+          };
+          const first = frame(1);
+          for (let s = 1.2; s < 6; s += 0.4)
+            moved[shape] += frame(s).reduce((n, v, k) => n + (v !== first[k]), 0);
+        }
+      }
+      return { swings, moved };
+    });
+    for (const [shape, n] of Object.entries(steady.swings))
+      assert.ok(n <= 3, `${shape} brightens or darkens ${n} times in a second`);
+    for (const [shape, n] of Object.entries(steady.moved))
+      assert.equal(n, 0, shape + " moves with reduced motion");
     const light = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const mean = (list, of) => list.reduce((sum, p) => sum + of(p), 0) / list.length;
     // Beams cross in front of the wall. They may only ever add light: a dark
@@ -126,7 +257,11 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     // Each wrestler's colour, and never the other's.
     assert.ok(mean(seen.redPlain, ([r, g]) => r - g) > 25, "red entrance");
     assert.ok(mean(seen.teal, ([r, g]) => g - r) > 25, "teal entrance");
-    // Halfway through a wipe the left is the wrestler's and the right is still
+    // The electronic barricade is lit, and turns to each wrestler's colour too.
+    for (const { lit } of seen.round) assert.ok(lit > 4000, `barricade lit at ${lit} points`);
+    const [, red, teal] = seen.round.map(({ colour: [r, g] }) => r - g);
+    assert.ok(red > 25 && teal < -10, `barricade colours ${red} and ${teal}`);
+    // Halfway through a wipe one side is the wrestler's and the other is still
     // the event's. A fade, used after the bell and with reduced motion, is the
     // same mix across the whole wall.
     const near = (a, b) => Math.max(...a.map((n, k) => Math.abs(n - b[k]))) <= 3;
@@ -142,7 +277,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
           list.filter((_, i) => column(i) === pick),
           light,
         );
-      const [low, high] = [part(seen.plain), part(seen.redPlain)].sort((a, b) => a - b);
+      const [low, high] = [part(seen.plain), part(seen.won)].sort((a, b) => a - b);
       assert.ok(part(seen.fade) > low - 4 && part(seen.fade) < high + 4, "an even fade at column " + pick);
     }
     assert.ok(!seen.fade.every((p, i) => near(p, seen.plain[i])), "the fade has begun everywhere");
@@ -156,7 +291,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     }
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: video wall stays lit behind crossing beams, shows each wrestler, wipes, fades and seeks. Haze meets the ramp softly.",
+      "PASS: video wall and electronic barricade light up in each wrestler's colour. The wall stays lit behind crossing beams, wipes, fades and seeks. No screen flickers, and reduced motion holds one picture. Haze meets the ramp softly.",
     );
   } finally {
     await browser.close();

@@ -1,7 +1,7 @@
 // The stands and the shell of the hall: steps, folding chairs, fascias, the
 // ribbon board and the walls, all following the hall's floor plan.
 import * as T from "../vendor/three/three.module.min.js";
-import { around, bayPoint, chords, crossing, openings, slice } from "./hall-plan.mjs";
+import { around, bayPoint, chords, crossing, messageRuns, openings, slice } from "./hall-plan.mjs";
 import { baySeats } from "./ringside-crowd.mjs";
 import { wallFinish } from "./ringside-stageset.mjs";
 
@@ -18,6 +18,12 @@ export function grandstands(scene, room, set) {
       for (const [a, b] of openings(bay, distance, clear))
         for (const chord of chords(slice(bay, a, b), distance, turn))
           draw({ ...chord, sx: Math.sin(chord.angle), sz: Math.cos(chord.angle) }, j);
+  };
+  // The same, for a row that carries one message all the way round.
+  const boarded = (distance, turn, clear, draw) => {
+    const row = [];
+    pieces(distance, turn, clear, (piece) => row.push(piece));
+    messageRuns(row).forEach((along, i) => draw(row[i], along, i));
   };
   // Balconies and walls leave the whole stage end open.
   const front = Math.min(radius * 0.87, 10.2);
@@ -82,10 +88,10 @@ export function grandstands(scene, room, set) {
     // The lower bowl rises behind a padded wall with an LED ribbon board.
     const { distance, y: base } = lines[floor];
     const height = base + 1.15;
-    pieces(distance - 0.5, Math.PI / 16, open, ({ x, z, sx, sz, angle, width }) => {
+    boarded(distance - 0.5, Math.PI / 16, open, ({ x, z, sx, sz, angle, width }, run) => {
       const w = width + 0.02;
       box(x, height / 2 - 1.03, z, w, height, 0.16, 0x0d1626, angle);
-      panel(x - sx * 0.09, height - 1.36, z - sz * 0.09, w - 0.02, 0.46, angle + Math.PI);
+      panel(x - sx * 0.09, height - 1.36, z - sz * 0.09, w - 0.02, 0.46, angle + Math.PI, run);
       box(x - sx * 0.02, height - 1.01, z - sz * 0.02, w, 0.05, 0.24, steel, angle);
     });
   }
@@ -94,9 +100,7 @@ export function grandstands(scene, room, set) {
     const edge = lines[Math.min(rows, start + 9) - 1],
       r = edge.distance + 1.04,
       y = edge.y + 0.61;
-    let k = 0;
-    pieces(r, Math.PI / 12, offStage, ({ x, z, sx, sz, angle, width }) => {
-      const j = k++;
+    boarded(r, Math.PI / 12, offStage, ({ x, z, sx, sz, angle, width }, run, j) => {
       box(x, y, z, width + 0.06, 1.09, 0.52, look.fascia ?? 0x091422, angle);
       const at = (back) => [x - sx * back, z - sz * back];
       const [ex, ez] = at(0.282);
@@ -114,7 +118,7 @@ export function grandstands(scene, room, set) {
           box(bx - sx * 0.02, y, bz - sz * 0.02, run - 0.28, 0.54, 0.03, look.fascia, angle);
           box(bx - sx * 0.04, y, bz - sz * 0.04, 0.24, 0.24, 0.05, 0xdcc07c, angle);
         }
-      } else if (rows > 6 || j % 3 === 0) panel(px, y, pz, width - 0.02 * r, 0.86, angle + Math.PI);
+      } else if (rows > 6 || j % 3 === 0) panel(px, y, pz, width - 0.02 * r, 0.86, angle + Math.PI, run);
       const [lx, lz] = at(0.31);
       if (rows >= 9 && j % 2 === 0) flare(lx, y + 0.45, lz, 1.57);
     });

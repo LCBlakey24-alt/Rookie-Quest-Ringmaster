@@ -82,7 +82,8 @@
       selector = find("bout");
     const announcement = player.querySelector("span");
     const venueTier = card.find((s) => s.venueTier)?.venueTier || show.venueTier;
-    const draw = window.RingsideStage(canvas, { ...show, venueTier }, () => {
+    const special = card.some((s) => s.eventFormat === "Pay-per-view");
+    const draw = window.RingsideStage(canvas, { ...show, venueTier, special }, () => {
       if (player.open) render();
     });
     const teams = (m) => m.teams.map((team) => team.map((a) => a.name).join(" & ")).join(" vs. ");

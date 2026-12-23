@@ -5,6 +5,7 @@ import {
   chair,
   chords,
   crossing,
+  messageRuns,
   openings,
   parts,
   reach,
@@ -20,26 +21,40 @@ const steel = 0x344051;
 // Half the width left open for the ramp.
 export const lane = 1.95;
 
-export function barricades({ box }, { shape, wall, accent, design, pitch = ramp.pitch }) {
+// `lit` puts one long screen on the face of the barricade and along the rails.
+export function barricades(
+  { box, panel: display },
+  { shape, wall, accent, design, pitch = ramp.pitch },
+  lit = false,
+) {
   // The panels are 21 cm thick with their padded face on the line.
   const middle = wall + 0.1;
   const clear = (x, z) => z > 0 || Math.abs(x) > lane;
-  const panel = ({ x, z, angle, width }) => {
+  const panel = ({ x, z, angle, width }, along) => {
     const sx = Math.sin(angle),
       sz = Math.cos(angle);
     const put = (back, y, w, h, d, colour) => box(x - sx * back, y, z - sz * back, w, h, d, colour, angle);
     put(0, -0.594, width, 0.89, 0.21, 0x121b2d);
     put(0, -0.126, width - 0.022, 0.097, 0.263, 0x40495a);
+    if (lit) {
+      put(0.12, -0.55, width, 0.74, 0.05, 0x0a0e16);
+      const face = 0.149;
+      display(x - sx * face, -0.55, z - sz * face, width, 0.68, angle + Math.PI, along);
+      return;
+    }
     put(0.109, -0.452, width - 0.09, 0.51, 0.049, 0x1c273b);
     put(0.12, -0.76, width - 0.07, 0.035, 0.03, accent);
     put(0.12, -0.883, width - 0.18, 0.084, 0.038, steel);
   };
+  const panels = [];
   const sharp = middle - shape.depth < 0.3;
   for (const bay of bays(shape, { wide: 1.9 })) {
     if (sharp && bay.to > bay.from) continue;
     for (const [a, b] of openings(bay, middle, clear))
-      for (const chord of chords(slice(bay, a, b), middle, Math.PI / 12)) panel(chord);
+      for (const chord of chords(slice(bay, a, b), middle, Math.PI / 12)) panels.push(chord);
   }
+  const runs = messageRuns(panels);
+  panels.forEach((one, i) => panel(one, runs[i]));
   // A padded post closes each corner of a shape with straight sides.
   if (sharp)
     for (const { at, end, from, to } of parts(shape)) {
@@ -63,11 +78,23 @@ export function barricades({ box }, { shape, wall, accent, design, pitch = ramp.
   for (const d of [-1, 1]) {
     box(lane * d, top - Math.cos(slope), mid - Math.sin(slope), 0.13, 2, length, 0x121b2d, 0, slope);
     box(lane * d, top, mid, 0.193, 0.097, length, 0x40495a, 0, slope);
-    box((lane - 0.07) * d, top - 0.19, mid - 0.036, 0.019, 0.037, length, accent, 0, slope);
+    if (lit)
+      display(
+        (lane - 0.07) * d,
+        top - 0.36,
+        mid - 0.01,
+        length - 0.1,
+        0.54,
+        (-d * Math.PI) / 2,
+        0,
+        -d * slope,
+      );
+    else box((lane - 0.07) * d, top - 0.19, mid - 0.036, 0.019, 0.037, length, accent, 0, slope);
     for (let i = 0; i <= 4; i++) {
       const at = ((back - front) * i) / 4,
         height = 0.95 + at * Math.tan(slope);
-      box(lane * d, height / 2 - 1.03, -front - at, 0.19, height, 0.084, steel);
+      // Uprights stay behind the screens.
+      box(lane * d, height / 2 - 1.03, -front - at, lit ? 0.12 : 0.19, height, 0.084, steel);
     }
   }
 }
@@ -75,7 +102,7 @@ export function barricades({ box }, { shape, wall, accent, design, pitch = ramp.
 // A camera crew works the foot of the ramp and security faces the crowd at the
 // barricade.
 export function ringside(scene, set, audience, room) {
-  const { box, panel } = set;
+  const { box, plate } = set;
   const seated = [],
     standing = [];
   // Seeds the crowd shader turns into a bare head and a shirt collar.
@@ -88,7 +115,7 @@ export function ringside(scene, set, audience, room) {
     box(cx, -0.64, cz, length, 0.78, 0.7, 0x0b111c, heading);
     box(cx, -0.24, cz, length + 0.06, 0.04, 0.76, 0x2a3240, heading);
     const [px, pz] = at(-0.36, 0);
-    panel(px, -0.66, pz, length - 0.1, 0.56, heading + Math.PI);
+    plate(px, -0.66, pz, length - 0.1, 0.56, heading + Math.PI);
     for (let i = 0; i < crew; i++) {
       const along = (i - (crew - 1) / 2) * (length / crew);
       const [mx, mz] = at(0.08, along);

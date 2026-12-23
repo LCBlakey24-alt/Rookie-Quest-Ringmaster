@@ -1,6 +1,6 @@
 # Supplemental production modules (browser prototype)
 
-Production & Sponsors offers six independently reusable workshop modules.
+Production & Sponsors offers nine independently reusable workshop modules.
 They are fictional game equipment rather than real purchases. These prototype
 prices and rating benefits are balanced separately from the existing Touring
 levels and the per-show crew/equipment packages:
@@ -13,6 +13,9 @@ levels and the per-show crew/equipment packages:
 | Entrance video wall (`main-screen`) | Home arena | $33,600 | $4,200 | +2 |
 | Over-ring lighting frame (`over-ring`) | Special event arena | $60,000 | $7,500 | +3 |
 | Standing area by the ramp (`fence`) | Community hall | $5,600 | $700 | +0.4 |
+| Electronic ring aprons (`led-apron`) | Home arena | $25,600 | $3,200 | +1.5 |
+| Electronic ring posts (`led-posts`) | Home arena | $14,400 | $1,800 | +0.8 |
+| Electronic barricade (`led-barricade`) | Special event arena | $48,000 | $6,000 | +2 |
 
 Hire costs match the Arena Workshop's estimates, and buying costs eight hires.
 Points from several modules add up to one decimal place.
@@ -49,17 +52,27 @@ physics.
 
 **Entrance video wall** replaces the stage's own wide board with a taller true
 16:9 screen standing on the entrance header, as large as the stage and roof
-allow. During an entrance it shows that wrestler's picture, name and style in
-their colours. Tag partners share the screen. Between entrances and during the
-match it shows the event. After the bell it shows the winner, never before.
-An entrance picture wipes across over about half a second, and the winner's
-fades in. In the arena and stadium, the truss sections and lamps that would hang
+allow. It plays the same [show graphics](RINGSIDE.md#screens-and-wrestler-videos)
+as every other screen in the building, at a finer size. In the arena and stadium, the truss sections and lamps that would hang
 between the wall and the wide camera are left out while the wall is in use.
 
 **Portrait banner screens** are two 9:16 screens on the stage side flats. They
-show the same wrestler as the wall, cropped to their own shape and never
+show the same wrestler as the wall, laid out for their own shape and never
 stretched. Older reports with these banners now show the wrestlers on replay as
 well.
+
+**Electronic ring aprons** put a screen along each side of the ring in place of
+the cloth. There is a face at each end and the name between them. If the ring's
+name is sold, the sponsor gets a turn on the screens during the match in place
+of the printed cloth, and the on-air credit stays.
+
+**Electronic ring posts** put a screen on the outside of all four posts, from the
+floor to the top. Names and faces run up them.
+
+**Electronic barricade** is one screen all the way round the inside of the
+barricade and up both sides of the ramp. It follows the circle, hexagon or
+rounded square chosen on the booking board, and one message carries on from
+panel to panel. The only break is at the ramp.
 
 **Over-ring lighting frame** is a square truss turned to match the ring, hung
 from the roof on cables. The Workshop preview stands the same frame on posts.
@@ -84,11 +97,8 @@ A save that owns or reserves a module cannot be imported by a build older than
 that module.
 
 A missing or slow wrestler picture never holds up a match. After 2.5 seconds
-the screens go ahead with the name and colours alone. Signed talent without a
-photo show their small drawn portrait from the directory, enlarged. The wall
-and banners are lit surfaces: they do not cast light on the stage or the crowd.
-With reduced motion the pictures fade in place, and the moving sheen across
-them is off.
+the screens go ahead with the name and colours alone. All the screens are lit
+surfaces: they do not cast light on the ring, the stage or the crowd.
 
 Tests: `npm test`; serve this checkout and run
 `node tests/browser/production-inventory.cjs` with Playwright/Chromium. The unit
@@ -100,7 +110,10 @@ test verifies real fixture positions, portrait aspect and steady light colour,
 the wall's shape and clear view in every room, the frame against each camera,
 and the standing fans against the ramp, stage and seats.
 `tests/browser/entrance-screens.test.cjs` checks what the screens show at each
-moment, that a winner never appears before the bell, and that a missing picture
-does not stop a match. `tests/browser/stage-screens.cjs` reads real pixels from
-the wall: beams crossing it only add light, each wrestler gets their own
-colours, and a seek back gives the same picture.
+moment, that a winner never appears before the bell, that no screen names the
+week, and that a missing picture does not stop a match.
+`tests/browser/led-ring.test.cjs` checks where the electronic aprons, posts and
+barricade stand and that they read the right way round.
+`tests/browser/stage-screens.cjs` reads real pixels: beams crossing the wall
+only add light, the wall and barricade take each wrestler's colours, a seek back
+gives the same picture, and no kind of screen flickers.

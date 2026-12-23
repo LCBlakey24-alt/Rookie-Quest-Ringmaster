@@ -63,13 +63,18 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       const bell=await canvas.evaluate(c=>{
         const d=c.getContext("2d").getImageData(560,430,330,60).data,sum=[0,0,0];
         for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)sum[k]+=d[i+k];
-        return {cloth:sum.map(v=>v/(d.length/4)),written:window.__written};
+        let bright=0;
+        for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])>150)bright++;
+        return {cloth:sum.map(v=>v/(d.length/4)),bright:bright/(d.length/4),showing:c.dataset.showing,written:window.__written};
       });
       const credits=bell.written.filter(text=>text.startsWith("RING SPONSOR"));
       assert.equal(credits.length,sponsor?1:0,label+" credit");
       if(sponsor)assert.ok(credits[0].endsWith(sponsor.name.toUpperCase()),credits[0]);
       const [red,,blue]=bell.cloth;
-      assert.ok(sponsor?red>blue*1.25:blue>red*1.1,label+" apron cloth "+bell.cloth.map(Math.round));
+      assert.equal(bell.showing,"versus",label+" screens have the match on them at the bell");
+      // An electronic apron is a lit picture where the cloth would be.
+      if(expected.includes("led-apron"))assert.ok(bell.bright>.12,label+" electronic apron is lit: "+bell.bright);
+      else assert.ok(sponsor?red>blue*1.25:blue>red*1.1,label+" apron cloth "+bell.cloth.map(Math.round));
       if(process.env.PRODUCTION_SCREENSHOTS)await page.screenshot({path:process.env.PRODUCTION_SCREENSHOTS+"/"+label+"-bell.png"});
       await page.click("#returnReport");
       assert.deepEqual(await snapshot(),before,"viewing did not alter save");
@@ -136,7 +141,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     // The over-ring frame needs the special event's arena.
     assert.ok(await action("over-ring","hire").isDisabled());
     assert.match(await page.locator('[data-module="over-ring"]').textContent(),/special event arena/i);
-    assert.match(await page.locator('[data-module="main-screen"]').textContent(),/each wrestler's picture/);
+    assert.match(await page.locator('[data-module="main-screen"]').textContent(),/each wrestler's own video/);
     assert.equal(await cash(),weekTwoCash);
     await go(board);
     assert.match(await page.locator("[data-module-hire]").textContent(),/7,300/);
@@ -169,6 +174,16 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(second.ledger.filter(r=>r.id==="module-hire").length,1);
     assert.equal(await cash(),secondBefore+second.fallout.cash);
     await go(production);assert.equal((await current()).items.length,0);
+    // The electronic ring. Its barricade needs the special event's arena.
+    await action("led-apron","hire").click();
+    await action("led-posts","hire").click();
+    assert.ok(await action("led-barricade","hire").isDisabled());
+    assert.match(await page.locator('[data-module="led-barricade"]').textContent(),/special event arena/i);
+    assert.equal((await current()).hireCost,5000);
+    await go(board);assert.ok(await page.isEnabled("#runShow"));
+    await go(report);
+    await watchModules("led-apron,led-posts","week-three-electronic");
+    await page.click("#advanceWeek");await page.waitForURL("**/campaign_dashboard.html");
     assert.equal(second.sponsors.lines.filter(l=>l.placement==="ring").length,1,"the ring is paid for once");
     // A later deal must not repaint an old show's ring.
     await go(board);await page.selectOption("#ringSponsor","brightwell");
@@ -183,6 +198,6 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.reload();
     assert.deepEqual(await snapshot(),archiveBefore);
     assert.deepEqual(errors,[]);
-    console.log("PASS: hall eligibility, cancel and buy, superseded hire, owned reuse, GM reload, exact ledger settlement, invalid venue rejection, frozen archived playback manifests, and the ring sponsor on the apron live and archived");
+    console.log("PASS: hall eligibility, cancel and buy, superseded hire, owned reuse, GM reload, exact ledger settlement, invalid venue rejection, frozen archived playback manifests, the electronic ring, and the ring sponsor on the apron live and archived");
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

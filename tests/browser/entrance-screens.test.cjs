@@ -1,20 +1,31 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-// The hired screens: what they show at each moment, and how a match's
-// pictures are loaded and drawn. Images and 2D paint commands are stand-ins
+// The building's screens: what is on them at each moment, and how a match's
+// pictures are loaded and painted. Images and 2D paint commands are stand-ins
 // that record what they were asked for; nothing needs a GPU.
 const brick = { uid: "RM004", name: "Brick Hollow", look: { style: "Powerhouse", gear: "#8d1d2c" } };
 const kit = { uid: "RM108", name: "Kit Sable", look: { style: "Striker", gear: "#1c6f8f" } };
-const walking = (s, side = 0) => ({ beat: { walk: side, length: 7 }, u: s / 7 });
+const night = { name: "Friday Night Collision", week: 7, colour: "#d4af37" };
+const walking = (s, side = 0) => ({ beat: { walk: side, length: 7 }, u: s / 7, time: 1.5 + 7 * side + s });
+const between = (from, to, step) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 
+// What a canvas shows, followed through the canvases drawn onto it.
+const written = new Map();
 async function setup(t, { fail = [] } = {}) {
-  const drawn = [];
+  written.clear();
+  const jobs = [];
   const ctx = (canvas) =>
     new Proxy(
       {
-        fillText: (text) => drawn.push({ canvas, text }),
-        drawImage: (img, ...at) => drawn.push({ canvas, src: img.src, at }),
+        measureText: (text) => ({ width: String(text).length * 90 }),
+        fillText: (text) => note(canvas).words.add(text),
+        strokeText: (text) => note(canvas).words.add(text),
+        drawImage: (img, ...at) => {
+          jobs.push({ canvas, img, at });
+          note(canvas).inside.add(img);
+        },
       },
       {
         get: (own, key) =>
@@ -22,10 +33,15 @@ async function setup(t, { fail = [] } = {}) {
         set: () => true,
       },
     );
+  const note = (canvas) => {
+    if (!written.has(canvas)) written.set(canvas, { words: new Set(), inside: new Set() });
+    return written.get(canvas);
+  };
   globalThis.document = {
     createElement: () => {
       const canvas = {};
-      canvas.getContext = () => ctx(canvas);
+      const own = ctx(canvas);
+      canvas.getContext = () => own;
       return canvas;
     },
   };
@@ -56,126 +72,212 @@ async function setup(t, { fail = [] } = {}) {
   t.after(() => ["document", "Image", "window"].forEach((key) => delete globalThis[key]));
   const video = await import("../../ui/js/ringside-video.mjs");
   const fx = await import("../../ui/js/ringside-stagefx.mjs");
+  const reel = await import("../../ui/js/show-reel.mjs");
+  const graphics = await import("../../ui/js/show-graphics.mjs");
   const T = await import("../../ui/vendor/three/three.module.min.js");
-  return { ...video, ...fx, T, drawn };
+  return { ...video, ...fx, ...reel, ...graphics, T, jobs };
+}
+// Every word that has gone onto a canvas, however many canvases it came through.
+function words(canvas, seen = new Set()) {
+  if (seen.has(canvas)) return [];
+  seen.add(canvas);
+  const own = written.get(canvas);
+  return own ? [...own.words, ...[...own.inside].flatMap((c) => words(c, seen))] : [];
 }
 
-test("screens show whoever is on the ramp, then only the winner, and never early", async (t) => {
-  const { screenCue, finishTiming } = await setup(t);
+test("the screens show whoever is on the ramp, then the match, and the winner only after the bell", async (t) => {
+  const { programme, finishTiming } = await setup(t);
+  const bell = finishTiming.bell;
   for (const winner of [0, 1]) {
     const m = { teams: [[brick], [kit]], winner };
-    for (const side of [0, 1])
-      for (const motion of [true, false]) {
-        let last = 0;
-        for (let i = 0; i <= 420; i++) {
-          const cue = screenCue(m, walking(i / 60, side), 0, motion);
-          assert.equal(cue.team, side);
-          assert.ok(cue.weight >= 0 && cue.weight <= 1);
-          assert.ok(Math.abs(cue.weight - last) < 0.045, "wipes on and off, never cuts");
-          if (i / 60 > 0.6 && i / 60 < 6.1) assert.equal(cue.weight, 1);
-          assert.ok(motion || cue.sweep === 0, "no moving light without motion");
-          last = cue.weight;
-        }
-        assert.equal(last, 0, "back to the event before the next entrance");
+    for (const side of [0, 1]) {
+      let last = 0;
+      for (let i = 0; i <= 420; i++) {
+        const { under, over, weight } = programme(m, walking(i / 60, side), 0, { bell });
+        assert.deepEqual([under.card, over.card, over.team], ["versus", "package", side]);
+        assert.ok(weight >= 0 && weight <= 1);
+        assert.ok(Math.abs(weight - last) < 0.06, "wipes on and off, never cuts");
+        if (i / 60 > 0.46 && i / 60 < 6.29) assert.equal(weight, 1);
+        last = weight;
       }
-    // Nothing on the screens gives the result away before the bell.
-    for (let at = 0; at < finishTiming.bell; at += 0.1) assert.equal(screenCue(m, { t: at }, at, true), null);
+      assert.equal(last, 0, "back to the match before the next entrance");
+    }
+    // Nothing on a screen gives the result away before the bell.
+    for (const at of between(0, bell - 0.02, 0.02)) {
+      const { under, over } = programme(m, { t: at, time: at }, at, { bell });
+      assert.ok(under.card !== "winner" && over?.card !== "winner", "winner at " + at);
+    }
     for (const beat of [{ key: "suplex" }, { key: "cover", attempt: {} }])
-      assert.equal(screenCue(m, { beat, u: 0.9 }, 30, true), null);
-    assert.equal(screenCue(m, { practice: {} }, 30, true), null);
-    assert.deepEqual(screenCue(m, { t: finishTiming.bell }, finishTiming.bell, true), {
-      team: winner,
-      weight: 0,
-      sweep: 0,
-    });
-    assert.equal(screenCue(m, {}, finishTiming.bell + finishTiming.wash, true).weight, 1);
+      for (const clock of between(16, 200, 0.5)) {
+        const { under, over } = programme(m, { beat, u: 0.9, time: clock }, 30, { bell });
+        assert.ok(under.card !== "winner" && over?.card !== "winner", "winner during a hold");
+      }
+    const after = (at) => programme(m, { time: 90 + at }, bell + at, { bell });
+    assert.deepEqual([after(0).over, after(0).weight], [{ card: "winner", team: winner, s: 0 }, 0]);
+    assert.equal(after(1).weight, 1);
   }
-  assert.equal(screenCue({ teams: [[brick], [kit]], winner: -1 }, {}, 60, true), null, "a draw names nobody");
+  const draw = programme({ teams: [[brick], [kit]], winner: -1 }, { time: 90 }, 60, { bell });
+  assert.ok(draw.under.card !== "winner" && draw.over?.card !== "winner", "a draw names nobody");
+  assert.equal(programme({ winner: 0 }, { practice: {} }, 30, { bell }).under.card, "title");
 });
 
-test("each screen gets art in its own shape with that team's names and pictures", async (t) => {
-  const { videoFeed, screenMaterial, T, drawn } = await setup(t);
-  const feed = videoFeed({ colour: "#d4af37" });
-  const event = [new T.Texture(), new T.Texture()];
-  const wall = feed.add(screenMaterial(event[0]), "wall");
-  const banner = feed.add(screenMaterial(event[1], 0.86), "banner");
-  const commit = await feed.load({ teams: [[brick], [kit]], winner: 1 });
-  // Until the match is chosen to go on air the event's art stays up.
-  feed.animate({ team: 0, weight: 1, sweep: 0 });
-  assert.equal(wall.uniforms.weight.value, 0);
+test("a package builds picture by picture and never becomes a flicker", async (t) => {
+  const { cuts, least, wipe, pictureAt, stutter, loop, programme, change } = await setup(t);
+  assert.equal(cuts.length, 7);
+  assert.ok(least >= 0.6 && wipe >= 0.2);
+  cuts.slice(1).forEach((at, i) => assert.ok(at - cuts[i] >= least - 1e-9, "cut " + i));
+  let shot = -1;
+  for (const s of between(0, 7, 1 / 60)) {
+    const now = pictureAt(s);
+    assert.ok(now.shot === shot || now.shot === shot + 1, "no picture is skipped or comes back");
+    if (now.shot > shot && shot >= 0) assert.ok(now.shown < 0.2, "a wipe, not a cut");
+    shot = now.shot;
+  }
+  assert.equal(shot, 6, "the last picture holds to the end");
+  // Without motion one picture stays up the whole way.
+  for (const s of between(0, 7, 0.1)) assert.deepEqual(pictureAt(s, false), { shot: 6, since: 1, shown: 1 });
+  assert.deepEqual(
+    [0, 0.13, 0.15, 0.29, 5].map((s) => stutter(s)),
+    [0, 0, 1, 2, 3],
+  );
+  // Between the bells every card gets a proper turn and leads into the next.
+  for (const [, length] of loop) assert.ok(length >= 5 * change);
+  const m = { teams: [[brick], [kit]], winner: 0 };
+  for (const sponsor of [true, false]) {
+    let last;
+    const seen = new Set();
+    for (const clock of between(15.5, 120, 1 / 30)) {
+      const now = programme(m, { beat: { key: "suplex" }, u: 0.5, time: clock }, clock, {
+        bell: 23,
+        sponsor,
+      });
+      const front = (now.weight < 0.5 && now.over ? now.under : (now.over ?? now.under)).card;
+      seen.add(front);
+      if (last && now.over?.card === last.over?.card && now.over)
+        assert.ok(Math.abs(now.weight - last.weight) < 0.07, "a fade at " + clock);
+      if (last && now.over && last.over && now.over.s < last.over.s)
+        assert.equal(now.under.card, last.over.card, "the next card comes over the last at " + clock);
+      last = now;
+    }
+    assert.deepEqual([...seen].sort(), ["noise", ...(sponsor ? ["sponsor"] : []), "title", "versus"]);
+  }
+});
+
+test("each screen is painted in its own shape with the right names, and never the week", async (t) => {
+  const { videoFeed, shapes, programme, jobs } = await setup(t);
+  const feed = videoFeed(
+    { ...night, ringSponsor: { name: "Ironjaw Tools", colour: "#b3261e" } },
+    { motion: true },
+  );
+  const maps = Object.fromEntries(Object.keys(shapes).map((shape) => [shape, feed.screen(shape)]));
+  maps.board = feed.screen(4.4);
+  assert.equal(feed.screen(4.45), maps.board, "boards of nearly one shape share a picture");
+  assert.equal(feed.screen("wall"), maps.wall);
+  for (const [shape, [width, height]] of Object.entries(shapes))
+    assert.deepEqual([maps[shape].image.width, maps[shape].image.height], [width, height]);
+  assert.equal(shapes.wall[0] / shapes.wall[1], 16 / 9);
+  assert.equal(shapes.banner[0] / shapes.banner[1], 9 / 16);
+  const m = { teams: [[brick], [kit]], winner: 1, label: "Singles" };
+  const commit = await feed.load(m);
+  const clean = () => Object.values(maps).forEach((map) => written.delete(map.image));
+  const show = (sample, t0 = 0) => (
+    clean(),
+    feed.animate(programme(m, sample, t0, { bell: 23.18, sponsor: true }))
+  );
+  // Until the match goes on air the screens have only the show.
+  show(walking(3));
+  for (const [shape, map] of Object.entries(maps)) {
+    const text = words(map.image).join(" ");
+    assert.match(text, /FRIDAY|COLLISION|LIVE TONIGHT/, shape);
+    assert.doesNotMatch(text, /HOLLOW|SABLE/, shape);
+  }
   commit();
-  const seen = [];
-  for (const [team, name, picture] of [
-    [0, "HOLLOW", "talent/RM004.webp"],
-    [1, "SABLE", "page-1.webp"],
+  for (const [side, name, other] of [
+    [0, "HOLLOW", "SABLE"],
+    [1, "SABLE", "HOLLOW"],
   ]) {
-    feed.animate({ team, weight: 0.5, sweep: 0.2 });
-    for (const [material, width, height] of [
-      [wall, 1280, 720],
-      [banner, 288, 512],
-    ]) {
-      const { art, idle, weight } = material.uniforms;
-      assert.equal(weight.value, 0.5);
-      assert.notEqual(art.value, idle.value);
-      const canvas = art.value.image;
-      assert.deepEqual([canvas.width, canvas.height], [width, height]);
-      const mine = drawn.filter((d) => d.canvas === canvas);
-      assert.ok(
-        mine.some((d) => d.text === name),
-        name,
-      );
-      assert.ok(!mine.some((d) => d.text === (team ? "HOLLOW" : "SABLE")), "nobody else's name");
-      const shot = mine.find((d) => d.src);
-      assert.equal(shot.src, picture);
-      // Cropped to fill, never stretched: source and target keep one scale.
-      const [sx, sy, sw, sh, , , w, h] = shot.at;
-      assert.ok(Math.abs(sw / w - sh / h) < 1e-9, "same scale both ways");
-      // RM108 is the eighth cell of the second directory sheet.
-      const [left, top, size] = team ? [1120, 0, 160] : [0, 0, 438];
-      assert.ok(sx >= left - 1e-9 && sx + sw <= left + size + 1e-9, "inside the picture");
-      assert.ok(sy >= top - 1e-9 && sy + sh <= top + size + 1e-9, "inside the picture");
-      seen.push(art.value);
+    show(walking(6, side));
+    for (const [shape, map] of Object.entries(maps)) {
+      const text = words(map.image).join(" ");
+      assert.match(text, new RegExp(name), shape);
+      assert.doesNotMatch(text, new RegExp(other), shape + " names nobody else");
     }
   }
-  // Partners' pictures are wider than they are tall on a banner. Same rule.
-  const pair = videoFeed({});
-  const shared = pair.add(screenMaterial(new T.Texture()), "banner");
-  (await pair.load({ teams: [[brick, kit], [kit]], winner: 0 }))();
-  pair.animate({ team: 0, weight: 1, sweep: 0 });
-  const shots = drawn.filter((d) => d.canvas === shared.uniforms.art.value.image && d.src);
-  assert.equal(shots.length, 2);
-  for (const { at } of shots) {
-    assert.ok(at[6] > at[7] && at[2] > at[3], "a wide crop of a square picture");
-    assert.ok(Math.abs(at[2] / at[6] - at[3] / at[7]) < 1e-9, "same scale both ways");
+  for (const [at, expected] of [
+    // A short board has one line of it up at a time.
+    [1, /HOLLOW[^]*SABLE/],
+    [16, /HOLLOW[^]*SABLE|SINGLES$/],
+    [25, /FRIDAY|COLLISION|LIVE TONIGHT$/],
+    [34, /HOLLOW[^]*SABLE|SINGLES$/],
+    [41, /IRONJAW/],
+    [55, /NOISE/],
+  ]) {
+    show({ time: at, beat: at > 16 ? { key: "suplex" } : undefined, u: 0.5 }, at);
+    for (const [shape, map] of Object.entries(maps))
+      assert.match(words(map.image).join(" "), expected, shape + " at " + at);
   }
-  // Between entrances and through the match the event's own art is up.
-  feed.animate(null);
-  assert.deepEqual([wall.uniforms.weight.value, wall.uniforms.art.value === event[0]], [0, true]);
-  // The next match replaces the art and frees the last one's textures.
-  let freed = 0;
-  for (const map of seen) map.addEventListener("dispose", () => freed++);
-  const next = await feed.load({ teams: [[kit], [brick]], winner: 0 });
-  assert.equal(freed, 0, "still on air while the next match loads");
+  show({ time: 90 }, 26);
+  for (const map of Object.values(maps)) assert.match(words(map.image).join(" "), /SABLE/);
+  // No real show tells its crowd what week of the season it is.
+  for (const canvas of written.keys()) assert.doesNotMatch(words(canvas).join(" "), /\bWEEK\b/i);
+  // A picture is cropped to fit, never stretched.
+  const photos = jobs.filter(({ img }) => img.src);
+  assert.ok(photos.length > 10);
+  for (const { at } of photos)
+    if (at.length === 8) assert.ok(Math.abs(at[2] / at[6] - at[3] / at[7]) < 1e-9, "same scale both ways");
+});
+
+test("a paused match paints nothing and a seek paints the same picture", async (t) => {
+  const { videoFeed, programme, jobs } = await setup(t);
+  const feed = videoFeed(night, { motion: true });
+  const map = feed.screen("wall");
+  const m = { teams: [[brick], [kit]], winner: 1 };
+  (await feed.load(m))();
+  const at = (s) => {
+    jobs.length = 0;
+    feed.animate(programme(m, walking(s), 0, { bell: 23.18 }));
+    return jobs.filter(({ canvas }) => canvas === map.image).map(({ img, at: where }) => [img, ...where]);
+  };
+  const first = at(2.4);
+  assert.ok(first.length > 2);
+  const { version } = map;
+  assert.equal(at(2.4).length, 0, "nothing to paint while paused");
+  assert.equal(at(2.401).length, 0, "nor within one step of the clock");
+  assert.equal(map.version, version);
+  assert.ok(at(2.6).length > 2);
+  assert.ok(map.version > version);
+  assert.deepEqual(at(2.4), first, "a seek back");
+  // The next match can load while this one is still on air.
+  const next = await feed.load({ ...m, teams: [[kit], [kit]] });
+  at(3);
+  written.delete(map.image);
+  at(5);
+  assert.match(words(map.image).join(" "), /HOLLOW/);
   next();
-  assert.equal(freed, 4);
+  written.delete(map.image);
+  at(5);
+  assert.doesNotMatch(words(map.image).join(" "), /HOLLOW/);
 });
 
 test("tag partners share a screen, and a missing or slow picture never stops the match", async (t) => {
-  const { videoFeed, screenMaterial, portraitOf, nameLines, T, drawn } = await setup(t, {
+  const { videoFeed, portraitOf, nameLines, programme } = await setup(t, {
     fail: [{ src: "RM004" }, { src: "page-1", never: true }],
   });
   assert.equal(await portraitOf("RM004"), null, "a broken picture");
   assert.equal(await portraitOf("RM108", 20), null, "a picture that never arrives");
   assert.equal(await portraitOf(""), null, "nobody to look up");
-  const feed = videoFeed({});
-  const wall = feed.add(screenMaterial(new T.Texture()), "wall");
-  (await feed.load({ teams: [[brick, { ...brick, name: "Kuro" }], [brick]], winner: 0 }))();
-  feed.animate({ team: 0, weight: 1, sweep: 0 });
-  const names = drawn.filter((d) => d.canvas === wall.uniforms.art.value.image).map((d) => d.text);
-  assert.deepEqual(names, ["HOLLOW", "KURO"]);
+  const feed = videoFeed(night, { motion: true });
+  const maps = ["wall", "strip", "banner", "ribbon", "apron"].map(feed.screen);
+  const m = { teams: [[brick, { ...brick, name: "Kuro" }], [brick]], winner: 0 };
+  // Photographs that could not be taken come back empty.
+  (await feed.load(m, async () => [[null, null], [null]]))();
+  feed.animate(programme(m, walking(5), 0, { bell: 23.18 }));
+  for (const map of maps) {
+    const text = words(map.image).join(" ");
+    assert.match(text, /HOLLOW/);
+    assert.match(text, /KURO/);
+  }
   assert.deepEqual(nameLines("The Iron Duke"), ["THE IRON", "DUKE"]);
   assert.deepEqual(nameLines("Kuro"), ["", "KURO"]);
   assert.deepEqual(nameLines(undefined), ["", ""]);
-  // No hired screen, no work and nothing to load.
-  assert.equal(await videoFeed({}).load({ teams: [[brick], [kit]] }), undefined);
 });

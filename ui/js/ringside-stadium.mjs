@@ -105,7 +105,8 @@ export function stadiumPlan({ shape, out = 0, kind = "bowl" }) {
 }
 
 // Sweep a profile of (distance, height) all the way round a plan, one colour to
-// a strip. Returns a single mesh, however many steps the profile has.
+// a strip. Returns a single mesh, however many steps the profile has. A strip's
+// picture is about `wide` metres long, and goes round a whole number of times.
 function sweep(shape, strips, { material, name, turn = Math.PI / 30, keep = () => true }) {
   const spine = [];
   for (const { at, end, from, to } of parts(shape)) {
@@ -121,6 +122,11 @@ function sweep(shape, strips, { material, name, turn = Math.PI / 30, keep = () =
   const at = ([x, z, a], d) => [x + Math.sin(a) * d, z + Math.cos(a) * d];
   for (const { from, to, tone, wide = 1 } of strips) {
     const c = new T.Color(tone);
+    const whole = spine.slice(1).reduce((sum, one, i) => {
+      const [a, b] = [at(spine[i], from[0]), at(one, from[0])];
+      return sum + Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }, 0);
+    const length = wide === 1 ? 1 : whole / Math.max(1, Math.round(whole / wide));
     let along = 0;
     for (let i = 0; i + 1 < spine.length; i++) {
       const a = at(spine[i], from[0]),
@@ -133,7 +139,7 @@ function sweep(shape, strips, { material, name, turn = Math.PI / 30, keep = () =
       const n = position.length / 3;
       position.push(a[0], from[1], a[1], b[0], from[1], b[1], q[0], to[1], q[1], p[0], to[1], p[1]);
       // Reads the right way round from inside.
-      uv.push((run - along) / wide, 0, -along / wide, 0, -along / wide, 1, (run - along) / wide, 1);
+      uv.push((run - along) / length, 0, -along / length, 0, -along / length, 1, (run - along) / length, 1);
       for (let k = 0; k < 4; k++) colour.push(c.r, c.g, c.b);
       index.push(n, n + 1, n + 2, n, n + 2, n + 3);
     }
@@ -305,19 +311,18 @@ export function stadium(scene, room, set, { surface, board, shaft }) {
     }),
   );
   // Advertising boards run round the pitch wall and the front of the upper tier.
-  const ribbon = board();
-  ribbon.map.wrapS = T.RepeatWrapping;
-  ribbon.side = T.DoubleSide;
-  const strip = (d, y, h, wide, kept) =>
-    sweep(round, [{ from: [d, y], to: [d, y + h], tone: 0xffffff, wide }], {
-      material: ribbon,
+  const strip = (d, y, h, kept) => {
+    // One length of the ribbon is sixteen times as long as it is high.
+    const wide = 16 * h;
+    const material = board("ribbon", [wide, h], 0.05);
+    material.side = T.DoubleSide;
+    return sweep(round, [{ from: [d, y], to: [d, y + h], tone: 0xffffff, wide }], {
+      material,
       name: "Ribbon board",
       keep: kept,
     });
-  group.add(
-    strip(front - 0.05, -0.72, 0.86, 6.9),
-    strip(upper.distance - 0.76, upper.y - 1.45, 1.3, 10.4, keep),
-  );
+  };
+  group.add(strip(front - 0.05, -0.72, 0.86), strip(upper.distance - 0.76, upper.y - 1.45, 1.3, keep));
   if (gaps) corners(group, set, strips);
 
   // Gangways between the bays, with a steady lamp every few steps.

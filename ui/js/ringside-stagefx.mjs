@@ -205,23 +205,6 @@ export function openingBell(t, hold) {
   };
 }
 
-// What the hired screens show: the team on the ramp through its entrance, then
-// the winners once the bell has gone. `sweep` is the light passing over the
-// art, from nought to one across the entrance.
-export function screenCue(m, sample, t, motion = false) {
-  const beat = sample?.beat;
-  if (beat?.walk != null) {
-    const s = sample.u * beat.length;
-    return {
-      team: beat.walk,
-      weight: smooth(s, 0, 0.6) * (1 - smooth(s, beat.length - 0.9, beat.length - 0.1)),
-      sweep: motion ? s / beat.length : 0,
-    };
-  }
-  if (beat || sample?.practice || !(m.winner >= 0) || t < finishTiming.bell) return null;
-  return { team: m.winner, weight: smooth(t, finishTiming.bell, finishTiming.bell + finishTiming.wash), sweep: 0 };
-}
-
 // What the wall of light behind the doorway draws. The same wrestler always has
 // the same design. It is worked out from who they are and never saved.
 export const designs = ["arches", "shafts", "columns", "chevrons", "smoke", "lattice"];

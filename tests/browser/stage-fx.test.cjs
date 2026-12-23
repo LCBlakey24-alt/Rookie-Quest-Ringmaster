@@ -353,13 +353,13 @@ test("reduced motion keeps the colours but stills the pyro, haze drift and beams
   assert.ok(puffs.length > 10 && puffs.every((p) => p.visible));
   house.animate(9, 0.8, sample, { ...blank, haze: 1, aim: { weight: 1, x: 0, y: 1.3, z: -11 } });
   assert.deepEqual(state(), still);
-  // The wash still colours the screen and the haze.
-  const plain = screen.material.color.clone();
+  // The wash still colours the haze. The screen keeps its own picture's colours.
+  const { level } = screen.material.uniforms;
+  const full = level.value;
   house.animate(9, 0.8, sample, { ...blank, haze: 1, colour: [1, 0.2, 0.3], wash: 1 });
-  assert.ok(screen.material.color.g < plain.g - 0.2);
+  assert.equal(level.value, full);
   const { tint } = puffs[0].material.uniforms;
   assert.ok(tint.value.r > tint.value.b);
   house.animate(9, 0.8, sample, blank);
   assert.ok(puffs.every((p) => !p.visible));
-  assert.ok(screen.material.color.equals(plain));
 });

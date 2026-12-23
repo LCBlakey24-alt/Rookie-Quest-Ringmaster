@@ -40,61 +40,6 @@ function mesh(scene, g, m, x, y, z, a = 0) {
   scene.add(obj);
   return obj;
 }
-function boardArt(show, banner, height = banner ? 256 : 896) {
-  return surface(2048, height, (c, w, h) => {
-    c.fillStyle = "#07101e";
-    c.fillRect(0, 0, w, h);
-    for (const d of [-1, 1]) {
-      c.save();
-      c.translate(d < 0 ? 0 : w, 0);
-      c.scale(-d, 1);
-      const g = c.createLinearGradient(0, 0, w * 0.52, 0);
-      g.addColorStop(0, show.colour || "#d4af37");
-      g.addColorStop(1, "#101d3400");
-      c.fillStyle = g;
-      c.fillRect(0, 0, w * 0.5, h);
-      for (let j = -2; j < 6; j++) {
-        const x = j * w * 0.059;
-        c.beginPath();
-        c.moveTo(x, 0);
-        c.lineTo(x + h * 0.32, h / 2);
-        c.lineTo(x, h);
-        c.strokeStyle = ["#fff5c6", "#ce9923", "#101d34"][Math.abs(j) % 3];
-        c.lineWidth = j % 2 ? 14 : 42;
-        c.stroke();
-      }
-      c.restore();
-    }
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.font = "italic 1000 " + (banner ? 161 : 218) + "px Arial, sans-serif";
-    c.fillStyle = "#fff3d7";
-    c.shadowColor = "#020612";
-    c.shadowBlur = 16;
-    c.shadowOffsetY = 8;
-    c.fillText(show.name.toUpperCase(), w / 2, h / 2, w * 0.7);
-    if (!banner) {
-      c.font = "bold 42px Arial";
-      c.fillStyle = "#fbd47c";
-      c.fillText("P R O    W R E S T L I N G", w / 2, h * 0.255);
-      c.fillText("•    W E E K    " + show.week + "    •", w / 2, h * 0.761);
-      for (const y of [h * 0.345, h * 0.649]) c.fillRect(w * 0.245, y, w * 0.51, 5);
-    }
-    c.shadowBlur = 0;
-    c.shadowOffsetY = 0;
-    c.fillStyle = "#04091b4a";
-    for (let y = 0; y < h; y += 6) c.fillRect(0, y, w, 2);
-  });
-}
-function board(show, banner) {
-  const map = boardArt(show, banner);
-  // Video walls emit their own light, so lettering stays legible from the far stands
-  // and the display pass keeps them lit when the house lights go down.
-  const wall = new T.MeshBasicMaterial({ map, fog: false, color: banner ? 0x98a9c0 : 0xd6ddec });
-  wall.userData.selfLit = true;
-  return wall;
-}
-
 // Ballistic sparks share a single draw call. Re-evaluate their positions from
 // the clock on every seek so a paused entrance is completely stationary.
 // Entrance pyro, one style per entrance. Every spark's place is worked out
@@ -678,17 +623,35 @@ function scenery(scene) {
   // should be visible when the replay pans through the building.
   const wall = (x, y, z, width, height, color, angle) =>
     place(walls, x, y, z, width, height, 1, color, angle + Math.PI);
-  const panel = (x, y, z, width, height, angle) => place(panels, x, y, z, width, height, 1, white, angle);
+  // One stretch of a ribbon, with the metres of the ribbon that run before it.
+  const runs = [];
+  const panel = (x, y, z, width, height, angle, along = 0, roll = 0) => {
+    place(panels, x, y, z, width, height, 1, white, angle, 0, roll);
+    runs.push(along);
+  };
+  // A board that stands alone and shows one line at a time.
+  const boards = [];
+  const plate = (x, y, z, width, height, angle) =>
+    boards.push([new T.Vector3(x, y, z).add(origin), width, height, angle]);
   const curtain = (x, y, z, width, height, angle) =>
     place(curtains, x, y, z, width, height, 1, 0xffffff, angle);
   // Anything with its own light: the house lights leave it alone.
   const glow = (x, y, z, w, h, d, color, angle = 0) => place(glows, x, y, z, w, h, d, color, angle);
   const stepLight = (x, y, z, angle) => place(steps, x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
   const edgeLight = (x, y, z, color, pitch) => place(chase, x, y, z, 0.217, 0.021, 0.113, color, 0, pitch);
-  function finish(show, cloth) {
+  function finish(ribbon, cloth, sign) {
     instances(batch, new T.BoxGeometry(), new T.MeshBasicMaterial());
     instances(walls, new T.PlaneGeometry(), new T.MeshBasicMaterial());
-    instances(panels, new T.PlaneGeometry(), board(show, true));
+    const row = new T.PlaneGeometry();
+    row.setAttribute("along", new T.InstancedBufferAttribute(Float32Array.from(runs), 1));
+    instances(panels, row, ribbon).name = "Ribbon boards";
+    for (const [at, width, height, angle] of boards) {
+      const face = new T.Mesh(new T.PlaneGeometry(width, height), sign(width, height));
+      face.name = "Message board";
+      face.position.copy(at);
+      face.rotation.y = angle;
+      scene.add(face);
+    }
     instances(curtains, new T.PlaneGeometry(), drape(cloth));
     const halo = halos(scene, lamps);
 
@@ -700,7 +663,7 @@ function scenery(scene) {
     if (glows.length) instances(glows, new T.BoxGeometry(), strip).name = "House lamps";
     return { lights, glow: halo };
   }
-  return { box, wall, panel, curtain, flare, glow, edgeLight, stepLight, finish, from };
+  return { box, wall, panel, plate, curtain, flare, glow, edgeLight, stepLight, finish, from };
 }
 
 // A fieldhouse hangs pennant banners from the top of its walls, cut to a
@@ -914,10 +877,11 @@ function entrance(scene, room, set, show, screen, feed) {
   const { width, height } = screen;
   const centre = screenBase + height / 2;
   box(0, centre, -16.93, width + 0.19, height + 0.15, 0.48, 0x070915);
+  const map = feed.screen(screen.hired ? "wall" : "strip");
   mesh(
     scene,
     new T.PlaneGeometry(width, height),
-    screen.hired ? feed.add(screenMaterial(boardArt(show, false, 1152)), "wall") : board(show, false),
+    screenMaterial(map, { level: screen.hired ? 1.3 : 1.2, size: [width, height], pitch: 0.024 }),
     0,
     centre,
     -16.668,
@@ -1072,18 +1036,8 @@ function supplementalProduction(scene, stage, room, show, ids, audience, feed) {
   }
   if (ids.includes("side-banners")) {
     const rack = new T.Group();rack.name = "Supplemental portrait banners";
-    // A genuine 9:16 art surface (never stretch/crop the main video feed).
-    const map = surface(288,512,(c,w,h)=>{
-      c.fillStyle="#111a2b";c.fillRect(0,0,w,h);
-      c.fillStyle=show.colour||"#d4af37";c.fillRect(10,8,w-20,9);c.fillRect(10,h-17,w-20,9);
-      c.fillStyle="#242e42";c.fillRect(20,32,w-40,h-64);
-      c.fillStyle="#f3dfa2";c.textAlign="center";c.textBaseline="middle";
-      c.font="bold 27px Arial";c.fillText(String(show.name||"Ringmaster").toUpperCase(),w/2,h*.40,w*.80);
-      c.font="bold 52px Arial";c.fillText("LIVE",w/2,h*.59,w*.8);
-      c.font="bold 21px Arial";c.fillText("WEEK "+show.week,w/2,h*.74,w*.8);
-    });
-    // The event's own art until someone makes their entrance, then theirs.
-    const art = feed.add(screenMaterial(map, 0.86), "banner");
+    // A genuine 9:16 picture of their own, not a crop of the main screen's.
+    const art = screenMaterial(feed.screen("banner"), { level: 0.86, size: [0.81, 1.44], pitch: 0.012 });
     for (const side of [-1,1]){
       // Mount on each side flat between the central portal column and outer
       // pylon. The banner stays inside the entrance close-up rather than
@@ -1386,10 +1340,14 @@ export function venue(scene, show) {
   scene.fog = new T.FogExp2(look.air[1], look.haze ?? 0.036 * Math.min(1, 23.8 / room.radius));
 
   const set = scenery(scene);
+  const productionModules = productionModuleIds(show, tier);
+  const feed = videoFeed(show, { motion });
+  const board = (shape, size, pitch = 0.03) =>
+    screenMaterial(feed.screen(shape), { level: shape === "ribbon" ? 0.72 : 0.86, size, pitch });
   let sky = null;
-  if (room.outdoors) sky = stadium(scene, room, set, { surface, shaft, board: () => board(show, true) });
+  if (room.outdoors) sky = stadium(scene, room, set, { surface, shaft, board });
   else grandstands(scene, room, set);
-  barricades(set, room);
+  barricades(set, room, productionModules.includes("led-barricade"));
   useRamp(room.design.ramp);
   const light = stageLight(scene, look);
   runway(scene, room, set, light);
@@ -1398,9 +1356,7 @@ export function venue(scene, show) {
   stage.name = "Stage";
   stage.position.set(0, room.rise, -room.run);
   scene.add(stage);
-  const productionModules = productionModuleIds(show, tier);
   const main = screenFor(room, productionModules.includes("main-screen"));
-  const feed = videoFeed(show);
   set.from(stage.position, () => entrance(stage, room, set, show, main, feed));
   const parts = readyStage(stage, room, set, light, main);
   const dressing = stageParts({
@@ -1418,19 +1374,20 @@ export function venue(scene, show) {
   const lamps = supplementalProduction(scene, stage, room, show, productionModules, audience, feed);
   const { beams, haze: beam } = truss(scene, room, set, main);
   ringside(scene, set, audience, room);
-  if (!ceiling(scene, room, set, { surface, board: (banner) => board(show, banner) })) feature(scene, room, set);
+  if (!ceiling(scene, room, set, { surface, board })) feature(scene, room, set);
   roofing(scene, room, set, { surface });
-  const { lights, glow } = set.finish(show, look.cloth);
+  const front = screenMaterial(feed.screen("ribbon"), { level: 0.72, pitch: 0.014, ribbon: true });
+  const { lights, glow } = set.finish(front, look.cloth, (width, height) =>
+    screenMaterial(feed.screen(width / height), { level: 0.78, size: [width, height], pitch: 0.012 }),
+  );
   glow.base.value.setRGB(...look.lamp);
   const fire = motion ? pyro(stage, room) : null;
   const air = haze(stage);
-  const screen = scene.getObjectByName("Main screen");
   const dim = new T.Color(trim),
     gold = new T.Color(0xffdd93),
     lit = new T.Color(),
     lamp = new T.Color(),
-    blue = new T.Color(...look.beam),
-    white = new T.Color(1, 1, 1);
+    blue = new T.Color(...look.beam);
   const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   let edgeWash = false;
   return {
@@ -1442,17 +1399,20 @@ export function venue(scene, show) {
     count: audience.count,
     // The top edge of the main screen, for the cameras that show all of it.
     screenTop: screenBase + main.height + 0.08,
-    // Draws a match's entrance pictures for the hired screens. Resolves to a
-    // function that puts them up, or to nothing without any hired screen.
-    load: (match) => feed.load(match),
+    screens: feed.shapes,
+    // Prepares a match's graphics. `shoot` photographs the wrestlers. Resolves
+    // to the function that puts it all on the screens.
+    load: (match, shoot) => feed.load(match, shoot),
+    // The screens on the ring itself, for whoever builds the ring.
+    display: board,
     // The small picture has no display pass to bring the house lights down, so
     // there the crowd is drawn dimmer instead.
     dimmed(full) {
       audience.level.value = full ? 1 : 0.58;
     },
-    // `cue` comes from stageCue and `screens` from screenCue. Without a cue,
-    // the entrance keeps the original fountains and blue rig.
-    animate(t, heat, sample, cue, screens) {
+    // `cue` comes from stageCue and `reel` from the screens' programme. Without
+    // a cue, the entrance keeps the original fountains and blue rig.
+    animate(t, heat, sample, cue, reel) {
       const walk = sample?.beat?.walk != null;
       const fx = cue ?? {
         pyro: walk ? { style: "fountains", time: (sample.u ?? 0) * 7 - 1.28 } : null,
@@ -1472,11 +1432,7 @@ export function venue(scene, show) {
       beam.tint.value.copy(blue);
       if (tint) beam.tint.value.lerp(lamp.setRGB(...tint), fx.wash);
       beam.glow.value = 0.304 * (1 + 0.35 * fx.haze);
-      feed.animate(screens);
-      if (!main.hired) {
-        screen.material.color.copy(white);
-        if (tint) screen.material.color.lerp(lamp.setRGB(...tint), 0.4 * fx.wash);
-      }
+      if (reel) feed.animate(reel);
       if (!motion) t = 0;
       if (tint) light.tint.value.setRGB(...tint);
       if (fx.design) light.design.value = designs.indexOf(fx.design);
