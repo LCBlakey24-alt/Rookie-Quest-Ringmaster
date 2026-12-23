@@ -29,7 +29,7 @@ async function survey(browser, rooms, reducedMotion) {
       renderer.setSize(1280, 720, false);
       const scene = new T.Scene();
       const house = venue(scene, { name: "Test Night", week: 7, colour: "#d4af37", venueTier: tier });
-      const shoot = broadcastFocus(renderer, scene, house.look.house);
+      const shoot = broadcastFocus(renderer, scene, house.room);
       const camera = new T.PerspectiveCamera(47, 1280 / 720, 0.075, 66);
       camera.position.set(2.2, 5.4, 9.2);
       camera.lookAt(0, 1.4, -6);
@@ -122,7 +122,9 @@ async function survey(browser, rooms, reducedMotion) {
       );
       assert.ok(room.fans > 60, tier + " has a crowd in the picture");
       // Dimmed, but people and not a dark mass: some stand out from the rest.
-      assert.ok(room.rest.mean > 17 && room.rest.mean < 60, `${tier} stands at ${room.rest.mean}`);
+      // The stadium's stands are under floodlights, and still far below the ring.
+      const most = tier === "stadium" ? 85 : 60;
+      assert.ok(room.rest.mean > 17 && room.rest.mean < most, `${tier} stands at ${room.rest.mean}`);
       assert.ok(room.rest.high - room.rest.low > 18, tier + " fans stand apart");
       // The hall takes the colour on stage, and never gets brighter for it.
       const [r, , b] = room.red.rgb;

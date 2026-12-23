@@ -129,6 +129,14 @@
   // This month's calendar: what each date is, what it costs, and where the
   // one special event goes.
   const Calendar = window.RingmasterCalendar;
+  // What the stadium would bring in beside the arena, on the same forecast.
+  function stadiumCase(date, p, target) {
+    const campaign = S.getCampaignState(),
+      usual = Calendar.previewSpecial(target),
+      there = p.gate - date.hire,
+      arena = Calendar.projection(usual, campaign).gate - usual.hire;
+    return `The stadium takes one show a season. Below popularity ${Calendar.FOLLOWING.from} it draws no more people than the arena; the crowd grows with your name from there. You are at ${Math.round(campaign.popularity)}. After hire, this forecast ${there < 0 ? "loses" : "leaves"} ${money(Math.abs(there))} in the stadium and leaves ${money(arena)} in the arena.`;
+  }
   function renderCalendar() {
     const rows = Calendar.monthView(),
       campaign = S.getCampaignState(),
@@ -150,17 +158,18 @@
         else if (d.status === "missed")
           right = "<div><small>No show was run</small></div>";
         else
-          right = `<div><b>${e(money(p.net))}</b><small>after hire, before payroll · ${e(p.attendance.toLocaleString())} fans</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<button class="button secondary cal-special" data-special="${d.week}">Make this the special event</button>` : ""}</div>`;
+          right = `<div><b>${e(money(p.net))}</b><small>after hire, before payroll · ${e(p.attendance.toLocaleString())} fans</small>${!specialSet && !Calendar.specialProblem(d.week) ? `<button class="button secondary cal-special" data-special="${d.week}">Make this the special event</button>${!Calendar.specialProblem(d.week, "stadium") ? `<button class="button secondary cal-special" data-stadium="${d.week}">Take it to the stadium</button>` : ""}` : ""}</div>`;
         return `<div class="data-row cal-week${d.status === "next" ? " is-next" : ""}${d.special ? " is-special" : ""}${d.competing ? " is-clash" : ""}" data-week="${d.week}" data-status="${d.status}"><div><b>Week ${d.week}${d.status === "next" ? " · next show" : ""}</b><small>${what}${rival}</small></div>${right}</div>`;
       })
       .join("");
     if (!specialSet && rows.every((d) => d.status === "done" || d.status === "missed" || Calendar.specialProblem(d.week)))
       document.getElementById("calendarMessage").textContent =
         Calendar.specialProblem(week) || "";
-    document.querySelectorAll("[data-special]").forEach((button) => {
+    document.querySelectorAll("[data-special],[data-stadium]").forEach((button) => {
       button.onclick = () => {
-        const target = Number(button.dataset.special),
-          date = Calendar.previewSpecial(target),
+        const target = Number(button.dataset.special || button.dataset.stadium),
+          place = button.dataset.stadium ? "stadium" : "special",
+          date = Calendar.previewSpecial(target, place),
           p = Calendar.projection(date, S.getCampaignState()),
           tired = Calendar.fatigueOutlook(S.getRoster(), target - week);
         const lines = [
@@ -177,12 +186,13 @@
           tired.length
             ? `Talent at risk: ${tired.map((w) => `${w.name} (fatigue ${w.fatigue})`).join(", ")}.`
             : "No wrestler is projected to be carrying heavy fatigue.",
+          ...(place === "stadium" ? [stadiumCase(date, p, target)] : []),
           "",
           "Once confirmed, the date cannot be moved.",
         ];
         if (!confirm(lines.join("\n"))) return;
         try {
-          Calendar.confirmSpecial(target);
+          Calendar.confirmSpecial(target, place);
           location.reload();
         } catch (error) {
           document.getElementById("calendarMessage").textContent = error.message;

@@ -1,5 +1,5 @@
-// The barricade and the space at ringside, chosen on the booking page, in a
-// disposable in-browser career. Serve this checkout before running.
+// The building, the barricade and the space at ringside, chosen on the booking
+// page, and the stadium, booked on the dashboard, in a disposable in-browser career. Serve this checkout before running.
 // RINGMASTER_URL=http://127.0.0.1:3000/ui/ CHROMIUM_PATH=/path/to/chromium node tests/browser/hall-setup.cjs
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
@@ -45,6 +45,7 @@ const shots = process.env.HALL_SCREENSHOTS;
       });
       const canvas = page.locator("#ringside canvas");
       const seen = {
+        hall: await canvas.getAttribute("data-hall"),
         barricade: await canvas.getAttribute("data-barricade"),
         ringside: Number(await canvas.getAttribute("data-ringside")),
       };
@@ -56,20 +57,28 @@ const shots = process.env.HALL_SCREENSHOTS;
 
     await go("main_menu.html");
     await page.evaluate(() =>
-      RingmasterState.startCampaign({ brand_name: "Fictional Foundry", mode: "gm", starting_cash: 150000 }),
+      RingmasterState.startCampaign({ brand_name: "Fictional Foundry", mode: "gm", starting_cash: 300000 }),
     );
     await go(board);
     // Untouched, each venue has its own usual set-up.
-    assert.deepEqual(await date(), { barricade: "circle", ringside: 3.6 });
+    assert.deepEqual(await date(), { barricade: "circle", ringside: 3.6, hall: "brick" });
     await page.selectOption("#venueChoice", "hall");
     assert.equal(await page.inputValue("#barricadeChoice"), "hexagon");
+    const buildings = () => page.locator("#hallChoice option").allTextContents();
+    assert.deepEqual(await buildings(), ["Timber hall", "Bingo hall"]);
+    await page.selectOption("#hallChoice", "bingo");
+    const about = await page.textContent("#hallNote");
+    await page.selectOption("#hallChoice", "timber");
+    assert.notEqual(await page.textContent("#hallNote"), about);
     await page.selectOption("#venueChoice", "home");
     assert.equal(await page.inputValue("#barricadeChoice"), "circle");
+    assert.equal(await page.inputValue("#hallChoice"), "brick");
 
     const money = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
     const outline = () => page.locator("#hallPlan svg path").first().getAttribute("d");
     await page.waitForSelector("#hallPlan svg");
     const round = await outline();
+    await page.selectOption("#hallChoice", "armoury");
     await page.selectOption("#barricadeChoice", "square");
     await page.waitForFunction(
       (was) => document.querySelector("#hallPlan svg path").getAttribute("d") !== was,
@@ -83,7 +92,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     );
     assert.equal(await page.textContent("#ringsideMetres"), "4.4 m");
     assert.match(await page.getAttribute("#hallPlan svg", "aria-label"), /4\.4 metres/);
-    assert.deepEqual(await date(), { barricade: "square", ringside: 4.4 });
+    assert.deepEqual(await date(), { barricade: "square", ringside: 4.4, hall: "armoury" });
     assert.equal(
       await page.getAttribute("[data-night-estimate]", "data-night-estimate"),
       money,
@@ -95,26 +104,71 @@ const shots = process.env.HALL_SCREENSHOTS;
     assert.equal(await page.textContent("#ringsideMetres"), "4.4 m");
 
     await go(report);
-    assert.deepEqual(await watch("square"), { barricade: "square", ringside: 4.4 });
+    assert.deepEqual(await watch("square"), { barricade: "square", ringside: 4.4, hall: "armoury" });
     await page.click("#advanceWeek");
     await page.waitForURL("**/campaign_dashboard.html");
     const [first] = (await saved()).ringmaster_show_history;
-    assert.deepEqual(first.calendar.arena, { barricade: "square", ringside: 4.4 }, "saved with the show");
+    assert.deepEqual(
+      first.calendar.arena,
+      { barricade: "square", ringside: 4.4, hall: "armoury" },
+      "saved with the show",
+    );
 
     // The next show starts from the same set-up, and can change it.
     await go(board);
-    assert.deepEqual(await date(), { barricade: "square", ringside: 4.4 });
+    assert.deepEqual(await date(), { barricade: "square", ringside: 4.4, hall: "armoury" });
     await page.selectOption("#barricadeChoice", "hexagon");
     await slide(2.8);
-    assert.deepEqual(await date(), { barricade: "hexagon", ringside: 2.8 });
+    assert.deepEqual(await date(), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
     await go(report);
-    assert.deepEqual(await watch("hexagon"), { barricade: "hexagon", ringside: 2.8 });
+    assert.deepEqual(await watch("hexagon"), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
     // The first show replays in the hall it was held in.
     await go(report + "?view=last&week=1");
-    assert.deepEqual(await watch("archive"), { barricade: "square", ringside: 4.4 });
+    assert.deepEqual(await watch("archive"), { barricade: "square", ringside: 4.4, hall: "armoury" });
+
+    // The season's stadium show: offered with its costs, and booked once.
+    await go(report);
+    await page.click("#advanceWeek");
+    await page.waitForURL("**/campaign_dashboard.html");
+    await page.evaluate(() => {
+      RingmasterState.setWeek(4);
+      RingmasterState.setCampaignState({ popularity: 50 });
+    });
+    await go("campaign_dashboard.html");
+    const cash = () => page.evaluate(() => RingmasterState.getCampaignState().cash);
+    const stadium = await page.evaluate(() => ({ ...RingmasterCalendar.VENUES.stadium }));
+    const purse = await cash();
+    let asked = "";
+    page.once("dialog", (dialog) => {
+      asked = dialog.message();
+      dialog.dismiss();
+    });
+    await page.click('[data-stadium="4"]');
+    assert.match(asked, /National stadium, 20,000 seats/);
+    assert.match(asked, /one show a season/);
+    assert.match(
+      asked,
+      /loses \$[\d,]+ in the stadium and leaves \$[\d,]+ in the arena/,
+      "a small name is warned",
+    );
+    assert.equal(await cash(), purse, "saying no costs nothing");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.click('[data-stadium="4"]');
+    await page.waitForSelector("#calendarRows [data-stadium]", { state: "detached" });
+    assert.equal(await cash(), purse - stadium.deposit);
+    assert.match(await page.textContent('[data-week="4"]'), /Special event · National stadium/);
+    if (shots) await page.screenshot({ path: `${shots}/dashboard.png` });
+    await go(board);
+    assert.equal(await page.isDisabled("#venueChoice"), true);
+    assert.match(await page.textContent("#venueChoice"), /National stadium · 20,000 seats/);
+    assert.deepEqual(await buildings(), ["Open-air bowl", "White dome", "Football ground"]);
+    await page.selectOption("#hallChoice", "dome");
+    if (shots) await page.locator("#dateBrief").screenshot({ path: `${shots}/stadium-booking.png` });
+    await go(report);
+    assert.equal((await watch("stadium")).hall, "dome");
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: usual set-ups, barricade and ringside space chosen at no cost, plan drawn, reload, live 3D, saved with the show, carried to the next one, archived replay unchanged",
+      "PASS: usual set-ups, building, barricade and ringside space chosen at no cost, plan drawn, reload, live 3D, saved with the show, carried to the next one, archived replay unchanged, stadium booked once from the dashboard and shown",
     );
   } finally {
     await browser.close();

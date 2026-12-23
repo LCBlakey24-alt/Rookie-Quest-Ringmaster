@@ -69,12 +69,13 @@ uniform float focus, aperture;
 uniform mat4 toWorld, toHall;
 uniform vec3 stage;
 uniform vec4 spot, house;
-uniform float drift;
+uniform float drift, stand, lift;
+uniform vec3 uplight;
 // Soft pools from the audience lamps, as in poolLight().
 float poolLight(vec2 at){
   float a=atan(at.x,at.y),r=length(at);
   float one=.5+.5*cos(5.*a+.31*r+.23*drift),two=.5+.5*cos(7.*a-.24*r-.17*drift);
-  float near=1.-smoothstep(5.,${pools.reach.toFixed(3)},length(at-vec2(0.,${pools.stage.toFixed(3)})));
+  float near=1.-smoothstep(5.,${pools.reach.toFixed(3)},length(at-vec2(0.,stand)));
   return mix(${pools.low.toFixed(3)},${pools.high.toFixed(3)},one*(.35+.65*two))*(1.+${pools.glow.toFixed(3)}*near);
 }
 float light(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -140,10 +141,13 @@ void main(){
     // first rows. A follow spot picks out a wrestler on the ramp.
     vec4 w=toWorld*vec4(uv0*2.-1.,raw*2.-1.,1.);
     vec3 at=w.xyz/w.w;
-    float lit=1.-smoothstep(stage.x,stage.y,length(at.xz));
+    vec2 floorAt=(toHall*vec4(at,1.)).xz;
+    float lit=1.-smoothstep(stage.x,stage.y,length(floorAt));
     if(spot.z>0.) lit=mix(lit,max(lit,1.-smoothstep(.5*spot.z,1.7*spot.z,length(at.xz-spot.xy))),spot.w);
     // The audience lamps carry one colour across fans, seats and walls.
-    vec3 dim=mix(c,vec3(light(c)),house.w)*house.rgb*stage.z*poolLight((toHall*vec4(at,1.)).xz);
+    vec3 dim=mix(c,vec3(light(c)),house.w)*house.rgb*stage.z*poolLight(floorAt);
+    // Lamps on top of the walls wash some roofs.
+    dim=min(vec3(1.),dim*mix(lift,1.+uplight.x,smoothstep(uplight.y,uplight.z,at.y)));
     c=mix(mix(dim,c,lit),c,glow);
     // A camera's response: firmer contrast, a little more colour and
     // darker corners. Applied to display values, as the scene is drawn.
@@ -186,9 +190,11 @@ function keepMark(material) {
   material.blendDstAlpha = T.OneFactor;
 }
 
-// `house` is how much of the room's light stays up beyond the ring; each
-// room sets its own.
-export function broadcastFocus(renderer, scene, house = show.house) {
+// Each room sets how much of its light stays up beyond the ring, `house`, and
+// how much more of it falls on the roof, `uplight`. `run` is how much further
+// away than usual its stage is.
+export function broadcastFocus(renderer, scene, { look = {}, run = 0, last, roof } = {}) {
+  const { house = show.house, uplight = 0 } = look;
   const depth = new T.DepthTexture(1280, 720, T.UnsignedIntType);
   // Four samples a pixel, or ropes and hairlines break up into steps and dots.
   const target = new T.WebGLRenderTarget(1280, 720, { depthTexture: depth, samples: 4 });
@@ -206,6 +212,9 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     stage: { value: new T.Vector3(show.pool, show.spill, house) },
     house: { value: new T.Vector4(...houseColour([1, 1, 1]), 0) },
     drift: { value: 0 },
+    stand: { value: pools.stage - run },
+    lift: { value: 1 },
+    uplight: { value: new T.Vector3(uplight, (last?.y ?? 0) + 2.5, roof ?? 9) },
     nearPlane: { value: 0 },
     farPlane: { value: 0 },
     focus: { value: 0 },
@@ -241,8 +250,9 @@ export function broadcastFocus(renderer, scene, house = show.house) {
   // followSpot is a world position, radius, and eased light amount,
   // or nothing while the action is inside the ring. `stands` is the light on
   // the audience: its colour, how much of their own colour it hides, and how
-  // far the pools have drifted. `hall` is the group the stands and the stage
-  // stand in, which is turned to the ring. Exposure stays fixed.
+  // far the pools have drifted, and `lift` how much more of it a shot of the
+  // whole building takes in. `hall` is the group the stands and the stage
+  // stand in, which is turned to the ring. Exposure stays fixed within a shot.
   return (camera, distance, width, strength, followSpot, stands, hall) => {
     scene.traverseVisible(prepare);
     // Devices on the existing adaptive low-resolution path skip the pass.
@@ -265,6 +275,7 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     if (stands) {
       uniforms.house.value.set(...stands.colour, stands.cover);
       uniforms.drift.value = stands.drift;
+      uniforms.lift.value = stands.lift ?? 1;
     }
     renderer.render(plane, view);
   };

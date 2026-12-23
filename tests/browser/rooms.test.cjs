@@ -27,7 +27,23 @@ async function setup(t) {
     scene.updateMatrixWorld();
     return { scene, house };
   }
-  return { T, ...rooms, ...stage, venue, roomFor, screenFor, pit, ringKit, floorStyles, show, build };
+  const buildings = rooms.tiers.flatMap((tier) =>
+    Object.keys(rooms.halls[tier]).map((hall) => ({ tier, hall, look: rooms.halls[tier][hall].look })),
+  );
+  return {
+    T,
+    ...rooms,
+    ...stage,
+    venue,
+    roomFor,
+    screenFor,
+    pit,
+    ringKit,
+    floorStyles,
+    show,
+    build,
+    buildings,
+  };
 }
 
 // Lamps and scenery boxes as plain lists, to compare one build with another.
@@ -61,8 +77,21 @@ function extra(a, b) {
   });
 }
 
-test("every room has a complete look, and the arena keeps its original finish", async (t) => {
-  const { looks, tiers, tierOf, lookFor, floorStyles, stageStyles, walkways, cloths, show } = await setup(t);
+test("every building has a complete look, and no two are alike", async (t) => {
+  const {
+    looks,
+    halls,
+    buildings,
+    tiers,
+    tierOf,
+    hallFor,
+    lookFor,
+    floorStyles,
+    stageStyles,
+    walkways,
+    cloths,
+  } = await setup(t);
+  const { ceilingNames, roofNames } = await import("../../ui/js/ringside-ceilings.mjs");
   assert.deepEqual(tiers, ["school", "hall", "fieldhouse", "theatre", "arena", "stadium"]);
   const keys = [
     "floor",
@@ -82,9 +111,17 @@ test("every room has a complete look, and the arena keeps its original finish", 
     "feature",
   ];
   const colour = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffff;
-  for (const tier of tiers) {
-    const look = looks[tier];
-    assert.deepEqual(Object.keys(look), keys, tier);
+  // Anything else a look may carry: how its roof is lit and built.
+  const extras = ["roofing", "uplight", "lift", "vaulted", "curtained", "fascia", "gilt", "haze"];
+  assert.ok(buildings.length >= 14);
+  for (const { tier: size, hall, look } of buildings) {
+    const tier = `${size} ${hall}`;
+    for (const key of keys) assert.ok(Object.hasOwn(look, key), `${tier} ${key}`);
+    for (const key of Object.keys(look))
+      assert.ok(keys.includes(key) || extras.includes(key), `${tier} ${key}`);
+    assert.ok(!look.roofing || roofNames.includes(look.roofing), tier + " roof");
+    // A room without a flat ceiling has something else overhead.
+    assert.ok(!look.vaulted || ceilingNames.includes(look.feature) || look.roofing, tier + " is covered");
     assert.ok(floorStyles.includes(look.floor), tier + " floor");
     assert.ok(colour(look.ground) && colour(look.seats), tier + " ground and seats");
     assert.ok(look.walls.length === 3 && look.walls.every(colour), tier + " walls");
@@ -93,55 +130,71 @@ test("every room has a complete look, and the arena keeps its original finish", 
     assert.ok(colour(look.ceiling), tier + " ceiling");
     for (const lamp of [look.lamp, look.beam])
       assert.ok(lamp.length === 3 && lamp.every((v) => v >= 0 && v <= 1), tier + " lamp colour");
-    assert.ok(look.house >= 0.3 && look.house <= 0.85, tier + " house light");
+    assert.ok(look.house >= 0.3 && look.house <= 0.95, tier + " house light");
     assert.ok(stageStyles.includes(look.stage), tier + " stage set");
     assert.ok(walkways.includes(look.ramp), tier + " ramp");
     assert.ok(Object.hasOwn(cloths, look.cloth) && colour(look.deck), tier + " curtains and stage floor");
-    // The panel shades are the lighter of the wall's colours.
-    assert.ok(look.walls[2] > look.walls[0], tier + " panels lighter than the wall");
+    assert.ok(new Set(look.walls).size === 3, tier + " panels stand out from the wall");
   }
-  // Rooms differ from each other: no two share walls, seats, a stage set or a feature.
+  // Sizes differ from each other: no two share walls, seats, a stage set or a feature.
   for (const field of ["walls", "seats", "stage", "feature"]) {
     const seen = tiers.map((tier) => String(looks[tier][field]));
     assert.equal(new Set(seen).size, tiers.length, field);
   }
   // Smaller rooms keep more of their house lights up.
   assert.ok(looks.school.house > looks.hall.house && looks.hall.house > looks.fieldhouse.house);
-  assert.ok(looks.fieldhouse.house >= looks.arena.house && looks.arena.house > looks.stadium.house);
-  // The arena is the room it was before rooms had looks, with paler steps so
-  // the rows show between the fans.
-  assert.deepEqual(looks.arena, {
-    floor: "concrete",
-    ground: 0x151d2c,
-    walls: [0x101929, 0x253446, 0x38465b],
-    risers: [0x222c42, 0x2a3650],
-    seats: 0xbb7947,
-    ceiling: 0x040711,
-    air: [0x050913, 0x061126],
-    lamp: [0.36, 0.69, 1],
-    beam: [0.41, 0.68, 1],
-    house: show.house,
-    stage: "led",
-    ramp: "steel",
-    cloth: "navy",
-    deck: 0x121723,
-    feature: null,
-  });
+  // Buildings of one size differ overhead and in their colours. The stadium's
+  // three share a pitch: the sky, the dome and the corners tell them apart.
+  for (const tier of tiers) {
+    const set = Object.values(halls[tier]);
+    assert.equal(new Set(set.map(({ name }) => name)).size, set.length);
+    assert.equal(new Set(set.map(({ look }) => String(look.air))).size, set.length, tier);
+    if (tier === "stadium") continue;
+    assert.equal(new Set(set.map(({ look }) => look.feature)).size, set.length, tier);
+    assert.equal(new Set(set.map(({ look }) => String(look.walls))).size, set.length, tier);
+    // The usual building is the look of the room itself.
+    assert.equal(set[0].look, looks[tier]);
+  }
   // The booked room wins, then a legacy show's built-in artwork, then the arena.
   assert.equal(tierOf({ venueTier: "hall", image: "theatre" }), "hall");
   assert.equal(tierOf({ image: "theatre" }), "theatre");
   assert.equal(tierOf({ venueTier: "__proto__", image: "data:image/webp;base64," }), "arena");
   assert.equal(tierOf(), "arena");
   assert.equal(lookFor({ venueTier: "stadium" }), looks.stadium);
+  // A building belongs to one size. Anything else is the usual building.
+  const hired = (venueTier, hall) => hallFor({ venueTier, arena: { hall } });
+  assert.equal(hired("theatre", "ballroom"), "ballroom");
+  for (const wrong of ["ballroom", "__proto__", "toString", undefined, null, 3])
+    assert.equal(hired("arena", wrong), "modern");
 });
 
-test("each built room wears its own look and only its own feature", async (t) => {
-  const { T, looks, tiers, build, ringKit } = await setup(t);
-  const features = tiers.map((tier) => looks[tier].feature).filter(Boolean);
-  for (const tier of tiers) {
-    const look = looks[tier];
-    const { scene, house } = build(tier);
+test("the booking page offers the buildings the 3D match can draw", async (t) => {
+  const { halls } = await setup(t);
+  const vm = require("node:vm");
+  const window = {};
+  vm.runInNewContext(require("node:fs").readFileSync("ui/js/arena-layout.js", "utf8"), { window });
+  const listed = window.RingmasterArenaLayout.HALLS;
+  assert.deepEqual(Object.keys(listed), Object.keys(halls));
+  for (const [tier, set] of Object.entries(halls)) {
+    assert.deepEqual(
+      Array.from(listed[tier], ({ id, name }) => [id, name]),
+      Object.entries(set).map(([id, { name }]) => [id, name]),
+    );
+    for (const { note } of listed[tier]) assert.ok(note.length > 10 && !note.endsWith("."));
+  }
+});
+
+test("each building wears its own look, and only its own feature and roof", async (t) => {
+  const { T, buildings, build, ringKit } = await setup(t);
+  const { ceilingNames, roofNames } = await import("../../ui/js/ringside-ceilings.mjs");
+  const features = [
+    ...new Set([...buildings.map(({ look }) => look.feature).filter(Boolean), ...ceilingNames]),
+  ];
+  for (const { tier: venueTier, hall, look } of buildings) {
+    const tier = `${venueTier} ${hall}`;
+    const { scene, house } = build(venueTier, { arena: { hall } });
     assert.equal(house.look, look);
+    assert.equal(house.room.hall, hall);
     assert.equal(scene.background.getHex(), look.air[0], tier + " background");
     assert.equal(scene.fog.color.getHex(), look.air[1], tier + " haze");
     // The rig's lamps glow in the room's colour until a wrestler's colour washes over.
@@ -150,21 +203,27 @@ test("each built room wears its own look and only its own feature", async (t) =>
     house.animate(60, 0.5, { t: 0 }, null);
     assert.deepEqual(halo.tint.value.toArray(), look.lamp, tier + " lamp tint at rest");
     assert.equal(halo.wash.value, 0);
+    // A flat ceiling, a vault or a dome, or the sky.
     const ceiling = scene.getObjectByName("Ceiling");
-    assert.ok(ceiling, tier + " ceiling");
-    assert.equal(ceiling.material.color.getHex(), look.ceiling);
-    for (const name of features) {
-      const found = scene.getObjectByName(name);
-      assert.equal(Boolean(found), name === look.feature, `${tier} has ${name}: ${Boolean(found)}`);
-    }
+    assert.equal(Boolean(ceiling), venueTier !== "stadium" && !look.vaulted, tier + " ceiling");
+    if (ceiling) assert.equal(ceiling.material.color.getHex(), look.ceiling);
+    for (const name of [...features, ...roofNames])
+      assert.equal(
+        Boolean(scene.getObjectByName(name)),
+        name === look.feature || name === look.roofing,
+        `${tier}: ${name}`,
+      );
     // The floor inside the barricade is laid in the room's finish.
-    const kit = ringKit({ name: "North Star", colour: "#d4af37", venueTier: tier }, [0.45, 0.82, 1.19]);
+    const kit = ringKit(
+      { name: "North Star", colour: "#d4af37", venueTier, arena: { hall } },
+      [0.45, 0.82, 1.19],
+    );
     assert.equal(kit.floor[1].userData.style, look.floor, tier + " floor");
   }
-  // A hall is strung with bulbs; a stadium stands floodlight towers on the pitch.
+  // A hall is strung with bulbs; a stadium has banks of floodlights.
   const lamps = (tier) => fixtures(T, build(tier).scene).lamps.length;
   assert.ok(lamps("hall") > lamps("school") + 100, "festoon bulbs");
-  assert.ok(lamps("stadium") > lamps("arena") + 30, "floodlight banks");
+  assert.ok(lamps("stadium") > lamps("arena") + 100, "floodlight banks");
   // The pennants take the show's colour and the room's trim in turn.
   const flags = build("fieldhouse").scene.getObjectByName("Pennants");
   const first = new T.Color(),
@@ -175,87 +234,80 @@ test("each built room wears its own look and only its own feature", async (t) =>
   assert.notEqual(second.getHexString(), first.getHexString());
 });
 
-test("room features stay out of the overhead shot and the wide camera's view of the ring and screen", async (t) => {
-  const { T, looks, tiers, build } = await setup(t);
-  const overhead = new T.PerspectiveCamera(36, 16 / 9, 0.075, 66);
-  overhead.position.set(Math.sin(0.7) * 1.5, 11.79, Math.cos(0.7) * 1.5);
-  overhead.lookAt(0, 0.39, 0);
-  overhead.updateMatrixWorld();
-  const seen = (p) => {
-    const q = p.clone().project(overhead);
-    return Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && Math.abs(q.z) <= 1;
+test("nothing in a roof comes between a camera and the ring or the screen", async (t) => {
+  const { T, buildings, build } = await setup(t);
+  const { hallLens, openingShot, wholeHall, wideMatch } = await import("../../ui/js/ringside-stagefx.mjs");
+  const ray = new T.Raycaster();
+  ray.params.Line.threshold = 0.05;
+  const lens = (fov, near, from, to) => {
+    const camera = new T.PerspectiveCamera(fov, 16 / 9, near, 160);
+    camera.position.set(...from);
+    camera.lookAt(...to);
+    camera.updateMatrixWorld();
+    return camera;
   };
-  const wide = new T.Vector3(3.85, 6.47, 15.08);
-  for (const tier of tiers.filter((name) => looks[name].feature)) {
-    const { scene } = build(tier);
-    // Build the same room without its feature, to find what the feature added.
-    const feature = looks[tier].feature;
-    looks[tier].feature = null;
-    let plain;
-    try {
-      plain = fixtures(T, build(tier).scene);
-    } finally {
-      looks[tier].feature = feature;
-    }
-    const full = fixtures(T, scene);
-    const lamps = extra(plain.lamps, full.lamps).map(([x, y, z, size]) => [new T.Vector3(x, y, z), size]);
-    const boxes = extra(plain.boxes, full.boxes).map(([x, y, z]) => new T.Vector3(x, y, z));
-    const points = [...boxes, ...lamps.map(([p]) => p)];
-    // Pennants are cloth. Every other feature lights itself.
-    if (feature !== "pennants") assert.ok(lamps.length > 0, tier + " feature adds lamps");
-    scene.getObjectByName(feature).traverse((obj) => {
-      const position = obj.geometry?.attributes.position;
-      if (obj.isLineSegments)
-        for (let i = 0; i < position.count; i++)
-          points.push(new T.Vector3().fromBufferAttribute(position, i));
-      if (obj.isInstancedMesh) {
-        const box = new T.Box3();
-        const corner = new T.Vector3();
-        obj.geometry.computeBoundingBox();
-        for (let i = 0; i < obj.count; i++) {
-          const matrix = new T.Matrix4();
-          obj.getMatrixAt(i, matrix);
-          box.copy(obj.geometry.boundingBox).applyMatrix4(matrix);
-          for (let k = 0; k < 8; k++)
-            points.push(
-              corner
-                .set(
-                  k & 1 ? box.max.x : box.min.x,
-                  k & 2 ? box.max.y : box.min.y,
-                  k & 4 ? box.max.z : box.min.z,
-                )
-                .clone(),
-            );
+  // The overhead camera, in the hall's own axes.
+  const down = lens(36, 0.075, [Math.sin(0.7) * 1.5, 11.79, Math.cos(0.7) * 1.5], [0, 0.39, 0]);
+  for (const { tier, hall, look } of buildings) {
+    const { scene, house } = build(tier, { arena: { hall } });
+    const overhead = [look.feature, look.roofing].filter(Boolean).map((name) => scene.getObjectByName(name));
+    if (tier === "stadium") overhead.push(scene.getObjectByName("Stadium"));
+    assert.ok(overhead.every(Boolean) && overhead.length, `${tier} ${hall}`);
+    const where = (hit) =>
+      `${tier} ${hall}: ${hit?.object.name || hit?.object.type} at ${hit?.point.toArray().map((n) => n.toFixed(1))}`;
+    // The whole picture from above, corner to corner, down to the ropes.
+    for (let x = -1; x <= 1.001; x += 0.1)
+      for (let y = -1; y <= 1.001; y += 0.1) {
+        ray.setFromCamera(new T.Vector2(x, y), down);
+        ray.near = 0.075;
+        ray.far = 8;
+        const [hit] = ray.intersectObjects(overhead, true);
+        assert.ok(!hit, "overhead, " + where(hit));
+      }
+    // From behind the ring, in a match and as the first entrance opens.
+    const screen = scene.getObjectByName("Main screen");
+    const { width, height } = screen.geometry.parameters;
+    const middle = screen.getWorldPosition(new T.Vector3());
+    const targets = [
+      new T.Vector3(0, 1.8, 0),
+      middle,
+      ...[-0.45, 0, 0.45].flatMap((u) =>
+        [-0.45, 0.45].map((v) => middle.clone().add(new T.Vector3(u * width, v * height, 0.05))),
+      ),
+    ];
+    const wide = wideMatch(house.room, house.screenTop);
+    const eyes = [
+      [2.6, [Math.sin(wide.angle) * wide.distance, wide.height, Math.cos(wide.angle) * wide.distance]],
+    ];
+    if (tier !== "stadium")
+      for (const s of [0, openingShot / 2, openingShot - 0.01]) {
+        const { from, aim } = wholeHall(s, true, house.room);
+        // Under the roof, over the back row, inside the wall.
+        assert.ok(from[1] < house.room.roof - 1 && from[1] > house.room.last.y + 1.4, `${tier} ${hall}`);
+        assert.ok(Math.hypot(from[0], from[2]) < house.room.radius - 0.5);
+        const camera = lens(hallLens, 0.075, from, aim);
+        for (const point of [new T.Vector3(0, 1.1, 0), middle]) {
+          const seen = point.clone().project(camera);
+          assert.ok(
+            Math.abs(seen.x) < 0.9 && Math.abs(seen.y) < 0.9,
+            `${tier} ${hall} opens on the ring and stage: ${seen.toArray()}`,
+          );
         }
+        eyes.push([0.075, from]);
       }
-    });
-    assert.ok(points.length > 20, tier + " feature is built");
-    for (const p of points)
-      assert.ok(!seen(p), `${tier} ${feature} at ${p.toArray()} shows in the overhead shot`);
-    // Nothing the feature adds crosses the wide camera's lines to the ring and the screen.
-    const screen = scene.getObjectByName("Main screen").position;
-    const closest = new T.Vector3();
-    for (const target of [new T.Vector3(0, 1.8, 0), screen]) {
-      const line = new T.Line3(wide, target);
-      for (const [p, size] of lamps) {
-        line.closestPointToPoint(p, true, closest);
-        assert.ok(
-          closest.distanceTo(p) > size / 2,
-          `${tier} lamp at ${p.toArray()} in front of the wide camera`,
-        );
+    for (const [near, from] of eyes) {
+      const eye = new T.Vector3(...from);
+      for (const target of targets) {
+        ray.set(eye, target.clone().sub(eye).normalize());
+        ray.near = near;
+        ray.far = eye.distanceTo(target) - 0.02;
+        // A string of bulbs may cross a corner of the screen, not its middle.
+        const edge = near < 1 || ![0, 1].some((k) => target === targets[k]);
+        const [hit] = ray
+          .intersectObjects(overhead, true)
+          .filter(({ object }) => !edge || !object.isLineSegments);
+        assert.ok(!hit, "from behind the ring, " + where(hit));
       }
-      const ray = new T.Raycaster(
-        wide,
-        target.clone().sub(wide).normalize(),
-        0,
-        wide.distanceTo(target) - 0.02,
-      );
-      ray.params.Line.threshold = 0.05;
-      assert.equal(
-        ray.intersectObject(scene.getObjectByName(feature), true).length,
-        0,
-        tier + " feature blocks",
-      );
     }
   }
 });
@@ -392,45 +444,142 @@ test("each ramp is covered in its room's own material and the walk stays one fla
   }
 });
 
-test("the stadium's floodlight towers stand in the aisle, clear of every seat, and show in the wide shot", async (t) => {
-  const { T, looks, build } = await setup(t);
-  const full = fixtures(T, build("stadium").scene);
-  looks.stadium.feature = null;
-  let plain;
-  try {
-    plain = build("stadium").scene;
-  } finally {
-    looks.stadium.feature = "floodlights";
+test("every stadium seat is clear of the ramp, the masts, the stage and the other seats", async (t) => {
+  const { T, roomFor } = await setup(t);
+  const { barricadeShapes, clearance } = await import("../../ui/js/hall-plan.mjs");
+  const { eachSeat } = await import("../../ui/js/ringside-crowd.mjs");
+  const { bowl, longRamp, masts } = await import("../../ui/js/ringside-stadium.mjs");
+  const { reach } = await import("../../ui/js/hall-plan.mjs");
+  assert.equal(longRamp.run, 22);
+  for (const hall of ["bowl", "dome", "stands"])
+    for (const barricade of barricadeShapes)
+      for (const ringside of [2.8, 3.6, 5]) {
+        const room = roomFor({ venueTier: "stadium", arena: { hall, barricade, ringside } });
+        const where = `${hall} ${barricade} ${ringside}`;
+        const legs = masts.headings.map((a) => {
+          const far = reach(room.shape, room.mast, a);
+          return [Math.sin(a) * far, Math.cos(a) * far];
+        });
+        let count = 0,
+          corners = 0;
+        const grid = new Map();
+        for (const [i, stand] of room.stands.entries())
+          eachSeat(stand, ({ x, z }, { y }) => {
+            count++;
+            // Clear of the ramp and its rails, for its whole length.
+            if (z < 0 && z > -4.8 - 9.8 - longRamp.run) assert.ok(Math.abs(x) > 2.3, `${where} on the ramp`);
+            assert.ok(clearance(room.shape, room.wall, x, z) > 0.6, `${where} behind the barricade`);
+            if (!i) {
+              for (const [mx, mz] of legs) assert.ok(Math.hypot(mx - x, mz - z) > 0.95, `${where} in a mast`);
+              assert.ok(clearance(bowl.shape, bowl.front, x, z) < -1, `${where} inside the pitch wall`);
+              // Half a metre from everyone else on the floor.
+              const cell = `${Math.round(x)},${Math.round(z)}`;
+              for (let a = -1; a <= 1; a++)
+                for (let b = -1; b <= 1; b++)
+                  for (const [ox, oz] of grid.get(`${Math.round(x) + a},${Math.round(z) + b}`) ?? [])
+                    assert.ok(Math.hypot(ox - x, oz - z) > 0.4, `${where} two in a seat`);
+              grid.set(cell, [...(grid.get(cell) ?? []), [x, z]]);
+            } else {
+              assert.ok(y > 0.4, "the tiers are off the pitch");
+              if (Math.abs(x) > 22 && (z > 22 || z < -46)) corners++;
+            }
+          });
+        assert.ok(count > (hall === "stands" ? 14000 : 26000), `${where} seats ${count}`);
+        assert.equal(corners === 0, hall === "stands", `${where} has ${corners} in the corners`);
+      }
+  assert.ok(T);
+});
+
+test("the long ramp is one slope from the stage to the ring, and the cut keeps the wrestler on it", async (t) => {
+  const { T, build } = await setup(t);
+  const { longRamp } = await import("../../ui/js/ringside-stadium.mjs");
+  const { ramp, rampHeight, walkPosition } = await import("../../ui/js/ringside-footwork.mjs");
+  const { longWalk, openingShot } = await import("../../ui/js/ringside-stagefx.mjs");
+  const { run, rise } = longRamp;
+  const slope = Math.tan(ramp.pitch);
+  assert.ok(Math.abs(rise / run - slope) < 1e-9);
+  const { scene, house } = build("stadium");
+  assert.deepEqual([house.room.run, house.room.rise], [run, rise]);
+  // One surface, with no step, from the edge of the stage to the floor.
+  const solid = [];
+  scene.traverse(
+    (o) => o.isMesh && !o.material.transparent && !o.geometry.isInstancedBufferGeometry && solid.push(o),
+  );
+  const down = new T.Raycaster();
+  const ground = (z, above) => {
+    down.set(new T.Vector3(0.4, above, z), new T.Vector3(0, -1, 0));
+    return down.intersectObjects(solid, false)[0].point.y;
+  };
+  for (let z = ramp.edge - run + 0.1; z < ramp.end - 0.2; z += 0.4) {
+    const expected = ramp.top + rise - (z + run - ramp.edge) * slope;
+    const found = ground(z, expected + 2.2);
+    assert.ok(Math.abs(found - expected) < 0.05, `ramp at ${z.toFixed(1)}: ${found} for ${expected}`);
   }
-  const seats = plain.children
-    .filter((o) => o.geometry?.attributes.part && o.geometry.attributes.seat)
-    .flatMap(({ geometry: { attributes } }) =>
-      Array.from({ length: attributes.seat.count }, (_, i) => [
-        attributes.seat.getX(i),
-        attributes.seat.getZ(i),
-      ]),
+  // The first shot has the stage where every hall has it. The cut comes once
+  // the wrestler is on the slope, so both ends of it are the same ramp.
+  assert.ok(longWalk.cut > openingShot + 1);
+  const at = (s) => walkPosition(s - 1.3);
+  assert.ok(at(longWalk.cut) > ramp.edge, "on the slope at the cut");
+  assert.ok(
+    Math.abs(rampHeight(at(longWalk.cut)) - (ramp.top - (at(longWalk.cut) - ramp.edge) * slope)) < 0.02,
+  );
+  // The second shot stays over the ramp and its wrestler, and moves smoothly.
+  for (const side of [0, 1])
+    for (const motion of [true, false]) {
+      let last = null;
+      for (let s = longWalk.cut; s < 7; s += 1 / 60) {
+        const z = at(s),
+          { from, aim } = longWalk.shot(s, side, z, rampHeight(z), { motion });
+        assert.ok(from[2] > z + 1.2 && Math.abs(from[0]) < 2.3, "ahead of the wrestler, inside the rails");
+        assert.ok(from[1] > rampHeight(z) + 1.4);
+        if (last)
+          assert.ok(Math.hypot(...from.map((n, k) => n - last[k])) < 0.12, `a jump at ${s.toFixed(2)}`);
+        last = from;
+        assert.equal(aim[2], z);
+      }
+    }
+  assert.equal(longWalk.shot(longWalk.cut - 0.01, 0, 0, 0), null);
+  assert.equal(longWalk.ground(openingShot, true), null);
+});
+
+test("the stadium's searchlights and dome only ever move and change slowly", async (t) => {
+  const { build } = await setup(t);
+  const cue = (wash) => ({ colour: [1, 0.2, 0.3], wash, haze: 0, pyro: null, aim: null });
+  for (const hall of ["bowl", "dome"]) {
+    const { scene, house } = build("stadium", { arena: { hall } });
+    const beams = [];
+    scene.traverse((o) => o.name === "Searchlight" && beams.push(o));
+    assert.equal(beams.length, 6);
+    const glow = beams[0].material.uniforms.glow.value;
+    const cloth = scene.getObjectByName("White dome");
+    assert.equal(Boolean(cloth), hall === "dome");
+    assert.equal(Boolean(scene.getObjectByName("Dusk sky")), hall !== "dome");
+    let last = null;
+    for (let i = 0; i <= 1200; i++) {
+      house.animate(i / 60, 0.5, { beat: { walk: 0 }, u: 0.3 }, cue(Math.min(1, i / 60)));
+      const now = beams.flatMap((b) => [b.rotation.x, b.rotation.z]);
+      if (last) now.forEach((a, k) => assert.ok(Math.abs(a - last[k]) < 0.001, "a beam jumps"));
+      last = now;
+      assert.equal(beams[0].material.uniforms.glow.value, glow, "a beam's brightness never changes");
+    }
+    if (cloth) {
+      assert.equal(cloth.material.uniforms.wash.value, 1);
+      assert.doesNotMatch(cloth.material.fragmentShader, /time/);
+      house.animate(3, 0.5, {}, { ...cue(0), colour: null });
+      assert.equal(cloth.material.uniforms.wash.value, 0);
+    }
+    // The same moment is the same picture, and reduced motion holds it still.
+    house.animate(20, 0.5, { beat: { walk: 0 }, u: 0.3 }, cue(1));
+    assert.deepEqual(
+      beams.flatMap((b) => [b.rotation.x, b.rotation.z]),
+      last,
     );
-  assert.ok(seats.length > 9000);
-  const bare = fixtures(T, plain);
-  const legs = extra(bare.boxes, full.boxes).filter(([, y]) => y < 5);
-  assert.ok(legs.length > 40);
-  for (const [x, , z] of legs) {
-    const nearest = Math.min(...seats.map(([sx, sz]) => Math.hypot(x - sx, z - sz)));
-    assert.ok(
-      nearest > 0.42,
-      `tower at ${x.toFixed(2)}, ${z.toFixed(2)} is ${nearest.toFixed(2)} m from a seat`,
-    );
-    // Outside the barricade, the crew and the standing area.
-    assert.ok(Math.hypot(x, z) > 10.6 && z > -10);
   }
-  const wide = new T.PerspectiveCamera(36, 16 / 9, 0.075, 66);
-  wide.position.set(3.85, 6.47, 15.08);
-  wide.lookAt(0, 2.37, 0);
-  wide.updateMatrixWorld();
-  const lamps = extra(bare.lamps, full.lamps);
-  assert.equal(lamps.length, 4 * 8);
-  const shown = lamps
-    .map(([x, y, z]) => new T.Vector3(x, y, z).project(wide))
-    .filter((p) => Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1);
-  assert.ok(shown.length >= 8, `${shown.length} lamps in the wide shot`);
+  globalThis.window.RingmasterMotion.enabled = () => false;
+  const { scene, house } = build("stadium");
+  const beam = scene.getObjectByName("Searchlight");
+  house.animate(1, 0.5, {}, cue(1));
+  const still = beam.rotation.toArray();
+  house.animate(9, 0.5, {}, cue(1));
+  assert.deepEqual(beam.rotation.toArray(), still);
 });

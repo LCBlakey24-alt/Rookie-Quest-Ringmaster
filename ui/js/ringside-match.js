@@ -889,6 +889,11 @@
       // Stabilize exact cue boundaries after subtracting a long match clock.
       const t = Math.round((span ? span.t + Math.max(0, local - span.length) : time) * 1e8) / 1e8;
       let label = caption(m, t);
+      // What the 3D picture says. It shows the action, so the words on it never
+      // name a move: only the match, the count, an escape and the result.
+      const naming = (t >= 4.93 && t < 11.92) || (t >= 15.42 && t < 20.82);
+      let event = (!naming && label) || "";
+      const say = (words) => (label = event = words);
       const u = beat ? local / beat.length : 0;
       if (beat?.key) {
         // In a managed match, don't announce a successful reversal before
@@ -903,35 +908,37 @@
           : last
             ? (beat.key === "counter" && last[1] !== beat.offense ? "Reversal · " : "") + hitName[last[2]]
             : beat.title;
+        event = "";
         if (beat.key === "dropkick") {
           if (u < beat.hits[0][0]) label = beat.title;
-          else if (u >= beat.landing) label = u < 0.73 ? "Both wrestlers down" : "Back to their feet";
+          else if (u >= beat.landing) say(u < 0.73 ? "Both wrestlers down" : "Back to their feet");
         }
         // A fight at ringside is long: each blow is named for a moment, then
         // the count takes over.
         if (beat.knots) {
           if (last && (u - last[0]) * beat.length > 1.6) label = beat.title;
-          if (u >= beat.safe) label = "Back in the ring";
+          if (u >= beat.safe) say("Back in the ring");
         }
         if (beat.count) {
           const s = u * beat.length - beat.count.start;
           const number = Math.min(beat.count.last, Math.floor(s / beat.count.every + 1e-9) + 1);
           if (s >= 0 && u * beat.length < beat.count.start + beat.count.every * beat.count.last)
-            label = "Referee’s count: " + number;
+            say("Referee’s count: " + number);
         }
-      } else if (beat?.walk != null) label = m.teams[beat.walk].map((x) => x.name).join(" & ");
-      else if (beat?.finale?.title && local >= beat.finale.lift) label = crowned(m);
+      } else if (beat?.walk != null) say(m.teams[beat.walk].map((x) => x.name).join(" & "));
+      else if (beat?.finale?.title && local >= beat.finale.lift) say(crowned(m));
       const attempt = beat?.attempt;
       let call = 0;
       if (attempt) {
         const point = (f) => beat.start + f * beat.length;
         if (time + 1e-9 >= point(attempt.escape)) {
           // Nobody goes down in a standing wristlock.
-          label = !attempt.counts ? "Rope break!" : u >= 0.8 ? "Back to their feet" : "Kickout!";
+          say(!attempt.counts ? "Rope break!" : u >= 0.8 ? "Back to their feet" : "Kickout!");
         } else if (attempt.counts && u > (beat.form ? attempt.impact : 0.33)) {
           call = attempt.counts.filter((f) => time + 1e-9 >= point(f)).length;
-          label = [beat.form ? beat.title + "!" : "Cover!", "One…", "Two…"][call];
-        } else if (beat.key === "wristlock" && u >= 0.36) label = "Reaching for the ropes";
+          say(["Cover!", "One…", "Two…"][call]);
+          if (beat.form && !call) label = beat.title + "!";
+        } else if (beat.key === "wristlock" && u >= 0.36) say("Reaching for the ropes");
       }
       // A sunset flip has no leg to hook, so there is no cover to choose.
       const style = attempt?.coverStyle ?? (pin(m) && !(attempt && beat.form) ? coverStyle(m) : undefined);
@@ -946,6 +953,7 @@
         next: joined(beat, spans[lo]) ? spans[lo] : null,
         u,
         label,
+        event,
         call,
         coverStyle: style,
         elapsed: roundClock(time),

@@ -53,6 +53,12 @@ export function baySeats(bay, { distance, y }, open = inSection) {
   return seats;
 }
 
+// Every seat of a stand with the row it belongs to.
+export function eachSeat({ bays, rows, open }, visit) {
+  for (const bay of bays)
+    for (const line of rows) for (const seat of baySeats(bay, line, open)) visit(seat, line);
+}
+
 // A spectator is one mesh. Tag each vertex by material and moving body part,
 // then instance it by seating section so whole off-camera blocks can be culled.
 function fan(distant) {
@@ -215,7 +221,7 @@ function fan(distant) {
 const vertexShader = `
 attribute vec4 seat;
 attribute vec4 tint;
-uniform float time, roar, motion, level;
+uniform float time, roar, motion, level, dusk;
 #ifdef PIT
 uniform vec3 stage;
 #endif
@@ -338,10 +344,10 @@ void main(){
  // Lamps behind each block catch hair and shoulders, so a row stands clear
  // of the row above it.
  float rim=max(0.,dot(N,vec3(.42*away.x,.9,.42*away.y)));
- col=cloth*(.26+.62*key)+mix(cloth,vec3(.8),part.y==2. ? .1 : .4)*rim*rim*.42;
+ col=cloth*(.26+.62*key+.3*dusk*(1.-key))+mix(cloth,vec3(.8),part.y==2. ? .1 : .4)*rim*rim*.42;
  // Knees and seats sit in the shade of the row in front.
  col*=.34+.66*smoothstep(.1,1.31,position.y);
- col=mix(col,vec3(.09,.105,.14),smoothstep(9.,34.,far)*.4);
+ col=mix(col,vec3(.09,.105,.14),smoothstep(9.,34.,far)*.4*(1.-dusk));
 #ifdef PIT
  // Close to the stage: its light picks them out from the seats behind, and
  // takes the entrance colour on the side toward the ramp.
@@ -430,7 +436,12 @@ function response(heat, sample) {
 }
 
 export function spectators(scene, { seats: plan, colour = "#d4af37", ...layout } = {}) {
-  const { open, stands } = plan ?? seating(layout);
+  const {
+    open: clear,
+    stands,
+    outdoors = false,
+    detail = ({ near }) => (near ? "near" : "mid"),
+  } = plan ?? seating(layout);
   let seed = 19;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const front = fan(false),
@@ -443,8 +454,22 @@ export function spectators(scene, { seats: plan, colour = "#d4af37", ...layout }
     stage: { value: new T.Color(0, 0, 0) },
     phones: { value: 0 },
     level: { value: 1 },
+    // Under an open sky the light comes from all round, not only off the ring.
+    dusk: { value: +outdoors },
   };
   const mat = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side: T.DoubleSide });
+  // Whole figures close to the ring, lighter ones behind them, and flat ones in
+  // the far stands of a hall large enough to have any.
+  const kinds = [
+    ["near", front, mat],
+    ["mid", rear, mat],
+  ];
+  if (plan?.detail)
+    kinds.push([
+      "far",
+      masses(),
+      new T.ShaderMaterial({ uniforms, vertexShader: massVertex, fragmentShader: massFragment }),
+    ]);
   const shirts = [
     0x293c69,
     0x172135,
@@ -466,17 +491,17 @@ export function spectators(scene, { seats: plan, colour = "#d4af37", ...layout }
     times = [],
     cards = [];
   let count = 0;
-  for (const geo of [front, rear])
-    for (const [sector, { bay, rows }] of stands
-      .flatMap(({ bays, rows }) => bays.map((bay) => ({ bay, rows })))
+  for (const [kind, geo, material] of kinds)
+    for (const [sector, { bay, rows, open }] of stands
+      .flatMap(({ bays, rows, open = clear }) => bays.map((bay) => ({ bay, rows, open })))
       .entries()) {
       const seats = [],
         colors = [],
         bounds = new T.Box3();
       for (const line of rows) {
-        if (line.near !== (geo === front)) continue;
         const r = line.row;
         for (const { x, y, z, angle, k, total } of baySeats(bay, line, open)) {
+          if (detail(line, x, z) !== kind) continue;
           const shirt = shirts[Math.floor(random() * shirts.length)];
           const seat = [x, y, z, angle + 0.2 * (random() - 0.5) + Math.PI];
           // One board to a group, avoiding the aisles and front barrier.
@@ -502,7 +527,7 @@ export function spectators(scene, { seats: plan, colour = "#d4af37", ...layout }
       g.instanceCount = seats.length / 4;
       count += g.instanceCount;
       g.boundingSphere = bounds.expandByScalar(1.52).getBoundingSphere(new T.Sphere());
-      scene.add(new T.Mesh(g, mat));
+      scene.add(new T.Mesh(g, material));
     }
   signs(scene, uniforms, cards);
   if (motion) {
@@ -551,6 +576,83 @@ export function spectators(scene, { seats: plan, colour = "#d4af37", ...layout }
     },
   };
 }
+
+// Somebody in the far stands: a flat figure turned to the camera, with its head,
+// arms and clothes drawn in the shader. It keeps the same clock, seat and shirt
+// as a full figure, and shows its back to a camera behind it.
+const masses = () => new T.PlaneGeometry(1.1, 1.75);
+const massVertex = `
+attribute vec4 seat;
+attribute vec4 tint;
+uniform float time, roar, motion, level;
+varying vec2 at, left, right;
+varying vec3 shirt, skin, hair;
+varying vec4 who;
+varying float far;
+void main(){
+  float seed=fract(tint.w)*72., mood=fract(seed*5.385), wave=fract(tint.w);
+  float energy=smoothstep(.13,1.04,.3+.33*sin(seed)+roar*(.56+.66*mood));
+  float beat=time*(3.8+wave*2.9)+seed;
+  float stand=smoothstep(.04,.59,energy+.27*mood);
+  float lift=max(0.,sin(beat))*.09*energy*motion-(1.-stand)*.366;
+  // Hands on the lap, clapping, or in the air.
+  float gesture=fract(seed*2.84), up=smoothstep(.34,.8,energy)*step(.36,gesture);
+  float clap=.5+.5*sin(2.*beat)*motion, sway=.07*sin(beat)*motion;
+  left=mix(vec2(-.1-.05*clap,1.08),vec2(-.33+sway,1.78),up);
+  right=mix(vec2(.1+.05*clap,1.08),vec2(.33+sway,1.78),up*step(.55,gesture));
+  if(tint.w>1.){ left=vec2(-.27,1.7); right=vec2(.27,1.7); }
+  at=vec2(position.x,position.y+1.18);
+  vec4 world=modelMatrix*vec4(seat.xyz,1.);
+  vec3 toward=cameraPosition-world.xyz;
+  vec3 side=normalize(vec3(toward.z,0.,-toward.x));
+  far=smoothstep(20.,120.,length(toward));
+  float size=.9+fract(seed*11.4)*.154;
+  world.xyz+=side*at.x*size;
+  world.y+=(at.y+lift)*size;
+  vec3 ahead=mat3(modelMatrix)*vec3(sin(seat.w),0.,cos(seat.w));
+  who=vec4(fract(seed*19.35),step(0.,dot(ahead,toward)),dot(ahead,normalize(side)),level);
+  shirt=tint.rgb;
+  skin=mix(vec3(.34,.173,.123),vec3(.968,.731,.541),fract(seed*7.63));
+  hair=mix(vec3(.062,.053,.064),vec3(.57,.398,.251),pow(fract(seed*16.),3.));
+  gl_Position=projectionMatrix*viewMatrix*world;
+}`;
+const massFragment = `
+varying vec2 at, left, right;
+varying vec3 shirt, skin, hair;
+varying vec4 who;
+varying float far;
+float limb(vec2 p,vec2 a,vec2 b,float r){
+  vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.))-r;}
+void main(){
+  vec2 p=at;
+  float y=p.y, head=length((p-vec2(.02*who.z,1.6))/vec2(.1,.128))-1.;
+  float wide=mix(.155,.225,smoothstep(.78,1.34,y))*(1.-.55*smoothstep(1.34,1.47,y));
+  float body=max(abs(p.x)-wide,max(y-1.47,.72-y));
+  float legs=max(abs(p.x)-.165,max(y-.76,.3-y));
+  vec2 la=vec2(-.2,1.33),ra=vec2(.2,1.33);
+  float arms=min(limb(p,la,mix(la,left,.5)+vec2(-.07,-.05),.048),limb(p,mix(la,left,.5)+vec2(-.07,-.05),left,.042));
+  arms=min(arms,min(limb(p,ra,mix(ra,right,.5)+vec2(.07,-.05),.048),limb(p,mix(ra,right,.5)+vec2(.07,-.05),right,.042)));
+  float hands=min(length(p-left),length(p-right))-.055;
+  float d=min(min(head*.1,body),min(legs,min(arms,hands)));
+  if(d>.008) discard;
+  // Lit from the roof: tops of heads and shoulders catch it, laps do not.
+  float lamp=.5+.62*smoothstep(.75,1.7,y)+.16*p.x*who.z;
+  vec3 c=shirt*.92;
+  if(legs<0.&&body>0.) c=vec3(.07,.085,.125);
+  if(arms<.004&&arms<body) c=mix(shirt*.84,skin,step(.45,who.x));
+  if(hands<.004) c=skin;
+  if(head<.06){
+    bool cap=who.x<.24;
+    float brow=who.y>.5?1.64:1.47;
+    c=y>brow?(cap?shirt:hair):skin;
+    if(who.x>.71&&abs(p.x)>.062&&y>1.5) c=hair;
+    lamp+=.12*smoothstep(1.62,1.74,y);
+  }
+  // Colours run together across the evening air.
+  c*=lamp;
+  c=mix(c,mix(vec3(dot(c,vec3(.3,.59,.11))),vec3(.2,.16,.3),.45),.22+.5*far);
+  gl_FragColor=vec4(c*who.w,1.);
+}`;
 
 // Commentators and ringside crew use the crowd's figure and light, but stay
 // in place: seated behind a desk or standing at their post. Each person is
