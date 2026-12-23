@@ -3,6 +3,8 @@
 // decoration goes. Plain numbers and names, free of the renderer. The booking
 // page has the same lists, with their descriptions, in arena-layout.js.
 
+import { cleanBuild } from "./stage-build.mjs";
+
 // Where each part can go. "all" is every place at once.
 export const places = ["off", "ramp", "stage", "overhead", "all"];
 export const parts = ["tubes", "lamps", "lasers", "fire", "screens", "struts"];
@@ -45,6 +47,11 @@ export const stages = {
   upside: { ramp: "runway", floor: "carpet", parts: {}, tall: true },
 };
 
+// A show may have a stage of the promotion's own, put together in the Arena
+// Workshop. The show names it, and the designs are kept once, with the career.
+const designOf = ({ stage, design, build }) =>
+  stage === "custom" ? cleanBuild(build ?? globalThis.window?.RingmasterStageDesigns?.get(design)) : null;
+
 const own = (map, key) => (typeof key === "string" && Object.hasOwn(map, key) ? key : undefined);
 
 // Everything about a show's stage, with anything not chosen filled in from the
@@ -52,7 +59,8 @@ const own = (map, key) => (typeof key === "string" && Object.hasOwn(map, key) ? 
 export function stagePlan(show, tier = show?.venueTier) {
   const chosen = show?.arena ?? {};
   const id = own(stages, chosen.stage) ?? "house",
-    usual = stages[id];
+    usual = stages[id],
+    build = designOf(chosen);
   const floor = floors.includes(chosen.floor) ? chosen.floor : usual.floor;
   const spots = Object.fromEntries(
     parts.map((part) => {
@@ -62,12 +70,13 @@ export function stagePlan(show, tier = show?.venueTier) {
   );
   const ramp = ramps.includes(chosen.ramp) ? chosen.ramp : usual.ramp;
   return {
-    id,
+    id: build ? "custom" : id,
+    ...(build ? { build } : {}),
     ramp: ramp === "high" && tier && !longHalls.includes(tier) ? "runway" : ramp,
     // The building's own floor is for the room to say.
     floor: floor === "house" ? null : floor,
     round: Boolean(usual.round),
-    tall: Boolean(usual.tall),
+    tall: Boolean(build ? build.pieces.some(({ over, at }) => !over && at[1] > 9) : usual.tall),
     parts: spots,
   };
 }

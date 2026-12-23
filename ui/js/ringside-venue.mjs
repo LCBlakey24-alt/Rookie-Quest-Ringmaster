@@ -13,6 +13,7 @@ import { stagePlan } from "./stage-plan.mjs";
 import { solids, stageLight } from "./ringside-solids.mjs";
 import { kitSet, lampRig } from "./ringside-kit.mjs";
 import { buildStage } from "./ringside-stages.mjs";
+import { fitted } from "./stage-tools.mjs";
 import { litFloor, stageParts } from "./ringside-stageparts.mjs";
 import { hallFor, lookFor, tierOf } from "./ringside-rooms.mjs";
 import { ceiling, roofing } from "./ringside-ceilings.mjs";
@@ -1386,69 +1387,95 @@ function truss(scene, room, set, screen) {
   return { beams, haze: haze.uniforms };
 }
 
-// A ready-made stage in place of the building's own. It takes the room there is:
-// the width of the deck, and the height up to the ceiling.
-function readyStage(stage, room, set, light, screen, standing, feed) {
-  const { design, stageWidth, portalWidth, roof, trim } = room;
-  if (design.id === "house") return null;
+// The room there is for a ready-made stage or one of your own: the width of the
+// deck and the height up to the ceiling. Over the ring there is only room in the
+// taller buildings.
+export function stagePlaces(room, screen) {
   const top = screenBase + screen.height;
-  const spot = new T.Vector3();
-  const kit = solids(light, (x, y, z, size) => {
-    spot.set(x, y, z).add(stage.position);
-    set.flare(spot.x, spot.y, spot.z, size);
-  });
-  const pieces = kitSet(light),
-    lamps = lampRig(light);
-  const animate = buildStage(
-    kit,
-    design.id,
-    {
-      kit: pieces,
-      lamps,
-      picture(shape, x, y, z, w, h, cabinets, { yaw = 0, pitch = 0, roll = 0 } = {}) {
-        const panel = new T.Mesh(
-          new T.PlaneGeometry(w, h),
-          screenMaterial(feed.screen(shape), { level: 0.95, size: [w, h], pitch: 0.016, cabinets }),
-        );
-        panel.position.set(x, y, z);
-        panel.rotation.set(pitch, yaw, roll, "YXZ");
-        panel.name = "Stage video";
-        stage.add(panel);
-      },
-      // Everything built round one hub, as separate meshes that turn together.
-      wheel(at, build) {
-        const part = solids(light),
-          equipment = kitSet(light);
-        build(part, equipment);
-        const all = [part.mesh("Wheel"), ...(equipment.count() ? equipment.meshes("Wheel equipment") : [])];
-        for (const one of all) one.position.set(...at);
-        stage.add(...all);
-        return all;
-      },
-      ground: -1.03 - room.rise,
-      // What there is overhead to hang from. An open-air stage brings its own.
-      grid: room.outdoors ? null : roof - room.rise - 0.05,
-      standing,
-      wide: stageWidth / 2,
-      portal: portalWidth / 2,
+  // Open-air rigging hangs from the beams between the masts.
+  const under = room.outdoors ? room.rig + 0.55 : room.roof;
+  return {
+    stage: {
+      wide: room.stageWidth / 2,
+      portal: room.portalWidth / 2,
       screen: screen.width / 2,
       top,
-      high: Math.min(room.outdoors ? 60 : roof - Math.max(0, room.rise) - 0.3, top + 3.2),
-      trim,
-      accent: parseInt(String(room.accent).replace("#", ""), 16) || 0xd4af37,
+      high: Math.min(room.outdoors ? 60 : room.roof - Math.max(0, room.rise) - 0.3, top + 3.2),
+      ground: -1.03 - room.rise,
+      // What there is overhead to hang from. An open-air stage brings its own.
+      grid: room.outdoors ? null : room.roof - room.rise - 0.05,
     },
-    (name, build) => {
-      const part = solids(light);
-      build(part);
-      const mesh = part.mesh(name);
-      stage.add(mesh);
-      return mesh;
-    },
-  );
-  stage.add(kit.mesh("Ready-made stage"));
-  if (pieces.count()) stage.add(...pieces.meshes("Stage equipment"));
-  if (lamps.count()) stage.add(...lamps.meshes("Stage lamps"));
-  return animate;
+    ring:
+      under < 9.6
+        ? null
+        : { ring: true, reach: Math.min(8, room.radius - 3), high: Math.min(under - 0.2, 14), grid: under },
+  };
+}
+
+// Draws a ready-made stage or one of your own, and whatever hangs over the ring.
+// `scenes` has the group each goes in. Gives back what to call for every frame.
+function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}) {
+  const { design, trim } = room;
+  if (design.id === "house") return null;
+  const places = stagePlaces(room, screen);
+  const colours = { trim, accent: parseInt(String(room.accent).replace("#", ""), 16) || 0xd4af37 };
+  const all = design.build ? fitted(design.build, places) : null;
+  const draw = (stage, place, name, pieces) => {
+    const kit = solids(light, flare);
+    const equipment = kitSet(light),
+      lamps = lampRig(light);
+    const animate = buildStage(
+      kit,
+      design.id,
+      {
+        ...place,
+        ...colours,
+        kit: equipment,
+        lamps,
+        standing,
+        // Where this lot is in the hall, for the lights that follow somebody.
+        origin: stage === scenes.ring ? [0, 0, 0] : [0, room.rise, -room.run],
+        picture(shape, x, y, z, w, h, cabinets, { yaw = 0, pitch = 0, roll = 0 } = {}) {
+          const panel = new T.Mesh(
+            new T.PlaneGeometry(w, h),
+            screenMaterial(feed.screen(shape), { level: 0.95, size: [w, h], pitch: 0.016, cabinets }),
+          );
+          panel.position.set(x, y, z);
+          panel.rotation.set(pitch, yaw, roll, "YXZ");
+          panel.name = "Stage video";
+          stage.add(panel);
+        },
+        // Everything built round one hub, as separate meshes that turn together.
+        wheel(at, build) {
+          const part = solids(light),
+            more = kitSet(light);
+          build(part, more);
+          const turning = [part.mesh("Wheel"), ...(more.count() ? more.meshes("Wheel equipment") : [])];
+          for (const one of turning) one.position.set(...at);
+          stage.add(...turning);
+          return turning;
+        },
+      },
+      (part, build) => {
+        const shape = solids(light);
+        build(shape);
+        const mesh = shape.mesh(part);
+        stage.add(mesh);
+        return mesh;
+      },
+      pieces,
+    );
+    stage.add(kit.mesh(name));
+    if (equipment.count()) stage.add(...equipment.meshes("Stage equipment"));
+    if (lamps.count()) stage.add(...lamps.meshes("Stage lamps"));
+    return animate;
+  };
+  if (!all) return draw(scenes.stage, places.stage, "Ready-made stage");
+  const [low, over] = [false, true].map((ring) => all.filter((piece) => Boolean(piece.over) === ring));
+  const lots = [];
+  if (low.length) lots.push(draw(scenes.stage, places.stage, "Ready-made stage", low));
+  if (over.length) lots.push(draw(scenes.ring, places.ring, "Rig over the ring", over));
+  return (...frame) => lots.forEach((update) => update(...frame));
 }
 
 export function venue(scene, show) {
@@ -1482,7 +1509,19 @@ export function venue(scene, show) {
   scene.add(stage);
   const main = screenFor(room, productionModules.includes("main-screen"));
   set.from(stage.position, () => entrance(stage, room, set, show, main, feed));
-  const parts = readyStage(stage, room, set, light, main, productionModules.includes("fence"), feed);
+  const spot = new T.Vector3();
+  const standing = productionModules.includes("fence");
+  // A stage of your own stands in groups of its own, so that the Arena Workshop
+  // can draw it again after every change.
+  const own = { stage: new T.Group(), ring: new T.Group() };
+  if (room.design.build) {
+    stage.add(own.stage);
+    scene.add(own.ring);
+  }
+  let parts = readyStage(room.design.build ? own : { stage, ring: scene }, room, light, main, standing, feed, (x, y, z, size) => {
+    spot.set(x, y, z).add(stage.position);
+    set.flare(spot.x, spot.y, spot.z, size);
+  });
   const dressing = stageParts({
     scene,
     stage,
@@ -1492,7 +1531,7 @@ export function venue(scene, show) {
     screen: main,
     screenBase,
     shaft,
-    standing: productionModules.includes("fence"),
+    standing,
   });
   const doorway = portal(stage, look, cloths[look.cloth], show.colour);
   const lamps = supplementalProduction(scene, stage, room, show, productionModules, audience, feed);
@@ -1515,8 +1554,22 @@ export function venue(scene, show) {
     blue = new T.Color(...look.beam);
   const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   let edgeWash = false;
+  const restage = (build) => {
+    for (const lot of Object.values(own)) {
+      lot.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+        if (o.isInstancedMesh) o.dispose();
+      });
+      lot.clear();
+    }
+    const design = { ...room.design, id: "custom", build };
+    parts = build ? readyStage(own, { ...room, design }, light, main, standing, feed) : null;
+  };
   return {
     tier,
+    restage,
+    places: stagePlaces(room, main),
     look,
     rows,
     room,

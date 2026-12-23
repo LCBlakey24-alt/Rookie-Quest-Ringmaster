@@ -155,13 +155,55 @@
       tubes: "ramp",
     }),
     stage("petals", "Petal steps", "Rounded steps of light under one broad row of lamps", "slope", "lit", {}),
-    stage("robots", "Giant robots", "Two robots made of screens and speakers guard the door", "slope", "steel", {}),
-    stage("spider", "Metal spider", "A spider of lighting frame crouches over the big screen", "slope", "steel", {}),
+    stage(
+      "robots",
+      "Giant robots",
+      "Two robots made of screens and speakers guard the door",
+      "slope",
+      "steel",
+      {},
+    ),
+    stage(
+      "spider",
+      "Metal spider",
+      "A spider of lighting frame crouches over the big screen",
+      "slope",
+      "steel",
+      {},
+    ),
     stage("whirl", "Whirlpools", "Small screens spiral out of two great round frames", "runway", "lit", {}),
-    stage("shatter", "Shattered screen", "The big screen has burst, and its pieces hang in the air", "slope", "lit", {}),
-    stage("wreck", "Rig crash", "The lighting rig has come down, and everything still works", "level", "steel", {}),
-    stage("serpent", "Steel serpent", "A great snake of lighting frame coils round the stage", "slope", "matting", {}),
-    stage("upside", "Upside down", "Half of the stage hangs from the ceiling the wrong way up", "runway", "carpet", {}),
+    stage(
+      "shatter",
+      "Shattered screen",
+      "The big screen has burst, and its pieces hang in the air",
+      "slope",
+      "lit",
+      {},
+    ),
+    stage(
+      "wreck",
+      "Rig crash",
+      "The lighting rig has come down, and everything still works",
+      "level",
+      "steel",
+      {},
+    ),
+    stage(
+      "serpent",
+      "Steel serpent",
+      "A great snake of lighting frame coils round the stage",
+      "slope",
+      "matting",
+      {},
+    ),
+    stage(
+      "upside",
+      "Upside down",
+      "Half of the stage hangs from the ceiling the wrong way up",
+      "runway",
+      "carpet",
+      {},
+    ),
   ]);
   const RAMPS = Object.freeze([
     option("slope", "Sloping ramp", "Down from the stage to the ringside floor"),
@@ -200,6 +242,10 @@
   const sizeOf = (hall) => Object.keys(HALLS).find((tier) => known(HALLS[tier], hall));
 
   // The parts of a saved choice that make sense. Anything else is left out.
+  // One of the promotion's own stages, by the name stage-designs.js gave it.
+  const ownStage = ({ stage, design }) =>
+    stage === "custom" && typeof design === "string" && /^own-[0-9a-f]{16}$/.test(design);
+
   function clean(choice) {
     const out = {};
     if (!choice || typeof choice !== "object") return out;
@@ -220,6 +266,7 @@
       ["floor", FLOORS],
     ])
       if (known(list, choice[part])) out[part] = choice[part];
+    if (ownStage(choice)) Object.assign(out, { stage: "custom", design: choice.design });
     const lights = PARTS.filter(({ id }) => known(PLACES, choice.parts?.[id]));
     if (lights.length) out.parts = Object.fromEntries(lights.map(({ id }) => [id, choice.parts[id]]));
     return out;
@@ -229,7 +276,7 @@
     const a = clean(before),
       b = clean(change);
     // Choosing a stage, even the same one again, brings back everything it comes with.
-    if (b.stage) for (const part of ["ramp", "floor", "parts"]) delete a[part];
+    if (b.stage) for (const part of ["design", "ramp", "floor", "parts"]) delete a[part];
     const out = { ...a, ...b };
     for (const part of ["halls", "parts"]) if (a[part] && b[part]) out[part] = { ...a[part], ...b[part] };
     return out;
@@ -242,7 +289,8 @@
     if (choice.ringside !== undefined && !(choice.ringside >= SPACE.least && choice.ringside <= SPACE.most))
       return `Leave between ${SPACE.least} and ${SPACE.most} metres at ringside.`;
     if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
-    if (choice.stage !== undefined && !known(STAGES, choice.stage)) return "Choose a stage on the list.";
+    if (choice.stage !== undefined && !known(STAGES, choice.stage) && !ownStage(choice))
+      return "Choose a stage on the list.";
     if (choice.ramp !== undefined && !known(RAMPS, choice.ramp)) return "Choose a ramp on the list.";
     if (choice.floor !== undefined && !known(FLOORS, choice.floor)) return "Choose a floor on the list.";
     if (choice.parts !== undefined) {
@@ -277,6 +325,9 @@
       ramp !== usual.ramp ||
       floor !== usual.floor ||
       PARTS.some(({ id }) => parts[id] !== (usual.parts[id] ?? "off"));
+    // One of your own has no usual set-up to go back to.
+    if (chosen.stage === "custom")
+      return { stage: "custom", design: chosen.design, ramp, floor, parts, changed: false };
     return { stage: usual.id, ramp, floor, parts, changed };
   }
 

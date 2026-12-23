@@ -2,7 +2,20 @@
 // is only a list of pieces worked out from the size of the building, so any of
 // them can be opened in the Arena Workshop, pulled apart and changed. They keep
 // the same rules as anybody else's: every screen and hanging light is on a frame.
-import { between, deck, front, inTheWay, plus, standing, support, turned } from "./stage-build.mjs";
+import {
+  between,
+  clearOf,
+  deck,
+  flatOn,
+  front,
+  inTheWay,
+  openRoof,
+  piercedBy,
+  plus,
+  standing,
+  support,
+  turned,
+} from "./stage-build.mjs";
 
 const { PI, sin, cos, max, min, abs, round } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -75,7 +88,7 @@ export const ideas = {
       // The chest is a screen on a frame that runs up the middle.
       bar([0, 3.6, -0.1], [0, 7.2, -0.1], { thick: 0.5 * u });
       for (const y of [4.45, 6.35]) bar([-1.6, y, -0.1], [1.6, y, -0.1], { thick: 0.36 * u });
-      add("screen", [0, 5.35, 0.3], { w: 2.1 * u, h: 2.5 * u });
+      add("screen", [0, 5.35, 0.15 + 0.19 / u], { w: 2.1 * u, h: 2.5 * u });
       // The head, with lamps for eyes and a lit grin.
       add("sheet", [0, 7.65, 0.02], {
         w: 1.6 * u,
@@ -250,7 +263,7 @@ export const ideas = {
             [x, sy] = spiral(arm, share * 0.93);
           put({
             kind: "screen",
-            at: plus(at, [x, sy, 0.42 - 0.3 * share]),
+            at: plus(at, [x, sy, 0.52 - 0.32 * share]),
             w: side,
             h: side,
             turn: [cos(a) * 20, -sin(a) * 20, (a * 180) / PI + 20],
@@ -302,7 +315,8 @@ export const ideas = {
         h: side * roll(0.7, 1),
         turn: [roll(-wild, wild), roll(-wild, wild), roll(-2 * wild, 2 * wild)],
       };
-      if (inTheWay(piece, place) || support([...frame, piece], place).loose.length) continue;
+      if (inTheWay(piece, place) || piercedBy(piece, frame) >= 0) continue;
+      if (support([...frame, piece], place).loose.length) continue;
       taken.push({ x, y, side });
       list.push(piece);
     }
@@ -325,9 +339,14 @@ export const ideas = {
         [p(0.5, 0.02, -17.6), p(0.92, 0.95, -17.4)],
         [p(0.02, 0.4 + lean, -17), p(0.97, 0.56 - lean, -16.2)],
       ];
+      const frames = [];
       for (const [i, [a, b]] of bars.entries()) {
         const bar = between(a, b, { kind: "truss", thick: slim ? 0.24 : [0.44, 0.4, 0.36, 0.34][i] });
-        list.push(i < 3 ? standing(bar, deck + 0.03) : bar);
+        frames[i] = i < 3 ? standing(bar, deck + 0.03) : bar;
+        // The bar goes up a little when it is set down, and what is on it too.
+        const lift = frames[i].at[1] - bar.at[1];
+        for (const end of [a, b]) end[1] += lift;
+        list.push(frames[i]);
         const count = slim ? 1 : 3;
         for (let k = 1; k <= count; k++) {
           const at = a.map((v, j) => mix(v, b[j], k / (count + 0.7)));
@@ -341,25 +360,19 @@ export const ideas = {
           });
         }
       }
-      // Screens that have slipped, one of them on to its corner.
+      // Screens that have slipped round on the bars they are fixed to.
       const w = min(2.5, (to - from) * 0.5);
-      const low = {
-        kind: "screen",
-        at: p(0.72, 0.24, -15.75),
-        w: w * 0.9,
-        h: w * 0.9,
-        turn: [d * -20, -14, d * 41],
+      const roof = place.grid === null ? openRoof(place).legs : [];
+      const slipped = (k, share, size, spin) => {
+        const [a, b] = bars[k];
+        const at = a.map((v, j) => mix(v, b[j], share));
+        const flat = flatOn({ kind: "screen", ...size }, frames[k], at, { facing: [d * -0.2, 0, 1], spin });
+        const screen = clearOf(flat, [...list, ...roof]);
+        if (screen && !inTheWay(screen, place)) list.push(screen);
       };
-      list.push({ kind: "screen", at: p(0.36, 0.62, -16.35), w, h: w * 0.62, turn: [d * -12, 8, d * 23] });
-      list.push(standing(low, slim ? deck + 0.05 : max(deck + 0.05, low.at[1] - w * 0.75)));
-      if (!slim)
-        list.push({
-          kind: "screen",
-          at: p(0.74, 0.82, -16.8),
-          w: w * 0.8,
-          h: w * 0.5,
-          turn: [d * 10, 12, d * -31],
-        });
+      slipped(1, slim ? 0.3 : 0.24, { w: w * 0.9, h: w * 0.9 }, d * 41);
+      slipped(0, 0.62, { w, h: w * 0.62 }, d * 23);
+      if (!slim) slipped(1, 0.93, { w: w * 0.8, h: w * 0.5 }, d * -31);
       // Speakers, barriers and sheets of rusty steel in a heap at the bottom.
       const heap = slim ? 3 : 7;
       for (let k = 0; k < heap; k++) {

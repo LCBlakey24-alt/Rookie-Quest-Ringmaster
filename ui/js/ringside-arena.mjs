@@ -555,14 +555,8 @@ export function arena(show) {
     screen.dataset.referee = ref.uid;
     return width;
   }
-  // The empty hall `s` seconds into the display that opens the show, with the
-  // show's title on every screen. Nobody is in the ring yet.
-  function open(c, m, s) {
-    if (m !== ready || context.isContextLost()) return false;
-    const screen = c.canvas,
-      width = setUp(screen);
-    const { room } = house;
-    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour);
+  // The hall with nobody in the ring, the stage straight ahead.
+  function clear(s) {
     hall.rotation.y = 0;
     platform.rotation.y = -eighth;
     hall.position.set(0, 0, 0);
@@ -573,8 +567,40 @@ export function arena(show) {
     shadows.begin(true, null, null);
     shadows.end();
     set.canvas.update(null);
-    set.stretch([], m, 0, null);
     set.skirt.update(s, [], allowShake ? 1 : 0);
+  }
+  // What the Arena Workshop shows: the hall and its stage from any side, with
+  // the entrance's lights up. `view` is { from, aim, lens }, from the ring.
+  function survey(c, view, s) {
+    if (context.isContextLost()) return false;
+    const width = setUp(c.canvas);
+    pyrotechnics?.hide();
+    clear(s);
+    const cue = { colour: stageColour, design: "shafts", wash: 0.75, haze: 0.35, pyro: null, aim: null };
+    house.animate(s, 0.5, null, cue, { under: { card: "title", s: 9 }, over: null, weight: 0 });
+    zoom(view.lens);
+    camera.near = 0.3;
+    camera.updateProjectionMatrix();
+    camera.position.set(...view.from);
+    camera.lookAt(axis.set(...view.aim));
+    set.adapt(camera, false, false);
+    house.dimmed(width === 1280);
+    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
+    stands.lift = 1.5;
+    film(camera, 20, width, 0, null, stands, hall);
+    c.drawImage(canvas, 0, 0, 1280, 720);
+    return true;
+  }
+  // The empty hall `s` seconds into the display that opens the show, with the
+  // show's title on every screen. Nobody is in the ring yet.
+  function open(c, m, s) {
+    if (m !== ready || context.isContextLost()) return false;
+    const screen = c.canvas,
+      width = setUp(screen);
+    const { room } = house;
+    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour);
+    clear(s);
+    set.stretch([], m, 0, null);
     // The fireworks light the hall in one slow swell however many go up.
     const glow = allowShake ? pyrotechnics.fire(s) : 0;
     const cue = {
@@ -794,7 +820,8 @@ export function arena(show) {
       const at = sample.u * beat.length;
       const shot = entranceShotFor(m.teams[beat.walk][0]);
       const first = !wide && beat.walk === 0;
-      const whole = first && (outdoors ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
+      const whole =
+        first && (outdoors ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
       const { from, aim } = wide
         ? wideEntrance(z, ground)
         : whole ||
@@ -932,5 +959,7 @@ export function arena(show) {
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }
-  return { prepare, draw, open };
+  // The Workshop's own calls: what there is room for, and a stage drawn again.
+  const { restage, places, room } = house;
+  return { prepare, draw, open, survey, restage, places, room, dispose: () => renderer.dispose() };
 }

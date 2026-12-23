@@ -88,8 +88,9 @@ export function kitSet(light) {
       return set;
     },
     // Lighting frame from one point to another, in whole bays drawn out or
-    // drawn in a little to meet both ends.
-    frame(a, b, { size = bay.size } = {}) {
+    // drawn in a little to meet both ends. `side` is the way one of its flat
+    // sides faces, for a frame that has been rolled round.
+    frame(a, b, { size = bay.size, side } = {}) {
       const from = new T.Vector3(...a),
         along = new T.Vector3(...b).sub(from),
         length = along.length();
@@ -97,7 +98,11 @@ export function kitSet(light) {
       along.normalize();
       const scale = size / bay.size,
         count = Math.max(1, Math.round(length / (bay.long * scale)));
-      const up = Math.abs(along.y) > 0.9 ? new T.Vector3(0, 0, 1) : new T.Vector3(0, 1, 0);
+      const up = side
+        ? new T.Vector3(...side)
+        : Math.abs(along.y) > 0.9
+          ? new T.Vector3(0, 0, 1)
+          : new T.Vector3(0, 1, 0);
       const across = new T.Vector3().crossVectors(along, up).normalize();
       up.crossVectors(across, along);
       for (let k = 0; k < count; k++) {

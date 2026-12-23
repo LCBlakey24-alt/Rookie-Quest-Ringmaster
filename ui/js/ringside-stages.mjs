@@ -13,8 +13,9 @@
 //   trim    the room's light colour, and `accent` the show's
 //   turning(name, at, build, move) for a part that moves with the clock
 import { concerts } from "./ringside-concerts.mjs";
-import { lampAt } from "./lamp-plan.mjs";
+import { aimAt, lampAt } from "./lamp-plan.mjs";
 import { assemble } from "./ringside-build.mjs";
+import { plus } from "./stage-build.mjs";
 import { ideas } from "./stage-ideas.mjs";
 
 const deck = 0.27,
@@ -1533,7 +1534,10 @@ export const stages = {
   ),
 };
 // Build a ready-made stage. Returns the update for the parts that move.
-export function buildStage(kit, id, place, part) {
+// From one bearing to another by the shorter way round.
+const turnTo = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
+
+export function buildStage(kit, id, place, part, pieces) {
   const moving = [];
   const turning = (name, at, build, spin, shift) => {
     const mesh = part(name, build);
@@ -1544,12 +1548,26 @@ export function buildStage(kit, id, place, part) {
   const wheel = (at, rate, build) => {
     for (const mesh of place.wheel(at, build)) moving.push({ mesh, at, spin: (t) => rate * t });
   };
-  stages[id](kit, { ...place, turning, wheel });
+  const all = { ...place, turning, wheel };
+  // Somebody's own stage is a list of pieces.
+  if (pieces) assemble(kit, all, pieces);
+  else stages[id](kit, all);
   const { lamps } = place;
   // `cue` is the entrance's light. Without motion the lamps hold still and only
   // take its colour.
   return (t, cue, motion = true) => {
-    lamps?.list.forEach(({ rest }, i) => lamps.set(i, lampAt(rest.look, rest, motion ? t : 0, cue)));
+    lamps?.list.forEach((lamp, i) => {
+      const { rest } = lamp,
+        now = lampAt(rest.look, rest, motion ? t : 0, cue);
+      const { aim } = cue;
+      // One that follows somebody swings round to whoever is on the walk.
+      if (rest.look === "follow" && motion && aim?.weight > 0 && !lamp.turn) {
+        const to = aimAt(plus(lamp.at, place.origin), [aim.x, aim.y ?? 1, aim.z], lamp.hang);
+        now.pan = turnTo(now.pan, to.pan, aim.weight);
+        now.tilt += (to.tilt - now.tilt) * aim.weight;
+      }
+      lamps.set(i, now);
+    });
     for (const { mesh, at, spin, shift } of moving) {
       if (spin) mesh.rotation.z = spin(t);
       if (!shift) continue;

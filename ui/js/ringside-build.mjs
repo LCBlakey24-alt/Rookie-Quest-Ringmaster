@@ -1,7 +1,7 @@
 // Draws a stage from its list of pieces, see stage-build.mjs. Repeated pieces
 // share one draw each, and whatever isn't standing on something is hung from
 // the roof, or from a frame of its own where there is no roof.
-import { deck, front, kinds, plus, support, turned } from "./stage-build.mjs";
+import { kinds, openRoof, plus, support, turned } from "./stage-build.mjs";
 
 const { PI, sin, cos, max, min } = Math;
 const iron = 0x2c3542,
@@ -86,7 +86,7 @@ function draw(set, place, piece, order) {
       beam: piece.beam ?? (broad ? 3.4 : 6.4),
       spread: broad ? 0.13 : 0.085,
       look: piece.look ?? "still",
-      share: max(-1, min(1, at[0] / place.wide)),
+      share: max(-1, min(1, at[0] / (place.wide ?? place.reach))),
       order,
       pan: radians(piece.pan ?? 0),
       tilt: radians(piece.tilt ?? 25),
@@ -104,7 +104,7 @@ function draw(set, place, piece, order) {
   const { w = 1, h = w, d = w, r = 0.4, long = 1, thick = 0.3 } = piece;
   switch (kind) {
     case "truss":
-      kit.frame(to(-long / 2, 0, 0), to(long / 2, 0, 0), { size: thick });
+      kit.frame(to(-long / 2, 0, 0), to(long / 2, 0, 0), { size: thick, side: turned([0, 1, 0], turn) });
       break;
     case "hoop": {
       const { from = 0, to: end = 360 } = piece,
@@ -166,20 +166,18 @@ function draw(set, place, piece, order) {
 
 // Cables up to the roof. Out of doors, up to a frame that stands on four legs.
 function hang(set, place, spots) {
-  const { kit, grid, high, wide, ground } = place;
+  const { kit, grid } = place;
   if (!spots.length) return;
   let top = grid;
   if (grid === null || grid === undefined) {
-    top = high + 0.75;
-    const out = wide + 0.36,
-      [near, far] = [front - 0.35, -19.2];
-    for (const x of [-out, out]) {
-      for (const z of [near, far])
-        kit.tower(x, z, z === near || x ? ground : deck, top + 0.35, { size: 0.44 });
-      kit.frame([x, top, far + 0.25], [x, top, near - 0.25], { size: 0.44 });
+    const roof = openRoof(place);
+    top = roof.top;
+    const ends = ({ at, long, turn }) => [-long / 2, long / 2].map((v) => plus(at, turned([v, 0, 0], turn)));
+    for (const leg of roof.legs) {
+      const [[x, low, z], [, high]] = ends(leg);
+      kit.tower(x, z, low, high, { size: leg.thick });
     }
-    for (const z of [near, far, (near + far) / 2])
-      kit.frame([-out + 0.25, top, z], [out - 0.25, top, z], { size: 0.44 });
+    for (const bar of roof.bars) kit.frame(...ends(bar), { size: bar.thick });
   }
   for (const [x, y, z] of spots) {
     set.beam([x, y, z], [x, top, z], 0.022, iron);

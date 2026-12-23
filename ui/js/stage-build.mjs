@@ -8,6 +8,10 @@
 //   { kind, at: [x, y, z], turn: [yaw, pitch, roll], ...its own sizes }
 // with `at` its middle (or the clamp of a lamp) and `turn` in degrees. `spin`
 // makes it go slowly round like a wheel, `about` a hub or its own middle.
+//
+// A piece that is `over` the ring is measured from the middle of the ring
+// instead, with the canvas at height 0 and the stage towards -Z. Nothing can
+// stand there, so all of it hangs from the roof.
 import { looks } from "./lamp-plan.mjs";
 
 const { PI, sin, cos, abs, min, max, round, hypot, floor, ceil } = Math;
@@ -229,12 +233,60 @@ export const spaces = {
   sides: { note: "It's too far out to the side.", holds: ([x], { wide }) => abs(x) > wide + 0.95 },
   back: { note: "It's behind the back wall.", holds: ([, , z]) => z < -19.8 },
 };
+// The same over the ring: above every camera, with a hole in the middle for the
+// one that looks straight down. `reach` is how far out it may go.
+export const overhead = { low: 7.95, hole: 3.9, lens: 12.2 };
+export const ringSpaces = {
+  low: {
+    note: "It hangs too low. The cameras have to see under it.",
+    holds: ([, y]) => y < overhead.low,
+  },
+  lens: {
+    note: "It's in front of the camera that looks straight down on the ring. Keep the middle open.",
+    holds: ([x, y, z]) => y < overhead.lens && hypot(x, z) < overhead.hole,
+  },
+  roof: { note: "It's above the ceiling.", holds: ([, y], { high }) => y > high },
+  far: {
+    note: "It's too far out from the ring.",
+    holds: ([x, , z], { reach }) => max(abs(x), abs(z)) > reach,
+  },
+};
+const spacesOf = (place) => (place.ring ? ringSpaces : spaces);
 // The first space a piece is in, or null.
 export function inTheWay(piece, place) {
+  const list = Object.entries(spacesOf(place));
   for (const box of boxes(piece))
     for (const point of points(box))
-      for (const [name, { holds }] of Object.entries(spaces)) if (holds(point, place)) return name;
+      for (const [name, { holds }] of list) if (holds(point, place)) return name;
   return null;
+}
+// Everything that is wrong with a stage, piece by piece: what it is in the way
+// of, or that nothing holds it. `places` has the room for each of the two lots.
+export function faults(pieces, places) {
+  const list = [];
+  for (const ring of [false, true]) {
+    const place = ring ? places.ring : places.stage;
+    const mine = pieces.flatMap((piece, i) => (Boolean(piece.over) === ring ? [i] : []));
+    if (!mine.length) continue;
+    if (!place) {
+      for (const i of mine) list.push({ piece: i, note: "There's no room over the ring in this building." });
+      continue;
+    }
+    const wrong = new Set();
+    const { loose, cables } = support(
+      mine.map((i) => pieces[i]),
+      place,
+    );
+    const frames = cables.length && place.grid === null ? [...pieces, ...openRoof(place).legs] : pieces;
+    for (const i of mine) {
+      const why = inTheWay(pieces[i], place);
+      if (!why && piercedBy(pieces[i], frames) < 0) continue;
+      wrong.add(i);
+      list.push({ piece: i, note: why ? spacesOf(place)[why].note : rules.pierced });
+    }
+    for (const { piece, note } of loose) if (!wrong.has(mine[piece])) list.push({ piece: mine[piece], note });
+  }
+  return list.sort((a, b) => a.piece - b.piece);
 }
 
 // Whether two boxes meet, with a little to spare.
@@ -265,6 +317,7 @@ export const rules = {
   screen: "A screen has to be fixed to a frame. Put a frame within a metre and a half of it.",
   lamp: "A hanging light has to be clamped to a frame. Put it on one, or stand it on the floor.",
   any: "Nothing is holding this up. Stand it on the floor or fix it to a frame.",
+  pierced: "A frame goes through this screen. It has to sit flat against the frame.",
   cables: "Its cables would hang in front of the main screen. Move it to the side, or behind the screen.",
 };
 // Small things hold nothing else up.
@@ -282,6 +335,74 @@ function nearest({ middle, axes, half }, point) {
 // the middle of anything else.
 const grip = (piece) =>
   piece.kind === "screen" ? plus(piece.at, turned([0, 0, -0.1], piece.turn)) : piece.at;
+
+// The frame that goes through a screen, or -1. A screen lies flat against its
+// frame and never has one through it.
+export function piercedBy(screen, pieces) {
+  if (screen.kind !== "screen") return -1;
+  const [wall] = boxes(screen);
+  return pieces.findIndex(
+    (piece) =>
+      isFrame(piece) &&
+      Boolean(piece.over) === Boolean(screen.over) &&
+      hypot(...piece.at.map((v, i) => v - screen.at[i])) <
+        hypot(...wall.half) + (piece.long ?? 0) / 2 + (piece.r ?? 0) + (piece.thick ?? piece.w ?? 0) + 0.2 &&
+      boxes(piece).some((box) => meet(wall, box, 0.03)),
+  );
+}
+
+// How far a screen's middle is from its back, with a hair's breadth to spare.
+const backing = 0.17;
+// A screen laid flat on the side of a frame, at a point of the frame's own line.
+// `facing` is roughly which way it looks and `spin` turns it on the frame like a
+// picture on a wall.
+export function flatOn(screen, frame, point, { facing = [0, 0, 1], spin = 0 } = {}) {
+  const [{ axes }] = boxes(frame.kind === "hoop" ? { ...frame, kind: "block", w: frame.thick } : frame);
+  // A round frame lies in one plane, so a screen lies along that.
+  const line = frame.kind === "hoop" ? null : axes[0];
+  let normal = line ? plus(facing, times(line, -dot(facing, line))) : axes[2];
+  if (!line && dot(normal, facing) < 0) normal = times(normal, -1);
+  const long = hypot(...normal);
+  normal = long < 0.05 ? axes[2] : times(normal, 1 / long);
+  const half = (frame.kind === "block" ? frame.w : frame.thick) / 2;
+  const deep =
+    half * axes.slice(frame.kind === "block" ? 0 : 1).reduce((sum, v) => sum + abs(dot(v, normal)), 0);
+  const degrees = (v) => (v * 180) / PI;
+  return {
+    ...screen,
+    at: plus(point, times(normal, deep + backing)),
+    turn: [degrees(Math.atan2(normal[0], normal[2])), degrees(-Math.asin(normal[1])), spin],
+  };
+}
+// A screen moved straight out from its frame, on longer brackets, until no other
+// frame goes through it. Null if there is no such place within reach.
+export function clearOf(screen, pieces, most = 1.1) {
+  const out = turned([0, 0, 1], screen.turn);
+  for (let far = 0; far <= most; far += 0.05) {
+    // To the millimetre, which is how a design is kept.
+    const at = plus(screen.at, times(out, far)).map((v) => Math.round(v * 1000) / 1000);
+    const next = { ...screen, at };
+    if (piercedBy(next, pieces) < 0) return next;
+  }
+  return null;
+}
+
+// An open-air stage has no roof to hang anything from, so whatever hangs brings
+// a frame of its own on four legs.
+export function openRoof({ wide, high, ground }) {
+  const top = high + 0.75,
+    out = wide + 0.36,
+    ends = [front - 0.35, -19.2];
+  const bar = (a, b) => between(a, b, { kind: "truss", thick: 0.44 });
+  return {
+    top,
+    legs: [-out, out].flatMap((x) => ends.map((z) => bar([x, ground, z], [x, top + 0.35, z]))),
+    bars: [
+      ...[-out, out].map((x) => bar([x, top, ends[1] + 0.25], [x, top, ends[0] - 0.25])),
+      ...[...ends, (ends[0] + ends[1]) / 2].map((z) => bar([-out + 0.25, top, z], [out - 0.25, top, z])),
+    ],
+  };
+}
 
 // What holds a stage up. Gives back the steel to draw, and the pieces that
 // nothing holds:
@@ -327,7 +448,7 @@ export function support(pieces, place) {
     pieces.flatMap((piece, i) => {
       const [x, , z] = span[i].middle;
       const under = z < front && abs(x) < place.wide ? deck : place.ground;
-      return !isFixed(piece) && span[i].low < under + 0.09 ? [i] : [];
+      return !place.ring && !isFixed(piece) && span[i].low < under + 0.09 ? [i] : [];
     }),
   );
   // A frame that isn't standing hangs, with everything it is joined to.
@@ -348,7 +469,7 @@ export function support(pieces, place) {
           plus(box.middle, times(box.axes[longest], box.half[longest] * share)),
         );
       })
-      .filter(([x, y, z]) => !(z > -16.62 && y < place.top && abs(x) < place.screen - 0.3))
+      .filter(([x, y, z]) => place.ring || !(z > -16.62 && y < place.top && abs(x) < place.screen - 0.3))
       .sort((a, b) => b[1] - a[1]);
     if (!spots.length) {
       lot.forEach((k) => crossed.add(k));
@@ -452,14 +573,27 @@ export function snapped(piece, others, reach = 0.35) {
 // A piece with everything in range. Anything unknown is left out: null.
 const number = (v, low, high, usual) => (Number.isFinite(v) ? min(high, max(low, v)) : usual);
 const near = (v, digits = 2) => Number(v.toFixed(digits));
+// As far as a piece can be put, on the stage and over the ring.
+export const bounds = {
+  stage: [
+    [-13, -2, -20],
+    [13, 16, -10],
+  ],
+  ring: [
+    [-10, 6, -10],
+    [10, 16, 10],
+  ],
+};
 export function cleanPiece(raw) {
   if (!raw || typeof raw !== "object" || !Object.hasOwn(kinds, raw.kind) || !Array.isArray(raw.at))
     return null;
-  const kind = kinds[raw.kind];
+  const kind = kinds[raw.kind],
+    [least, most] = bounds[raw.over === true ? "ring" : "stage"];
   if (raw.at.length !== 3 || !raw.at.every(Number.isFinite)) return null;
   const out = {
     kind: raw.kind,
-    at: raw.at.map((v, i) => near(number(v, [-13, -2, -20][i], [13, 16, -10][i]))),
+    at: raw.at.map((v, i) => near(number(v, least[i], most[i]))),
+    ...(raw.over === true ? { over: true } : {}),
   };
   const turn = [0, 1, 2].map((i) => {
     const v = Number.isFinite(raw.turn?.[i]) ? raw.turn[i] : 0;
@@ -477,10 +611,11 @@ export function cleanPiece(raw) {
   if (Number.isFinite(raw.spin) && raw.spin && !kind.lamp) {
     out.spin = near(number(raw.spin, -mostSpin, mostSpin, 0), 1);
     if (Array.isArray(raw.about) && raw.about.length === 3 && raw.about.every(Number.isFinite))
-      out.about = raw.about.map((v, i) => near(number(v, [-13, -2, -20][i], [13, 16, -10][i])));
+      out.about = raw.about.map((v, i) => near(number(v, least[i], most[i])));
   }
   if (kind.finish) out.finish = kind.finish.includes(raw.finish) ? raw.finish : kind.finish[0];
   if (kind.shows && raw.shows === "video") out.shows = "video";
+  if (raw.kind === "screen" && raw.angled === true) out.angled = true;
   if (kind.lamp) {
     if (raw.hang === false) out.hang = false;
     out.pan = near(number(raw.pan, -180, 180, 0), 1);
@@ -491,7 +626,9 @@ export function cleanPiece(raw) {
   }
   return out;
 }
-// A saved stage of somebody's own. Null if there is nothing in it to draw.
+// A saved stage of somebody's own, with the size of the building it was made in:
+// half the width of its deck and of its screen, the screen's top and the ceiling.
+// Null if there is nothing in it to draw.
 export function cleanBuild(raw) {
   if (!raw || typeof raw !== "object" || raw.version !== 1 || !Array.isArray(raw.pieces)) return null;
   const pieces = raw.pieces.slice(0, mostPieces).map(cleanPiece).filter(Boolean);
@@ -502,28 +639,11 @@ export function cleanBuild(raw) {
     name: name || "My stage",
     wide: near(number(raw.wide, 3, 12, 9)),
     high: near(number(raw.high, 4, 14, 10.9)),
+    screen: near(number(raw.screen, 2, 6, 4.7)),
+    top: near(number(raw.top, 5, 11, 7.81)),
     pieces,
   };
 }
-// Somebody's own stage in another building: drawn in to its width and height,
-// with anything that would then be in the way left out.
-export function fitted(build, place) {
-  const across = min(1.15, (place.wide + 0.5) / (build.wide + 0.5)),
-    up = min(1.15, (place.high - deck) / (build.high - deck)),
-    all = min(1, across, up);
-  return build.pieces
-    .map((piece) => {
-      const [x, y, z] = piece.at;
-      const out = { ...piece, at: [x * across, y > deck ? deck + (y - deck) * up : y, z] };
-      if (all < 0.98) {
-        if (kinds[piece.kind].lamp || kinds[piece.kind].model) out.size = (piece.size ?? 1) * max(0.6, all);
-        for (const name of ["w", "h", "d", "r", "long"]) if (piece[name]) out[name] = piece[name] * all;
-      }
-      return out;
-    })
-    .filter((piece) => !inTheWay(piece, place));
-}
-
 // Set down so that its lowest point is on the deck, or whatever height is given.
 export function standing(piece, on = deck) {
   const low = min(...boxes(piece).map(bottom));
