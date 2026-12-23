@@ -195,6 +195,80 @@ test("every part of a wrestler casts a shadow and the skin, boots and gear recei
   actor.dispose();
 });
 
+test("the stands turn to a colour without ever getting brighter", async () => {
+  const { houseColour, houseLevel, standsLight } = await load();
+  const { looks } = await import("../../ui/js/ringside-rooms.mjs");
+  const light = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const tints = [
+    [1, 0.1, 0.1],
+    [0.1, 0.25, 1],
+    [0.2, 1, 0.3],
+    [1, 0.8, 0.2],
+    [0.05, 0.05, 1],
+    [1, 1, 1],
+  ];
+  for (const [tier, { beam }] of Object.entries(looks)) {
+    const rest = houseColour(beam);
+    assert.ok(Math.abs(light(rest) - houseLevel.rest) < 1e-9, tier + " rests at one level");
+    // The room's own lamps show in it: warm rooms are warm and cool ones cool.
+    assert.equal(Math.sign(rest[0] - rest[2]), Math.sign(beam[0] - beam[2]), tier);
+    assert.deepEqual(houseColour(beam, null, 1), rest);
+    assert.deepEqual(houseColour(beam, tints[0], 0), rest);
+    for (const tint of tints) {
+      let last = rest;
+      for (let w = 0; w <= 1.0001; w += 0.02) {
+        const now = houseColour(beam, tint, w);
+        assert.ok(now.every((c) => Number.isFinite(c) && c > 0));
+        assert.ok(light(now) <= light(last) + 1e-9, `${tier} brightens towards ${tint}`);
+        assert.ok(
+          now.every((c, i) => Math.abs(c - last[i]) < 0.06),
+          "eases",
+        );
+        last = now;
+      }
+      assert.ok(Math.abs(light(last) - houseLevel.tint) < 1e-6);
+      const strong = tint.indexOf(Math.max(...tint));
+      assert.equal(last.indexOf(Math.max(...last)), strong, "keeps the hue");
+    }
+  }
+  // No cue, or a wash without a colour, leaves the room's own light.
+  const beam = looks.arena.beam;
+  for (const cue of [undefined, null, { colour: null, wash: 1 }, { colour: tints[0], wash: 0 }])
+    assert.deepEqual(standsLight(beam, cue, 4), { colour: houseColour(beam), cover: 0.2, drift: 4 });
+  assert.ok(
+    standsLight(beam, { colour: tints[0], wash: 1 }).cover < 0.7,
+    "clothes keep some of their colour",
+  );
+  assert.equal(standsLight(beam, null).drift, 0);
+});
+
+test("the pools on the stands are soft and drift slowly", async () => {
+  const { poolLight, pools } = await load();
+  const top = pools.high * (1 + pools.glow);
+  for (let a = 0; a < 6.3; a += 0.11)
+    for (let r = 7; r < 36; r += 1.3) {
+      const x = Math.sin(a) * r,
+        z = Math.cos(a) * r;
+      const here = poolLight(x, z, 5);
+      assert.ok(here >= pools.low - 1e-9 && here <= top + 1e-9, "from dim to bright, never black");
+      // No hard edge: half a metre along or across a row changes little.
+      assert.ok(Math.abs(poolLight(x + 0.5, z, 5) - here) < 0.23);
+      assert.ok(Math.abs(poolLight(x, z + 0.5, 5) - here) < 0.23);
+      // A thirtieth of a second changes next to nothing.
+      assert.ok(Math.abs(poolLight(x, z, 5 + 1 / 30) - here) < 0.012);
+      assert.equal(poolLight(x, z), poolLight(x, z, 0));
+    }
+  // The seam behind the ring, where the angle wraps, does not show.
+  assert.ok(Math.abs(poolLight(1e-6, -20, 7) - poolLight(-1e-6, -20, 7)) < 1e-4);
+  // The screens light the seats beside the stage more than those opposite.
+  const mean = (z) => {
+    let sum = 0;
+    for (let t = 0; t < 200; t++) sum += poolLight(11, z, t) / 200;
+    return sum;
+  };
+  assert.ok(mean(-12) > 1.15 * mean(12));
+});
+
 test("the display pass takes its lighting plan from the shared constants", async () => {
   const { show } = await load();
   const source = fs.readFileSync("ui/js/ringside-focus.mjs", "utf8");
@@ -205,6 +279,13 @@ test("the display pass takes its lighting plan from the shared constants", async
   assert.match(arena, /broadcastFocus\(renderer, scene, [\w.]+\.look\.house\)/);
   // The same fall-off as houseLight(), per pixel.
   assert.match(source, /1\.-smoothstep\(stage\.x,stage\.y,length\(at\.xz\)\)/);
+  // The same pools as poolLight(), and the arena's cue decides their colour.
+  assert.match(
+    source,
+    /one=\.5\+\.5\*cos\(5\.\*a\+\.31\*r\+\.23\*drift\),two=\.5\+\.5\*cos\(7\.\*a-\.24\*r-\.17\*drift\)/,
+  );
+  assert.match(source, /\*house\.rgb\*stage\.z\*poolLight\(at\.xz\)/);
+  assert.match(arena, /standsLight\([\w.]+\.look\.beam, cue, allowShake \? clock : 0\)/);
   assert.match(source, /1\.-smoothstep\(\.5\*spot\.z,1\.7\*spot\.z,length\(at\.xz-spot\.xy\)\)/);
   // No clock, frame counter or random source: a paused frame is stable.
   assert.doesNotMatch(source, /Math\.random|performance\.now|Date\.now|uniform float time/);

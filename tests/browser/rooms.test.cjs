@@ -108,12 +108,13 @@ test("every room has a complete look, and the arena keeps its original finish", 
   // Smaller rooms keep more of their house lights up.
   assert.ok(looks.school.house > looks.hall.house && looks.hall.house > looks.fieldhouse.house);
   assert.ok(looks.fieldhouse.house >= looks.arena.house && looks.arena.house > looks.stadium.house);
-  // The arena is exactly the room it was before rooms had looks.
+  // The arena is the room it was before rooms had looks, with paler steps so
+  // the rows show between the fans.
   assert.deepEqual(looks.arena, {
     floor: "concrete",
     ground: 0x151d2c,
     walls: [0x101929, 0x253446, 0x38465b],
-    risers: [0x121a2b, 0x17233a],
+    risers: [0x222c42, 0x2a3650],
     seats: 0xbb7947,
     ceiling: 0x040711,
     air: [0x050913, 0x061126],

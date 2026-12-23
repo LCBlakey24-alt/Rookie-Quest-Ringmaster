@@ -512,7 +512,8 @@ export function roomFor(show) {
 
 // Share each material across its entire set, including the curved banners.
 function scenery(scene) {
-  const chase = [];
+  const chase = [],
+    steps = [];
   const batch = [],
     panels = [],
     curtains = [],
@@ -544,6 +545,7 @@ function scenery(scene) {
   const panel = (x, y, z, width, height, angle) => place(panels, x, y, z, width, height, 1, white, angle);
   const curtain = (x, y, z, width, height, angle) =>
     place(curtains, x, y, z, width, height, 1, 0xffffff, angle);
+  const stepLight = (x, y, z, angle) => place(steps, x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
   const edgeLight = (x, y, z, color) => place(chase, x, y, z, 0.217, 0.021, 0.113, color, 0, ramp.pitch);
   function finish(show, cloth) {
     instances(batch, new T.BoxGeometry(), new T.MeshBasicMaterial());
@@ -556,9 +558,10 @@ function scenery(scene) {
     strip.userData.selfLit = true;
     const lights = instances(chase, new T.BoxGeometry(), strip);
     lights.name = "Entrance edge lights";
+    if (steps.length) instances(steps, new T.BoxGeometry(), strip).name = "Aisle lights";
     return { lights, glow };
   }
-  return { box, wall, panel, curtain, flare, edgeLight, finish };
+  return { box, wall, panel, curtain, flare, edgeLight, stepLight, finish };
 }
 
 // Trim the last two arc segments to the sides of the ramp, instead of
@@ -771,7 +774,7 @@ function feature(scene, room, set) {
 
 function grandstands(scene, room, set) {
   const { tier, look, rows, floor, trim, accent, last, radius, roof } = room;
-  const { box, wall, panel, curtain, flare } = set;
+  const { box, wall, panel, curtain, flare, stepLight } = set;
   const [backWall, shade, light] = look.walls;
   const span = Math.max(42, radius * 2 + 1);
   box(0, -1.18, 0, span, 0.29, span, look.ground);
@@ -801,6 +804,18 @@ function grandstands(scene, room, set) {
         }
       continue;
     }
+    // Close the cut ends of the stands beside the stage, up to each row's
+    // floor, so nobody sees out of the building between them and the set. The
+    // walkway behind each tier is closed as well, back to the next row or wall.
+    if (rad > 14.3) {
+      const along = (radius) => -Math.sqrt(radius * radius - 10.2 ** 2);
+      const next = r + 1 < rows ? standRow(r + 1, floor) : { radius: radius + 0.4, y };
+      const top = Math.max(y, next.y - 0.61),
+        start = along(rad - 0.4),
+        end = along(next.radius - 0.35);
+      for (const d of [-1, 1])
+        box(d * 10.24, (top - 1.03) / 2, (start + end) / 2, 0.08, top + 1.03, start - end, look.risers[0]);
+    }
     for (let k = 0; k < 48; k++) {
       const a = ((k + 0.5) * tau) / 48,
         x = Math.sin(a),
@@ -810,6 +825,13 @@ function grandstands(scene, room, set) {
       if (k % 2 === 0) {
         const b = (k * tau) / 48;
         box(Math.sin(b) * (rad - 0.32), y, Math.cos(b) * (rad - 0.32), 0.144, 0.06, 0.16, look.seats, b);
+        // Steady lamps in the risers mark both sides of each aisle.
+        if (rows >= 9)
+          for (const d of [-1, 1]) {
+            const c = b + d * 0.0165,
+              r = rad - 0.42;
+            if (inSection(Math.sin(c) * r, Math.cos(c) * r)) stepLight(Math.sin(c) * r, y - 0.09, Math.cos(c) * r, b);
+          }
       }
     }
   }
@@ -1500,6 +1522,11 @@ export function venue(scene, show) {
     // Draws a match's entrance pictures for the hired screens. Resolves to a
     // function that puts them up, or to nothing without any hired screen.
     load: (match) => feed.load(match),
+    // The small picture has no display pass to bring the house lights down, so
+    // there the crowd is drawn dimmer instead.
+    dimmed(full) {
+      audience.level.value = full ? 1 : 0.58;
+    },
     // `cue` comes from stageCue and `screens` from screenCue. Without a cue,
     // the entrance keeps the original fountains and blue rig.
     animate(t, heat, sample, cue, screens) {
@@ -1516,6 +1543,7 @@ export function venue(scene, show) {
       air(t, fx.haze, tint, fx.wash, motion);
       audience.animate(t, heat, sample);
       audience.stage.setRGB(...(tint ?? [0, 0, 0])).multiplyScalar(fx.wash);
+      audience.phones.value = walk ? fx.wash : 0;
       glow.tint.value.setRGB(...(tint ?? look.lamp));
       glow.wash.value = tint ? fx.wash : 0;
       beam.tint.value.copy(blue);

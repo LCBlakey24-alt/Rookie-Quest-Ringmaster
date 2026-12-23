@@ -122,7 +122,7 @@ The rooms share a ring footprint. The tiers change the seating bowl, overhead ri
 
 Every set fits the same footprint. The doorway, the walk, the screens, pyro, haze and cameras are in the same place in every room, and hired equipment mounts on all of them. The bulbs, sconces and floodlights are steady. Room finishes are part of the venue: they cost nothing, change no ticket sales, ratings or results, and are not saved. Shows booked before this change replay in the new finish for their venue.
 
-Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and 1,926 spectators, and the stadium from 24 rows and 3,240. Both now start with rows of folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, so the upper tiers read as a dim mass behind the lit ring.
+Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and 1,926 spectators, and the stadium from 24 rows and 3,240. Both now start with rows of folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, and [the stands](#light-on-the-stands) sit well below the ring in brightness.
 
 Every room also has a ringside crew. A commentary desk of three sits on the far left side of the ring and the timekeeper and announcer on the far right, with a bell. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, padded floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion hides steady spectator phone lights and freezes ambient crowd and stage movement.
 
@@ -135,16 +135,18 @@ The six staff referees have distinct models. Replays use the name recorded in th
 The 3D match is lit like a televised show, with the house lights down. To see it, book a singles match of ten minutes or more, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**.
 
 1. Pause during an entrance. The hall is dark and a follow spot stays on the wrestler on the ramp. The video wall and the strip lights on the stage keep their full brightness.
-2. Jump to any exchange and choose **Arena**. The truss lights the ring and its apron. The first rows catch the spill. In the arena the back of the hall is dimmed to 42% of its old brightness with a cooler tint, before the contrast curve. Most smaller rooms keep more light on the seats.
+2. Jump to any exchange and choose **Arena**. The truss lights the ring and its apron. The first rows catch the spill. In the arena the hall is dimmed to 42% before the contrast curve, in the colour of the room's own lamps. Most smaller rooms keep more light on the seats.
 3. Choose **Impact** during a lock-up or a hold. Skin and fabric darken where an arm lies against the ribs, under the chin, between the two bodies and where a boot or a back meets the canvas. The wrestlers have less fill light and a harder key from above than in the Studio.
 4. Stay on **Impact** or **Broadcast** while one wrestler has a guard up or stands across the other. An arm throws a shadow on its own chest, the head shades the neck and collarbone, and the wrestler nearer the lamp shades the other. Step through a lift at 0.25× to watch the shadow move across both bodies.
 5. Pause in the first minute, then jump to the closing stretch. Both wrestlers are dry on the ramp and wet by the end, with a tight highlight on the shoulders, arms and scalp and a finer sparkle in close-up where the sweat beads.
 
-| Measured from the fixed Arena camera, same frame | Before | Now |
+| Measured from the fixed Arena camera, same frame | Evenly lit hall | House lights down, before the stands were lit |
 | --- | ---: | ---: |
 | Ring canvas brightness against the stands | 4.0× | 10.7× |
 | Video wall brightness against the stands | 3.0× | 8.1× |
 | Ring canvas brightness (0 to 1) | 0.40 | 0.39 |
+
+The stands have since been [lit again](#light-on-the-stands). In the fieldhouse the ring is now about 4.7 times as bright as they are.
 
 How it works:
 
@@ -158,9 +160,37 @@ How it works:
 
 To check a change, run `node --test tests/browser/show.test.cjs`. It covers the light at the ring posts, the front row, the back of the hall and under the follow spot, and sweat at 60 samples a second through a 13-minute match, across match lengths, in highlights and without a match clock. It also checks the lamp's view against the athlete shader's key direction and that every part of a wrestler both casts and is wired to receive. With the server running, `node tests/browser/studio-play.cjs` measures the ring, the video wall and both stands in a rendered Arena frame. `node tests/browser/key-shadows.cjs` renders a wrestler alone and with a second wrestler standing 1.3 m up the line to the lamp. Alone, self-shadowing takes 4% of the brightness. Behind the other wrestler it falls by 36%. The same poses give identical pixels, and a map centred elsewhere changes nothing.
 
-Known limits. This is a lighting and surface pass on the existing models, and the result is closer to a broadcast, not photographic. Cast shadows fall on the wrestlers and the official only. The canvas, ropes, posts and crowd do not receive them, so the deck keeps its existing projected shadows, which do not show a raised arm or a body held overhead in outline. Hair and eyes cast but do not receive. A partner on the apron or anyone more than 2.6 m from the action is outside the map and stays lit. There is one lamp, where a real truss has many, so shadows have a single direction and an edge about a centimetre wide at every distance. Contact shading is a screen effect, so it cannot see what is behind another surface or off the edge of the picture, and its reach shrinks in the closest shots. Sweat covers all skin evenly. It does not wet fabric or hair, drip, or follow who took the beating. Each venue has its own lamp colour and house-light level, from 80% in the training school to 38% in the stadium, but the lamps are in the same plan in every venue and on every show. The follow spot lights anything standing in its circle. The 640 × 360 path skips the pass, so there the hall stays evenly lit and the wrestlers keep the Studio light, although they still sweat. In this container's software renderer a redraw rose from about 227 ms to 333 ms on Broadcast and from 101 ms to 159 ms on Arena. About 40 ms of that is the display pass and the rest is drawing the cast a second time for the shadow map. The cost on a graphics card was not measured. A device that slows down enough to switch to 640 × 360 loses all of this until it is paused.
+Known limits. This is a lighting and surface pass on the existing models, and the result is closer to a broadcast, not photographic. Cast shadows fall on the wrestlers and the official only. The canvas, ropes, posts and crowd do not receive them, so the deck keeps its existing projected shadows, which do not show a raised arm or a body held overhead in outline. Hair and eyes cast but do not receive. A partner on the apron or anyone more than 2.6 m from the action is outside the map and stays lit. There is one lamp, where a real truss has many, so shadows have a single direction and an edge about a centimetre wide at every distance. Contact shading is a screen effect, so it cannot see what is behind another surface or off the edge of the picture, and its reach shrinks in the closest shots. Sweat covers all skin evenly. It does not wet fabric or hair, drip, or follow who took the beating. Each venue has its own lamp colour and house-light level, from 66% in the training school to 38% in the stadium, but the lamps are in the same plan in every venue and on every show. The follow spot lights anything standing in its circle. The 640 × 360 path skips the pass, so there the hall stays evenly lit and the wrestlers keep the Studio light, although they still sweat. In this container's software renderer a redraw rose from about 227 ms to 333 ms on Broadcast and from 101 ms to 159 ms on Arena. About 40 ms of that is the display pass and the rest is drawing the cast a second time for the shadow map. The cost on a graphics card was not measured. A device that slows down enough to switch to 640 × 360 loses all of this until it is paused.
 
 On machines without WebGL 2, the fallback plays cards and captions. Previously created photographic inserts remain available in the fallback for the original Tempest vs Victor Kane and Raven Blade vs J. Strike singles matches, and L. Cross vs Victor Kane in a cage. A finish photo requires the matching move and winner. In 3D the action continues without photo freezes.
+
+### Light on the stands
+
+The crowd used to be one dark mass, and an entrance changed the light on the stage but not on the seats. To see the difference, open a match in 3D, choose **Full match** and pause during an entrance, during an exchange and after the bell. Use **Arena** for the whole hall.
+
+- **People, not a mass.** Light off the ring falls on faces and chests and thins with distance. Lamps behind each block catch hair and shoulders, so each row stands clear of the row above. The steps in the arena and stadium are paler.
+- **The room's own light.** The stands take the colour of the lamps in that room: warm in the school, hall and theatre, neutral in the fieldhouse, cool in the arena and stadium.
+- **The colour on stage.** Fans, seats and walls turn to the entrance colour with the stage, and to the winner's colour after the bell.
+- **Pools.** Soft pools of light drift round the hall over tens of seconds. The screens and towers also light the seats beside the stage.
+- **Phones and aisles.** More phones are held up during an entrance. The rooms with nine rows or more have small steady lamps on the aisle steps.
+- **No holes.** The ends of the stands beside the stage are closed. Before, you could see out of the building between the seats and the set in the theatre, arena and stadium.
+
+| Average brightness of the fans, 0 to 255 | Before | Now | In the winner's red |
+| --- | ---: | ---: | ---: |
+| Training school | 24 | 42 | 34 |
+| Community hall | 19 | 37 | 29 |
+| Regional fieldhouse | 14 | 29 | 22 |
+| Civic theatre | 18 | 39 | 28 |
+| Broadcast arena | 15 | 30 | 22 |
+| National stadium | 15 | 29 | 21 |
+
+There is no strobe. The hall never gets brighter for a colour. It eases down into one over about 0.9 seconds, by at most 0.5 of 255 per frame, because a strong colour looks brighter than white at the same level. Phones come up and go down with the same ease and never flicker. Reduced motion keeps the colours, holds the pools and the crowd still and hides the phones.
+
+`houseColour`, `poolLight` and `standsLight` in `ringside-show.mjs` hold the plan, and the display pass in `ringside-focus.mjs` applies the same formula to every pixel beyond the ring. All of it follows the match clock, so a seek gives the same picture.
+
+To check a change, run `node --test tests/browser/show.test.cjs tests/browser/venue.test.cjs`. With the server running, `node tests/browser/hall-light.cjs` renders all six rooms. It measures the fans in the picture, both colours, the change after the bell frame by frame, a seek and reduced motion.
+
+Known limits. The fans are still simple figures, and in the front rows it shows. The light is worked out from where each pixel is, not from lamps with shadows, so nobody in the crowd shades anyone else. The visible beams and the pools on the seats are not matched to each other. The 640 × 360 path has no display pass, so its hall keeps one plain colour with a dimmer crowd. It was checked in headless software WebGL, not on a graphics card.
 
 ### Hair, beards and ring wear
 
@@ -815,22 +845,22 @@ Venues share the same ring size and ramp alignment. Different shows change the b
 In order of how much each one hurts the picture, from 37 match frames and the full roster of 44 photographed wrestlers, reviewed on 22 December 2026:
 
 1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included.
-2. **The crowd and the hall.** Away from the ring they read as one dark mass, and the stage lights do not change the light on the seats.
-3. **Entrances.** No jackets, robes or props. Behind the wrestler is a black curtain, and the shots are framed the same way in every venue.
-4. **Hands.** A few moves still snap a hand round by more than 50° in one frame.
-5. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
-6. **Use of the space.** Nobody leaves the ring, before or after the bell, fights at ringside or uses the barricade.
-7. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
-8. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
+2. **Entrances.** No jackets, robes or props. Behind the wrestler is a black curtain, and the shots are framed the same way in every venue.
+3. **Hands.** A few moves still snap a hand round by more than 50° in one frame.
+4. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
+5. **Use of the space.** Nobody leaves the ring, before or after the bell, fights at ringside or uses the barricade.
+6. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
+7. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
+8. **Fans up close.** The front rows can now be seen, and their faces and hands are very simple.
 
-The belt at the entrance and the end of the match were second and third on this list. They now have [their own section](#belts-and-the-celebration).
+The belt at the entrance, the end of the match and the dark crowd were second, third and fourth on this list. See [belts and the celebration](#belts-and-the-celebration) and [light on the stands](#light-on-the-stands).
 
 Tattoos, cloth that swings on shorts, and sweat that drips are smaller items after these.
 
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
 - `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.

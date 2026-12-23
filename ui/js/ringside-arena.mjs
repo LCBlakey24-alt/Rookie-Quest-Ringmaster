@@ -9,7 +9,7 @@ import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
 import { contactShadows } from "./ringside-shadows.mjs";
 import { broadcastFocus } from "./ringside-focus.mjs";
-import { sweat } from "./ringside-show.mjs";
+import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { isFlip } from "./ringside-flips.mjs";
@@ -743,7 +743,10 @@ export function arena(show) {
     const focus = subject.sub(camera.position).dot(axis);
     // A follow spot stays on whoever is on the ramp.
     if (walk) spot.set(action[0].x, action[0].z, 2.6, cue.wash);
-    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null);
+    house.dimmed(lights);
+    // The stands take the entrance and the winner's colour with the stage.
+    const stands = standsLight(house.look.beam, cue, allowShake ? clock : 0);
+    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null, stands);
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }
