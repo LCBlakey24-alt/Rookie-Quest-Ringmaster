@@ -286,7 +286,7 @@
       if (left > 1.6) return who + " hooks the head for a suplex.";
       if (left > 0) return who + " lifts " + rival + " straight up.";
     }
-    if (key === "chokeslam" && left < 3.1) {
+    if (key === "chokeslam" && left < 3.7) {
       if (left > 1.4) return who + " has " + rival + " by the throat.";
       if (left > 0) return who + " hoists " + rival + " into the air.";
     }

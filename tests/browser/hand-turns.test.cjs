@@ -140,7 +140,12 @@ test("a gripping palm faces the body it holds", async () => {
     }
   assert.ok(holds.size >= 8, "the matches show the holds");
   // 1 points straight at the hold. The choking hand used to face away from it.
-  const firm = { "chokeslam lifter hand 1": 0.7, "suplex lifter hand 1": 0.57 };
+  // From the far corner the left hand has the throat and the right the hip.
+  const firm = {
+    "chokeslam lifter hand 0": 0.65,
+    "chokeslam lifter hand 1": 0.62,
+    "suplex lifter hand 1": 0.57,
+  };
   for (const key of Object.keys(firm)) assert.ok(holds.has(key), `${key} is in the matches`);
   for (const [key, { sum, frames }] of holds) {
     // Fingers inside the waistband leave this palm on the outside.

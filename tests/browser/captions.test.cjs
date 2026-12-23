@@ -51,7 +51,7 @@ test("a rope break is not followed by getting up, because nobody went down", () 
 test("each lift has its own words, in step with the hold, the lift and the landing", () => {
   const words = {
     suplex: { "-2.4": /hooks the head/, "-0.8": /straight up/, 0.4: /vertical suplex/ },
-    chokeslam: { "-2.4": /by the throat/, "-0.7": /into the air/, 0.4: /chokeslam/ },
+    chokeslam: { "-3.5": /by the throat/, "-2.4": /by the throat/, "-0.7": /into the air/, 0.4: /chokeslam/ },
     classic: { "-2.6": /doubles .* over/, "-1": /shoulder high/, 0.4: /with a powerbomb/ },
     popup: { "-3.4": /charges at/, "-1.5": /up out of the charge/, 0.4: /pop-up powerbomb/ },
   };

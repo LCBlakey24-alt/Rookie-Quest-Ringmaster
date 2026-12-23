@@ -3012,8 +3012,9 @@ test("the paired solver tracks different heights, preserves misses and is indepe
         assert.ok(gap >= min && gap <= max, key + " wrist " + wrist + " gap " + gap);
       };
       if (key === "chokeslam") {
-        grip(13, lifted[2].clone().lerp(lifted[3], 0.63), 0.17, 0.27);
-        grip(7, lifted[0], 0.22, 0.29);
+        // One wrist in front of the throat, the other outside the near hip.
+        grip(13, lifted[3], 0.08, 0.17);
+        grip(7, lifted[0], 0.2, 0.32);
       } else if (key === "suplex") {
         // The near arm is locked round the neck and the far hand has the ribs.
         // The opponent's draped arm lies behind the lifter's neck, never in it.

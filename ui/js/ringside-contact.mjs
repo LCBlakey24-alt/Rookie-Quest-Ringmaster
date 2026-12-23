@@ -14,6 +14,7 @@ import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { pressContact, pressHold } from "./ringside-press.mjs";
 import { suplexContact } from "./ringside-suplex.mjs";
 import { fitSubmission } from "./ringside-submission.mjs";
+import { chokeContact, chokeHold } from "./ringside-chokeslam.mjs";
 import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
@@ -348,28 +349,6 @@ function carry(a, b, key, t, form) {
       const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
       gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, ride);
     }
-  } else if (key === "chokeslam") {
-    // Set the high hand against the upper chest and brace the outside hip.
-    const chest = b.waist
-      .clone()
-      .lerp(b.neck, 0.575)
-      .addScaledVector(front, 0.201)
-      .addScaledVector(across, 0.103);
-    const hip = b.origin
-      .clone()
-      .lerp(b.waist, 0.35)
-      .addScaledVector(across, -0.218)
-      .addScaledVector(front, 0.133);
-    const pec = b.waist.clone().lerp(b.neck, 0.575).addScaledVector(across, 0.073);
-    gripSurface(a, 1, chest, pec, 0.158, grip);
-    // The elbow stays out to the side as the arm goes up. Pointing it back
-    // would line it up with the arm itself, and it would flip over the top.
-    // The forearm turns the palm forward, onto the chest.
-    a.p.elbows[1].lerp(new Vector3(-0.9, -0.1, 0.3), grip);
-    a.p.roll[1] += 0.4 * grip;
-    const crest = b.origin.clone().lerp(b.waist, 0.35).addScaledVector(across, -0.083);
-    gripSurface(a, 0, hip, crest, 0.12, grip);
-    b.reach(b.p.hands[0], a.shoulders[1].clone().lerp(b.chest, 0.54), grip);
   }
 }
 
@@ -511,13 +490,15 @@ export function contact(poses, rigs, frame, m, M, sample) {
   const pressed = !beat && m.move === "power" && !M.decision(m);
   const held = isSlam(beat)
     ? slamHold(beat, u)
-    : isFlip(beat)
-      ? flipHold(beat, u)
-      : pressed
-        ? pressHold(t)
-        : beat?.key === "hold"
-          ? headlockHold(u)
-          : 0;
+    : beat?.key === "chokeslam"
+      ? chokeHold(beat, u)
+      : isFlip(beat)
+        ? flipHold(beat, u)
+        : pressed
+          ? pressHold(t)
+          : beat?.key === "hold"
+            ? headlockHold(u)
+            : 0;
   separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
@@ -547,7 +528,13 @@ export function contact(poses, rigs, frame, m, M, sample) {
     slamContact(lead, receiver, beat, u);
   } else if (isFlip(beat)) {
     flipContact(lead, receiver, beat, u);
-  } else if (["powerbomb", "suplex", "chokeslam"].includes(key)) {
+  } else if (key === "chokeslam") {
+    chokeContact(lead, receiver, beat, u);
+    // Eye to eye at the throat, then up at them in the air.
+    const s = (u - beat.landing) * beat.length;
+    follow(lead, receiver, windowAt(s, -3.9, -3.5, 1.4, 2.6));
+    follow(receiver, lead, windowAt(s, -3.7, -3.3, -0.8, -0.45));
+  } else if (["powerbomb", "suplex"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
   for (const [at, side, type, miss] of beat.hits) {

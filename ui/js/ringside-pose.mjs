@@ -16,6 +16,7 @@ import { throwPhase } from "./ringside-throws.mjs";
 import { pressLimbs, pressPose } from "./ringside-press.mjs";
 import { suplexRoots } from "./ringside-suplex.mjs";
 import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
+import { chokeLine, chokePose, chokeSettle, lane as chokeLane, mirrored } from "./ringside-chokeslam.mjs";
 import { back, enter, gate, leave, reachOut, through, waiting, withdraw } from "./ringside-corner.mjs";
 import { headlock } from "./ringside-headlock.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
@@ -742,7 +743,8 @@ const bombReceiver = [
   [0.964, -0.965, 0.91, turn, 0.16],
   [1, -0.94, 0.92, turn, 0.12],
 ];
-function carry({ key: kind, length, variant, landing, form }, lead, u, pose, scale, line) {
+function carry(beat, lead, u, pose, scale, line) {
+  const { key: kind, length, variant, landing, form } = beat;
   const suplex = kind === "suplex",
     bomb = kind === "powerbomb";
   // Only the classic powerbomb finishes on the knees. The standing pop-up
@@ -764,15 +766,8 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
         ? suplexRoots[lead ? "lead" : "receiver"]
         : lead
           ? [
-              [0, -0.94, 0.92],
-              [0.16, -0.52, 0.92],
-              [0.25, -0.28, 0.85, 0, 0.36],
-              [0.295, -0.263, 0.808, 0, 0.425],
-              [0.325, -0.245, 0.639, 0, 0.55],
-              // Drive with the legs first. Unfold the spine as the hips rise.
-              [0.364, -0.225, 0.772, 0, 0.449],
-              [0.426, -0.17, 0.947, 0, -0.08],
-              [0.471, -0.155, 0.904, 0, -0.146],
+              // The chokeslam up to the mat is in ringside-chokeslam.mjs.
+              // These are the drive's last strides and the recovery.
               [0.49, -0.15, 0.932, 0, -0.112],
               [0.55, -0.24, 0.865, 0, 0.36],
               [0.62, -0.343, 0.59, 0, 0.61],
@@ -783,13 +778,6 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
               [1, -0.94, 0.92],
             ]
           : [
-              [0, -0.94, 0.92],
-              [0.16, -0.54, 0.93],
-              [0.25, -0.35, 0.925, 0, 0.19],
-              [0.325, -0.32, 0.91, 0, 0.24],
-              [0.38, -0.29, 1.213, -0.12, 0.18],
-              [0.44, -0.286, 1.446, -0.123, 0.12],
-              [0.471, -0.286, 1.401, -0.169, 0.088],
               [0.49, -0.286, 1.459, -0.16, 0.079],
               [0.55, -0.41, 1.273, -0.72, 0],
               [0.598, -0.52, 0.66, -1.38, 0],
@@ -810,11 +798,7 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
     y,
     // Step to the side before the heads pass. Both powerbombs stay in
     // line: the head goes between the thighs and the legs over the shoulders.
-    suplex
-      ? 0.188 * envelope(at, 0.135, 0.235, 0.88, 1)
-      : bomb
-        ? 0
-        : 0.113 * envelope(at, 0.12, 0.247, 0.33, 0.46),
+    suplex ? 0.188 * envelope(at, 0.135, 0.235, 0.88, 1) : 0,
     pitch,
     spine,
     0,
@@ -940,7 +924,7 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
     grasp(p, i, envelope(t, 0.124, 0.2, 0.681, 0.85), catchWeight, lead ? lift : 0.43 * catchWeight);
     if (lead) {
       // Brace through the lift. The hips drive upwards between planted boots.
-      const lane = bomb ? 0 : suplex ? 0.188 : 0.0565;
+      const lane = bomb ? 0 : suplex ? 0.188 : chokeLane.lead * (mirrored(beat) ? -1 : 1);
       // The classic powerbomb stands wide so the head fits between the thighs.
       const across = d * (suplex ? 0.247 : kneels ? 0.36 : 0.285) + (p.z - lane) / scale.x;
       const planted = v(across, soleDepth - p.y, (pop ? -0.625 : -0.155) - p.x + d * 0.063);
@@ -1162,11 +1146,11 @@ function carry({ key: kind, length, variant, landing, form }, lead, u, pose, sca
       const brace = kneels
         ? envelope(t, 0.141, 0.247, 0.325, 0.352)
         : envelope(t, 0.141, 0.247, 0.325, 0.392);
-      const lane = suplex ? 0.188 : bomb ? 0 : 0.113;
+      const lane = suplex ? 0.188 : 0;
       const goal = v(
         d * 0.196 + (p.z - lane) / scale.x,
         soleDepth - p.y,
-        (kneels ? -0.6 : suplex ? -0.56 : -0.31) - p.x + (kneels ? 0 : d * 0.073),
+        (kneels ? -0.6 : -0.56) - p.x + (kneels ? 0 : d * 0.073),
       );
       shoe.lerp(goal, brace);
       p.shoe[i] = mix(p.shoe[i], -p.pitch, brace);
@@ -1367,15 +1351,29 @@ function slam(beat, lead, u, pose, scale) {
   const up = carry({ ...beat, form: undefined }, lead, u, pose, scale, (root, r) =>
     slamLine(beat, lead, r, root),
   );
+  return handOver(p, up, w);
+}
+
+// The same for the chokeslam.
+function choke(beat, lead, u, pose, scale) {
+  const p = chokePose(stance(), beat, lead, u, scale);
+  const w = chokeSettle(beat, lead, u);
+  if (!w) return p;
+  const up = carry(beat, lead, u, pose, scale, (root, r) => chokeLine(beat, lead, r, root));
+  return handOver(p, up, w, p);
+}
+
+// From one pose to the next, limb by limb.
+function handOver(p, up, w, into = up) {
   // The two may count the same lie a whole turn apart. Take the short way.
   for (const key of ["yaw", "pitch"]) up[key] -= Math.round((up[key] - p[key]) / (2 * Math.PI)) * 2 * Math.PI;
   for (const key of Object.keys(up)) {
-    if (typeof up[key] === "number") up[key] = mix(p[key], up[key], w);
+    if (typeof up[key] === "number") into[key] = mix(p[key] ?? up[key], up[key], w);
     else if (typeof up[key][0] === "number")
-      for (const i of [0, 1]) up[key][i] = mix(p[key][i], up[key][i], w);
-    else for (const i of [0, 1]) up[key][i].copy(p[key][i].clone().lerp(up[key][i], w));
+      for (const i of [0, 1]) into[key][i] = mix(p[key][i], up[key][i], w);
+    else for (const i of [0, 1]) into[key][i].copy(p[key][i].clone().lerp(up[key][i], w));
   }
-  return up;
+  return into;
 }
 
 function perform(side, frame, M, scale) {
@@ -1395,7 +1393,8 @@ function perform(side, frame, M, scale) {
   if (key === "knee") return shortArmKnee(lead, frame, scale);
   if (key === "dropkick") return dropkick(stance(), lead, frame, scale);
   if (isSlam(b)) return slam(b, lead, u, M.pose, scale);
-  if (["suplex", "powerbomb", "chokeslam"].includes(key)) return carry(b, lead, u, M.pose, scale);
+  if (key === "chokeslam") return choke(b, lead, u, M.pose, scale);
+  if (["suplex", "powerbomb"].includes(key)) return carry(b, lead, u, M.pose, scale);
   const phase = (r) => smooth(r, 0.154, 0.805);
   function at(r) {
     const x = phase(r);
