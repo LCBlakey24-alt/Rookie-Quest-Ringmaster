@@ -25,6 +25,7 @@ This local browser build on `codex/locker-room` follows the career integrity cha
 - A snub costs 25 relationship points with the chosen challenger. Repeated incidents can lead to a fight at −50. Attend mediation to ease the grudge. Tag partnerships, faction membership and mentoring can build friendships. Faction allies lose one morale when a member is passed over.
 - A wrestler with at least 75 ego and under 43 morale can refuse an unprotected singles loss in Promoter mode. Change the finish, protect the loser or improve morale. Below 35 morale the existing refusal to wrestle applies in both modes.
 - Each wrestler can lead one meeting per week. A more popular mentor coaches one wrestler at a time. Each completed show adds one technique for the student and two fatigue for the mentor. Current popularity determines who can coach.
+- **Entrance music** on a wrestler's profile sets [what they come out to](RINGSIDE.md#entrance-music-and-sound). It is free, needs no meeting and has no effect on morale or results.
 - Wage demands appear with three or fewer contract weeks left or an outstanding exit request. Both the roster and the meeting use the same wage floor. Accepting a demand backstage costs two weeks of wages immediately, adds twelve weeks to the contract and raises morale by 15.
 - Below 38 morale at settlement, a wrestler can request a transfer or release. A transfer sends the wrestler to the strongest active rival. A release uses the usual severance and roster rules. A meeting can also restore morale or secure a new deal.
 

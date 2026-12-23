@@ -659,6 +659,20 @@
   const studioLimit = 1500000;
   const customId = (id) => typeof id === "string" && /^CAW-[0-9a-f]{24}$/.test(id);
   const studio = () => readJson(STORAGE_KEYS.studio) || { shows: [], wrestlers: [], assignments: {} };
+  // Entrance music the player has chosen, by wrestler ID. Anyone not listed comes
+  // out to one that suits their style. An unknown theme is ignored when played.
+  const validThemes = (themes) =>
+    themes && typeof themes === "object" && !Array.isArray(themes) &&
+    Object.entries(themes).every(([uid, theme]) =>
+      uid.length < 80 && !Object.hasOwn(Object.prototype, uid) &&
+      typeof theme === "string" && /^[a-z]{2,16}-[a-z]{2,16}$/.test(theme));
+  function setTheme(uid, theme) {
+    return transaction(() => {
+      const { [uid]: _, ...themes } = studio().themes || {};
+      if (theme) themes[uid] = theme;
+      writeJson(STORAGE_KEYS.studio, validateStudio({ ...studio(), themes }));
+    });
+  }
   // Only these bundled photo sets may be attached to a created identity.
   const studioPhotos = Object.freeze(["tempest", "rush", "summit", "frost"]);
   const studioAttire = Object.freeze(["Classic", "Sash", "Fringe"]);
@@ -707,6 +721,7 @@
     if (
       !unique(data.wrestlers) ||
       !unique(data.shows) ||
+      (data.themes !== undefined && !validThemes(data.themes)) ||
       data.wrestlers.some(
         (w) =>
           !w ||
@@ -1066,7 +1081,7 @@
     holders,
     startCampaign,
     validateSave,
-    studio, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, scheduledShow, showArtwork,
+    studio, setTheme, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,
     PRODUCTION_MODULES,

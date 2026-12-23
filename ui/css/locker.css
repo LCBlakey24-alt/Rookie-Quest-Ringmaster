@@ -474,6 +474,14 @@
 .office .bond .portrait {
   width: 32px;
 }
+.office .theme-row {
+  display: flex;
+  gap: 8px;
+}
+.office .theme-row select {
+  flex: 1;
+  min-width: 0;
+}
 .office .profile-details .tag-row {
   margin: 6px 0 0;
   font-size: 14px;

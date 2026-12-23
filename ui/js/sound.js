@@ -1,7 +1,8 @@
 /*
   Ringmaster sound: a ring bell, the crowd, a short entrance theme for each
-  wrestler and a thud when a score lands. Every sound is made in the browser
-  with the Web Audio API, so there are no recordings to license or load.
+  wrestler and a thud when a score lands. Every sound here is made in the
+  browser with the Web Audio API, so it is there at once. While a show is being
+  watched, soundtrack.js plays recordings in place of some of them.
 
   Sound never changes saved data and nothing waits for it. It is on unless the
   player switches it off in the main menu's settings. Browsers start audio only
@@ -203,6 +204,7 @@
     try {
       const ctx = audio();
       if (!ctx || ctx.state !== "running") return false;
+      if (window.RingmasterSoundtrack?.play(cue, options)) return true;
       CUES[cue](ctx, options);
       return true;
     } catch {
@@ -210,5 +212,8 @@
     }
   }
 
-  window.RingmasterSound = Object.freeze({ VOLUME, CUES: Object.freeze(Object.keys(CUES)), enabled, supported, play, log });
+  // Where recordings are played, on the same volume. Nothing with sound off.
+  const output = () => (audio() ? { ctx: context, master } : null);
+
+  window.RingmasterSound = Object.freeze({ VOLUME, CUES: Object.freeze(Object.keys(CUES)), enabled, supported, play, output, log });
 })();
