@@ -9,6 +9,7 @@ The [rankings and locker room build](LOCKER_ROOM.md) follows this revision. It a
 - A save slot now has a revision. An old page cannot submit a show after a new career, import, change of date or card edit in another tab. Advance Week checks again inside a Web Lock in supporting browsers. Opening a completed report remains read-only.
 - Show settlement stages the changes to roster, titles, stories, finances, inbox, owner, TV, world and season together. If a storage write throws, completed writes are reversed. A retry starts from the saved values. This also protects multi-step actions such as loans, PPV deposits, buyouts, renewals and belt upgrades.
 - Imports check both saved week values and validate roster entries, contracts, card and history structure, and championship and story IDs before replacing the career. An intentionally empty roster stays empty.
+- An import must agree with its own records about the career mode. Only a General Manager has an owner, and each settled show now stores the mode it was played in. If a save says Promoter but holds owner records or GM shows, or says General Manager but holds Promoter shows, the menu refuses it and explains why. The career being played is untouched. Shows settled before this stamp existed have none, so older honest saves still load. An older Promoter save edited to General Manager cannot be detected, because nothing in it shows the original mode.
 - In GM, title holders, prestige, defence counts and status cannot be edited directly. A new championship starts vacant. Use a title match to crown someone. Promoters can still set outcomes. The existing paid prestige campaign and physical belt upgrades remain available.
 - GM matches use permanent wrestler IDs where available. Changing capitalisation or reversing the entrants does not give another roll. A draw or no contest cannot give someone the win.
 - The contender list explains unavailable wrestlers. A title defence must include the holder, and each championship and feud ending can be booked once per show. A finished feud stays off the next house card.
@@ -40,6 +41,7 @@ MODE=gm node tools/balance_run.cjs 32 default
 
 ## Remaining work
 
+- The mode check stops a save with only its mode changed. It is not tamper-proof: someone who edits every record, or the browser's own storage, can still change the mode. A save file on the player's machine cannot be fully protected without a server.
 - The rollback covers caught storage errors. Browser shutdown during a write can interrupt it. Web Locks coordinate participating operations in supporting browsers. Other editors rely on revision checks, which do not serialise simultaneous writes. Use Export save for backups.
 - The import checks cover key game sections. A full versioned schema with migrations for every nested record is still needed. Historical custom wrestlers without an ID fall back to a normalised name.
 - Advance Week still commits the result. A GM can leave a preview and change the card before committing. A future change should lock the GM card when the player starts the broadcast, with a recoverable in-progress show.
