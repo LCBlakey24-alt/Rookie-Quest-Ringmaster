@@ -4,6 +4,8 @@ import { lampAim } from "./ringside-stagefx.mjs";
 import { OPTIONS, available } from "./arena-kit.mjs";
 import { inSection, sectorSeats, spectators, staff, standers, standRow } from "./ringside-crowd.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
+import { looks, tierOf } from "./ringside-rooms.mjs";
+import { cloths, local, screenBase, stageSet, walkway, wallFinish } from "./ringside-stageset.mjs";
 const tau = 2 * Math.PI;
 // Stage fixtures within beamReach[0] m of the walker track them fully, and
 // past beamReach[1] they keep their sweep.
@@ -271,6 +273,49 @@ function pyro(scene, room) {
   };
 }
 
+// One puff of haze, turned to the camera. An upright picture cut by the sloping
+// ramp left a hard line across it, so a puff thins out over the last half metre
+// above the stage and the ramp and is gone where it meets them.
+function puffMaterial(map) {
+  const slope = Math.tan(ramp.pitch).toFixed(6);
+  return new T.ShaderMaterial({
+    uniforms: {
+      ...T.UniformsUtils.clone(T.UniformsLib.fog),
+      map: { value: map },
+      tint: { value: new T.Color() },
+      density: { value: 0 },
+    },
+    fog: true,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: `varying vec2 at,spot;
+      #include <fog_pars_vertex>
+      void main(){
+        at=uv;
+        vec2 size=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));
+        vec4 mvPosition=modelViewMatrix*vec4(0.,0.,0.,1.);
+        vec2 corner=position.xy*size;
+        mvPosition.xy+=corner;
+        // The same corner in the room, for its height over the walkway.
+        vec3 across=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+        vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+        vec3 room=modelMatrix[3].xyz+across*corner.x+up*corner.y;
+        spot=room.yz;
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D map;uniform vec3 tint;uniform float density;
+      varying vec2 at,spot;
+      #include <fog_pars_fragment>
+      void main(){
+        float floorAt=${ramp.top.toFixed(4)}-max(0.,spot.y-(${ramp.edge.toFixed(4)}))*${slope};
+        gl_FragColor=sRGBTransferOETF(vec4(tint,texture2D(map,at).a*density*smoothstep(0.,.5,spot.x-floorAt)));
+        #include <fog_fragment>
+      }`,
+  });
+}
+
 // Low haze hangs over the stage and the ramp through the entrances. It is
 // lit air: brightest where the follow spot and the wash pass through it.
 function haze(scene) {
@@ -290,14 +335,8 @@ function haze(scene) {
   });
   const puffs = [];
   for (let k = 0; k < 11; k++) {
-    const material = new T.SpriteMaterial({
-      map,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      opacity: 0,
-    });
-    const puff = new T.Sprite(material);
+    const puff = new T.Sprite(puffMaterial(map));
+    puff.name = "Haze";
     const along = (k * 0.6180339) % 1;
     const z = -16.2 + along * 10.6;
     const x = ((k * 0.414) % 1) * 6.4 - 3.2;
@@ -318,9 +357,10 @@ function haze(scene) {
       // A slow drift towards the ring, only with motion allowed.
       puff.position.x = x + (motion ? 0.35 * Math.sin(0.21 * t + k * 1.7) : 0);
       puff.position.z = z + (motion ? 0.25 * Math.sin(0.13 * t + k) : 0);
-      puff.material.opacity = 0.22 * amount;
-      puff.material.color.copy(plain);
-      if (tint) puff.material.color.lerp(lamp.setRGB(...tint), 0.75 * wash);
+      const { density, tint: colour } = puff.material.uniforms;
+      density.value = 0.22 * amount;
+      colour.value.copy(plain);
+      if (tint) colour.value.lerp(lamp.setRGB(...tint), 0.75 * wash);
     });
   };
 }
@@ -337,23 +377,22 @@ const rooms = {
   stadium: { rows: 40, floor: 6, wings: 6, rig: 9.2, trim: 0x549fcf },
 };
 
-function drape(theatre) {
+function drape(cloth) {
+  const [r, g, b, red, green, blue] = cloths[cloth];
   const map = surface(512, 512, (c, w, h) => {
     // Paired folds catch the side lights while the centre stays in shadow.
     for (let x = 0; x < w; x++) {
       const a = x * 0.157 + Math.sin(x * 0.077);
       const falloff = 0.13 + 0.87 * Math.abs((2 * x) / w - 1);
       const light = (0.54 + 0.34 * Math.sin(a) + 0.12 * Math.cos(2 * a)) * falloff;
-      c.fillStyle = theatre
-        ? `rgb(${6 + 109 * light}, ${5 + 14 * light}, ${10 + 29 * light})`
-        : `rgb(${3 + 35 * light}, ${6 + 45 * light}, ${13 + 62 * light})`;
+      c.fillStyle = `rgb(${r + red * light}, ${g + green * light}, ${b + blue * light})`;
       c.fillRect(x, 0, 1, h);
     }
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#060913e0");
-    g.addColorStop(0.65, "#06091300");
-    g.addColorStop(1, "#050710a0");
-    c.fillStyle = g;
+    const fall = c.createLinearGradient(0, 0, 0, h);
+    fall.addColorStop(0, "#060913e0");
+    fall.addColorStop(0.65, "#06091300");
+    fall.addColorStop(1, "#050710a0");
+    c.fillStyle = fall;
     c.fillRect(0, 0, w, h);
   });
   return new T.MeshBasicMaterial({ map });
@@ -414,6 +453,7 @@ function halos(scene, lamps) {
   g.instanceCount = lamps.length / 4;
   // `tint` and `wash` colour the lamps' steady glow.
   const uniforms = {
+    base: { value: new T.Color(0.36, 0.69, 1) },
     tint: { value: new T.Color(0x5cb0ff) },
     wash: { value: 0 },
   };
@@ -429,11 +469,11 @@ function halos(scene, lamps) {
         eye.xy+=position.xy*source.w;
         gl_Position=projectionMatrix*eye;
       }`,
-    fragmentShader: `uniform vec3 tint;uniform float wash;varying vec2 p;void main(){
+    fragmentShader: `uniform vec3 base,tint;uniform float wash;varying vec2 p;void main(){
       float r=length(p);
       float core=1.-smoothstep(.048,.122,r);
       float halo=pow(max(0.,1.-r),4.);
-      vec3 glow=mix(vec3(.36,.69,1.),tint,wash);
+      vec3 glow=mix(base,tint,wash);
       gl_FragColor=vec4(mix(glow,vec3(1.),core),core+.7*halo);
     }`,
   });
@@ -445,12 +485,8 @@ function halos(scene, lamps) {
 const white = 0xe6f6ff,
   steel = 0x344051;
 
-function roomFor(show) {
-  const tier = Object.hasOwn(rooms, show.venueTier)
-    ? show.venueTier
-    : Object.hasOwn(rooms, show.image)
-      ? show.image
-      : "arena";
+export function roomFor(show) {
+  const tier = tierOf(show);
   const { rows, floor = 0, wings, rig, trim } = rooms[tier];
   const last = standRow(rows - 1, floor);
   const radius = last.radius + 2.08;
@@ -459,6 +495,7 @@ function roomFor(show) {
   const stageWidth = portalWidth + wings * 1.71;
   return {
     tier,
+    look: looks[tier],
     rows,
     floor,
     wings,
@@ -508,11 +545,11 @@ function scenery(scene) {
   const curtain = (x, y, z, width, height, angle) =>
     place(curtains, x, y, z, width, height, 1, 0xffffff, angle);
   const edgeLight = (x, y, z, color) => place(chase, x, y, z, 0.217, 0.021, 0.113, color, 0, ramp.pitch);
-  function finish(show, tier) {
+  function finish(show, cloth) {
     instances(batch, new T.BoxGeometry(), new T.MeshBasicMaterial());
     instances(walls, new T.PlaneGeometry(), new T.MeshBasicMaterial());
     instances(panels, new T.PlaneGeometry(), board(show, true));
-    instances(curtains, new T.PlaneGeometry(), drape(tier === "theatre"));
+    instances(curtains, new T.PlaneGeometry(), drape(cloth));
     const glow = halos(scene, lamps);
 
     const strip = new T.MeshBasicMaterial();
@@ -564,20 +601,191 @@ function barricades({ box }, accent) {
   }
 }
 
+// A fieldhouse hangs pennant banners from the top of its walls, cut to a
+// point. Each takes its colour from the instance: the show's colour or trim.
+function pennant() {
+  const map = surface(128, 320, (c, w, h) => {
+    c.fillStyle = "#d8d8d8";
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(w, 0);
+    c.lineTo(w, h * 0.8);
+    c.lineTo(w / 2, h);
+    c.lineTo(0, h * 0.8);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, h * 0.06, w, h * 0.035);
+    c.fillRect(0, h * 0.62, w, h * 0.035);
+    // A five-pointed star between the stripes.
+    c.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? w * 0.13 : w * 0.32,
+        a = (k * Math.PI) / 5 - Math.PI / 2;
+      c.lineTo(w / 2 + r * Math.cos(a), h * 0.36 + r * Math.sin(a));
+    }
+    c.closePath();
+    c.fill();
+  });
+  return new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5, side: T.DoubleSide });
+}
+
+// What only this room has. Each feature stays out of the wide camera's view
+// of the ring and the screen, and away from the middle of the overhead shot.
+function feature(scene, room, set) {
+  const { look, radius, roof, last, accent, trim, rows } = room;
+  const { box, flare } = set;
+  // Wall positions round the room, leaving out the stage end.
+  const around = (count, r) => {
+    const out = [];
+    for (let j = 0; j < count; j++) {
+      const a = ((j + 0.5) * tau) / count,
+        x = Math.sin(a) * r,
+        z = Math.cos(a) * r;
+      if (z < 0 && Math.abs(x) < Math.min(r * 0.87, 10.2)) continue;
+      out.push({ a, x, z });
+    }
+    return out;
+  };
+  if (!look.feature) return;
+  const group = new T.Group();
+  group.name = look.feature;
+  scene.add(group);
+  if (look.feature === "dome lamps") {
+    // High-bay domes on drop cables over the first rows of a school gym.
+    const dome = new T.CylinderGeometry(0.11, 0.4, 0.3, 18, 1, true);
+    const shells = new T.InstancedMesh(dome, new T.MeshBasicMaterial({ color: 0x3a424c, side: T.DoubleSide }), 6);
+    shells.name = "Dome lamps";
+    const holder = new T.Object3D();
+    [50, 90, 130, -50, -90, -130].forEach((degrees, i) => {
+      const a = (degrees * Math.PI) / 180,
+        x = Math.sin(a) * 7.6,
+        z = Math.cos(a) * 7.6,
+        y = roof - 1.25;
+      holder.position.set(x, y, z);
+      holder.updateMatrix();
+      shells.setMatrixAt(i, holder.matrix);
+      box(x, (roof + y + 0.15) / 2, z, 0.02, roof - y - 0.15, 0.02, 0x15181c);
+      box(x, y - 0.14, z, 0.52, 0.02, 0.52, 0xfff1d6);
+      flare(x, y - 0.22, z, 2.1);
+    });
+    group.add(shells);
+  } else if (look.feature === "string lights") {
+    // Festoon loops of bulbs round the walls of a community hall, and three
+    // strands across the room, kept clear of the space over the ring.
+    const points = [];
+    const strand = (from, to, sag, step = 0.5) => {
+      const length = from.distanceTo(to),
+        count = Math.max(2, Math.round(length / step));
+      let prev = null;
+      for (let k = 0; k <= count; k++) {
+        const u = k / count;
+        const p = from.clone().lerp(to, u);
+        p.y -= sag * 4 * u * (1 - u);
+        if (prev) points.push(prev, p);
+        if (k > 0 && k < count) flare(p.x, p.y - 0.06, p.z, 0.34);
+        prev = p;
+      }
+    };
+    const r = radius - 0.6,
+      y = roof - 0.5;
+    const posts = around(24, r);
+    for (let i = 0; i < posts.length; i++) {
+      const p = posts[i],
+        q = posts[(i + 1) % posts.length];
+      if (Math.hypot(p.x - q.x, p.z - q.z) > r) continue;
+      strand(new T.Vector3(p.x, y, p.z), new T.Vector3(q.x, y, q.z), 0.55);
+    }
+    for (const z of [-7, 6.5, 9.5]) {
+      const half = Math.sqrt(r * r - z * z);
+      strand(new T.Vector3(-half, y + 0.2, z), new T.Vector3(half, y + 0.2, z), 1.1);
+    }
+    const wire = new T.LineSegments(
+      new T.BufferGeometry().setFromPoints(points),
+      new T.LineBasicMaterial({ color: 0x1a1410 }),
+    );
+    wire.name = "String lights";
+    group.add(wire);
+  } else if (look.feature === "pennants") {
+    // Pennants hang from the top of a fieldhouse's walls.
+    const spots = around(24, radius - 0.25);
+    const flags = new T.InstancedMesh(new T.PlaneGeometry(1.15, 2.85), pennant(), spots.length);
+    flags.name = "Pennants";
+    const holder = new T.Object3D();
+    spots.forEach(({ a, x, z }, i) => {
+      holder.position.set(x, roof - 1.9, z);
+      holder.rotation.set(0, a + Math.PI, 0);
+      holder.updateMatrix();
+      flags.setMatrixAt(i, holder.matrix);
+      flags.setColorAt(i, new T.Color(i % 2 ? trim : accent));
+    });
+    group.add(flags);
+    // Steel joists run round the edge of the roof, over the top rows.
+    for (const { a, x, z } of around(20, radius - 1.6)) {
+      box(x, roof - 0.32, z, radius * 0.31, 0.07, 0.07, steel, a);
+      box(x, roof - 0.86, z, radius * 0.31, 0.07, 0.07, steel, a);
+      for (let k = -2; k <= 2; k++) {
+        const shift = k * radius * 0.06;
+        box(x + Math.cos(a) * shift, roof - 0.59, z - Math.sin(a) * shift, 0.04, 0.6, 0.04, steel, a, 0, 0.6 * (k % 2 ? 1 : -1));
+      }
+    }
+  } else if (look.feature === "sconces") {
+    // Warm wall lamps between the curtains of a theatre, under each tier.
+    for (let start = 0; start < rows; start += 6)
+      for (const { a, x, z } of around(24, radius - 0.35)) {
+        const y = Math.min(roof - 1, standRow(Math.min(rows - 1, start + 5)).y + 2.1);
+        box(x, y - 0.08, z, 0.14, 0.26, 0.09, 0xc9a24a, a);
+        flare(x - Math.sin(a) * 0.12, y + 0.08, z - Math.cos(a) * 0.12, 1.05);
+      }
+  } else if (look.feature === "floodlights") {
+    // Four scaffold towers stand on the pitch, in the aisle between the floor
+    // seats and the bowl, each with a bank of steady lamps facing the ring.
+    const foot = -1.03,
+      top = 7,
+      bays = 7,
+      bay = (top - foot) / bays,
+      lean = Math.atan2(0.64, bay);
+    for (const degrees of [62, 118, -62, -118]) {
+      const a = (degrees * Math.PI) / 180;
+      const { put, glow } = local(set, { x: Math.sin(a) * 11.12, z: Math.cos(a) * 11.12, yaw: a + Math.PI });
+      for (const across of [-0.32, 0.32])
+        for (const out of [-0.2, 0.2]) put(across, (foot + top) / 2, out, 0.07, top - foot, 0.07, 0x7d8b9c);
+      for (let k = 0; k < bays; k++) {
+        const y = foot + (k + 0.5) * bay;
+        put(0, y + bay / 2, 0.2, 0.64, 0.05, 0.05, 0x66758a);
+        put(0, y, 0.2, 0.04, Math.hypot(0.64, bay), 0.04, 0x5b697c, k % 2 ? lean : -lean);
+      }
+      put(0, foot + 0.09, 0, 1, 0.18, 0.62, 0x1a222d);
+      put(0, top - 0.7, 0.28, 2.3, 1.3, 0.1, 0x1a2230);
+      for (let i = 0; i < 4; i++)
+        for (let k = 0; k < 2; k++) {
+          const across = (i - 1.5) * 0.55,
+            y = top - 1 + k * 0.6;
+          put(across, y, 0.36, 0.44, 0.44, 0.1, 0x0c1119);
+          put(across, y, 0.42, 0.34, 0.34, 0.03, 0xf4fbff);
+          glow(across, y, 0.5, 1.7);
+        }
+    }
+  }
+}
+
 function grandstands(scene, room, set) {
-  const { tier, rows, floor, trim, accent, last, radius, roof } = room;
+  const { tier, look, rows, floor, trim, accent, last, radius, roof } = room;
   const { box, wall, panel, curtain, flare } = set;
+  const [backWall, shade, light] = look.walls;
   const span = Math.max(42, radius * 2 + 1);
-  box(0, -1.18, 0, span, 0.29, span, 0x151d2c);
+  box(0, -1.18, 0, span, 0.29, span, look.ground);
   // One-sided ceiling keeps the overhead replay camera clear in low halls.
-  mesh(
+  const ceiling = mesh(
     scene,
     new T.PlaneGeometry(span, span),
-    new T.MeshBasicMaterial({ color: 0x040711 }),
+    new T.MeshBasicMaterial({ color: look.ceiling }),
     0,
     roof,
     0,
-  ).rotation.x = Math.PI / 2;
+  );
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.name = "Ceiling";
 
   // Stepped grandstands share exact rise, run and aisle clearance with the seats.
   for (let r = 0; r < rows; r++) {
@@ -598,10 +806,10 @@ function grandstands(scene, room, set) {
         x = Math.sin(a),
         z = Math.cos(a);
       if (!inSection(x * rad, z * rad)) continue;
-      box(rad * x, y - 0.31, rad * z, 0.132 * rad, 0.61, 0.8, r % 2 ? 0x17233a : 0x121a2b, a);
+      box(rad * x, y - 0.31, rad * z, 0.132 * rad, 0.61, 0.8, look.risers[r % 2], a);
       if (k % 2 === 0) {
         const b = (k * tau) / 48;
-        box(Math.sin(b) * (rad - 0.32), y, Math.cos(b) * (rad - 0.32), 0.144, 0.06, 0.16, 0xbb7947, b);
+        box(Math.sin(b) * (rad - 0.32), y, Math.cos(b) * (rad - 0.32), 0.144, 0.06, 0.16, look.seats, b);
       }
     }
   }
@@ -652,7 +860,7 @@ function grandstands(scene, room, set) {
     if (tier === "theatre") {
       curtain(x * radius, last.y + height / 2, z * radius, radius * 0.265, height, a + Math.PI);
     } else {
-      wall(x * radius, last.y + height / 2, z * radius, radius * 0.266, height, 0x101929, a);
+      wall(x * radius, last.y + height / 2, z * radius, radius * 0.266, height, backWall, a);
       const suite = rows >= 18;
       for (let i = -2; i <= 2; i++) {
         const shift = radius * 0.048 * i;
@@ -664,7 +872,7 @@ function grandstands(scene, room, set) {
           pz,
           radius * 0.041,
           suite ? 1.11 : 1.64,
-          (i + j) % 4 ? 0x253446 : 0x38465b,
+          (i + j) % 4 ? shade : light,
           a,
         );
         wall(px - x * 0.04, last.y + (suite ? 3.04 : 3.31), pz - z * 0.04, radius * 0.04, 0.045, trim, a);
@@ -676,11 +884,12 @@ function grandstands(scene, room, set) {
 
   // Close the backstage gap in smaller venues. Join the curved perimeter
   // beyond the last seat so these walls cannot pass through occupied rows.
-  wall(0, roof / 2 - 1.03, -19.81, 20.4, roof + 2.06, 0x101929, Math.PI);
+  wall(0, roof / 2 - 1.03, -19.81, 20.4, roof + 2.06, backWall, Math.PI);
   if (radius < 20) {
+    const start = Math.max(4.98, Math.sqrt(radius * radius - 10.18 ** 2));
+    wallFinish(set, room, start);
     for (const d of [-1, 1]) {
-      const start = Math.max(4.98, Math.sqrt(radius * radius - 10.18 ** 2));
-      wall(d * 10.18, roof / 2, -(19.81 + start) / 2, 19.81 - start, roof + 2, 0x101929, (d * Math.PI) / 2);
+      wall(d * 10.18, roof / 2, -(19.81 + start) / 2, 19.81 - start, roof + 2, backWall, (d * Math.PI) / 2);
       for (let z = -start - 0.45; z > -18.02; z -= 2) {
         wall(d * 10.08, roof / 2, z, 0.15, roof + 2, steel, (d * Math.PI) / 2);
         wall(d * 10.05, 3.12, z - 1, 1.74, 0.17, trim, (d * Math.PI) / 2);
@@ -690,14 +899,14 @@ function grandstands(scene, room, set) {
 }
 
 function runway(scene, room, set) {
-  const { trim, accent, stageWidth } = room;
+  const { look, trim, accent, stageWidth } = room;
   const { box, edgeLight } = set;
   // Use the exact slope sampled by the boots and shadows. The raised rails
   // sit outside both walk lanes. Gaps under the ramp get steel kick plates.
   const centre = (ramp.edge + ramp.end) / 2;
   const length = (ramp.end - ramp.edge) / Math.cos(ramp.pitch);
   const top = rampHeight(centre);
-  box(0, ramp.top - 0.97, ramp.edge - 2.7, stageWidth, 1.91, 5.4, 0x121723);
+  box(0, ramp.top - 0.97, ramp.edge - 2.7, stageWidth, 1.91, 5.4, look.deck);
   box(
     0,
     top - 0.18 * Math.cos(ramp.pitch),
@@ -709,7 +918,7 @@ function runway(scene, room, set) {
     0,
     ramp.pitch,
   );
-  const tread = decking();
+  const tread = look.ramp === "steel" ? decking() : walkway(look.ramp, surface);
   mesh(scene, new T.PlaneGeometry(3.6, length), tread, 0, top + 0.001, centre).rotation.x =
     -Math.PI / 2 + ramp.pitch;
   const landing = new T.PlaneGeometry(3.6, 3.6);
@@ -738,7 +947,6 @@ function runway(scene, room, set) {
 // The stage's own board is a wide strip over the portal showing the event. A
 // hired video wall takes its place: a true 16:9 screen, as wide as the portal
 // or as tall as the roof allows, that can carry an entrance picture whole.
-const screenBase = 3.71;
 export function screenFor(room, hired) {
   const width = room.portalWidth;
   if (!hired) return { hired, width, height: width * 0.436 };
@@ -747,10 +955,9 @@ export function screenFor(room, hired) {
 }
 
 function entrance(scene, room, set, show, screen, feed) {
-  const { wings, trim, accent, portalWidth, stageWidth } = room;
-  const { box, panel, curtain, flare } = set;
+  const { trim, accent, portalWidth, stageWidth } = room;
+  const { box, curtain, flare } = set;
   // A recessed drape and nested steel portal frame the opening close-up.
-  const peak = screenBase + portalWidth * 0.436;
   curtain(0, 2.09, -17.63, 4.5, 3.66);
   box(0, 2.07, -17.74, portalWidth, 3.72, 0.16, 0x060913);
   box(0, 3.55, -16.81, portalWidth, 0.29, 0.76, steel);
@@ -775,8 +982,8 @@ function entrance(scene, room, set, show, screen, feed) {
     for (const y of [screenBase - 0.05, screenBase + height + 0.05])
       box(0, y, -16.68, width + 0.19, 0.07, 0.09, y > centre ? accent : steel);
   }
+  stageSet(set, room, screen);
   for (const d of [-1, 1]) {
-    const side = portalWidth / 2 - 1.77;
     const edge = stageWidth / 2 - 1.8;
     const mid = d * (1.8 + edge / 2);
     for (const y of [-0.83, 0.18]) box(mid, y, ramp.edge + 0.04, edge, 0.074, 0.15, steel);
@@ -786,68 +993,6 @@ function entrance(scene, room, set, show, screen, feed) {
       const x = d * (1.8 + (edge * (i + 0.5)) / cells);
       box(x, -0.41, ramp.edge + 0.033, 0.057, 0.77, 0.057, steel);
       box(x, -0.07, ramp.edge + 0.076, 0.154, 0.062, 0.074, accent);
-    }
-    box((1.77 + side / 2) * d, 1.87, -17.05, side, 3.19, 0.67, 0x0b1324);
-    box(2.02 * d, 1.87, -16.58, 0.49, 3.2, 0.44, steel);
-    box(2.02 * d, 1.87, -16.33, 0.346, 3.2, 0.085, 0x081222);
-    for (const x of [1.81, 2.23]) box(x * d, 1.87, -16.29, 0.044, 3.2, 0.106, accent);
-    for (let i = 0; i < 7; i++) {
-      const y = 0.57 + i * 0.44;
-      box(d * 2.02, y, -16.23, 0.259, 0.244, 0.128, 0x192538);
-      box(d * 2.02, y, -16.15, 0.155, 0.147, 0.074, white);
-      flare(d * 2.02, y, -16.087, 1.53);
-      for (const v of [-1, 1])
-        box(
-          d * (2.26 + side * 0.44),
-          y + v * 0.1,
-          -16.64,
-          side - 0.58,
-          0.046,
-          0.09,
-          i % 3 ? trim : accent,
-          0,
-          0,
-          d * v * 0.16,
-        );
-    }
-    // Splayed pylons step down from the main wall toward the crowd.
-    for (let i = 0; i < wings; i++) {
-      const x = d * (portalWidth / 2 + 0.4 + i * 0.866),
-        z = -16 + i * 0.506;
-      const height = peak - 0.54 - i * 0.46,
-        yaw = -d * 0.52;
-      box(x, height / 2 - 0.37, z, 0.94, height + 1.32, 0.65, 0x101b30, yaw);
-      for (const v of [-1, 1])
-        box(
-          x + d * v * 0.345,
-          height / 2 + 0.286,
-          z + 0.44 + v * 0.2,
-          0.05,
-          height,
-          0.071,
-          v > 0 ? trim : accent,
-          yaw,
-        );
-      for (let k = 0; k < 19; k++) {
-        const y = 0.46 + ((height - 0.32) * k) / 19;
-        box(
-          x,
-          y,
-          z + 0.413,
-          0.548,
-          height * 0.027,
-          0.085,
-          k % 5 === i ? white : (i + k) % 4 ? 0x2b4867 : accent,
-          yaw,
-        );
-      }
-      flare(x, height + 0.14, z + 0.51, 2.34);
-    }
-    if (wings > 2) {
-      const x = d * ((portalWidth + (wings - 1) * 0.866) / 2);
-      const z = -15.22 + (wings - 1) * 0.253;
-      box(x, 2.49, z, wings * 0.96, 1.14, 0.12, steel, -d * 0.52);
-      panel(x, 2.49, z + 0.106, wings * 0.94, 1.034, -d * 0.52);
     }
     for (let j = 0; j < 3; j++) {
       const x = d * (2.22 + j * 0.47);
@@ -1314,9 +1459,10 @@ export function venue(scene, show) {
   const { tier, rows, floor, trim } = room;
   const motion = globalThis.window?.RingmasterMotion?.enabled() ?? false;
   const audience = spectators(scene, { rows, floor, colour: show.colour });
-  scene.background = new T.Color(0x050913);
+  const { look } = room;
+  scene.background = new T.Color(look.air[0]);
   // Thin the haze as the bowl grows so the far stands still read.
-  scene.fog = new T.FogExp2(0x061126, 0.036 * Math.min(1, 23.8 / room.radius));
+  scene.fog = new T.FogExp2(look.air[1], 0.036 * Math.min(1, 23.8 / room.radius));
 
   const set = scenery(scene);
   grandstands(scene, room, set);
@@ -1329,7 +1475,9 @@ export function venue(scene, show) {
   const lamps = supplementalProduction(scene, room, show, productionModules, audience, feed);
   const { beams, haze: beam } = truss(scene, room, set, main);
   ringside(scene, set, audience);
-  const { lights, glow } = set.finish(show, tier);
+  feature(scene, room, set);
+  const { lights, glow } = set.finish(show, look.cloth);
+  glow.base.value.setRGB(...look.lamp);
   const fire = motion ? pyro(scene, room) : null;
   const air = haze(scene);
   const screen = scene.getObjectByName("Main screen");
@@ -1337,12 +1485,13 @@ export function venue(scene, show) {
     gold = new T.Color(0xffdd93),
     lit = new T.Color(),
     lamp = new T.Color(),
-    blue = new T.Color(0.41, 0.68, 1),
+    blue = new T.Color(...look.beam),
     white = new T.Color(1, 1, 1);
   const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   let edgeWash = false;
   return {
     tier,
+    look,
     rows,
     productionModules,
     count: audience.count,
@@ -1367,7 +1516,7 @@ export function venue(scene, show) {
       air(t, fx.haze, tint, fx.wash, motion);
       audience.animate(t, heat, sample);
       audience.stage.setRGB(...(tint ?? [0, 0, 0])).multiplyScalar(fx.wash);
-      glow.tint.value.setRGB(...(tint ?? [0.36, 0.69, 1]));
+      glow.tint.value.setRGB(...(tint ?? look.lamp));
       glow.wash.value = tint ? fx.wash : 0;
       beam.tint.value.copy(blue);
       if (tint) beam.tint.value.lerp(lamp.setRGB(...tint), fx.wash);

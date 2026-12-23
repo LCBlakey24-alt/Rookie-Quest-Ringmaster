@@ -4,6 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
+import { lookFor } from "./ringside-rooms.mjs";
 
 const tau = 2 * Math.PI;
 const navy = "#0b1324";
@@ -285,20 +286,102 @@ function stairs(accent) {
 
 // The hall floor is painted concrete. The checked mats it used to imitate
 // are now padded panels of their own, so keep it plain and dark.
-function floor() {
+// The floor inside the barricade, 12.52 m across, in the room's finish:
+// painted concrete, a maple court, parquet, dark stage boards or mown turf. The dark
+// square under the ring is the same in every room.
+export const floorStyles = ["concrete", "court", "parquet", "boards", "turf"];
+function floor(style = "concrete", accent = "#d4af37") {
   const map = surface(1024, 1024, (c, w, h) => {
-    c.fillStyle = "#121821";
-    c.fillRect(0, 0, w, h);
-    // Scuffs and a little unevenness in the paint, fixed by a seed.
     let seed = 7;
     const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    for (let i = 0; i < 2600; i++) {
-      c.fillStyle = next() < 0.5 ? "#0c1118" : "#18202b";
-      c.globalAlpha = 0.18 + 0.3 * next();
-      const r = 1 + 7 * next() ** 3;
-      disc(c, next() * w, next() * h, r, c.fillStyle);
+    const metre = w / 12.52;
+    if (style === "court" || style === "boards") {
+      // Long boards with staggered joints. Maple for a court, dark stained
+      // pine for a stage.
+      const board = (style === "court" ? 0.057 : 0.14) * metre;
+      for (let x = 0, k = 0; x < w; x += board, k++) {
+        let y = -next() * 2.4 * metre;
+        while (y < h) {
+          const length = (1.4 + 1.2 * next()) * metre;
+          const tone = 0.86 + 0.24 * next();
+          c.fillStyle =
+            style === "court"
+              ? `rgb(${138 * tone}, ${92 * tone}, ${52 * tone})`
+              : `rgb(${40 * tone}, ${28 * tone}, ${21 * tone})`;
+          c.fillRect(x, y, board + 0.5, length);
+          c.fillStyle = style === "court" ? "#3a24138c" : "#0a0604b0";
+          c.fillRect(x, y, board, 1);
+          y += length;
+        }
+        c.fillStyle = style === "court" ? "#4a2e1a59" : "#06030280";
+        c.fillRect(x, 0, 1, h);
+      }
+      for (let i = 0; i < 1400; i++) {
+        c.fillStyle = next() < 0.5 ? "#00000022" : "#ffffff10";
+        disc(c, next() * w, next() * h, 1 + 5 * next() ** 3, c.fillStyle);
+      }
+      if (style === "court") {
+        // A painted line round the floor in the show's colour, outside the mats.
+        c.strokeStyle = accent;
+        c.globalAlpha = 0.8;
+        c.lineWidth = 0.05 * metre;
+        c.beginPath();
+        c.arc(w / 2, h / 2, 5.55 * metre, 0, tau);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+    } else if (style === "parquet") {
+      // Basket-weave blocks: four strips to a square, alternating direction.
+      const block = 0.28 * metre,
+        strip = block / 4;
+      for (let row = 0; row * block < h; row++)
+        for (let col = 0; col * block < w; col++) {
+          const across = (row + col) % 2 === 0;
+          for (let k = 0; k < 4; k++) {
+            const tone = 0.84 + 0.28 * next();
+            c.fillStyle = `rgb(${104 * tone}, ${66 * tone}, ${38 * tone})`;
+            const x = col * block + (across ? 0 : k * strip),
+              y = row * block + (across ? k * strip : 0);
+            const width = across ? block : strip,
+              height = across ? strip : block;
+            c.fillRect(x, y, width, height);
+            c.fillStyle = "#1e120a80";
+            c.fillRect(x, y, width, 1);
+            c.fillRect(x, y, 1, height);
+          }
+        }
+    } else if (style === "turf") {
+      // A football pitch: mown in bands, with its white centre circle.
+      const band = 1.565 * metre;
+      for (let k = 0; k * band < w; k++) {
+        c.fillStyle = k % 2 ? "#24401f" : "#305229";
+        c.fillRect(k * band, 0, band + 1, h);
+      }
+      for (let i = 0; i < 26000; i++) {
+        c.fillStyle = next() < 0.5 ? "#16290f59" : "#4d773f4d";
+        c.fillRect(next() * w, next() * h, 1, 2 + 3 * next());
+      }
+      c.strokeStyle = "#d9e2d2";
+      c.globalAlpha = 0.85;
+      c.lineWidth = 0.1 * metre;
+      c.beginPath();
+      c.arc(w / 2, h / 2, 5.55 * metre, 0, tau);
+      c.moveTo(0, h / 2);
+      c.lineTo(w, h / 2);
+      c.stroke();
+      c.globalAlpha = 1;
+    } else {
+      c.fillStyle = "#121821";
+      c.fillRect(0, 0, w, h);
+      // Scuffs and a little unevenness in the paint, fixed by a seed.
+      for (let i = 0; i < 2600; i++) {
+        c.fillStyle = next() < 0.5 ? "#0c1118" : "#18202b";
+        c.globalAlpha = 0.18 + 0.3 * next();
+        const r = 1 + 7 * next() ** 3;
+        disc(c, next() * w, next() * h, r, c.fillStyle);
+      }
+      c.globalAlpha = 1;
     }
-    c.globalAlpha = 1;
     c.translate(w / 2, h / 2);
     c.rotate(tau / 8);
     const radius = (2.71 * w) / 12.52;
@@ -307,7 +390,9 @@ function floor() {
     c.shadowBlur = 31;
     c.fillRect(-radius, -radius, radius * 2, radius * 2);
   });
-  return [new T.CircleGeometry(6.26, 48).rotateX(-tau / 4), new T.MeshLambertMaterial({ map })];
+  const material = new T.MeshLambertMaterial({ map });
+  material.userData.style = style;
+  return [new T.CircleGeometry(6.26, 48).rotateX(-tau / 4), material];
 }
 
 // The canvas wraps over a padded lip at the edge of the deck, and the skirt
@@ -482,6 +567,7 @@ function mats() {
 
 export function ringKit(show, levels) {
   const accent = show.colour || "#d4af37";
+  const look = lookFor(show);
   const name = show.name.toUpperCase();
   return {
     mat: deck(name, accent),
@@ -491,7 +577,7 @@ export function ringKit(show, levels) {
     white: cable("#ede5d6"),
     post: post(accent, levels),
     stairs: stairs(accent),
-    floor: floor(),
+    floor: floor(look.floor, accent),
     lip: lip(canvasWidth / 2),
     mats: mats(),
   };

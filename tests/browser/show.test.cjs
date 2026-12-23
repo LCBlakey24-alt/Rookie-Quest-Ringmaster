@@ -195,7 +195,11 @@ test("every part of a wrestler casts a shadow and the skin, boots and gear recei
 test("the display pass takes its lighting plan from the shared constants", async () => {
   const { show } = await load();
   const source = fs.readFileSync("ui/js/ringside-focus.mjs", "utf8");
-  assert.match(source, /stage: \{ value: new T\.Vector3\(show\.pool, show\.spill, show\.house\) \}/);
+  assert.match(source, /stage: \{ value: new T\.Vector3\(show\.pool, show\.spill, house\) \}/);
+  // A room sets its own house level. Without one it is the shared constant.
+  assert.match(source, /function broadcastFocus\(renderer, scene, house = show\.house\)/);
+  const arena = fs.readFileSync("ui/js/ringside-arena.mjs", "utf8");
+  assert.match(arena, /broadcastFocus\(renderer, scene, [\w.]+\.look\.house\)/);
   // The same fall-off as houseLight(), per pixel.
   assert.match(source, /1\.-smoothstep\(stage\.x,stage\.y,length\(at\.xz\)\)/);
   assert.match(source, /1\.-smoothstep\(\.5\*spot\.z,1\.7\*spot\.z,length\(at\.xz-spot\.xy\)\)/);

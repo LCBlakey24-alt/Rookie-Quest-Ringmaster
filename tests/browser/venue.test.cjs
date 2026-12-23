@@ -18,6 +18,8 @@ async function setup(t) {
     moveTo() {},
     lineTo() {},
     stroke() {},
+    fill() {},
+    closePath() {},
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
   };

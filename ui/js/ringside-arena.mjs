@@ -364,7 +364,7 @@ export function arena(show) {
     house = venue(scene, show),
     ref = refereeCast(show.refereeName);
   const shadows = contactShadows(scene);
-  const film = broadcastFocus(renderer, scene);
+  const film = broadcastFocus(renderer, scene, house.look.house);
   const shade = keyShadows(renderer, scene);
   const axis = new T.Vector3();
   const subject = new T.Vector3();
