@@ -33,6 +33,11 @@ const seek = (page, time) =>
   }, time);
 const playing = async (page, on) => {
   if (((await page.textContent("#togglePlay")) === "Pause") !== on) await page.click("#togglePlay");
+  // A busy computer can answer the next question before it has handled the click.
+  await page.waitForFunction(
+    (on) => (document.getElementById("togglePlay").textContent === "Pause") === on,
+    on,
+  );
 };
 // The clock runs, so wait for the music rather than guess how long it takes.
 const until = (page, music) =>
