@@ -369,9 +369,35 @@ Known limits.
 
 - The skirt is a fitted model of a hanging curtain, not a cloth simulation. Nothing collides with it, and it has no folds beyond its baked pleats. No wrestler ever leaves the ring or lands on the apron, so nothing touches it.
 - The swing uses the receiver's current position, not where the fall happened, so a receiver who rolls away moves the strongest part of the swing with them.
-- The swing is a few centimetres at most. It reads clearly only in a close view. In **Broadcast** and **Ringside** the skirt is low in the picture or under the score strip, and the **Orbit** camera cannot drop low enough to look at it.
+- The swing is a few centimetres at most. It reads clearly only in a close view. After the opening bell, **Broadcast** and **Ringside** keep the skirt low in the picture or under the score strip, and the **Orbit** camera cannot drop low enough to look at it.
 - The mats are flat. They do not dent under the steps or sag at the seams.
 - The cost of redrawing the cloth each frame was not measured on a graphics card.
+
+### Ring apron artwork
+
+Sell **Name on the ring** on the booking board and that sponsor's artwork hangs on the ring in every 3D match of the show.
+
+- **Artwork.** Each of the 40 invented sponsors has its own panel: an original emblem, the name, the slogan and the brand's colour. The panels are drawn in code by `ui/js/ringside-apronart.mjs`. There are no image files. A very bright brand colour becomes the lettering on dark cloth, so no apron outshines the canvas.
+- **Sides.** The sponsor takes two opposite sides, including the one that faces the main cameras. The promotion keeps the other two. A show without a ring sponsor has the promotion's own print on all four, as before.
+- **Opening shot.** After the title card, **Broadcast** holds on the whole ring for just over a second, with both near sides above the name strip. Then it pushes in and ends where it always did. The strip credits the ring sponsor for about two seconds, then shows the match type or title. Every match opens this way, with a sponsor or without. The match cards and the other cameras are unchanged.
+- **Replays.** The artwork comes from the sponsor payment saved with the show, so an old replay keeps its own sponsor whatever is sold later. If the brand is no longer on the list, the promotion's print is used.
+- **Elsewhere.** The booking board previews the chosen panel, the sponsor list shows all 40, and the [Arena Workshop](ARENA_WORKSHOP.md) tries them on any ring shape.
+
+Run `npm test` for `tests/browser/apron-art.test.cjs`. It checks:
+
+- every sponsor has its own emblem, inside its box, and an unknown brand has none;
+- names and slogans keep at least 5:1 contrast with the cloth;
+- the sponsor and promotion alternate round four, five and six-sided rings;
+- in the opening shot both near sides and both wrestlers are inside the picture, above the strip, with nothing solid in the way in any of the rooms;
+- the shot and the credit happen once, for singles and tag matches of 3, 12 and 30 minutes.
+
+`tests/browser/production-inventory.cjs` books a sponsor in a real career. It reads the cloth's colour and the credit from the live 3D match and its archived replay, checks that the ring is paid for once, and checks that a later deal does not change the old replay.
+
+Known limits.
+
+- The apron is clear for only a second or two. After that the cameras are close and the strip covers it. **Arena** and **Orbit** still show it, partly behind the strip.
+- The sponsor names and emblems were invented here. They were not checked against real trademarks.
+- There is no choice of side, layout or colour, and a show has one ring sponsor.
 
 ### Impact timing
 

@@ -24,7 +24,11 @@ saves, apply charges, change the booking ledger, or alter a completed report.
   turnbuckle pads per corner and three segmented ropes on each side. The
   ring camera has an unobstructed central view even with the overhead rig.
   Every repeated part has a stable asset family and support chain, and the
-  per-side `APRON_1` to `APRON_n` slots are reserved for future apron artwork.
+  per-side `APRON_1` to `APRON_n` slots each carry a printed panel. **Apron
+  artwork** puts one of the 40 invented sponsors on every other side, starting
+  with the side the Ring view faces. A five-sided ring has one pair of
+  neighbours alike. The other sides, or all of them, read YOUR PROMOTION. The
+  choice is free, is a preview only and is exported as `apronSponsor`.
   These are procedural scene recipes, not production-ready models, and do not
   simulate different ring shapes in playable matches yet. The exported
   layout v2 adds `ringSides` and includes the individual ring parts.
@@ -48,7 +52,11 @@ fence. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
 A downloaded Workshop layout still does not reach a match. The match places each
 part on its own stage, so positions can differ from the preview, and the
 over-ring frame hangs from the roof instead of standing on posts. Five and
-six-sided rings, stage styles and apron artwork are still Workshop previews.
+six-sided rings and stage styles are still Workshop previews.
+
+The same [apron artwork](RINGSIDE.md#ring-apron-artwork) hangs in a match, but
+the sponsor there is the one sold as **Name on the ring** on the booking board.
+The Workshop's choice does not sell or book anything.
 
 ## Next implementation milestones
 
@@ -91,7 +99,8 @@ The pure tests cover every subset of available equipment per tier and ring
 shape (locks, unique placement/support references, room bounds, clear
 entrance, media aspect and cost), plus polygon dimensions, distinct apron
 slots, post clearance, corners and rope-to-pad connections. The browser test
-switches all three shapes in a stadium, checks cost and exported v2 layout,
+switches all three shapes in a stadium, changes the apron artwork, checks cost
+and exported v2 layout,
 retains the shape on a venue downgrade, verifies 360px width and no career
 writes, and deliberately disables WebGL to verify the form still works. No physical
 device FPS, purchases, match integration or finished assets are claimed.

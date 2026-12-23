@@ -5,6 +5,7 @@ import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
 import { lookFor } from "./ringside-rooms.mjs";
+import { apronPlan, chevrons, hasArt, panel, printPromotion, printSponsor } from "./ringside-apronart.mjs";
 
 const tau = 2 * Math.PI;
 const navy = "#0b1324";
@@ -20,19 +21,6 @@ function hem(c, w, h, inset, colour, width) {
   c.strokeStyle = colour;
   c.lineWidth = width;
   c.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
-}
-
-function chevrons(c, x, y, h, accent) {
-  for (const colour of [accent, "#ebf4fc", accent]) {
-    c.strokeStyle = colour;
-    c.lineWidth = h * 0.17;
-    c.beginPath();
-    c.moveTo(x, y - h / 2);
-    c.lineTo(x + h * 0.39, y);
-    c.lineTo(x, y + h / 2);
-    c.stroke();
-    x += h * 0.31;
-  }
 }
 
 function deck(name, accent) {
@@ -103,48 +91,16 @@ function deck(name, accent) {
 // Furthest a baked pleat stands off the skirt's plane, in metres.
 export const pleatDepth = 0.016;
 
-function apron(name, accent) {
-  const map = surface(1536, 224, (c, w, h) => {
-    const fill = c.createLinearGradient(0, 0, 0, h);
-    fill.addColorStop(0, "#050c18");
-    fill.addColorStop(0.35, "#1d3051");
-    fill.addColorStop(1, navy);
-    c.fillStyle = fill;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2; i++) {
-      c.save();
-      if (i) {
-        c.translate(w, 0);
-        c.scale(-1, 1);
-      }
-      c.fillStyle = "#42587966";
-      for (let x = -60; x < 420; x += 36) {
-        c.beginPath();
-        c.moveTo(x, 0);
-        c.lineTo(x + 19, 0);
-        c.lineTo(x - 90, h);
-        c.lineTo(x - 109, h);
-        c.fill();
-      }
-      chevrons(c, 53, h / 2, 160, accent);
-      c.restore();
-    }
-    c.fillStyle = accent;
-    for (const y of [16, h - 22]) c.fillRect(0, y, w, 6);
-    for (let x = 24; x < w; x += 62) {
-      disc(c, x, 9, 5, "#879ab3");
-      disc(c, x, 9, 3, "#071123");
-    }
-    c.textAlign = "center";
-    c.fillStyle = "#f5f7ff";
-    c.font = "italic 900 100px Arial";
-    c.shadowColor = "#010614";
-    c.shadowOffsetY = 5;
-    c.fillText(name, w / 2, 132, 1040);
-    c.font = "bold 25px Arial";
-    c.fillStyle = accent;
-    c.fillText("P R O   W R E S T L I N G", w / 2, 174);
-  });
+// One pleated cloth, and the print that hangs on each side of the ring.
+function apron(name, accent, sponsor) {
+  const print = (draw, design) =>
+    new T.MeshPhongMaterial({
+      map: surface(panel.width, panel.height, (c, w, h) => draw(c, w, h, design)),
+      shininess: 10,
+      specular: 0x111a2c,
+    });
+  const prints = { promotion: print(printPromotion, { name, accent }) };
+  if (sponsor) prints.sponsor = print(printSponsor, sponsor);
   // Pleats widen below the line of eyelets, keeping the header taut.
   const geometry = new T.PlaneGeometry(5.39, skirt.drop, 120, 16);
   const { position, uv } = geometry.attributes;
@@ -156,7 +112,7 @@ function apron(name, accent) {
     position.setY(i, position.getY(i) + 0.011 * free * fold);
   }
   geometry.computeVertexNormals();
-  return [geometry, new T.MeshPhongMaterial({ map, shininess: 10, specular: 0x111a2c })];
+  return [geometry, apronPlan(4, sponsor).map((side) => prints[side])];
 }
 
 // Clamp each face to an inset box and offset along the curved normal.
@@ -569,9 +525,11 @@ export function ringKit(show, levels) {
   const accent = show.colour || "#d4af37";
   const look = lookFor(show);
   const name = show.name.toUpperCase();
+  const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   return {
     mat: deck(name, accent),
-    apron: apron(name, accent),
+    apron: apron(name, accent, sponsor),
+    sponsor: sponsor?.id || "",
     pad: cushion(accent),
     trim: cable(accent),
     white: cable("#ede5d6"),
