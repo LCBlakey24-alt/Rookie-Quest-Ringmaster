@@ -110,3 +110,19 @@ test("the front boot comes through without the knee jumping", async () => {
     }
   }
 });
+
+// Stepping round the falling opponent, the pinner used to leave the outside
+// hand behind in the ring and walk their own chest through it.
+test("a pinner's forearms stay out of their own chest on the way down", async () => {
+  const each = await stage(booked(["Powerhouse", "Brawler"], 1), "cover");
+  for (const { label, pair } of each(null)) {
+    for (let dt = -1.8; dt <= 0.4; dt += 0.05) {
+      const parts = body(pair(dt).lead);
+      for (const [, a, b, r] of parts.filter(([part]) => part === "forearm"))
+        for (const [, c, d, s] of parts.filter(([part]) => part === "trunk")) {
+          const depth = 100 * (r + s - between(a, b, c, d));
+          assert.ok(depth < 11, `${label}: ${depth.toFixed(1)} cm at ${dt.toFixed(2)}`);
+        }
+    }
+  }
+});

@@ -188,11 +188,8 @@ export function fitCover(poses, rigs, frame, m, M, body) {
         ease(dt, -0.158, 0.023) * (1 - ease(dt, 0.008, 0.323)),
       );
     if (i === post) top.hands[i].y += 0.047 * turn;
-    actor.reach(
-      top.hands[i],
-      world(i === inside ? 0.125 : -0.035, 1.112, i === inside ? 0.33 : 0.59),
-      tackle,
-    );
+    // Both palms stay ahead of the chest as the body steps round the legs.
+    actor.reach(top.hands[i], i === inside ? world(0.125, 1.112, 0.33) : world(0.22, 0.95, 0.59), tackle);
     const free = world(i === inside ? 0.485 : 0.94, 0.587, -0.545);
     const slip = world(0.051, 0.28, 0.167 + 0.93 * (scale.x - 0.92) * ease(lower.x, 0.92, 1.1)).lerp(
       world(-0.083, 0.36 + 0.34 * high, -0.022 - 0.21 * high),
