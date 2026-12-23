@@ -1279,7 +1279,7 @@ function truss(scene, room, set, screen) {
     // the wall and the wide camera.
     if (screen.hired && z < -0.91) continue;
     // A low bank beside the wide camera is seen end on, its lamps in one glare.
-    const clear = screen.hired ? z > 0.75 && x > -0.4 && x < 0.65 : rows <= 12 && x > 0 && z > 0.2;
+    const clear = (screen.hired && z > 0.75 && x > -0.4 && x < 0.65) || (rows <= 12 && x > 0 && z > 0.2);
     for (const y of [rig - 0.49, rig]) box(x * ringRadius, y, z * ringRadius, width, 0.093, 0.26, steel, a);
     if (j % 2 === 0 && !room.outdoors) {
       const drop = roof - rig;
