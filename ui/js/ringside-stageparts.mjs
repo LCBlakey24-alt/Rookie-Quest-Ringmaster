@@ -228,8 +228,9 @@ export function stageParts({
       // Room to walk under, and no higher than the line of sight from the far
       // side of the ring to the foot of the screen. Where there isn't room for
       // both, the pillars stand without a bar across.
-      const eye = [room.run + 3, 2.3 - room.rise],
-        sight = screenBase + ((eye[1] - screenBase) * (z + 16.7)) / (eye[0] + 16.7);
+      // The stage, and so its screen, may be down on the floor.
+      const foot = screenBase + room.rise,
+        sight = foot + ((2.3 - foot) * (z + 16.7)) / (room.run + 3 + 16.7);
       const least = height(z) + 2.75,
         most = min(sight - 0.2, roof - 0.5),
         open = most < least;

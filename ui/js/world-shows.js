@@ -989,7 +989,7 @@
           "Fault Line",
           "fieldhouse",
           "brick",
-          "upside",
+          "shatter",
           { floor: "steel", beams: "sky", moves: "sweep" },
           ["square", 4.2],
           [[189], [66]],

@@ -39,6 +39,15 @@ export function nameLines(name) {
   return [words.slice(0, -1).join(" ").toUpperCase(), words.at(-1).toUpperCase()];
 }
 
+// A show that carries its company's initials has those on the small line and
+// all of its own name on the large one: "LNM" over "EN LLAMAS".
+export function showLines(name) {
+  const [, initials, own] = /^\s*(\p{Lu}{2,4})\s+(\S.*?)\s*$/u.exec(String(name ?? "")) ?? [];
+  // A name written all in capitals has no initials to pick out.
+  if (!initials || own === own.toUpperCase()) return nameLines(name);
+  return [initials, own.toUpperCase()];
+}
+
 // Words ---------------------------------------------------------------------
 
 // Lettering is drawn once and kept, then moved about as a picture. `look` is
@@ -580,21 +589,21 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 // Cards ---------------------------------------------------------------------
 
 function title(c, w, h, kit, { s }) {
-  const { rgb, second, name, special } = kit.show;
+  const { rgb, second, name, lines, special } = kit.show;
   backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true, second);
   const metal = special ? "#e8c25a" : css6(pale(rgb, 0.4));
   if (w > h) {
     // The last word is the mark, with the rest of the name riding on it.
-    const [small, large] = nameLines(name);
+    const [small, large] = lines;
     const push = 1 + (kit.motion ? 0.01 * Math.sin(0.5 * s) : 0);
     // An accent on a capital reaches up into the line above.
     const tall = small && /[\u0300-\u030c]/.test(large.normalize("NFD"));
     const size = h * (tall ? 0.24 : 0.29) * push,
-      y = h * (tall ? 0.57 : small ? 0.53 : 0.5) - size / 2;
+      y = h * (tall ? 0.57 : small ? 0.545 : 0.5) - size / 2;
     plate(c, w * 0.08, h * 0.24, w * 0.84, h * 0.54, "rgba(3, 7, 17, 0.62)");
     c.fillStyle = css(pale(rgb, 0.15));
     for (const line of [0.225, 0.785]) c.fillRect(w * 0.12, h * line, w * 0.76, h * 0.012);
-    if (small) set(c, kit.words(small), w / 2, h * 0.275, h * 0.1 * push, { most: w * 0.7 });
+    if (small) set(c, kit.words(small), w / 2, h * 0.262, h * 0.1 * push, { most: w * 0.7 });
     set(c, kit.words(large, "metal", metal), w / 2, y, size, { most: w * 0.74 });
     set(c, kit.words(special ? "SPECIAL EVENT" : "PRO WRESTLING"), w / 2, h * 0.105, h * 0.065, {
       most: w * 0.6,
@@ -604,13 +613,13 @@ function title(c, w, h, kit, { s }) {
     });
   } else {
     foot(c, w, h, 0.1, 0.7);
-    const lines = splitName(name);
-    lines.forEach((line, i) =>
+    const rows = splitName(name);
+    rows.forEach((line, i) =>
       set(
         c,
         kit.words(line, "metal", metal),
         w / 2,
-        h * (0.44 + 0.1 * (i - (lines.length - 1) / 2)),
+        h * (0.44 + 0.1 * (i - (rows.length - 1) / 2)),
         h * 0.075,
         {
           most: w * 0.88,
@@ -1025,6 +1034,7 @@ export function graphics(
       rgb,
       second: show.second ? rgbOf(show.second) : null,
       name: String(show.name || "Ringmaster").toUpperCase(),
+      lines: showLines(show.name || "Ringmaster"),
       special: Boolean(show.special),
       sponsor: show.ringSponsor?.name ? show.ringSponsor : null,
     },
