@@ -3,8 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-// The spinebuster off the ropes and the caught kick into a back-to-back
-// driver: which matches show them, and what the bodies do in them.
+// The spinebuster off the ropes, the caught kick into a back-to-back driver
+// and the pop-up cutter: which matches show them, and what the bodies do.
 const window = {};
 for (const file of ["ai", "match"])
   vm.runInNewContext(fs.readFileSync("ui/js/ringside-" + file + ".js", "utf8"), { window });
@@ -44,38 +44,56 @@ const pairs = [
   ["Striker", "Technician"],
 ];
 
-test("only matches stamped with the new move set show them, and nothing else about those matches moves", () => {
-  const shown = new Set();
-  for (const styles of pairs) {
-    const archived = M.program(booked(styles), true);
-    const current = M.program(booked(styles, 1), true);
-    for (const b of beatsOf(archived, "powerbomb"))
-      assert.ok(!["spinebuster", "driver"].includes(b.form), "an archived match keeps the throws it had");
-    assert.equal(current.duration, archived.duration);
-    assert.deepEqual(plain(current.sounds), plain(archived.sounds));
-    assert.deepEqual(
-      current.chapters.map((c) => c.at),
-      archived.chapters.map((c) => c.at),
-    );
-    for (const { at } of archived.chapters) {
-      const [now, before] = [current, archived].map((run) => {
-        const { form, variant, title, ...rest } = plain(run.at(at).beat) ?? {};
-        return rest;
-      });
-      assert.deepEqual(now, before);
-    }
-    for (const b of beatsOf(current, "powerbomb")) {
-      shown.add(b.form);
-      // The caption follows the move, even at the start of the exchange.
-      const words = {
-        spinebuster: { "-3": /into the ropes/, "-1": /catches/, 0.5: /spinebuster/ },
-        driver: { "-3": /catches the kick/, "-1": /back to back/, 0.5: /sits out/ },
-      };
-      for (const [after, said] of Object.entries(words[b.form] ?? {}))
-        assert.match(current.at(b.start + b.landing * b.length + Number(after)).desk.line, said);
-    }
-  }
-  assert.ok(shown.has("spinebuster") && shown.has("driver"), [...shown].join());
+// The slams each move book adds to the ones an unstamped report shows.
+const books = [[], ["spinebuster", "driver"], ["spinebuster", "driver", "cutter"]];
+const added = books.at(-1);
+
+test("a match only shows moves from the book it was stamped with, and nothing else about it moves", () => {
+  const shown = books.map(() => new Set());
+  for (const styles of pairs)
+    for (const book of [1, 2])
+      for (const week of [3, 4, 5]) {
+        const plan = (n) => {
+          const m = booked(styles, n);
+          m.context.week = week;
+          return M.program(m, true);
+        };
+        const archived = plan();
+        const current = plan(book);
+        for (const b of beatsOf(archived, "powerbomb"))
+          assert.ok(!added.includes(b.form), "an archived match keeps the throws it had");
+        assert.equal(current.duration, archived.duration);
+        // The kick that sets up a cutter is heard. It is not a strike landed.
+        const kicks = beatsOf(current, "powerbomb")
+          .filter((b) => b.form === "cutter")
+          .map((b) => b.start + b.landing * b.length - 3.36);
+        const sounds = plain(current.sounds).filter((s) => !(s.sound === "strike" && kicks.includes(s.at)));
+        assert.equal(current.sounds.length - sounds.length, kicks.length);
+        assert.deepEqual(sounds, plain(archived.sounds));
+        assert.deepEqual(
+          current.chapters.map((c) => c.at),
+          archived.chapters.map((c) => c.at),
+        );
+        for (const { at } of archived.chapters) {
+          const [now, before] = [current, archived].map((run) => {
+            const { form, variant, title, ...rest } = plain(run.at(at).beat) ?? {};
+            return rest;
+          });
+          assert.deepEqual(now, before);
+        }
+        for (const b of beatsOf(current, "powerbomb")) {
+          if (added.includes(b.form)) shown[book].add(b.form);
+          // The caption follows the move, even at the start of the exchange.
+          const words = {
+            spinebuster: { "-3": /into the ropes/, "-1": /catches/, 0.5: /spinebuster/ },
+            driver: { "-3": /catches the kick/, "-1": /back to back/, 0.5: /sits out/ },
+            cutter: { "-3": /doubles .* over/, "-1": /throws .* up/, 0.5: /with a cutter/ },
+          };
+          for (const [after, said] of Object.entries(words[b.form] ?? {}))
+            assert.match(current.at(b.start + b.landing * b.length + Number(after)).desk.line, said);
+        }
+      }
+  for (const [i, forms] of books.entries()) assert.deepEqual([...shown[i]].sort(), [...forms].sort());
 });
 
 // Attacker and opponent as [model, girth, height].
@@ -117,13 +135,14 @@ async function stage() {
           joints: require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p)),
           scale: new Vector3(girth, height, 1),
         }));
-        const poses = (dt) => {
+        const poses = (dt, variant = beat.variant) => {
           const u = beat.landing + dt / beat.length;
-          return activePoses(m, tracks, rigs, { ...run.at(beat.start + u * beat.length), beat, u }, M);
+          const frame = { ...run.at(beat.start + u * beat.length), beat: { ...beat, variant }, u };
+          return activePoses(m, tracks, rigs, frame, M);
         };
         // Pivots of both wrestlers in ring metres.
-        const pair = (dt) => {
-          const out = poses(dt).map((p, side) => {
+        const pair = (dt, variant) => {
+          const out = poses(dt, variant).map((p, side) => {
             const { joints, scale } = rigs[side];
             const matrices = joints.map(() => new Matrix4());
             poseRig(matrices, joints, p);
@@ -181,9 +200,57 @@ test("a back-to-back driver ends in a sit-out with the opponent upside down and 
   }
 });
 
+test("a pop-up cutter throws the opponent overhead and puts both of them down, heads together", async () => {
+  const each = await stage();
+  for (const { label, pair } of each("cutter")) {
+    // The kick meets the body.
+    const kick = pair(-3.35);
+    const belly = kick.opponent[0].clone().lerp(kick.opponent[1], 0.6);
+    const boot = Math.min(...[10, 16].map((i) => kick.lead[i].distanceTo(belly)));
+    assert.ok(boot < 0.34, `${label}: boot ${boot.toFixed(3)} from the body`);
+    // Up past the shoulders, upright, with nothing but the hands below.
+    const top = pair(-0.7);
+    assert.ok(top.opponent[0].y > top.lead[4].y, label + ": seat over the attacker's head");
+    assert.ok(top.opponent[4].y > top.opponent[0].y + 0.4, label + ": upright");
+    // Down on the front and the back, facing opposite ways.
+    const { lead, opponent } = pair(0);
+    for (const [who, set] of Object.entries({ lead, opponent }))
+      for (const i of [0, 3]) assert.ok(set[i].y < 0.22, `${label}: ${who} ${i} at ${set[i].y.toFixed(3)}`);
+    const line = (set) => set[3].clone().sub(set[0]).setY(0).normalize();
+    assert.ok(line(lead).dot(line(opponent)) < -0.6, label + ": bodies point opposite ways");
+    const heads = lead[4].distanceTo(opponent[4]);
+    assert.ok(heads > 0.15 && heads < 0.42, `${label}: heads ${heads.toFixed(3)} apart`);
+    for (const wrist of [7, 13]) {
+      const reach = lead[wrist].distanceTo(opponent[4]);
+      assert.ok(reach < 0.3, `${label}: hand ${reach.toFixed(3)} from the head`);
+    }
+  }
+});
+
+test("the exchange worked the other way round is its mirror image, hand for hand", async () => {
+  const each = await stage();
+  const swap = [0, 1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 5, 6, 7, 8, 9, 10];
+  for (const form of added)
+    for (const { label, beat, pair } of each(form)) {
+      // After its landing a spinebuster gets up with the classic recovery,
+      // which leads with the same leg from either corner.
+      const until = form === "spinebuster" ? 0 : 2.1;
+      for (let dt = -4.2; dt <= until; dt += 0.05) {
+        const [one, other] = [1, -1].map((side) => pair(dt, side * beat.variant));
+        for (const who of ["lead", "opponent"])
+          for (const [i, q] of one[who].entries()) {
+            const twin = other[who][swap[i]].clone();
+            twin.z *= -1;
+            const off = q.distanceTo(twin);
+            assert.ok(off < 0.001, `${label}: ${who} ${i} is ${off.toFixed(3)} out at ${dt.toFixed(2)}`);
+          }
+      }
+    }
+});
+
 test("nobody jumps between frames, and a seek in any order gives the same pose", async () => {
   const each = await stage();
-  for (const form of ["spinebuster", "driver"])
+  for (const form of added)
     for (const { label, beat, poses, pair } of each(form)) {
       const first = Math.ceil(-beat.landing * beat.length * hz),
         last = Math.floor((1 - beat.landing) * beat.length * hz) - 1;
