@@ -3,10 +3,13 @@ import { ramp, rampHeight } from "./ringside-footwork.mjs";
 import { lampAim } from "./ringside-stagefx.mjs";
 import { portal } from "./ringside-portal.mjs";
 import { OPTIONS, available } from "./arena-kit.mjs";
-import { inSection, sectorSeats, spectators, staff, standers, standRow } from "./ringside-crowd.mjs";
+import { inSection, seating, spectators, standers, standRow } from "./ringside-crowd.mjs";
+import { barricade, barricadeFor, facing, reach, wall as usualWall, wallFor } from "./hall-plan.mjs";
+import { barricades, ringside } from "./ringside-barricade.mjs";
+import { grandstands, wallSpots } from "./ringside-bowl.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
 import { looks, tierOf } from "./ringside-rooms.mjs";
-import { cloths, local, screenBase, stageSet, walkway, wallFinish } from "./ringside-stageset.mjs";
+import { cloths, local, screenBase, stageSet, walkway } from "./ringside-stageset.mjs";
 const tau = 2 * Math.PI;
 // Stage fixtures within beamReach[0] m of the walker track them fully, and
 // past beamReach[1] they keep their sweep.
@@ -577,7 +580,13 @@ const white = 0xe6f6ff,
 export function roomFor(show) {
   const tier = tierOf(show);
   const { rows, floor = 0, wings, rig, trim } = rooms[tier];
+  // The rows follow the barricade's shape, and move out with it.
+  const kind = barricadeFor(show, tier),
+    wall = wallFor(show),
+    out = wall - usualWall;
+  const shape = barricade(kind, wall);
   const last = standRow(rows - 1, floor);
+  last.radius += out;
   const radius = last.radius + 2.08;
   const roof = Math.max(rig + 1.74, last.y + 5.31);
   const portalWidth = 6.38 + wings * 0.61;
@@ -587,6 +596,11 @@ export function roomFor(show) {
     look: looks[tier],
     rows,
     floor,
+    barricade: kind,
+    shape,
+    wall,
+    out,
+    ...seating({ rows, floor, shape, out }),
     wings,
     rig,
     trim,
@@ -653,46 +667,6 @@ function scenery(scene) {
   return { box, wall, panel, curtain, flare, edgeLight, stepLight, finish };
 }
 
-// Trim the last two arc segments to the sides of the ramp, instead of
-// letting their padded corners and the edge lights occupy the same space.
-function barricades({ box }, accent) {
-  const step = tau / 24,
-    radius = 6.38 / Math.cos(step / 2),
-    lane = 1.95;
-  const cut = Math.asin(lane / radius);
-  for (let j = 0; j < 24; j++) {
-    if (j === 11 || j === 12) continue;
-    const start = j === 13 ? Math.PI + cut : j * step;
-    const end = j === 10 ? Math.PI - cut : (j + 1) * step;
-    const a = (start + end) / 2,
-      x = Math.sin(a),
-      z = Math.cos(a);
-    const half = (end - start) / 2,
-      width = 2 * radius * Math.sin(half),
-      r = radius * Math.cos(half);
-    box(x * r, -0.594, z * r, width, 0.89, 0.21, 0x121b2d, a);
-    box(x * r, -0.126, z * r, width - 0.022, 0.097, 0.263, 0x40495a, a);
-    box(x * (r - 0.109), -0.452, z * (r - 0.109), width - 0.09, 0.51, 0.049, 0x1c273b, a);
-    box(x * (r - 0.12), -0.76, z * (r - 0.12), width - 0.07, 0.035, 0.03, accent, a);
-    box(x * (r - 0.12), -0.883, z * (r - 0.12), width - 0.18, 0.084, 0.038, steel, a);
-  }
-  const front = radius * Math.cos(cut);
-  const slope = 0.19,
-    length = (10 - front) / Math.cos(slope);
-  const top = -0.126 + (length * Math.sin(slope)) / 2,
-    mid = -(front + 10) / 2;
-  for (const d of [-1, 1]) {
-    box(lane * d, top - Math.cos(slope), mid - Math.sin(slope), 0.13, 2, length, 0x121b2d, 0, slope);
-    box(lane * d, top, mid, 0.193, 0.097, length, 0x40495a, 0, slope);
-    box((lane - 0.07) * d, top - 0.19, mid - 0.036, 0.019, 0.037, length, accent, 0, slope);
-    for (let i = 0; i <= 4; i++) {
-      const at = ((10 - front) * i) / 4,
-        height = 0.95 + at * Math.tan(slope);
-      box(lane * d, height / 2 - 1.03, -front - at, 0.19, height, 0.084, steel);
-    }
-  }
-}
-
 // A fieldhouse hangs pennant banners from the top of its walls, cut to a
 // point. Each takes its colour from the instance: the show's colour or trim.
 function pennant() {
@@ -728,17 +702,7 @@ function feature(scene, room, set) {
   const { look, radius, roof, last, accent, trim, rows } = room;
   const { box, flare } = set;
   // Wall positions round the room, leaving out the stage end.
-  const around = (count, r) => {
-    const out = [];
-    for (let j = 0; j < count; j++) {
-      const a = ((j + 0.5) * tau) / count,
-        x = Math.sin(a) * r,
-        z = Math.cos(a) * r;
-      if (z < 0 && Math.abs(x) < Math.min(r * 0.87, 10.2)) continue;
-      out.push({ a, x, z });
-    }
-    return out;
-  };
+  const around = (count, r) => wallSpots(room, count, r).map(({ x, z, angle }) => ({ a: angle, x, z }));
   if (!look.feature) return;
   const group = new T.Group();
   group.name = look.feature;
@@ -837,9 +801,11 @@ function feature(scene, room, set) {
       bays = 7,
       bay = (top - foot) / bays,
       lean = Math.atan2(0.64, bay);
+    const aisle = standRow(room.floor, room.floor).radius + room.out - 0.98;
     for (const degrees of [62, 118, -62, -118]) {
-      const a = (degrees * Math.PI) / 180;
-      const { put, glow } = local(set, { x: Math.sin(a) * 11.12, z: Math.cos(a) * 11.12, yaw: a + Math.PI });
+      const a = (degrees * Math.PI) / 180,
+        far = reach(room.shape, aisle, a);
+      const { put, glow } = local(set, { x: Math.sin(a) * far, z: Math.cos(a) * far, yaw: facing(room.shape, aisle, a) + Math.PI });
       for (const across of [-0.32, 0.32])
         for (const out of [-0.2, 0.2]) put(across, (foot + top) / 2, out, 0.07, top - foot, 0.07, 0x7d8b9c);
       for (let k = 0; k < bays; k++) {
@@ -857,154 +823,6 @@ function feature(scene, room, set) {
           put(across, y, 0.42, 0.34, 0.34, 0.03, 0xf4fbff);
           glow(across, y, 0.5, 1.7);
         }
-    }
-  }
-}
-
-function grandstands(scene, room, set) {
-  const { tier, look, rows, floor, trim, accent, last, radius, roof } = room;
-  const { box, wall, panel, curtain, flare, stepLight } = set;
-  const [backWall, shade, light] = look.walls;
-  const span = Math.max(42, radius * 2 + 1);
-  box(0, -1.18, 0, span, 0.29, span, look.ground);
-  // One-sided ceiling keeps the overhead replay camera clear in low halls.
-  const ceiling = mesh(
-    scene,
-    new T.PlaneGeometry(span, span),
-    new T.MeshBasicMaterial({ color: look.ceiling }),
-    0,
-    roof,
-    0,
-  );
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.name = "Ceiling";
-
-  // Stepped grandstands share exact rise, run and aisle clearance with the seats.
-  for (let r = 0; r < rows; r++) {
-    const { radius: rad, y, flat } = standRow(r, floor);
-    if (flat) {
-      // A folding chair under each fan on the arena floor, set back a
-      // little so a seated fan's hips land on it.
-      for (let sector = 0; sector < 24; sector++)
-        for (const { x, z, angle } of sectorSeats(sector, r, floor)) {
-          const out = [Math.sin(angle), Math.cos(angle)];
-          box(x - out[0] * 0.08, y + 0.4, z - out[1] * 0.08, 0.44, 0.05, 0.42, 0x262b35, angle);
-          box(x + out[0] * 0.17, y + 0.64, z + out[1] * 0.17, 0.42, 0.4, 0.035, 0x1d222b, angle);
-        }
-      continue;
-    }
-    // Close the cut ends of the stands beside the stage, up to each row's
-    // floor, so nobody sees out of the building between them and the set. The
-    // walkway behind each tier is closed as well, back to the next row or wall.
-    if (rad > 14.3) {
-      const along = (radius) => -Math.sqrt(radius * radius - 10.2 ** 2);
-      const next = r + 1 < rows ? standRow(r + 1, floor) : { radius: radius + 0.4, y };
-      const top = Math.max(y, next.y - 0.61),
-        start = along(rad - 0.4),
-        end = along(next.radius - 0.35);
-      for (const d of [-1, 1])
-        box(d * 10.24, (top - 1.03) / 2, (start + end) / 2, 0.08, top + 1.03, start - end, look.risers[0]);
-    }
-    for (let k = 0; k < 48; k++) {
-      const a = ((k + 0.5) * tau) / 48,
-        x = Math.sin(a),
-        z = Math.cos(a);
-      if (!inSection(x * rad, z * rad)) continue;
-      box(rad * x, y - 0.31, rad * z, 0.132 * rad, 0.61, 0.8, look.risers[r % 2], a);
-      if (k % 2 === 0) {
-        const b = (k * tau) / 48;
-        box(Math.sin(b) * (rad - 0.32), y, Math.cos(b) * (rad - 0.32), 0.144, 0.06, 0.16, look.seats, b);
-        // Steady lamps in the risers mark both sides of each aisle.
-        if (rows >= 9)
-          for (const d of [-1, 1]) {
-            const c = b + d * 0.0165,
-              r = rad - 0.42;
-            if (inSection(Math.sin(c) * r, Math.cos(c) * r)) stepLight(Math.sin(c) * r, y - 0.09, Math.cos(c) * r, b);
-          }
-      }
-    }
-  }
-  if (floor) {
-    // The lower bowl rises behind a padded wall with an LED ribbon board.
-    const { radius: front, y: base } = standRow(floor, floor);
-    const r = front - 0.5,
-      height = base + 1.15;
-    for (let k = 0; k < 32; k++) {
-      const a = ((k + 0.5) * tau) / 32,
-        x = Math.sin(a),
-        z = Math.cos(a);
-      if (!inSection(x * r, z * r)) continue;
-      const w = 2 * r * Math.sin(Math.PI / 32) + 0.02;
-      box(x * r, height / 2 - 1.03, z * r, w, height, 0.16, 0x0d1626, a);
-      panel(x * (r - 0.09), height - 1.36, z * (r - 0.09), w - 0.02, 0.46, a + Math.PI);
-      box(x * (r - 0.02), height - 1.01, z * (r - 0.02), w, 0.05, 0.24, steel, a);
-    }
-  }
-  for (let j = 0; j < 24; j++) {
-    const a = ((j + 0.5) * tau) / 24,
-      x = Math.sin(a),
-      z = Math.cos(a);
-    // Tiers meet at the concourse. Do not build any balcony over the runway.
-    for (let start = floor; start < rows; start += 9) {
-      const edge = standRow(Math.min(rows, start + 9) - 1, floor),
-        r = edge.radius + 1.04,
-        y = edge.y + 0.61;
-      if (z >= 0 || Math.abs(x * r) > 10.2) {
-        box(x * r, y, z * r, r * 0.267, 1.09, 0.52, 0x091422, a);
-        for (const d of [-1, 1])
-          box(
-            x * (r - 0.282),
-            y + d * 0.52,
-            z * (r - 0.282),
-            r * 0.264,
-            0.06,
-            0.066,
-            d > 0 ? accent : trim,
-            a,
-          );
-        if (rows > 6 || j % 3 === 0) panel(x * (r - 0.275), y, z * (r - 0.275), r * 0.258, 0.86, a + Math.PI);
-        if (rows >= 9 && j % 2 === 0) flare(x * (r - 0.31), y + 0.45, z * (r - 0.31), 1.57);
-      }
-    }
-    if (z < 0 && Math.abs(x * radius) < Math.min(radius * 0.87, 10.2)) continue;
-    const height = roof - last.y;
-    if (tier === "theatre") {
-      curtain(x * radius, last.y + height / 2, z * radius, radius * 0.265, height, a + Math.PI);
-    } else {
-      wall(x * radius, last.y + height / 2, z * radius, radius * 0.266, height, backWall, a);
-      const suite = rows >= 18;
-      for (let i = -2; i <= 2; i++) {
-        const shift = radius * 0.048 * i;
-        const px = x * (radius - 0.12) + z * shift,
-          pz = z * (radius - 0.12) - x * shift;
-        wall(
-          px,
-          last.y + 2.56,
-          pz,
-          radius * 0.041,
-          suite ? 1.11 : 1.64,
-          (i + j) % 4 ? shade : light,
-          a,
-        );
-        wall(px - x * 0.04, last.y + (suite ? 3.04 : 3.31), pz - z * 0.04, radius * 0.04, 0.045, trim, a);
-      }
-    }
-    wall(x * (radius - 0.31), roof - 0.75, z * (radius - 0.31), radius * 0.266, 0.074, trim, a);
-    wall(x * (radius - 0.32), last.y + height / 2, z * (radius - 0.32), 0.125, height, steel, a);
-  }
-
-  // Close the backstage gap in smaller venues. Join the curved perimeter
-  // beyond the last seat so these walls cannot pass through occupied rows.
-  wall(0, roof / 2 - 1.03, -19.81, 20.4, roof + 2.06, backWall, Math.PI);
-  if (radius < 20) {
-    const start = Math.max(4.98, Math.sqrt(radius * radius - 10.18 ** 2));
-    wallFinish(set, room, start);
-    for (const d of [-1, 1]) {
-      wall(d * 10.18, roof / 2, -(19.81 + start) / 2, 19.81 - start, roof + 2, backWall, (d * Math.PI) / 2);
-      for (let z = -start - 0.45; z > -18.02; z -= 2) {
-        wall(d * 10.08, roof / 2, z, 0.15, roof + 2, steel, (d * Math.PI) / 2);
-        wall(d * 10.05, 3.12, z - 1, 1.74, 0.17, trim, (d * Math.PI) / 2);
-      }
     }
   }
 }
@@ -1342,7 +1160,6 @@ function overRing(scene, room, show) {
   const { reach, bottom, depth } = frame;
   const rig = new T.Group();
   rig.name = "Over-ring lighting frame";
-  rig.rotation.y = Math.PI / 4;
   const steelwork = [],
     dark = [],
     strips = [];
@@ -1495,81 +1312,11 @@ function truss(scene, room, set, screen) {
   return { beams, haze: haze.uniforms };
 }
 
-// The commentary desk and the timekeeper's table sit at ringside on the two
-// far sides, clear of the ramp, the steps and the action. A camera crew
-// works the foot of the ramp and security faces the crowd at the barricade.
-function ringside(scene, set, audience) {
-  const { box, panel } = set;
-  const seated = [],
-    standing = [];
-  // Seeds the crowd shader turns into a bare head and a shirt collar.
-  const looks = [0.061, 0.187, 0.326, 0.452, 0.633, 0.781, 0.904];
-  const suits = [0x1a1f2b, 0x272e3c, 0x14171e];
-  function table(heading, length, crew, bell) {
-    // Out from the ring, then along the table.
-    const at = (out, along) => [
-      Math.sin(heading) * out + Math.cos(heading) * along,
-      Math.cos(heading) * out - Math.sin(heading) * along,
-    ];
-    const [cx, cz] = at(5, 0);
-    box(cx, -0.64, cz, length, 0.78, 0.7, 0x0b111c, heading);
-    box(cx, -0.24, cz, length + 0.06, 0.04, 0.76, 0x2a3240, heading);
-    const [px, pz] = at(4.64, 0);
-    panel(px, -0.66, pz, length - 0.1, 0.56, heading + Math.PI);
-    for (let i = 0; i < crew; i++) {
-      const along = (i - (crew - 1) / 2) * (length / crew);
-      const [mx, mz] = at(5.08, along);
-      box(mx, -0.09, mz, 0.42, 0.27, 0.035, 0x1b2230, heading);
-      const [gx, gz] = at(5.1, along);
-      box(gx, -0.09, gz, 0.38, 0.23, 0.01, 0x79a7d8, heading);
-      const [sx, sz] = at(5.66, along);
-      seated.push({
-        x: sx,
-        y: -1.03,
-        z: sz,
-        facing: heading + Math.PI,
-        shirt: suits[i % 3],
-        look: looks[(i * 3 + crew) % looks.length],
-      });
-    }
-    if (bell) {
-      const [bx, bz] = at(4.9, length / 2 - 0.22);
-      box(bx, -0.2, bz, 0.2, 0.05, 0.2, 0x2a3240, heading);
-      box(bx, -0.12, bz, 0.13, 0.11, 0.13, 0xd2a43c, heading);
-    }
-  }
-  table((-3 * Math.PI) / 4, 2.5, 3, false);
-  table((3 * Math.PI) / 4, 1.5, 2, true);
-  // Shoulder cameras either side of the foot of the ramp.
-  for (const d of [-1, 1]) {
-    const x = d * 2.55,
-      z = -5.35;
-    const facing = Math.atan2(-x, -z);
-    standing.push({ x, y: -1.03, z, facing, shirt: 0x111318, look: looks[d > 0 ? 1 : 4] });
-    const fx = Math.sin(facing),
-      fz = Math.cos(facing);
-    box(x + fz * 0.21 + fx * 0.12, 0.5, z - fx * 0.21 + fz * 0.12, 0.17, 0.21, 0.52, 0x15181e, facing);
-    box(x + fz * 0.21 + fx * 0.4, 0.5, z - fx * 0.21 + fz * 0.4, 0.1, 0.1, 0.06, 0x3c4656, facing);
-  }
-  // Security at the barricade, backs to the ring.
-  for (const d of [-1, 1])
-    standing.push({
-      x: d * 5.92,
-      y: -1.03,
-      z: 0.9,
-      facing: Math.atan2(d, 0.15),
-      shirt: 0x0f1013,
-      look: looks[5 + (d > 0)],
-    });
-  staff(scene, audience, seated, false);
-  staff(scene, audience, standing, true);
-}
-
 export function venue(scene, show) {
   const room = roomFor(show);
-  const { tier, rows, floor, trim } = room;
+  const { tier, rows, trim } = room;
   const motion = globalThis.window?.RingmasterMotion?.enabled() ?? false;
-  const audience = spectators(scene, { rows, floor, colour: show.colour });
+  const audience = spectators(scene, { seats: room, colour: show.colour });
   const { look } = room;
   scene.background = new T.Color(look.air[0]);
   // Thin the haze as the bowl grows so the far stands still read.
@@ -1577,7 +1324,7 @@ export function venue(scene, show) {
 
   const set = scenery(scene);
   grandstands(scene, room, set);
-  barricades(set, room.accent);
+  barricades(set, room);
   runway(scene, room, set);
   const productionModules = productionModuleIds(show, tier);
   const main = screenFor(room, productionModules.includes("main-screen"));
@@ -1586,7 +1333,7 @@ export function venue(scene, show) {
   const doorway = portal(scene, look, cloths[look.cloth], show.colour);
   const lamps = supplementalProduction(scene, room, show, productionModules, audience, feed);
   const { beams, haze: beam } = truss(scene, room, set, main);
-  ringside(scene, set, audience);
+  ringside(scene, set, audience, room);
   feature(scene, room, set);
   const { lights, glow } = set.finish(show, look.cloth);
   glow.base.value.setRGB(...look.lamp);
@@ -1605,6 +1352,7 @@ export function venue(scene, show) {
     tier,
     look,
     rows,
+    room,
     productionModules,
     count: audience.count,
     // The top edge of the main screen, for the cameras that show all of it.

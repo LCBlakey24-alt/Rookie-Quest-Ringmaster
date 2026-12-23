@@ -66,7 +66,7 @@ void main(){
 const fragmentShader = `${reconstruct}
 uniform sampler2D feed, shade;
 uniform float focus, aperture;
-uniform mat4 toWorld;
+uniform mat4 toWorld, toHall;
 uniform vec3 stage;
 uniform vec4 spot, house;
 uniform float drift;
@@ -143,7 +143,7 @@ void main(){
     float lit=1.-smoothstep(stage.x,stage.y,length(at.xz));
     if(spot.z>0.) lit=mix(lit,max(lit,1.-smoothstep(.5*spot.z,1.7*spot.z,length(at.xz-spot.xy))),spot.w);
     // The audience lamps carry one colour across fans, seats and walls.
-    vec3 dim=mix(c,vec3(light(c)),house.w)*house.rgb*stage.z*poolLight(at.xz);
+    vec3 dim=mix(c,vec3(light(c)),house.w)*house.rgb*stage.z*poolLight((toHall*vec4(at,1.)).xz);
     c=mix(mix(dim,c,lit),c,glow);
     // A camera's response: firmer contrast, a little more colour and
     // darker corners. Applied to display values, as the scene is drawn.
@@ -201,6 +201,7 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     pixel: { value: new T.Vector2(1 / 1280, 1 / 720) },
     lens: { value: new T.Vector2(1, 1) },
     toWorld: { value: new T.Matrix4() },
+    toHall: { value: new T.Matrix4() },
     spot: { value: new T.Vector4() },
     stage: { value: new T.Vector3(show.pool, show.spill, house) },
     house: { value: new T.Vector4(...houseColour([1, 1, 1]), 0) },
@@ -240,8 +241,9 @@ export function broadcastFocus(renderer, scene, house = show.house) {
   // followSpot is a world position, radius, and eased light amount,
   // or nothing while the action is inside the ring. `stands` is the light on
   // the audience: its colour, how much of their own colour it hides, and how
-  // far the pools have drifted. Exposure stays fixed.
-  return (camera, distance, width, strength, followSpot, stands) => {
+  // far the pools have drifted. `hall` is the group the stands and the stage
+  // stand in, which is turned to the ring. Exposure stays fixed.
+  return (camera, distance, width, strength, followSpot, stands, hall) => {
     scene.traverseVisible(prepare);
     // Devices on the existing adaptive low-resolution path skip the pass.
     if (width !== target.width) return renderer.render(scene, camera);
@@ -259,6 +261,7 @@ export function broadcastFocus(renderer, scene, house = show.house) {
     uniforms.toWorld.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
     if (followSpot) uniforms.spot.value.copy(followSpot);
     else uniforms.spot.value.set(0, 0, 0, 0);
+    if (hall) uniforms.toHall.value.copy(hall.matrixWorld).invert();
     if (stands) {
       uniforms.house.value.set(...stands.colour, stands.cover);
       uniforms.drift.value = stands.drift;

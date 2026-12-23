@@ -15,6 +15,7 @@ function career(mode) {
   for (const name of [
     "ringmaster-state",
     "ringmaster-sim",
+    "arena-layout",
     "calendar",
     "talent",
     "roster",
@@ -37,6 +38,8 @@ function career(mode) {
     locker: window.RingmasterLocker,
     inbox: window.RingmasterInbox,
     sim: window.RingmasterSim,
+    calendar: window.RingmasterCalendar,
+    layout: window.RingmasterArenaLayout,
     stories: window.RingmasterStories,
     promotion: vm.runInContext("Promotion", context),
   };

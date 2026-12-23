@@ -1,4 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
+import { barricade, bayLength, bayPoint, bays } from "./hall-plan.mjs";
 
 // Steps and seats share this layout. Big rooms put `floor` rows of
 // chairs on the flat arena floor, then the bowl rises behind a front wall.
@@ -19,18 +20,35 @@ export function inSection(x, z) {
   return z >= 0 || Math.abs(x) >= (z < -10 ? 10.2 : 2.06);
 }
 
-// The seats of one row in one of the 24 sections, each facing the ring.
-// The crowd and the floor chairs read the same list.
-export function sectorSeats(sector, row, floor = 0) {
-  const { radius, y } = standRow(row, floor);
+// Where everybody sits: a list of stands, each with its bays and rows, laid
+// out round the shape of the barricade. `out` moves every row away from the
+// ring, for a hall with more space at ringside. `open` says where a seat may
+// stand, clear of the ramp and the stage.
+export function seating({
+  rows = 18,
+  floor = 0,
+  shape = barricade("circle"),
+  out = 0,
+  open = inSection,
+} = {}) {
+  // The floor and the first rows of the bowl use the detailed figure.
+  const split = Math.min(rows, Math.max(4, floor + 2));
+  const list = Array.from({ length: rows }, (_, row) => {
+    const { radius, ...rest } = standRow(row, floor);
+    return { ...rest, row, distance: radius + out, near: row < split };
+  });
+  return { open, stands: [{ shape, bays: bays(shape), rows: list }] };
+}
+
+// The seats of one row in one bay, each facing the ring. The crowd and the
+// floor chairs read the same list.
+export function baySeats(bay, { distance, y }, open = inSection) {
   // Arena seats are about half a metre wide.
-  const total = Math.floor(((radius * Math.PI) / 12 - 0.39) / 0.52);
+  const total = Math.floor((bayLength(bay, distance) - 0.39) / 0.52);
   const seats = [];
   for (let k = 0; k < total; k++) {
-    const angle = ((sector + ((k + 0.5) / total) * 0.86 + 0.07) * Math.PI) / 12;
-    const x = Math.sin(angle) * radius,
-      z = Math.cos(angle) * radius;
-    if (inSection(x, z)) seats.push({ x, y, z, angle, k, total });
+    const { x, z, angle } = bayPoint(bay, distance, ((k + 0.5) / total) * 0.86 + 0.07);
+    if (open(x, z)) seats.push({ x, y, z, angle, k, total });
   }
   return seats;
 }
@@ -411,7 +429,8 @@ function response(heat, sample) {
   return heat;
 }
 
-export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } = {}) {
+export function spectators(scene, { seats: plan, colour = "#d4af37", ...layout } = {}) {
+  const { open, stands } = plan ?? seating(layout);
   let seed = 19;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const front = fan(false),
@@ -447,15 +466,17 @@ export function spectators(scene, { rows = 18, floor = 0, colour = "#d4af37" } =
     times = [],
     cards = [];
   let count = 0;
-  // The floor and the first rows of the bowl use the detailed figure.
-  const split = Math.min(rows, Math.max(4, floor + 2));
   for (const geo of [front, rear])
-    for (let sector = 0; sector < 24; sector++) {
+    for (const [sector, { bay, rows }] of stands
+      .flatMap(({ bays, rows }) => bays.map((bay) => ({ bay, rows })))
+      .entries()) {
       const seats = [],
         colors = [],
         bounds = new T.Box3();
-      for (let r = geo === front ? 0 : split; r < (geo === front ? split : rows); r++) {
-        for (const { x, y, z, angle, k, total } of sectorSeats(sector, r, floor)) {
+      for (const line of rows) {
+        if (line.near !== (geo === front)) continue;
+        const r = line.row;
+        for (const { x, y, z, angle, k, total } of baySeats(bay, line, open)) {
           const shirt = shirts[Math.floor(random() * shirts.length)];
           const seat = [x, y, z, angle + 0.2 * (random() - 0.5) + Math.PI];
           // One board to a group, avoiding the aisles and front barrier.

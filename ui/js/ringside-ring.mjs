@@ -4,7 +4,8 @@ import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
-import { lookFor } from "./ringside-rooms.mjs";
+import { lookFor, tierOf } from "./ringside-rooms.mjs";
+import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { apronPlan, chevrons, hasArt, panel, printPromotion, printSponsor } from "./ringside-apronart.mjs";
 
 const tau = 2 * Math.PI;
@@ -215,6 +216,24 @@ function post(accent, levels) {
   });
 }
 
+// Two sets of steps, square to the ring: the top one flat against the skirt
+// and the outside edge level with the corner post. One set is on the ramp's
+// side for whoever has just walked in, the other at the corner across the
+// ring, on the timekeeper's side. Neither is where a fight spills out.
+const flight = { deep: 0.805, wide: 0.94 };
+export function stairSpots() {
+  const out = matting.inner + 0.01 + flight.deep,
+    along = canvasWidth / 2 - 0.02 - flight.wide / 2;
+  return [
+    [(-3 * tau) / 8, 1],
+    [(3 * tau) / 8, -1],
+  ].map(([side, d]) => {
+    const u = Math.sin(side),
+      v = Math.cos(side);
+    return { x: u * out + v * along * d, z: v * out - u * along * d, a: side + tau / 4 };
+  });
+}
+
 function stairs(accent) {
   return assembly((add) => {
     for (let i = 0; i < 3; i++) {
@@ -242,15 +261,26 @@ function stairs(accent) {
 
 // The hall floor is painted concrete. The checked mats it used to imitate
 // are now padded panels of their own, so keep it plain and dark.
-// The floor inside the barricade, 12.52 m across, in the room's finish:
+// The floor inside the barricade, cut to its shape, in the room's finish:
 // painted concrete, a maple court, parquet, dark stage boards or mown turf. The dark
 // square under the ring is the same in every room.
 export const floorStyles = ["concrete", "court", "parquet", "boards", "turf"];
-function floor(style = "concrete", accent = "#d4af37") {
+function floor(style = "concrete", accent = "#d4af37", shape = barricade("circle"), wall = usualWall) {
+  // The paint covers a square just wide enough for the shape.
+  const edge = around(shape, wall - 0.02, 0.25);
+  const across = 2 * Math.max(...edge.map(({ x, z }) => Math.max(Math.abs(x), Math.abs(z))));
   const map = surface(1024, 1024, (c, w, h) => {
     let seed = 7;
     const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const metre = w / 12.52;
+    const metre = w / across;
+    // The barricade's own shape painted smaller, about this far in from it.
+    const line = (inset) => {
+      const scale = metre * (1 - inset / wall);
+      around(shape, wall, 0.1).forEach(({ x, z }, i) =>
+        c[i ? "lineTo" : "moveTo"](w / 2 + x * scale, h / 2 + z * scale),
+      );
+      c.closePath();
+    };
     if (style === "court" || style === "boards") {
       // Long boards with staggered joints. Maple for a court, dark stained
       // pine for a stage.
@@ -282,7 +312,7 @@ function floor(style = "concrete", accent = "#d4af37") {
         c.globalAlpha = 0.8;
         c.lineWidth = 0.05 * metre;
         c.beginPath();
-        c.arc(w / 2, h / 2, 5.55 * metre, 0, tau);
+        line(0.73);
         c.stroke();
         c.globalAlpha = 1;
       }
@@ -321,7 +351,7 @@ function floor(style = "concrete", accent = "#d4af37") {
       c.globalAlpha = 0.85;
       c.lineWidth = 0.1 * metre;
       c.beginPath();
-      c.arc(w / 2, h / 2, 5.55 * metre, 0, tau);
+      line(0.73);
       c.moveTo(0, h / 2);
       c.lineTo(w, h / 2);
       c.stroke();
@@ -339,8 +369,7 @@ function floor(style = "concrete", accent = "#d4af37") {
       c.globalAlpha = 1;
     }
     c.translate(w / 2, h / 2);
-    c.rotate(tau / 8);
-    const radius = (2.71 * w) / 12.52;
+    const radius = 2.71 * metre;
     c.fillStyle = navy;
     c.shadowColor = "#01040c";
     c.shadowBlur = 31;
@@ -348,7 +377,11 @@ function floor(style = "concrete", accent = "#d4af37") {
   });
   const material = new T.MeshLambertMaterial({ map });
   material.userData.style = style;
-  return [new T.CircleGeometry(6.26, 48).rotateX(-tau / 4), material];
+  const plate = new T.ShapeGeometry(new T.Shape(edge.map(({ x, z }) => new T.Vector2(x, -z))));
+  const { position, uv } = plate.attributes;
+  for (let i = 0; i < position.count; i++)
+    uv.setXY(i, 0.5 + position.getX(i) / across, 0.5 + position.getY(i) / across);
+  return [plate.rotateX(-tau / 4), material];
 }
 
 // The canvas wraps over a padded lip at the edge of the deck, and the skirt
@@ -393,13 +426,11 @@ function lip(half) {
 }
 
 // Ringside mats in metres: from just outside the skirt's widest swing to
-// beyond the stairs, four panels a side and a square at each corner. A
-// panel gives way where the ramp meets the floor.
+// beyond the stairs, four panels a side and a square at each corner. The
+// ramp stops short of them.
 export const matting = { inner: 2.79, outer: 4.11, thick: 0.025, seam: 0.008, floor: -1.02 };
-export const rampFoot = { half: 1.85, end: -4.74 };
 export function matLayout() {
   const { inner, outer } = matting;
-  const onRamp = ([x, z]) => Math.abs(x) < rampFoot.half && z < rampFoot.end;
   const panels = [];
   for (let i = 0; i < 4; i++) {
     const a = (i * tau) / 4 + tau / 8,
@@ -409,15 +440,7 @@ export function matLayout() {
     const at = (out, along) => [u * out + v * along, v * out - u * along];
     const spans = [0, 1, 2, 3].map((k) => [-inner + (k * inner) / 2, -inner + ((k + 1) * inner) / 2]);
     spans.push([inner, outer]);
-    for (let [from, to] of spans) {
-      for (;;) {
-        const far = onRamp(at(inner, to)) || onRamp(at(outer, to));
-        if (!far && !onRamp(at(inner, from)) && !onRamp(at(outer, from))) break;
-        if (far) to -= 0.02;
-        else from += 0.02;
-        if (to - from < 0.4) break;
-      }
-      if (to - from < 0.4) continue;
+    for (const [from, to] of spans) {
       const [x, z] = at((inner + outer) / 2, (from + to) / 2);
       panels.push({ x, z, a, width: to - from, depth: outer - inner });
     }
@@ -523,7 +546,9 @@ function mats() {
 
 export function ringKit(show, levels) {
   const accent = show.colour || "#d4af37";
-  const look = lookFor(show);
+  const look = lookFor(show),
+    wall = wallFor(show),
+    shape = barricade(barricadeFor(show, tierOf(show)), wall);
   const name = show.name.toUpperCase();
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   return {
@@ -535,7 +560,7 @@ export function ringKit(show, levels) {
     white: cable("#ede5d6"),
     post: post(accent, levels),
     stairs: stairs(accent),
-    floor: floor(look.floor, accent),
+    floor: floor(look.floor, accent, shape, wall),
     lip: lip(canvasWidth / 2),
     mats: mats(),
   };

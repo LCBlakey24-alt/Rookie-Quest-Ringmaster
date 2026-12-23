@@ -20,7 +20,7 @@ async function survey(browser, rooms, reducedMotion) {
     const { venue } = await import(at("js/ringside-venue.mjs"));
     const { broadcastFocus } = await import(at("js/ringside-focus.mjs"));
     const { standsLight } = await import(at("js/ringside-show.mjs"));
-    const { sectorSeats } = await import(at("js/ringside-crowd.mjs"));
+    const { baySeats } = await import(at("js/ringside-crowd.mjs"));
     const { finishTiming, stageCue } = await import(at("js/ringside-stagefx.mjs"));
     const motion = window.RingmasterMotion.enabled();
     const out = { motion, rooms: {} };
@@ -36,14 +36,15 @@ async function survey(browser, rooms, reducedMotion) {
       camera.updateMatrixWorld();
       // The chest of every fan in the picture, below the caption bar.
       const spots = [];
-      const floor = { arena: 4, stadium: 6 }[tier] ?? 0;
-      for (let row = 0; row < house.rows; row++)
-        for (let sector = 0; sector < 24; sector++)
-          for (const { x, y, z } of sectorSeats(sector, row, floor)) {
-            const p = new T.Vector3(x, y + 1.25, z).project(camera);
-            if (Math.abs(p.x) > 0.96 || Math.abs(p.y) > 0.7 || p.z > 1) continue;
-            spots.push(Math.round((p.y * 0.5 + 0.5) * 720) * 1280 + Math.round((p.x * 0.5 + 0.5) * 1280));
-          }
+      const { stands, open } = house.room;
+      const taken = stands.flatMap(({ bays, rows }) =>
+        rows.flatMap((row) => bays.flatMap((bay) => baySeats(bay, row, open))),
+      );
+      for (const { x, y, z } of taken) {
+        const p = new T.Vector3(x, y + 1.25, z).project(camera);
+        if (Math.abs(p.x) > 0.96 || Math.abs(p.y) > 0.7 || p.z > 1) continue;
+        spots.push(Math.round((p.y * 0.5 + 0.5) * 720) * 1280 + Math.round((p.x * 0.5 + 0.5) * 1280));
+      }
       const gl = renderer.getContext();
       const pixels = new Uint8Array(1280 * 720 * 4);
       const quiet = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };

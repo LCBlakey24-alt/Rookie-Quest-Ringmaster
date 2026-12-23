@@ -402,7 +402,7 @@
       </section>
     </div>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/voice.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/stories.js"></script><script src="js/promotion.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/commercial.js"></script><script src="js/arena-layout.js"></script><script src="js/calendar.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script><script src="js/tv.js"></script><script src="js/sound.js"></script><script src="js/voice.js"></script><script src="js/motion.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script><script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/broadcast.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/touring.js"></script><script src="js/world-art.js"></script><script src="js/stories.js"></script><script src="js/promotion.js"></script>
     <script src="js/ringside-art.js"></script>
     <script src="js/ringside-context.js"></script>
     <script src="js/ringside-ai.js"></script>
@@ -552,7 +552,7 @@
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           const saved=State.studio().shows.find(s=>s.id===report.showDesign);
-          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),archive:true}});
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),arena:report.calendar?.arena,archive:true}});
           RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
@@ -1109,7 +1109,7 @@
           skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
-        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult)},stopReveal});
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),arena:showDate.arena},stopReveal});
         RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);
