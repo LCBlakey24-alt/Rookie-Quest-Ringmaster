@@ -224,7 +224,7 @@ Two flights of steel steps stand beside the corner posts, square to the ring: on
 
 ### Stages, ramps and lights
 
-**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 37 stages** opens a picture of each one.
+**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 45 stages** opens a picture of each one, and **Or one of the 60 built for the world's big events** opens the stages made for the [ready-made companies' special events](WORLD_SHOWS.md#special-events).
 
 | Stage | What it is | Comes with |
 | --- | --- | --- |
@@ -262,11 +262,21 @@ Two flights of steel steps stand beside the corner posts, square to the ring: on
 | Shattered screen | The big screen has burst, and its pieces hang in the air | Slope, lit floor |
 | Rig crash | The lighting rig has come down, and everything still works | Level aisle, solid metal |
 | Upside down | Half of the stage hangs from the ceiling the wrong way up | Runway, red carpet |
+| Rev counter | Bars of light fan out over the door like a rev counter, with a car on each side | Slope, solid metal, beams on the ramp and into the sky |
+| Sweeping header | A great curved header over chequered columns | Slope, full video screen, beams on the ramp and into the sky |
+| Ovals | Tall ovals one inside another, beside a great round screen | Slope, lighting squares, beams on the ramp |
+| Four turning screens | Four tall screens on masts that turn from side to side | Slope, solid metal, beams on the ramp and into the sky |
+| Torn in two | A wall torn down the middle that parts when an entrance begins | Slope, full video screen, beams into the sky |
+| Sixteen screens | Small screens round the big one, at different depths, that drift in and out | Slope, lighting squares, beams on the ramp |
+| Two tunnels | A round tunnel of light at each side of the door | Slope, lit floor, beams on the ramp and into the sky |
+| Giant letters | The company's initials in blocks as tall as a house | Slope, solid metal, beams on the ramp |
 | Giant robots | Two robots made of screens and speakers guard the door | Slope, solid metal |
 | Metal spider | A spider of lighting frame crouches over the big screen | Slope, solid metal |
 | Steel serpent | A great snake of lighting frame coils round the stage | Slope, rubber matting |
 
-They are our own designs for kinds of set that wrestling shows have used for decades: a wall of screens, a tunnel of light, a castle, a ship. None copies a real show's set, name or logo.
+They are our own designs for kinds of set that wrestling shows have used for decades: a wall of screens, a tunnel of light, a castle, a ship. The eight from **Rev counter** to **Giant letters** were planned after studying the layouts of famous television sets. None copies a real show's artwork, name or logo.
+
+**Painted or built from screens.** Every stage can be built both ways. With [screen-built scenery](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) each piece of the set is a screen, and an entrance takes the whole stage over with the wrestler's face, name and colours. Without it the pieces are painted wood, metal and cloth. The big companies own it, middling ones hire a centrepiece for a big night, and small ones build by hand.
 
 - **Ramp.** A slope down to the floor, a level aisle between the fans, a runway as high as the canvas, or a walkway above the crowd that comes down to the ring. The walkway needs the height of an arena or a stadium. Smaller buildings use the runway.
 - **Floor.** Solid metal, a full video screen, squares that light up in different colours at different times, a lit floor in the wrestler's colour, red carpet, wooden boards or rubber matting.
@@ -279,9 +289,11 @@ The lights take each wrestler's entrance colour. They lean, sweep and change col
 
 Like the ringside layout, the choice is free, stays for later dates until it is changed, is saved with the show, and changes no result, ticket sale or bill. Shows held before this keep the stage they had.
 
+`ringside-stages.mjs` builds the solid stages, `stage-classics.mjs` the eight planned from television sets, and `event-stages.mjs` with `event-scenery.mjs` the 60 for special events. `tests/browser/stage-classics.test.cjs` checks what turns into a screen for each company, that lights, frames and cars never do, and that the torn wall opens and shuts. `tests/browser/event-stages.test.cjs` checks the event stages in every building.
+
 Eighteen of the stages are lists of separate frames, screens, tubes and lamps from the [stage kit](ARENA_ASSETS.md#how-the-pieces-go-together). `tests/browser/stage-build.test.cjs` checks that every one stands up in every building with nothing loose, that no frame goes through a screen, and that 120 rounds of random changes in the builder break neither rule. `tests/browser/stages.test.cjs` builds every stage in every building. It checks that the door, the walk, the picture on the screen and the standing area stay clear, that lasers and fire keep away from the walk, that boots and the ramps are at the same height, and that nothing moves quickly or keeps moving with reduced motion. `node tests/browser/hall-setup.cjs` chooses a stage, floor and lights on the booking board and watches them in 3D.
 
-Known limits. In an arena the lighting truss over the ring crosses part of the overhead lights in the opening shot. The pictures on the booking board show an arena, whichever building is booked.
+Known limits. In an arena the lighting truss over the ring crosses part of the overhead lights in the opening shot. The pictures on the booking board show an arena, whichever building is booked, and painted scenery. Building a stage from screens added 4 to 6% to the time to draw a frame in software rendering. It was not measured on a graphics card.
 
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 

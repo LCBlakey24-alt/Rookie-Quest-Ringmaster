@@ -53,7 +53,7 @@ All of this is written into the save when the career starts, under `house` in th
 
 Four of the companies used to be rivals under other names. An old save shows the new names, with the same popularity, wrestlers, dates and results. Finished reports keep the words they were saved with.
 
-A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $183,000 for AWU, $176,000 for DWL and $186,000 for TPW, against $127,000 for a career of your own. Before AWU owned its equipment it ended with $93,000: the extra rating points win a TV deal sooner. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
+A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $183,000 for AWU, $176,000 for DWL and $186,000 for TPW, against $127,000 for a career of your own. AWU's figure is the same with and without its screen-built scenery. Before it owned any equipment it ended with $93,000: the extra rating points win a TV deal sooner. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
 
 ## Each company's design
 
@@ -70,19 +70,34 @@ If you rename a company you took over, its old logo goes, because the logo has t
 
 `ui/js/show-brands.mjs` lists the designs and `ui/js/show-patterns.mjs` draws the patterns.
 
+## Special events
+
+Each of the 60 special events has a design made from its name:
+
+- **a title** in lettering of its own, set in the event's own pair of colours;
+- **an emblem**, such as a target for Hit List, a lighthouse for No Safe Harbor or a tiger for Neon Tiger, on the screens, the apron and the barricade;
+- **a pattern** behind the title, such as rain for Hard Rain and clock gears for Time’s Up;
+- **a stage** built round the same idea and sized to the building and the company. The emblem stands over the doorway of companies with a video wall. A small company has it cut from board, with the building's own message board in place of the wall.
+
+The event stages are on the [booking board](RINGSIDE.md#stages-ramps-and-lights) in a list of their own, and any show can use one in its own colours.
+
+In a career, a special event keeps its design for as long as it keeps its name. Rename it and it goes out in the company's own look, on the same stage.
+
 ## Equipment
 
 What a company takes to a show follows its size:
 
 | Size | Ring posts | Barricade | Apron | Owns |
 | --- | --- | --- | --- | --- |
-| National | Screens | Screens | Screens | Moving lights, video wall, electronic aprons, posts and barricade |
+| National | Screens | Screens | Screens | Moving lights, video wall, electronic aprons, posts and barricade, screen-built scenery |
 | Touring | Printed covers | Padded and printed | Printed cloth | Moving lights and video wall |
 | Local | Bare steel | Steel rails with a few banners | Printed cloth | Nothing |
 
+The stage follows the money too. A national company's scenery is [built from screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) that each entrance takes over. A touring company paints its scenery, and hires a screen-built centrepiece for special events. A local company builds everything by hand.
+
 On World shows, companies hire more for big nights. A touring company has electronic aprons and posts for its season finale only, and a local one hires lamps for its last two events.
 
-When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 6.6 points and a touring one with 2.3.
+When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 9.1 points and a touring one with 2.3.
 
 ## Rings
 
@@ -96,8 +111,10 @@ When you take over a company it keeps what it owns, at no cost, and uses it at e
 | `ui/js/world-shows.js` | Colours, rosters, the 80 shows, `night()` for the player and `career()` for a new career |
 | `ui/world_shows.html`, `ui/js/world-shows-page.js`, `ui/css/world-shows.css` | The page |
 | `ui/js/show-brands.mjs`, `ui/js/show-patterns.mjs` | Each company's lettering, pattern and layout |
+| `ui/js/show-events.mjs`, `ui/js/event-emblems.mjs`, `ui/js/event-patterns.mjs` | Each special event's title, emblem and pattern |
+| `ui/js/event-stages.mjs`, `ui/js/event-scenery.mjs`, `ui/js/stage-props.mjs` | The 60 event stages |
 | `ui/js/ring-looks.mjs` | What each ring looks like |
-| `assets/fonts/` | The 20 typefaces, cut down by `tools/build_fonts.py` |
+| `assets/fonts/` | The 20 company typefaces and 60 event ones, cut down by `tools/build_fonts.py` |
 | `assets/world/promotions/` | Logos, drawn by `tools/build_world_logos.cjs` |
 | `assets/world/shows/` | Stage pictures, taken in the game's own halls by `tools/render_world_shows.cjs` |
 
@@ -107,6 +124,8 @@ The logos are drawn in code. Their lettering is set in open fonts from [Google F
 
 - `tests/browser/world-shows.test.cjs`: names and initials, rosters, building sizes, main events, all 20 opening careers, saves and set-ups.
 - `tests/browser/show-brands.test.cjs`: 20 different designs, fonts and licences, plain mats, saved mat choices, and equipment by size.
+- `tests/browser/show-events.test.cjs`: 60 titles, fonts and licences, emblems, patterns, and event colours in a career.
+- `tests/browser/event-stages.test.cjs`: every event stage in every building, its colours and how it moves.
 - `tests/browser/led-ring.test.cjs`: rails, printed panels and post covers in the 3D hall.
 - `tests/browser/world-shows-page.cjs`: opens every company in Chromium, watches a show in 3D and compares the career before and after.
 - `tests/browser/company-career.cjs`: takes over a company, runs a weekly show and a special event, and replays the first.

@@ -1,6 +1,6 @@
 # Supplemental production modules (browser prototype)
 
-Production & Sponsors offers nine independently reusable workshop modules.
+Production & Sponsors offers eleven independently reusable workshop modules.
 They are fictional game equipment rather than real purchases. These prototype
 prices and rating benefits are balanced separately from the existing Touring
 levels and the per-show crew/equipment packages:
@@ -16,6 +16,8 @@ levels and the per-show crew/equipment packages:
 | Electronic ring aprons (`led-apron`) | Home arena | $25,600 | $3,200 | +1.5 |
 | Electronic ring posts (`led-posts`) | Home arena | $14,400 | $1,800 | +0.8 |
 | Electronic barricade (`led-barricade`) | Home arena | $48,000 | $6,000 | +2 |
+| Screen-built centrepiece (`led-crest`) | Home arena | $24,000 | $3,000 | +1 |
+| Screen-built scenery (`led-scenery`) | Home arena | $72,000 | $9,000 | +2.5 |
 
 Hire costs match the Arena Workshop's estimates, and buying costs eight hires.
 Points from several modules add up to one decimal place.
@@ -83,6 +85,18 @@ barricade and up both sides of the ramp. It follows the circle, hexagon or
 rounded square chosen on the booking board, and one message carries on from
 panel to panel. The only break is at the ramp. Without it, the barricade is padded
 and printed in the company's colours, or bare steel rails for a small company.
+
+**Screen-built scenery** makes the stage out of screens. The scenery keeps its
+shape, whether that is a skyline, a rev counter or a wrestling mask, but each
+piece is a screen showing its own artwork. When an entrance starts, the
+wrestler's face, name and colours spread out from the doorway over every piece,
+as one picture across the whole stage. The artwork comes back as the wrestler
+reaches the ring. Frames, lamps, cars and anything else that is not a picture
+stay as they are. Without this module the same scenery is painted wood, metal
+and cloth, and only the main screen changes.
+
+**Screen-built centrepiece** does the same for what stands over the doorway, and
+leaves the rest painted.
 
 **Over-ring lighting frame** is a square truss turned to match the ring, hung
 from the roof on cables. The Workshop preview stands the same frame on posts.
