@@ -16,8 +16,8 @@ function configureEventArt(firstSegment, profile, onChange) {
     const promotion=RingmasterWorld.promotions[ppv.selectedIndex];
     get("arenaArt").src=root+arena.image;
     get("arenaArt").alt=arena.name;
-    get("ppvArt").src=root+promotion.poster;
-    get("ppvArt").alt=promotion.event+" event poster";
+    get("ppvArt").src=root+promotion.logo;
+    get("ppvArt").alt=promotion.name+" logo";
     get("ppvOptions").hidden=format.value!=="Pay-per-view";
     return tier;
   }

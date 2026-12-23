@@ -3,7 +3,7 @@
   four shows of a season. Each show has a building, a stage with its ramp, floor
   and lights, a ringside layout and a main event of its own.
 
-  Names, logos and posters are in world-art.js. The set-ups are the same
+  Names and logos are in world-art.js. The set-ups are the same
   choices the booking board offers (arena-layout.js), and the wrestlers are the
   featured 200 of the scouting directory, ten to a promotion and none twice.
   Everything here is invented.
@@ -56,7 +56,7 @@
       size: "national",
       ring: "tricolour",
       colours: ["#0f9a94", "#f0533a"],
-      title: "Beacon Championship",
+      title: "AWU World Championship",
       roster: [
         [17, 160, 149, 57, 152, 184, 208],
         [41, 150, 168],
@@ -64,7 +64,7 @@
       shows: [
         show(
           "weekly",
-          "Friday Beacon",
+          "AWU Uproar",
           "fieldhouse",
           "brick",
           "chevrons",
@@ -75,7 +75,7 @@
         ),
         show(
           "first",
-          "Harbor Lights Out",
+          "Hit List",
           "arena",
           "modern",
           "towers",
@@ -89,7 +89,7 @@
         ),
         show(
           "second",
-          "Storm Glass",
+          "Glass Jaw",
           "arena",
           "garden",
           "shatter",
@@ -100,14 +100,14 @@
         ),
         show(
           "finale",
-          "Signal at Sea",
+          "No Safe Harbor",
           "stadium",
           "bowl",
           "sunburst",
           {},
           ["square", 4.2],
           [[17], [160]],
-          "Monroe Glass defends the Beacon Championship against the biggest hitter on the coast.",
+          "Monroe Glass defends the AWU World Championship against the biggest hitter on the coast.",
         ),
       ],
     },
@@ -115,7 +115,7 @@
       size: "touring",
       ring: "frost",
       colours: ["#8fd0f5", "#f2b233"],
-      title: "Divide Championship",
+      title: "DWL Championship",
       roster: [
         [15, 90, 83, 180, 202, 68, 121],
         [42, 79, 63],
@@ -124,7 +124,7 @@
       shows: [
         show(
           "weekly",
-          "Divide Live",
+          "DWL Breakaway",
           "fieldhouse",
           "brick",
           "lines",
@@ -138,18 +138,18 @@
         ),
         show(
           "first",
-          "Black Ice Run",
+          "Black Ice",
           "theatre",
           "round",
           "crystal",
           { ramp: "slope", beams: "ramp", moves: "follow" },
           ["hexagon", 3.2],
           [[79], [63]],
-          "The winner goes to the finale to challenge for the Divide Championship.",
+          "The winner goes to the finale to challenge for the DWL Championship.",
         ),
         show(
           "second",
-          "Cold Front Line",
+          "Cold Front",
           "arena",
           "octagon",
           "diamonds",
@@ -160,14 +160,14 @@
         ),
         show(
           "finale",
-          "Break the Icefield",
+          "Icebreaker",
           "arena",
           "garden",
           "shatter",
           { ramp: "runway", beams: "both", moves: "wave" },
           ["circle", 4.4],
           [[42], [79]],
-          "Cobalt Cinder defends the Divide Championship. Aster Yarrow has already ordered the cake.",
+          "Cobalt Cinder defends the DWL Championship. Aster Yarrow has already ordered the cake.",
         ),
       ],
     },
@@ -175,7 +175,7 @@
       size: "national",
       ring: "festival",
       colours: ["#1f9e62", "#7a3bb8"],
-      title: "Campeonato Obsidiana",
+      title: "Campeonato Nacional LNM",
       roster: [
         [33, 190, 51, 176, 161, 117, 148],
         [36, 49, 138],
@@ -183,7 +183,7 @@
       shows: [
         show(
           "weekly",
-          "Viernes de Obsidiana",
+          "LNM En Llamas",
           "theatre",
           "ballroom",
           "city",
@@ -194,7 +194,7 @@
         ),
         show(
           "first",
-          "Noche de Jade",
+          "Noche de Rivales",
           "arena",
           "garden",
           "serpent",
@@ -205,7 +205,7 @@
         ),
         show(
           "second",
-          "La Furia del Volcán",
+          "Erupción",
           "arena",
           "modern",
           "gantry",
@@ -224,7 +224,7 @@
           { floor: "squares", beams: "both" },
           ["circle", 4.2],
           [[33], [190]],
-          "Sol Ashfall defends the Campeonato Obsidiana against the one wrestler who has pinned him this season.",
+          "Sol Ashfall defends the Campeonato Nacional LNM against the one wrestler who has pinned him this season.",
         ),
       ],
     },
@@ -232,7 +232,7 @@
       size: "national",
       ring: "tide",
       colours: ["#12b5cb", "#ffd23f"],
-      title: "Título Maré Alta",
+      title: "Título Brasileiro FBW",
       roster: [
         [26, 155, 122, 124, 205, 201, 115],
         [134, 50, 127],
@@ -240,7 +240,7 @@
       shows: [
         show(
           "weekly",
-          "Maré de Sexta",
+          "FBW Pancada",
           "fieldhouse",
           "armoury",
           "tunnel",
@@ -251,7 +251,7 @@
         ),
         show(
           "first",
-          "Lua de Sal",
+          "Queda Livre",
           "arena",
           "garden",
           "circles",
@@ -262,7 +262,7 @@
         ),
         show(
           "second",
-          "Costa Bruta",
+          "Acerto de Contas",
           "arena",
           "modern",
           "galleon",
@@ -272,18 +272,18 @@
             [155, 205],
             [201, 115],
           ],
-          "Strikers against grapplers, with the season’s bragging rights on the pier.",
+          "Strikers against grapplers, with the season’s bragging rights on the line.",
         ),
         show(
           "finale",
-          "A Grande Onda",
+          "Onda de Choque",
           "stadium",
           "bowl",
           "wave",
           {},
           ["circle", 4.4],
           [[26], [155]],
-          "Kestrel Harbor defends the Título Maré Alta. Niko Emberlock has knocked out his last four.",
+          "Kestrel Harbor defends the Título Brasileiro FBW. Niko Emberlock has knocked out his last four.",
         ),
       ],
     },
@@ -291,7 +291,7 @@
       size: "local",
       ring: "sash",
       colours: ["#5aa9e6", "#f4c430"],
-      title: "Campeonato Austral",
+      title: "Campeonato Argentino UAC",
       roster: [
         [11, 31, 67, 187, 105, 103, 93],
         [78, 91, 159],
@@ -299,7 +299,7 @@
       shows: [
         show(
           "weekly",
-          "Martes Austral",
+          "UAC Furia",
           "school",
           "gym",
           "slant",
@@ -321,7 +321,7 @@
         ),
         show(
           "second",
-          "Cabo Bravo",
+          "Sin Rendición",
           "fieldhouse",
           "armoury",
           "wreck",
@@ -332,14 +332,14 @@
         ),
         show(
           "finale",
-          "La Noche Polar",
+          "Bajo Cero",
           "theatre",
           "round",
           "crystal",
           { floor: "screen", beams: "sky", moves: "fan" },
           ["square", 4.4],
           [[11], [31]],
-          "Indigo Sayer defends the Campeonato Austral. Rue Pryor has waited a year for the rematch.",
+          "Indigo Sayer defends the Campeonato Argentino UAC. Rue Pryor has waited a year for the rematch.",
         ),
       ],
     },
@@ -347,7 +347,7 @@
       size: "national",
       ring: "velvet",
       colours: ["#9c2238", "#ead9b5"],
-      title: "Black Hour Title",
+      title: "RBW Championship",
       roster: [
         [35, 144, 165, 119, 53, 191, 125],
         [55, 178, 113],
@@ -355,7 +355,7 @@
       shows: [
         show(
           "weekly",
-          "The Hour Book",
+          "RBW Ruckus",
           "theatre",
           "opera",
           "curve",
@@ -366,7 +366,7 @@
         ),
         show(
           "first",
-          "The Eleventh Stroke",
+          "Last Orders",
           "arena",
           "garden",
           "frames",
@@ -377,7 +377,7 @@
         ),
         show(
           "second",
-          "Clockwork Grudge",
+          "Locked In",
           "arena",
           "modern",
           "machine",
@@ -389,14 +389,14 @@
         ),
         show(
           "finale",
-          "The Thirteenth Chime",
+          "Time’s Up",
           "stadium",
           "stands",
           "castle",
           { beams: "sky", moves: "still" },
           ["square", 4],
           [[35], [144]],
-          "Shale Morrow defends the Black Hour Title against his own trainer.",
+          "Shale Morrow defends the RBW Championship against his own trainer.",
         ),
       ],
     },
@@ -404,7 +404,7 @@
       size: "national",
       ring: "steel",
       colours: ["#f06a1c", "#aab4bf"],
-      title: "Revier-Meisterschaft",
+      title: "DCL-Meisterschaft",
       roster: [
         [34, 175, 164, 12, 46, 77, 81, 171],
         [156, 48],
@@ -412,7 +412,7 @@
       shows: [
         show(
           "weekly",
-          "Revier am Ring",
+          "DCL Vollgas",
           "fieldhouse",
           "brick",
           "gantry",
@@ -422,11 +422,11 @@
             [12, 46],
             [77, 81],
           ],
-          "The two busiest teams in the Revier meet for the third Friday running.",
+          "The two busiest teams in the league meet for the third Friday running.",
         ),
         show(
           "first",
-          "Stahl und Funken",
+          "Stahlhart",
           "arena",
           "modern",
           "concert",
@@ -437,7 +437,7 @@
         ),
         show(
           "second",
-          "Schichtwechsel",
+          "Schwerkraft",
           "arena",
           "octagon",
           "robots",
@@ -448,7 +448,7 @@
         ),
         show(
           "finale",
-          "Glutkrone",
+          "Feuertaufe",
           "stadium",
           "stands",
           "machine",
@@ -461,7 +461,7 @@
           },
           ["square", 4.2],
           [[34], [175]],
-          "Tess Hightower defends the Revier-Meisterschaft against Verity West, unbeaten since spring.",
+          "Tess Hightower defends the DCL-Meisterschaft against Verity West, unbeaten since spring.",
         ),
       ],
     },
@@ -469,7 +469,7 @@
       size: "touring",
       ring: "halves",
       colours: ["#c8213c", "#3f66d6"],
-      title: "Titre Cardinal",
+      title: "Titre National ACF",
       roster: [
         [43, 9, 69, 97, 85, 136, 143],
         [76, 107, 74],
@@ -477,7 +477,7 @@
       shows: [
         show(
           "weekly",
-          "Samedi Cardinal",
+          "ACF Choc",
           "theatre",
           "ballroom",
           "petals",
@@ -488,7 +488,7 @@
         ),
         show(
           "first",
-          "Les Quatre Vents",
+          "Dernier Round",
           "arena",
           "garden",
           "diamonds",
@@ -520,7 +520,7 @@
           { beams: "both" },
           ["square", 4.4],
           [[43], [9]],
-          "Onyx Dusk defends the Titre Cardinal. Lux Warden has already had the belt’s portrait painted.",
+          "Onyx Dusk defends the Titre National ACF. Lux Warden has already had the belt’s portrait painted.",
         ),
       ],
     },
@@ -528,7 +528,7 @@
       size: "touring",
       ring: "chequers",
       colours: ["#ff7a45", "#1597b8"],
-      title: "Cinturón de Levante",
+      title: "Campeonato LEW",
       roster: [
         [196, 89, 110, 197, 137, 94, 112],
         [25, 14, 111],
@@ -537,7 +537,7 @@
       shows: [
         show(
           "weekly",
-          "Levante en Vivo",
+          "LEW Sin Frenos",
           "fieldhouse",
           "armoury",
           "fair",
@@ -548,7 +548,7 @@
         ),
         show(
           "first",
-          "Marea Roja",
+          "Cuenta Atrás",
           "theatre",
           "round",
           "wave",
@@ -559,7 +559,7 @@
         ),
         show(
           "second",
-          "Castillo de Naipes",
+          "Última Apuesta",
           "theatre",
           "ballroom",
           "casino",
@@ -570,7 +570,7 @@
         ),
         show(
           "finale",
-          "Fuego y Sal",
+          "Todo Arde",
           "arena",
           "garden",
           "crystal",
@@ -583,7 +583,7 @@
           },
           ["circle", 4.2],
           [[25], [14]],
-          "Silas Spindle defends the Cinturón de Levante against Dahlia Dagger, who has never needed a second chance.",
+          "Silas Spindle defends the Campeonato LEW against Dahlia Dagger, who has never needed a second chance.",
         ),
       ],
     },
@@ -591,7 +591,7 @@
       size: "local",
       ring: "champion",
       colours: ["#c88a45", "#2f8f63"],
-      title: "Corona di Ferro",
+      title: "Titolo Italiano LWI",
       roster: [
         [39, 40, 192, 131, 141, 154, 92],
         [172, 146, 135],
@@ -599,7 +599,7 @@
       shows: [
         show(
           "weekly",
-          "Il Giovedì di Ferro",
+          "LWI Scontro",
           "hall",
           "bingo",
           "bow",
@@ -610,7 +610,7 @@
         ),
         show(
           "first",
-          "Maschere di Bronzo",
+          "Resa dei Conti",
           "hall",
           "timber",
           "curve",
@@ -621,7 +621,7 @@
         ),
         show(
           "second",
-          "Il Grande Carnevale",
+          "Carnevale di Botte",
           "fieldhouse",
           "brick",
           "fair",
@@ -635,14 +635,14 @@
         ),
         show(
           "finale",
-          "Corona Contesa",
+          "Re per una Notte",
           "theatre",
           "opera",
           "coliseum",
           { beams: "sky", moves: "still", parts: { fire: "all" } },
           ["square", 4.2],
           [[39], [40]],
-          "Calla Ridge defends the iron crown. It is heavier than it looks, and he looks it.",
+          "Calla Ridge defends the Titolo Italiano LWI. The belt is heavier than it looks, and he looks it.",
         ),
       ],
     },
@@ -650,7 +650,7 @@
       size: "national",
       ring: "sun",
       colours: ["#e02430", "#f3ead6"],
-      title: "Kodō Openweight Championship",
+      title: "JRW Openweight Championship",
       roster: [
         [28, 118, 195, 104, 158, 116, 126],
         [22, 181, 142],
@@ -658,7 +658,7 @@
       shows: [
         show(
           "weekly",
-          "Pulse of the Ring",
+          "JRW Zenkai",
           "theatre",
           "round",
           "lines",
@@ -672,7 +672,7 @@
         ),
         show(
           "first",
-          "Thunder Drum Night",
+          "Thunder Drum",
           "arena",
           "octagon",
           "circles",
@@ -683,7 +683,7 @@
         ),
         show(
           "second",
-          "Red Paper Storm",
+          "Red Storm",
           "arena",
           "modern",
           "petals",
@@ -694,14 +694,14 @@
         ),
         show(
           "finale",
-          "The Bell Splinters",
+          "Final Bell",
           "stadium",
           "dome",
           "frames",
           { ramp: "runway", floor: "lit", beams: "both" },
           ["square", 4],
           [[28], [118]],
-          "Sol Gull defends the Kodō Openweight Championship. The bell rings once and nobody sits down.",
+          "Sol Gull defends the JRW Openweight Championship. The bell rings once and nobody sits down.",
         ),
       ],
     },
@@ -709,7 +709,7 @@
       size: "touring",
       ring: "night",
       colours: ["#2f7bff", "#ff3d9a"],
-      title: "Dokkaebi Crown",
+      title: "KWS Championship",
       roster: [
         [16, 129, 54, 65, 177, 52, 194],
         [37, 182, 179],
@@ -718,7 +718,7 @@
       shows: [
         show(
           "weekly",
-          "Dokkaebi Friday",
+          "KWS Overload",
           "fieldhouse",
           "armoury",
           "screens",
@@ -729,7 +729,7 @@
         ),
         show(
           "first",
-          "Blue Fire Club",
+          "Blue Fire",
           "theatre",
           "round",
           "tunnel",
@@ -740,7 +740,7 @@
         ),
         show(
           "second",
-          "Neon Tiger Night",
+          "Neon Tiger",
           "arena",
           "garden",
           "city",
@@ -751,14 +751,14 @@
         ),
         show(
           "finale",
-          "The Goblin King’s Ball",
+          "Night of the Goblin",
           "arena",
           "modern",
           "checks",
           { beams: "both" },
           ["hexagon", 4.4],
           [[37], [182]],
-          "Sage Warden defends the Dokkaebi Crown against Cairo Lantern, the only one who has seen her lose.",
+          "Sage Warden defends the KWS Championship against Cairo Lantern, the only one who has seen her lose.",
         ),
       ],
     },
@@ -766,7 +766,7 @@
       size: "touring",
       ring: "lattice",
       colours: ["#1fae7a", "#e0332e"],
-      title: "Nine Rivers Championship",
+      title: "CWU Championship",
       roster: [
         [21, 188, 183, 98, 204, 174, 102],
         [38, 75, 114],
@@ -774,7 +774,7 @@
       shows: [
         show(
           "weekly",
-          "River Night",
+          "CWU Firepower",
           "hall",
           "timber",
           "wave",
@@ -785,7 +785,7 @@
         ),
         show(
           "first",
-          "Jade Current",
+          "Jade Rush",
           "theatre",
           "ballroom",
           "honeycomb",
@@ -796,7 +796,7 @@
         ),
         show(
           "second",
-          "Paper Dragon Eve",
+          "Dragon Night",
           "arena",
           "octagon",
           "serpent",
@@ -810,14 +810,14 @@
         ),
         show(
           "finale",
-          "The Red Lantern War",
+          "Red Lantern War",
           "arena",
           "garden",
           "towers",
           { floor: "carpet", beams: "sky", moves: "fan", parts: { fire: "ramp", lasers: "off" } },
           ["circle", 4.4],
           [[21], [188]],
-          "Soren Glass defends the Nine Rivers Championship. Reed Warden has beaten him twice, but never here.",
+          "Soren Glass defends the CWU Championship. Reed Warden has beaten him twice, but never here.",
         ),
       ],
     },
@@ -825,7 +825,7 @@
       size: "national",
       ring: "sash",
       colours: ["#f6a21a", "#12a3a3"],
-      title: "Monsoon Mace",
+      title: "BPW Championship",
       roster: [
         [29, 70, 166, 95, 163, 100, 170],
         [30, 132, 147],
@@ -833,7 +833,7 @@
       shows: [
         show(
           "weekly",
-          "Monsoon Monday",
+          "BPW Dhamaka",
           "fieldhouse",
           "brick",
           "bow",
@@ -844,7 +844,7 @@
         ),
         show(
           "first",
-          "Palace of Drums",
+          "Drums of War",
           "arena",
           "garden",
           "castle",
@@ -855,7 +855,7 @@
         ),
         show(
           "second",
-          "First Rain",
+          "Hard Rain",
           "arena",
           "modern",
           "lines",
@@ -873,7 +873,7 @@
           { ramp: "runway", floor: "squares", beams: "both" },
           ["square", 4.4],
           [[29], [70]],
-          "Kestrel Vale defends the Monsoon Mace against a man twice his size.",
+          "Kestrel Vale defends the BPW Championship against a man twice his size.",
         ),
       ],
     },
@@ -881,7 +881,7 @@
       size: "touring",
       ring: "earth",
       colours: ["#d1552b", "#f0b144"],
-      title: "Red Centre Championship",
+      title: "ANW Championship",
       roster: [
         [23, 101, 47, 73, 123, 130, 106],
         [18, 151, 59],
@@ -889,7 +889,7 @@
       shows: [
         show(
           "weekly",
-          "Red Dirt Live",
+          "ANW Full Bore",
           "hall",
           "timber",
           "scrapyard",
@@ -903,7 +903,7 @@
         ),
         show(
           "first",
-          "Scrap Iron Sunday",
+          "Scrap Iron",
           "fieldhouse",
           "armoury",
           "spider",
@@ -915,7 +915,7 @@
         ),
         show(
           "second",
-          "Big Sky Reckoning",
+          "Big Sky Showdown",
           "arena",
           "octagon",
           "concert",
@@ -926,14 +926,14 @@
         ),
         show(
           "finale",
-          "The Long Dry",
+          "Scorched Earth",
           "arena",
           "modern",
           "sunburst",
           { ramp: "slope", floor: "boards", beams: "both", moves: "sweep" },
           ["square", 4.4],
           [[23], [101]],
-          "Cairo Yarrow defends the Red Centre Championship. Lux Keel has driven nine hours to take it off him.",
+          "Cairo Yarrow defends the ANW Championship. Lux Keel has driven nine hours to take it off him.",
         ),
       ],
     },
@@ -941,7 +941,7 @@
       size: "local",
       ring: "blackout",
       colours: ["#2f9f63", "#d9e2e8"],
-      title: "Long Cloud Championship",
+      title: "TPW Championship",
       roster: [
         [24, 86, 99, 186, 71, 128, 88],
         [189, 66, 207],
@@ -950,7 +950,7 @@
       shows: [
         show(
           "weekly",
-          "Cloudbreak Live",
+          "TPW Haymaker",
           "school",
           "gym",
           "tunnel",
@@ -964,7 +964,7 @@
         ),
         show(
           "first",
-          "Hard Southerly",
+          "Hard Yards",
           "hall",
           "timber",
           "whirl",
@@ -975,7 +975,7 @@
         ),
         show(
           "second",
-          "Glow Cave",
+          "After Dark",
           "hall",
           "bingo",
           "crystal",
@@ -986,14 +986,14 @@
         ),
         show(
           "finale",
-          "Shaky Ground",
+          "Fault Line",
           "fieldhouse",
           "brick",
           "upside",
           { floor: "steel", beams: "sky", moves: "sweep" },
           ["square", 4.2],
           [[189], [66]],
-          "Vale Thorn defends the Long Cloud Championship. Lennox North has the one hold she can’t lift her way out of.",
+          "Vale Thorn defends the TPW Championship. Lennox North has the one hold she can’t lift her way out of.",
         ),
       ],
     },
@@ -1001,7 +1001,7 @@
       size: "local",
       ring: "night",
       colours: ["#7a5be0", "#f7d038"],
-      title: "Highveld Championship",
+      title: "SAWU Championship",
       roster: [
         [13, 44, 80, 167, 56, 60, 87],
         [153, 162, 72],
@@ -1009,7 +1009,7 @@
       shows: [
         show(
           "weekly",
-          "Highveld Live",
+          "SAWU Throwdown",
           "hall",
           "bingo",
           "gantry",
@@ -1020,7 +1020,7 @@
         ),
         show(
           "first",
-          "Golden Dust",
+          "Strike Gold",
           "fieldhouse",
           "brick",
           "honeycomb",
@@ -1031,7 +1031,7 @@
         ),
         show(
           "second",
-          "Tin Roof Hail",
+          "Hailstorm",
           "fieldhouse",
           "armoury",
           "wreck",
@@ -1043,14 +1043,14 @@
         ),
         show(
           "finale",
-          "Lightning Over the Veld",
+          "Lightning Strike",
           "theatre",
           "round",
           "chevrons",
           { beams: "sky" },
           ["hexagon", 4.4],
           [[13], [44]],
-          "Reed Frost defends the Highveld Championship. Rowan Fretwork has been counting the days out loud.",
+          "Reed Frost defends the SAWU Championship. Rowan Fretwork has been counting the days out loud.",
         ),
       ],
     },
@@ -1058,7 +1058,7 @@
       size: "local",
       ring: "linen",
       colours: ["#d9a431", "#2f66c9"],
-      title: "Black Sand Championship",
+      title: "EWL Championship",
       roster: [
         [20, 82, 139, 193, 64, 109, 157],
         [96, 200, 140],
@@ -1066,7 +1066,7 @@
       shows: [
         show(
           "weekly",
-          "Black Sand Nights",
+          "EWL Crossfire",
           "hall",
           "timber",
           "checks",
@@ -1077,7 +1077,7 @@
         ),
         show(
           "first",
-          "The Sun Boat",
+          "Sunstroke",
           "fieldhouse",
           "armoury",
           "galleon",
@@ -1088,7 +1088,7 @@
         ),
         show(
           "second",
-          "Trial of Stone",
+          "Set in Stone",
           "fieldhouse",
           "brick",
           "coliseum",
@@ -1099,14 +1099,14 @@
         ),
         show(
           "finale",
-          "The Last Pylon",
+          "Fall of the Pharaohs",
           "theatre",
           "opera",
           "frames",
           { floor: "lit", beams: "sky", moves: "still" },
           ["square", 4.4],
           [[20], [82]],
-          "Lux Rafter defends the Black Sand Championship. Echo Emberlock means to carry him out of the gate.",
+          "Lux Rafter defends the EWL Championship. Echo Emberlock means to carry him out of the gate.",
         ),
       ],
     },
@@ -1114,7 +1114,7 @@
       size: "local",
       ring: "stripes",
       colours: ["#14b257", "#f4b41a"],
-      title: "Lagoon Crown",
+      title: "LWE Championship",
       roster: [
         [19, 185, 169, 173, 45, 120, 199],
         [10, 62, 58],
@@ -1123,7 +1123,7 @@
       shows: [
         show(
           "weekly",
-          "Lagoon Live",
+          "LWE Wahala",
           "school",
           "gym",
           "concert",
@@ -1134,18 +1134,18 @@
         ),
         show(
           "first",
-          "High Water Noise",
+          "Big Noise",
           "fieldhouse",
           "armoury",
           "catwalk",
-          { floor: "squares", beams: "both", moves: "fan" },
+          { ramp: "runway", floor: "squares", beams: "both", moves: "fan" },
           ["circle", 3.6],
           [[19], [185]],
           "Quinn Spindle and Soren Rook, on the longest ramp the building can hold. Leave time for the entrances.",
         ),
         show(
           "second",
-          "Generator Night",
+          "Power Cut",
           "hall",
           "bingo",
           "screens",
@@ -1156,14 +1156,14 @@
         ),
         show(
           "finale",
-          "Crown of the Lagoon",
+          "Crown of Lagos",
           "theatre",
           "ballroom",
           "petals",
           { ramp: "runway", floor: "squares", beams: "sky", moves: "fan" },
           ["circle", 4.4],
           [[10], [62]],
-          "Perry Vale defends the Lagoon Crown against Cleo Keel, who has done everything else there is to do.",
+          "Perry Vale defends the LWE Championship against Cleo Keel, who has done everything else there is to do.",
         ),
       ],
     },
@@ -1171,7 +1171,7 @@
       size: "touring",
       ring: "velvet",
       colours: ["#e2b04a", "#4666c4"],
-      title: "Golden Dune Championship",
+      title: "GWA Championship",
       roster: [
         [27, 61, 84, 108, 198, 203, 145, 206],
         [32, 133],
@@ -1179,7 +1179,7 @@
       shows: [
         show(
           "weekly",
-          "Dune Light",
+          "GWA High Rise",
           "theatre",
           "ballroom",
           "casino",
@@ -1190,7 +1190,7 @@
         ),
         show(
           "first",
-          "Falcon Hour",
+          "Falcon Strike",
           "arena",
           "modern",
           "slant",
@@ -1201,7 +1201,7 @@
         ),
         show(
           "second",
-          "Glass Tower",
+          "Vertigo",
           "arena",
           "octagon",
           "skyline",
@@ -1215,14 +1215,14 @@
         ),
         show(
           "finale",
-          "Mirage at Midnight",
+          "City of Gold",
           "arena",
           "garden",
           "catwalk",
           { ramp: "high", beams: "both", moves: "fan" },
           ["circle", 4.4],
           [[27], [61]],
-          "Calyx Vesper defends the Golden Dune Championship. Cobalt Rook swears the belt is already his.",
+          "Calyx Vesper defends the GWA Championship. Cobalt Rook swears the belt is already his.",
         ),
       ],
     },

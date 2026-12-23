@@ -24,163 +24,163 @@ const RingmasterWorld = {
   "promotions": [
     {
       "country": "US",
-      "name": "Beacon State Championship",
-      "event": "Signal at Sea",
-      "weekly": "Friday Beacon",
-      "logo": "promotions/us.webp",
-      "poster": "ppv/us.webp"
+      "name": "American Wrestling Union",
+      "short": "AWU",
+      "event": "No Safe Harbor",
+      "weekly": "AWU Uproar",
+      "logo": "promotions/us.webp"
     },
     {
       "country": "JP",
-      "name": "Kodō Strong Pro",
-      "event": "The Bell Splinters",
-      "weekly": "Pulse of the Ring",
-      "logo": "promotions/jp.webp",
-      "poster": "ppv/jp.webp"
+      "name": "Japan Ring Wrestling",
+      "short": "JRW",
+      "event": "Final Bell",
+      "weekly": "JRW Zenkai",
+      "logo": "promotions/jp.webp"
     },
     {
       "country": "MX",
-      "name": "Lucha Obsidiana",
+      "name": "Lucha Nacional Mexicana",
+      "short": "LNM",
       "event": "Sol de Medianoche",
-      "weekly": "Viernes de Obsidiana",
-      "logo": "promotions/mx.webp",
-      "poster": "ppv/mx.webp"
+      "weekly": "LNM En Llamas",
+      "logo": "promotions/mx.webp"
     },
     {
       "country": "GB",
-      "name": "Black Hour Wrestling",
-      "event": "The Thirteenth Chime",
-      "weekly": "The Hour Book",
-      "logo": "promotions/gb.webp",
-      "poster": "ppv/gb.webp"
+      "name": "Royal British Wrestling",
+      "short": "RBW",
+      "event": "Time’s Up",
+      "weekly": "RBW Ruckus",
+      "logo": "promotions/gb.webp"
     },
     {
       "country": "CA",
-      "name": "Northern Divide Ring",
-      "event": "Break the Icefield",
-      "weekly": "Divide Live",
-      "logo": "promotions/ca.webp",
-      "poster": "ppv/ca.webp"
+      "name": "Dominion Wrestling League",
+      "short": "DWL",
+      "event": "Icebreaker",
+      "weekly": "DWL Breakaway",
+      "logo": "promotions/ca.webp"
     },
     {
       "country": "DE",
-      "name": "Westfalen Pro-Kampf",
-      "event": "Glutkrone",
-      "weekly": "Revier am Ring",
-      "logo": "promotions/de.webp",
-      "poster": "ppv/de.webp"
+      "name": "Deutsche Catch Liga",
+      "short": "DCL",
+      "event": "Feuertaufe",
+      "weekly": "DCL Vollgas",
+      "logo": "promotions/de.webp"
     },
     {
       "country": "BR",
-      "name": "Maré Alta Luta Livre",
-      "event": "A Grande Onda",
-      "weekly": "Maré de Sexta",
-      "logo": "promotions/br.webp",
-      "poster": "ppv/br.webp"
+      "name": "Força Brasil Wrestling",
+      "short": "FBW",
+      "event": "Onda de Choque",
+      "weekly": "FBW Pancada",
+      "logo": "promotions/br.webp"
     },
     {
       "country": "AR",
-      "name": "Cuadrilátero Austral",
-      "event": "La Noche Polar",
-      "weekly": "Martes Austral",
-      "logo": "promotions/ar.webp",
-      "poster": "ppv/ar.webp"
+      "name": "Unión Argentina de Catch",
+      "short": "UAC",
+      "event": "Bajo Cero",
+      "weekly": "UAC Furia",
+      "logo": "promotions/ar.webp"
     },
     {
       "country": "FR",
-      "name": "Catch Cardinal",
+      "name": "Alliance Catch France",
+      "short": "ACF",
       "event": "La Nuit des Colosses",
-      "weekly": "Samedi Cardinal",
-      "logo": "promotions/fr.webp",
-      "poster": "ppv/fr.webp"
+      "weekly": "ACF Choc",
+      "logo": "promotions/fr.webp"
     },
     {
       "country": "ES",
-      "name": "Lucha Levante",
-      "event": "Fuego y Sal",
-      "weekly": "Levante en Vivo",
-      "logo": "promotions/es.webp",
-      "poster": "ppv/es.webp"
+      "name": "Liga Española de Wrestling",
+      "short": "LEW",
+      "event": "Todo Arde",
+      "weekly": "LEW Sin Frenos",
+      "logo": "promotions/es.webp"
     },
     {
       "country": "IT",
-      "name": "Lega Corona di Ferro",
-      "event": "Corona Contesa",
-      "weekly": "Il Giovedì di Ferro",
-      "logo": "promotions/it.webp",
-      "poster": "ppv/it.webp"
+      "name": "Lega Wrestling Italia",
+      "short": "LWI",
+      "event": "Re per una Notte",
+      "weekly": "LWI Scontro",
+      "logo": "promotions/it.webp"
     },
     {
       "country": "KR",
-      "name": "Dokkaebi Ring Union",
-      "event": "The Goblin King’s Ball",
-      "weekly": "Dokkaebi Friday",
-      "logo": "promotions/kr.webp",
-      "poster": "ppv/kr.webp"
+      "name": "Korea Wrestling Stars",
+      "short": "KWS",
+      "event": "Night of the Goblin",
+      "weekly": "KWS Overload",
+      "logo": "promotions/kr.webp"
     },
     {
       "country": "CN",
-      "name": "Nine Rivers Wrestling",
-      "event": "The Red Lantern War",
-      "weekly": "River Night",
-      "logo": "promotions/cn.webp",
-      "poster": "ppv/cn.webp"
+      "name": "China Wrestling Union",
+      "short": "CWU",
+      "event": "Red Lantern War",
+      "weekly": "CWU Firepower",
+      "logo": "promotions/cn.webp"
     },
     {
       "country": "IN",
-      "name": "Monsoon Mat League",
+      "name": "Bharat Pro Wrestling",
+      "short": "BPW",
       "event": "Thunder Season",
-      "weekly": "Monsoon Monday",
-      "logo": "promotions/in.webp",
-      "poster": "ppv/in.webp"
+      "weekly": "BPW Dhamaka",
+      "logo": "promotions/in.webp"
     },
     {
       "country": "AU",
-      "name": "Red Centre Wrestling",
-      "event": "The Long Dry",
-      "weekly": "Red Dirt Live",
-      "logo": "promotions/au.webp",
-      "poster": "ppv/au.webp"
+      "name": "Australian National Wrestling",
+      "short": "ANW",
+      "event": "Scorched Earth",
+      "weekly": "ANW Full Bore",
+      "logo": "promotions/au.webp"
     },
     {
       "country": "NZ",
-      "name": "Long Cloud Wrestling",
-      "event": "Shaky Ground",
-      "weekly": "Cloudbreak Live",
-      "logo": "promotions/nz.webp",
-      "poster": "ppv/nz.webp"
+      "name": "Tasman Pro Wrestling",
+      "short": "TPW",
+      "event": "Fault Line",
+      "weekly": "TPW Haymaker",
+      "logo": "promotions/nz.webp"
     },
     {
       "country": "ZA",
-      "name": "Highveld Storm Wrestling",
-      "event": "Lightning Over the Veld",
-      "weekly": "Highveld Live",
-      "logo": "promotions/za.webp",
-      "poster": "ppv/za.webp"
+      "name": "South Africa Wrestling Union",
+      "short": "SAWU",
+      "event": "Lightning Strike",
+      "weekly": "SAWU Throwdown",
+      "logo": "promotions/za.webp"
     },
     {
       "country": "EG",
-      "name": "Black Sand Wrestling",
-      "event": "The Last Pylon",
-      "weekly": "Black Sand Nights",
-      "logo": "promotions/eg.webp",
-      "poster": "ppv/eg.webp"
+      "name": "Egypt Wrestling League",
+      "short": "EWL",
+      "event": "Fall of the Pharaohs",
+      "weekly": "EWL Crossfire",
+      "logo": "promotions/eg.webp"
     },
     {
       "country": "NG",
-      "name": "Lagoon City Wrestling",
-      "event": "Crown of the Lagoon",
-      "weekly": "Lagoon Live",
-      "logo": "promotions/ng.webp",
-      "poster": "ppv/ng.webp"
+      "name": "Lagos Wrestling Entertainment",
+      "short": "LWE",
+      "event": "Crown of Lagos",
+      "weekly": "LWE Wahala",
+      "logo": "promotions/ng.webp"
     },
     {
       "country": "AE",
-      "name": "Golden Dune Wrestling",
-      "event": "Mirage at Midnight",
-      "weekly": "Dune Light",
-      "logo": "promotions/ae.webp",
-      "poster": "ppv/ae.webp"
+      "name": "Gulf Wrestling Alliance",
+      "short": "GWA",
+      "event": "City of Gold",
+      "weekly": "GWA High Rise",
+      "logo": "promotions/ae.webp"
     }
   ],
   "arenas": [

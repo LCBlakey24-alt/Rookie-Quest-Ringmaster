@@ -25,18 +25,36 @@ const { RingmasterShows: Shows, RingmasterArenaLayout: Layout } = window;
 const people = new Map(JSON.parse(read("assets/scouting/directory.json")).map((w) => [w.id, w]));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-test("every country has a promotion of its own with a name, a logo and a poster", () => {
+test("every country has a promotion of its own with a name, initials and a logo", () => {
   assert.equal(World.countries.length, 20);
   const codes = plain(World.countries.map((c) => c.code)).sort();
   assert.deepEqual(plain(World.promotions.map((p) => p.country)).sort(), codes);
   assert.deepEqual(Object.keys(Shows.promotions).sort(), codes);
-  for (const key of ["name", "event", "weekly"])
+  for (const key of ["name", "short", "event", "weekly", "logo"])
     assert.equal(new Set(World.promotions.map((p) => p[key])).size, 20, key);
-  for (const { country, logo, poster } of World.promotions)
-    for (const file of [logo, poster]) {
-      const size = fs.statSync(path.join(root, "assets/world", file)).size;
-      assert.ok(size > 2000 && size < 120000, `${country} ${file} is ${size} bytes`);
-    }
+  for (const { country, name, short, weekly, event, logo } of World.promotions) {
+    const size = fs.statSync(path.join(root, "assets/world", logo)).size;
+    assert.ok(size > 2000 && size < 120000, `${country} ${logo} is ${size} bytes`);
+    // Known by its initials, and the weekly show carries them. A big event has a name of its own.
+    assert.match(short, /^[A-Z]{3,4}$/, name);
+    assert.ok(/wrestling|catch|lucha/i.test(name), `${name} sounds like a wrestling company`);
+    assert.ok(weekly.startsWith(`${short} `), weekly);
+    assert.ok(!event.includes(short), event);
+  }
+});
+
+test("a ring style for every choice on the booking board, and no two promotions with the same ring", async () => {
+  const { ringStyles, ringLook } = await import(path.join(root, "ui/js/ringside-ringlook.mjs"));
+  assert.deepEqual([...ringStyles].sort(), plain(Layout.RINGS.map((r) => r.id)).sort());
+  // Something nobody has heard of is the usual ring, never a broken one.
+  const plainLook = (id, ...colours) => JSON.stringify(ringLook(id, ...colours));
+  assert.equal(plainLook("no-such-ring", "#c82f3d"), plainLook("house", "#c82f3d"));
+  const own = Object.values(Shows.promotions).map((p) => [p.ring, ...p.colours].join());
+  assert.equal(new Set(own).size, 20);
+  for (const p of Object.values(Shows.promotions)) {
+    assert.ok(ringStyles.includes(p.ring), `${p.country} ${p.ring}`);
+    for (const s of p.shows) assert.equal(s.arena.ring, p.ring, s.name);
+  }
 });
 
 test("ten wrestlers to a promotion, all with a portrait, and nobody in two", () => {

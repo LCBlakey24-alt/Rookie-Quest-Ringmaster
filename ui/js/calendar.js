@@ -135,7 +135,18 @@
   });
   const SELL_OUT = 0.95,
     HALF_EMPTY = 0.5;
-  const RIVALS = ["Beacon State Championship", "Black Hour Wrestling", "Lucha Obsidiana", "Kodō Strong Pro"];
+  // The four companies you compete with. A company's `key` is the name it had first: saved careers
+  // and every seeded draw go by it, so it never changes when the name on show does.
+  const COMPANIES = Object.freeze(
+    [
+      ["Beacon State Championship", "American Wrestling Union"],
+      ["Black Hour Wrestling", "Royal British Wrestling"],
+      ["Lucha Obsidiana", "Lucha Nacional Mexicana"],
+      ["Kodō Strong Pro", "Japan Ring Wrestling"],
+    ].map(([key, name]) => Object.freeze({ key, name })),
+  );
+  const RIVALS = COMPANIES.map((company) => company.name),
+    rivalName = (name) => COMPANIES.find((company) => company.key === name)?.name ?? name;
   const TIRED = 60,
     WEEKLY_RECOVERY = 8;
 
@@ -205,8 +216,8 @@
   }
 
   // How much of your crowd a rival takes: a quarter between equals, more if they are the bigger name.
-  function rivalPull(rivalName, campaign) {
-    const rival = rivalName && window.RingmasterTerritory ? window.RingmasterTerritory.rival(rivalName) : null;
+  function rivalPull(name, campaign) {
+    const rival = name && window.RingmasterTerritory ? window.RingmasterTerritory.rival(name) : null;
     if (!rival) return 0.25;
     return Math.max(0.1, Math.min(0.4, 0.25 + (rival.popularity - Number(campaign.popularity || 0)) * 0.005));
   }
@@ -216,7 +227,7 @@
   // A special event confirmed with a counter-programming rival moves that rival's date onto it.
   function rivalDate(month) {
     const seed = `${State.getTerritorySeed()}/rival/${month}`,
-      counter = read().specials[month]?.counter;
+      counter = rivalName(read().specials[month]?.counter);
     const folded = window.RingmasterTerritory ? window.RingmasterTerritory.folded().map((f) => f.name) : [],
       open = RIVALS.filter((name) => !folded.includes(name));
     if (counter && open.includes(counter) && specialWeek(month)) return { week: specialWeek(month), name: counter, counter: true };
@@ -421,6 +432,8 @@
     seasonOf,
     isFinale,
     RIVALS: Object.freeze(RIVALS.slice()),
+    COMPANIES,
+    rivalName,
     counterRival,
     WEEKLY,
     SPECIAL,
