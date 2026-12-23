@@ -371,12 +371,12 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
           sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
         return sum / (data.length / 4) / 255;
       }, box);
-    const mat = await level(560, 470, 200, 90),
-      wall = await level(700, 80, 200, 70);
+    const mat = await level(500, 572, 230, 24),
+      wall = await level(650, 220, 200, 80);
     assert.ok(mat > 0.3, "ring canvas " + mat);
     for (const box of [
-      [60, 300, 300, 220],
-      [960, 300, 260, 200],
+      [60, 340, 300, 180],
+      [960, 340, 280, 180],
     ]) {
       const seats = await level(...box);
       assert.ok(mat > 3.8 * seats && mat < 7 * seats, "ring " + mat + " against stands " + seats);

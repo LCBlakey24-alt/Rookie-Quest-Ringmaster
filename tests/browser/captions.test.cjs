@@ -76,3 +76,35 @@ test("a standing dropkick is not described as a run", () => {
     for (let u = 0; u < at.beat.landing; u += 0.02)
       assert.doesNotMatch(at.run.at(at.beat.start + u * at.beat.length).desk.line, /speed/);
 });
+
+test("the words over the 3D picture never name a move, and the count and the result stay", () => {
+  // Every title an exchange can have, every blow, and the names of moves the
+  // commentary uses.
+  const titles = new Set(runs.flatMap((run) => run.chapters.map((c) => c.title)));
+  const moves =
+    /suplex|slam|powerbomb|cutter|spinebuster|driver|dropkick|clothesline|headlock|sunset|armbar|wristlock|\bjab|\bcross\b|chop\b|front kick|high kick|flying knee|a knee|tie-up|reversal ·/i;
+  const events = new Set();
+  let named = 0,
+    exchanges = 0;
+  for (const run of runs) {
+    for (let time = 0; time < run.duration; time += 0.1) {
+      const { event, label, beat, desk } = run.at(time);
+      assert.equal(typeof event, "string");
+      assert.doesNotMatch(event, moves, `at ${time.toFixed(1)}`);
+      // Without the lead of a move's name the line still says something.
+      if (desk) {
+        assert.ok(desk.view.length > 8 && !/undefined/.test(desk.view));
+        assert.doesNotMatch(desk.view, moves, desk.view);
+        if (desk.view !== desk.line) named++;
+      }
+      if (event) {
+        assert.ok(event === label || beat?.form, `${event} / ${label}`);
+        events.add(event.replace(/\d+$/, "#"));
+      } else exchanges++;
+      if (beat?.key) assert.ok(!event || !titles.has(event), event);
+    }
+  }
+  assert.ok(named > 100 && exchanges > 1000);
+  for (const kept of ["Cover!", "One…", "Two…", "Kickout!", "Rope break!", "ONE", "TWO"])
+    assert.ok(events.has(kept), kept + " is still called");
+});

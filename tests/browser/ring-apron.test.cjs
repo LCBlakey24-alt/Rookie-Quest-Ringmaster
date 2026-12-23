@@ -145,9 +145,10 @@ test("every landing in a real match swings the skirt straight after contact", as
 });
 
 test("padded mats surround the ring without gaps, overlaps or a step onto the ramp", async () => {
-  const { matLayout, matting, rampFoot, ramp } = await load();
+  const { matLayout, matting, ramp } = await load();
   const panels = matLayout();
-  assert.ok(rampFoot.half >= 1.8 && rampFoot.end > ramp.end, "the clear lane covers the 3.6 m runway's foot");
+  // The ramp comes down square to one side of the ring, short of the mats.
+  assert.ok(-ramp.end > matting.outer + 0.4, "room to step off the ramp");
   const corners = (p) => {
     const u = Math.sin(p.a),
       v = Math.cos(p.a);
@@ -171,7 +172,6 @@ test("padded mats surround the ring without gaps, overlaps or a step onto the ra
   };
   for (const p of panels)
     for (const [x, z] of corners(p)) {
-      assert.ok(!(Math.abs(x) < rampFoot.half && z < rampFoot.end), `mat corner on the ramp at ${x}, ${z}`);
       assert.ok(out(x, z) >= matting.inner - 1e-9, "outside the skirt's swing");
       assert.ok(Math.hypot(x, z) < 6.1, "inside the floor and the barricade");
     }
@@ -181,8 +181,7 @@ test("padded mats surround the ring without gaps, overlaps or a step onto the ra
       assert.ok(panels.filter((p) => inside(p, x, z, -1e-3)).length <= 1, `panels overlap at ${x}, ${z}`);
       const covering = panels.filter((p) => inside(p, x, z, 1e-3)).length;
       const band = out(x, z) > matting.inner + 0.05 && out(x, z) < matting.outer - 0.05;
-      const rampSide = z < -3.4 && Math.abs(x) < 2.3;
-      if (band && !rampSide) {
+      if (band) {
         assert.ok(covering >= 1, `gap in the mats at ${x.toFixed(2)}, ${z.toFixed(2)}`);
         checked++;
       }

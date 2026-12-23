@@ -51,7 +51,7 @@ The gold corner marker shows who has the initiative. A flurry can draw a duck an
 
 Powerhouses favour throws, strikers build combinations, technicians try to ground flyers, and flyers use speed against larger opposition. Technique, momentum, morale, repeated pressure and remaining energy influence which corner gets the next exchange. A title bout, qualifier, story beat or pay-per-view can draw a bigger reaction and an extra near fall in longer bouts. These are preferences. The cast, show week, card position, rules and duration make each programme reproducible.
 
-Captions follow the action. In a run of strikes each one is named as it lands and stays up until the next. Every lift has its own lines for the hold, the lift and the landing.
+The words over the 3D picture never name a move. The line under the action shows the match, and gives way to the count, a kickout, a rope break, a wrestler coming back into the ring and the result. The commentary says what is happening without the move's name. The names stay where they are the only way to follow or find a move: on the match cards without 3D, in the **Moves / practice** list, in the description for screen readers and in the report's key moments. There, in a run of strikes, each one is named as it lands, and every lift has its own lines for the hold, the lift and the landing.
 
 Open **Match breakdown** on the report or in Show History. Control compares seconds on offence during the generated exchanges. Counters count successful reversals. Near falls exclude a deciding pin. Select one of the three timed calls to pause just before that moment. Its time starts at the opening bell. The full playback bar includes 15.5 seconds for the billing and entrances. The TV cut includes those same three exchanges.
 
@@ -104,12 +104,14 @@ Choose **Booking → Venue and event artwork → Arena tier** before the show. T
 
 | Venue | Rows | Floor rows | Spectators |
 | --- | ---: | ---: | ---: |
-| Training school | 3 | 0 | 176 |
-| Community hall | 6 | 0 | 436 |
+| Training school | 3 | 0 | 192 |
+| Community hall | 6 | 0 | 398 |
 | Regional fieldhouse | 9 | 0 | 740 |
 | Civic theatre | 12 | 0 | 1,116 |
-| Broadcast arena | 30 | 4 | 5,454 |
-| National stadium | 40 | 6 | 9,196 |
+| Broadcast arena | 30 | 4 | 5,252 |
+| National stadium | 71 | on the pitch | 27,326 |
+
+Those are the seats with each room's usual [barricade](#ringside-layout). Another shape or a wider floor moves the rows and changes the number a little. The [football ground](#buildings) has no corners and seats 15,018. Every seat is taken whatever the ticket sales were.
 
 The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings, and each room has its own finish:
 
@@ -119,14 +121,95 @@ The rooms share a ring footprint. The tiers change the seating bowl, overhead ri
 | Community hall | Painted timber flats and a sign framed in steady bulbs | Boards with grip strips | Parquet, timber wainscot, framed bills on the walls, strings of warm bulbs overhead |
 | Regional fieldhouse | Aluminium truss towers with cloth banners between them | Steel tread | Court floor, brick walls with blue padding, title banners and pennants in the show’s colour |
 | Civic theatre | Gilt columns, crimson curtains and a cornice over the screen | Red carpet with gold borders | Dark boards, gilt panelling and wall sconces |
-| Broadcast arena | LED towers, unchanged | Steel tread | Unchanged |
-| National stadium | LED towers that rise outwards under a truss canopy, with columns of speakers | Steel tread | A mown pitch with its white centre circle, and four scaffold floodlight towers between the floor seats and the bowl |
+| Broadcast arena | LED towers | Steel tread | A dark bowl of 34 rows under a high deck, with light thrown up on it |
+| National stadium | LED towers that rise outwards under a truss canopy, with columns of speakers | [Twenty-two metres longer](#the-stadium) | A mown pitch inside two tiers of stands, with a truss on four masts over the ring |
 
-Every set fits the same footprint. The doorway, the walk, the screens, pyro, haze and cameras are in the same place in every room, and hired equipment mounts on all of them. The bulbs, sconces and floodlights are steady. Room finishes are part of the venue: they cost nothing, change no ticket sales, ratings or results, and are not saved. Shows booked before this change replay in the new finish for their venue.
+Every set fits the same footprint. The doorway, the screens, pyro and haze are in the same place around the stage in every room, and hired equipment mounts on all of them. The bulbs, sconces and floodlights are steady. Room finishes are part of the venue: they cost nothing, change no ticket sales, ratings or results, and are not saved. Shows booked before this change replay in the new finish for their venue.
 
-Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and 1,926 spectators, and the stadium from 24 rows and 3,240. Both now start with rows of folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, and [the stands](#light-on-the-stands) sit well below the ring in brightness.
+Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and the stadium from 24. Both start with folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, and [the stands](#light-on-the-stands) sit well below the ring in brightness.
 
-Every room also has a ringside crew. A commentary desk of three sits on the far left side of the ring and the timekeeper and announcer on the far right, with a bell. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, padded floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion hides steady spectator phone lights and freezes ambient crowd and stage movement.
+Every room also has a ringside crew. Seen from the ramp, the commentary desk and the bell table, with the timekeeper and announcer, stand in a line on the left side of the ring. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, padded floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion hides steady spectator phone lights and freezes ambient crowd and stage movement.
+
+### Buildings
+
+Each size of venue has a choice of building. Pick one on the booking board under **Building and ringside**. It is free, changes nothing in the result, and is saved with the show. Each size remembers the building last chosen for it. The layouts follow well-known kinds of building. None is a copy of a real one, and none is named after one.
+
+| Venue | Buildings |
+| --- | --- |
+| Training school | **School gym:** bar joists and a steel deck |
+| Community hall | **Timber hall:** beams, braces and strings of lamps. **Bingo hall:** a low tiled ceiling, tube lights and painted sheets |
+| Home arena | **Brick fieldhouse:** red trusses, roof lights and pennants. **Vaulted armoury:** one arched roof on steel ribs |
+| Civic centre | **Opera house:** red curtains under a painted dome. **Round concert hall:** lit arches and a fluted dome hung with discs. **Grand ballroom:** coffers, tall mirrors and six chandeliers |
+| Special event arena | **Modern arena:** a scoreboard over the ring and halos of light. **Round garden:** a glowing ceiling slung on cables. **Timber-roofed hall:** eight slopes of boards up to a lantern |
+| National stadium | **Open-air bowl:** two tiers all the way round, under a dusk sky. **White dome:** the same bowl under a roof of white cloth. **Football ground:** four separate stands and a pylon in each corner |
+
+The first entrance opens on the whole building for 1.6 seconds before the camera drops to the stage. `ringside-rooms.mjs` holds the looks, `ringside-ceilings.mjs` the roofs and `arena-layout.js` the list on the booking board.
+
+### The stadium
+
+The stadium is the place for one special event a season. Book it on the dashboard with **Take it to the stadium**. It has 20,000 seats at $30, costs $200,000 to hire and takes $50,000 of that when you confirm. Up to popularity 55 it draws no more people than the arena would, so a small promotion loses heavily. The crowd then grows with popularity. The question before you confirm gives the forecast for both buildings.
+
+- **The long ramp.** The stage stands 22 metres further back than in any other venue and 2.9 metres higher. The ramp is one slope all the way down to the ring.
+- **The entrance.** The opening shot takes in the bowl, the ramp and the stage. The next shot is on the stage. The third moves ahead of the wrestler down the ramp. The entrance still takes seven seconds, so the camera cuts past the middle of the ramp instead of following the whole walk.
+- **Over the ring.** A round truss hangs from four masts on the pitch, clear of the cameras.
+- **Light.** Banks of floodlights on the stands, and six searchlights behind the stage that sweep slowly and never flash. In the dome the roof takes a little of the entrance colour.
+
+`tests/browser/rooms.test.cjs` checks every building: that its look is complete, that nothing in the roof comes between the cameras and the ring, that every stadium seat is clear of the ramp and the masts, and that the ramp is one slope with no jump at the cut. `tests/browser/hall-setup.test.cjs` covers the booking rules, the deposit and older saves.
+
+### Ringside layout
+
+One side of the ring faces the ramp, and the hard camera looks straight across another side. The hall used to be turned 45 degrees, so a corner faced the ramp.
+
+On the booking board, **Building and ringside** sets up the floor for a date. A small plan beside the controls redraws as they move.
+
+- **Barricade.** A circle, a hexagon or a rounded square. Every shape has a gap for the ramp, with a rail down each side of it, and posts where its panels meet. The seats, floor and grandstands follow the shape.
+- **Space.** From 2.8 to 5 metres between the ring and the barricade, in steps of 10 cm. The usual gap is 3.6 metres. The desks, seats, cameras and the [fight at ringside](#fight-at-ringside) move with it.
+
+Until something is chosen, the community hall and the arena have a hexagon and the home arena and civic centre a circle. A choice stays for later dates until it is changed. It is free, and changes no ticket sales, ratings or results. It is saved with the show, so an old show replays with the layout it had. Shows held before this change have no layout saved and replay with their venue's usual one, including the turned hall.
+
+The commentary desk seats three at the usual gap. In the narrowest circle there is only room for one commentator, and in the narrowest hexagon there is no commentary desk.
+
+Two flights of steel steps stand beside the corner posts, square to the ring: one towards the ramp, and one on the timekeeper's side.
+
+`tests/browser/ringside-space.test.cjs` checks for every shape and gap that seats and desks stay clear of the wall and the ring, that the barricade is closed except at the ramp, and that the fight reaches the wall with the camera inside it. `tests/browser/hall-setup.test.cjs` checks how the choice is stored. `node tests/browser/hall-setup.cjs` books two shows with different layouts, watches both in 3D, replays the first, then books the stadium and watches a match there.
+
+### Stages, ramps and lights
+
+**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 15 stages** opens a picture of each one.
+
+| Stage | What it is | Comes with |
+| --- | --- | --- |
+| The building's own | The set that goes with the building, as before | Sloping ramp |
+| Light tunnel | Ribs of light opening out from the door, under a sunburst | Lit slope, tubes along the ramp |
+| Steel gantry | Scaffold towers, racks of lamps and gates over the ramp | Steel slope, lamps overhead, struts |
+| Curved wall | One wall of screens wrapped round the door | Lit slope, screens along the ramp |
+| Twin towers | Two lit towers and a gate of lamps | Steel slope, lasers, lamps along the ramp |
+| Castle | Stone walls, round towers and a raised portcullis | Boarded slope, fire everywhere |
+| Neon street | Shop fronts and neon signs at night | Level aisle, lamps on the stage |
+| High rollers | Turning wheels, giant cards and rows of bulbs | Red carpet, lamps along the ramp |
+| Coliseum | Two storeys of arches, ruined on one side | Red carpet, fire, lamps on the stage |
+| Galleon | The side of a wooden ship | Boarded runway, lamps along it |
+| Fairground | A big wheel, a helter-skelter and a striped tent | Level boards, tubes along the aisle |
+| The machine | Gears that turn together, pipes and a furnace | Steel slope, fire, lasers overhead |
+| Scrapyard | Stacked cars, rusty sheets and a crane | Level steel, fire along the aisle |
+| Crystal cave | Shards of lit crystal | Lit runway, lasers on the stage |
+| Hall of screens | Columns of screens with one picture across them all | Lit runway, screens, lasers overhead |
+
+They are our own designs for kinds of set that wrestling shows have used for decades: a castle, a ship, a city street, a tunnel of light. None copies a real show's set, name or logo.
+
+- **Ramp.** A slope down to the floor, a level aisle between the fans, or a runway as high as the canvas that ends at the ring.
+- **Floor.** Steel plate, red carpet, wooden boards, rubber matting, or a lit floor in the wrestler's colour.
+- **Lights.** Light tubes, lamps, lasers, fire, extra screens and struts. Each can go along the ramp, on the stage, overhead, everywhere or nowhere.
+
+Choosing a stage sets its own ramp, floor and lights, and each can then be changed. **Put back this stage's own ramp and lights** undoes the changes. Every stage is built to the size of the building, so a school gym gets a small castle and the stadium a large one. Hired screens, lamps, banners and the standing area still go up around it.
+
+The lights take each wrestler's entrance colour. They lean and sweep over many seconds and never flash, and reduced motion holds them still.
+
+Like the ringside layout, the choice is free, stays for later dates until it is changed, is saved with the show, and changes no result, ticket sale or bill. Shows held before this keep the stage they had.
+
+`tests/browser/stages.test.cjs` builds every stage in every building. It checks that the door, the walk, the picture on the screen and the standing area stay clear, that lasers and fire keep away from the walk, that boots and all three ramps are at the same height, and that nothing moves quickly or keeps moving with reduced motion. `node tests/browser/hall-setup.cjs` chooses a stage on the booking board and watches it in 3D.
+
+Known limits. In an arena the lighting truss over the ring crosses part of the overhead lights in the opening shot. The Arena Workshop does not offer the stages yet. The pictures on the booking board show an arena, whichever building is booked.
 
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 
@@ -137,7 +220,7 @@ The six staff referees have distinct models. Replays use the name recorded in th
 The 3D match is lit like a televised show, with the house lights down. To see it, book a singles match of ten minutes or more, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**.
 
 1. Pause during an entrance. The hall is dark and a follow spot stays on the wrestler on the ramp. The video wall and the strip lights on the stage keep their full brightness.
-2. Jump to any exchange and choose **Arena**. The truss lights the ring and its apron. The first rows catch the spill. In the arena the hall is dimmed to 42% before the contrast curve, in the colour of the room's own lamps. Most smaller rooms keep more light on the seats.
+2. Jump to any exchange and choose **Arena**. The truss lights the ring and its apron. The first rows catch the spill. In the arena the hall is dimmed to 56% before the contrast curve, in the colour of the room's own lamps. Each building sets its own level.
 3. Choose **Impact** during a lock-up or a hold. Skin and fabric darken where an arm lies against the ribs, under the chin, between the two bodies and where a boot or a back meets the canvas. The wrestlers have less fill light and a harder key from above than in the Studio.
 4. Stay on **Impact** or **Broadcast** while one wrestler has a guard up or stands across the other. An arm throws a shadow on its own chest, the head shades the neck and collarbone, and the wrestler nearer the lamp shades the other. Step through a lift at 0.25× to watch the shadow move across both bodies.
 5. Pause in the first minute, then jump to the closing stretch. Both wrestlers are dry on the ramp and wet by the end, with a tight highlight on the shoulders, arms and scalp and a finer sparkle in close-up where the sweat beads.
@@ -163,7 +246,7 @@ How it works:
 
 To check a change, run `node --test tests/browser/show.test.cjs`. It covers the light at the ring posts, the front row, the back of the hall and under the follow spot, and sweat at 60 samples a second through a 13-minute match, across match lengths, in highlights and without a match clock. It also checks the lamp's view against the athlete shader's key direction and that every part of a wrestler both casts and is wired to receive. With the server running, `node tests/browser/studio-play.cjs` measures the ring, the video wall and both stands in a rendered Arena frame. `node tests/browser/shading.cjs` measures a wall behind a bar, a tilted edge and long fair hair. `node tests/browser/key-shadows.cjs` renders a wrestler alone and with a second wrestler standing 1.3 m up the line to the lamp. Alone, self-shadowing takes 4% of the brightness. Behind the other wrestler it falls by 36%. The same poses give identical pixels, and a map centred elsewhere changes nothing.
 
-Known limits. This is a lighting and surface pass on the existing models, and the result is closer to a broadcast, not photographic. Cast shadows fall on the wrestlers and the official only. The canvas, ropes, posts and crowd do not receive them, so the deck keeps its existing projected shadows, which do not show a raised arm or a body held overhead in outline. Hair and eyes cast but do not receive. A partner on the apron or anyone more than 2.6 m from the action is outside the map and stays lit. There is one lamp, where a real truss has many, so shadows have a single direction and an edge about a centimetre wide at every distance. Contact shading is a screen effect, so it cannot see what is behind another surface or off the edge of the picture, and its reach shrinks in the closest shots. Sweat covers all skin evenly. It does not wet fabric or hair, drip, or follow who took the beating. Each venue has its own lamp colour and house-light level, from 66% in the training school to 38% in the stadium, but the lamps are in the same plan in every venue and on every show. The follow spot lights anything standing in its circle. The 640 × 360 path skips the pass, so there the hall stays evenly lit and the wrestlers keep the Studio light, although they still sweat. In this container's software renderer a redraw rose from about 227 ms to 333 ms on Broadcast and from 101 ms to 159 ms on Arena. About 40 ms of that is the display pass and the rest is drawing the cast a second time for the shadow map. The cost on a graphics card was not measured. A device that slows down enough to switch to 640 × 360 loses all of this until it is paused.
+Known limits. This is a lighting and surface pass on the existing models, and the result is closer to a broadcast, not photographic. Cast shadows fall on the wrestlers and the official only. The canvas, ropes, posts and crowd do not receive them, so the deck keeps its existing projected shadows, which do not show a raised arm or a body held overhead in outline. Hair and eyes cast but do not receive. A partner on the apron or anyone more than 2.6 m from the action is outside the map and stays lit. There is one lamp, where a real truss has many, so shadows have a single direction and an edge about a centimetre wide at every distance. Contact shading is a screen effect, so it cannot see what is behind another surface or off the edge of the picture, and its reach shrinks in the closest shots. Sweat covers all skin evenly. It does not wet fabric or hair, drip, or follow who took the beating. Each building has its own lamp colour and house-light level, but the lamps over the ring are in the same plan in every venue and on every show. The follow spot lights anything standing in its circle. The 640 × 360 path skips the pass, so there the hall stays evenly lit and the wrestlers keep the Studio light, although they still sweat. In this container's software renderer a redraw rose from about 227 ms to 333 ms on Broadcast and from 101 ms to 159 ms on Arena. About 40 ms of that is the display pass and the rest is drawing the cast a second time for the shadow map. The cost on a graphics card was not measured. A device that slows down enough to switch to 640 × 360 loses all of this until it is paused.
 
 On machines without WebGL 2, the fallback plays cards and captions. Previously created photographic inserts remain available in the fallback for the original Tempest vs Victor Kane and Raven Blade vs J. Strike singles matches, and L. Cross vs Victor Kane in a cage. A finish photo requires the matching move and winner. In 3D the action continues without photo freezes.
 
@@ -184,8 +267,10 @@ The crowd used to be one dark mass, and an entrance changed the light on the sta
 | Community hall | 19 | 37 | 29 |
 | Regional fieldhouse | 14 | 29 | 22 |
 | Civic theatre | 18 | 39 | 28 |
-| Broadcast arena | 15 | 30 | 22 |
-| National stadium | 15 | 29 | 21 |
+| Broadcast arena | 15 | 43 | 31 |
+| National stadium | 15 | 74 | 52 |
+
+The stadium is brighter because its stands are under floodlights.
 
 There is no strobe. The hall never gets brighter for a colour. It eases down into one over about 0.9 seconds, by at most 0.5 of 255 per frame, because a strong colour looks brighter than white at the same level. Phones come up and go down with the same ease and never flicker. Reduced motion keeps the colours, holds the pools and the crowd still and hides the phones.
 
@@ -212,6 +297,22 @@ The look is worked out when a match is shown and is not stored in the report, so
 Known limits. The two bodies still share two faces with small variations, so a wrestler is recognisable by colour, beard and gear, not by face. Hair has four shapes, and a braid or an undercut in the picture becomes the nearest one. There are no tattoos, jewellery, jackets or robes. Gear is painted on the skin with a few millimetres of thickness, so shorts do not swing. Muscle lines do not change as a muscle tightens. Beards are a raised patch with painted strands, and look flat in the closest shots. All of this was checked in headless software WebGL, not on a graphics card.
 
 To check a change, run `node --test tests/browser/{ring-wear,looks}.test.cjs` in Bash. With the server running, `node tests/browser/studio-play.cjs` also compares the chest, hair and jaw on the rendered ring model before and after a change of gear.
+
+### Bodies and builds
+
+Lean, Athletic and Heavy used to be one body stretched sideways, head included, so from the side a flyer and a giant were the same person. Each build now has its own neck, shoulders, trunk, arms and legs. To compare them, open **Creation Studio → Wrestler** and change **Build**, or put a Heavy and a Lean wrestler in the same match and look from the side in **Orbit**.
+
+- **Lean** is narrower through the waist and limbs. **Athletic** has broad shoulders over a trim waist. **Heavy** has a thick neck, a deep chest and belly, and heavy thighs. The head stays head-sized on all three.
+- **The women's body** has an athlete's chest, waist and hips under the same ring wear.
+- **Shoulders** rise with the arm. A raised arm used to leave a notch at the top of the shoulder.
+- **Boots** are one tall laced shaft that closes on the shin, on a smaller foot. The toes bend at the ball.
+- **Muscle lines** are softer, and faintest on a heavy build.
+
+`ringside-physique.mjs` works each body out once from the packed mesh. The skeleton is untouched, so holds, landings, results and saves do not change. The width used for contacts is the same as before.
+
+Known limits: there are still three builds for two bodies and no height setting. Flesh does not swing or press flat. Checked in headless software WebGL, not on a graphics card.
+
+`tests/browser/physique.test.cjs` checks that the builds differ in depth as well as width, that no seam opens or fold turns inside out, that left mirrors right, that covers allow for the body, that only a raised arm lifts the shoulder, that the boot closes on every shin, and that paint stays in place.
 
 ### Entrance pyro, haze and finish lights
 
@@ -240,7 +341,7 @@ To check a change, run `node --test tests/browser/stage-fx.test.cjs`. It checks:
 - that the beams near the stage find the wrestler and the far ones keep their sweep;
 - in `tests/browser/venue.test.cjs`, that hired stage lights hang from the header clear of the doorway and banners in every booked room, ease in brightness, never turn more than 3 degrees in a frame, meet the wrestler in their colour and stand still with reduced motion, and that the wide camera stays above the posts and cage;
 - in the same file, that the opening shot shows the whole screen and the wrestler from inside every room, above the seats and with nothing in the way, and holds still with reduced motion;
-- that no beam lies flatter than 60 degrees from straight down anywhere along the path from the top of the ramp to the ring steps, in all four rooms with moving lights;
+- that no beam lies flatter than 60 degrees from straight down anywhere along the path from the top of the ramp to the ring, in all four rooms with moving lights;
 - that reduced motion keeps the colours and stills the pyro, haze and beams.
 
 With the server running, `node tests/browser/stage-screens.cjs` also measures the light the haze adds down a rendered ramp. It changes by at most 4 levels in 255 between rows. A puff used to end in a hard line where it met the slope, a step of about 11.
@@ -454,7 +555,7 @@ Choose **Arena** or **Hard cam** to see the ring as a whole. Watch the entrances
   - A throw that ended the previous exchange keeps swinging the cloth across the hand-over. The finishing slams also move it.
   - A slow draught moves the cloth slightly at all times. Reduced motion turns the draught off but keeps the swing after landings, as it does for the deck and ropes.
   - The match clock drives the motion, so pausing and seeking show the same folds as normal playback.
-- **Mats.** Padded mats, 2.5 cm thick, now surround the ring on the floor. There are four panels a side and a square at each corner. Each mat rolls over at its edge and has a stitched welt, with a dark seam between panels. There is no mat where the ramp meets the floor: the corner square there is left out and the two panels beside it stop short. The steel steps stand on the mats. The hall floor around them is now plain painted concrete instead of the checked pattern that stood in for mats.
+- **Mats.** Padded mats, 2.5 cm thick, now surround the ring on the floor. There are four panels a side and a square at each corner. Each mat rolls over at its edge and has a stitched welt, with a dark seam between panels. The mats run all the way round, because the ramp ends short of them. The steel steps stand on the mats, square to the ring. The hall floor around them is now plain painted concrete instead of the checked pattern that stood in for mats.
 - **Base.** The ring's base is 8 cm narrower. The cloth can then swing inward without passing into it.
 
 Run `npm test` for `tests/browser/ring-apron.test.cjs`. It checks:
@@ -464,7 +565,7 @@ Run `npm test` for `tests/browser/ring-apron.test.cjs`. It checks:
 - the motion is below 12% of its peak after 2.4 s and gone at 3.2 s;
 - under the heaviest pairs of landings anywhere in the ring, the cloth stays out of the base, off the mats and above them;
 - exchange landings, carried-over landings and the finishing slams each swing the skirt, and the entrances do not;
-- the mats cover the whole band round the ring, with no overlaps, apart from the foot of the ramp. No mat corner lies on the 3.6 m runway's foot;
+- the mats cover the whole band round the ring, with no gaps or overlaps, and stop short of the ramp;
 - the skirt's top edge is under the lip.
 
 Known limits.
@@ -534,11 +635,13 @@ The animation uses the original MakeHuman joint weights with authored finger ben
 
 ### Footwork and weight transfer
 
-In **Full match**, watch the first entrance at 0.25×. At 4–7 seconds the wrestler should step off the deck, shift onto each planted boot and swing the opposite arm. The ramp and the boot solver use the same surface. Each entrance step has a short heel sound timed to the landing. Highlights omit those steps. Seeking is silent.
+In **Full match**, watch the first entrance at 0.25×. At 4–7 seconds the wrestler should step off the deck, shift onto each planted boot and swing the opposite arm. The heel lands first, the sole rolls flat, and the boot leaves from the ball with the toes bent. The hips and shoulders turn against each other. The walk covers the ramp at the same speed as before in longer steps, 2.5 a second instead of 3.4. The ramp and the boot solver use the same surface. Each entrance step has a short heel sound timed to the landing. Highlights omit those steps. Seeking is silent.
 
-In the opening exchanges, use **Overhead** to watch the guard change into a clinch. The lead boot moves first and the rear boot follows. On the front kick, look for the supporting knee to turn out with the boot. From **Moves / practice**, pick a powerbomb or chokeslam and use **Orbit** to watch the feet from the side. The hips should rise and shift between the boots while both soles stay down during the lift.
+In the opening exchanges, use **Overhead** to watch the guard change into a clinch. The lead boot moves first and the rear boot follows. In a lock-up during a match, both wrestlers lean in 26–35° with the shoulders ahead of the boots. They used to stand almost upright, at 15°. On guard the weight goes from foot to foot and the chest breathes, more slowly and further on a heavyweight.
 
-The previous build used a dark skin texture on the feet. The new pair of boots has a rigid sole and toe box, crossed laces and a collar weighted between the ankle and shin. The solver checks the lowest point on each sole after limiting ankle rotation. When a crouch exhausts knee flexion, the foot can slide outward to keep the shin and thigh lengths intact.
+On a **Running clothesline**, watch the run off the ropes from the side. The knees drive, the trunk leans and the arms pump. It used to be an upright shuffle. On the front kick, look for the supporting knee to turn out with the boot. From **Moves / practice**, pick a powerbomb or chokeslam and use **Orbit** to watch the feet from the side. The hips should rise and shift between the boots while both soles stay down during the lift.
+
+Each boot has a sole that bends once, at the ball, with crossed laces and a shaft weighted between the ankle and shin. The solver checks the lowest point on each sole after limiting ankle rotation. When a crouch exhausts knee flexion, the foot can slide outward to keep the shin and thigh lengths intact.
 
 The historical comparison below shows the maximum movement of either attacking ankle from its initial position during the loaded part of each lift. The comparison samples 61 poses over 31.9–49% of the throw, before the release. The suplex recovery is excluded. Both rigs and both sides take turns on offense in the three-minute fixture in `tools/audit_ringside.mjs`.
 
@@ -550,6 +653,8 @@ The historical comparison below shows the maximum movement of either attacking a
 
 The movement audit also samples the sole perimeter independently of the leg solver at 60 Hz. It flags sole penetration over 0.5 mm or gaps under both feet over 2 mm on the ramp. These checks cover the sampled poses. Slides during climbs, large turns and falls can still occur. The steps use the existing motion curves with authored timing and contact constraints.
 
+The walk, the run and the shift of weight on guard are three small tables in `ringside-gaits.mjs`. See [motion sources](#motion-sources-and-adaptation). `tests/browser/gaits.test.cjs` checks that they repeat without a jump, stay inside every joint's range for each body and build, and keep the boots planted on guard. It also checks the lean in a lock-up, fatigue, the knee through the ropes, and each wrestler's own forearms against their thighs.
+
 ### Between moves and getting up
 
 In **Full match**, open **Moves / practice**, pick **Powerbomb** or **Running clothesline** under **Timeline** and let it play into the next exchange. Use **Ringside** or **Orbit** at 0.5×.
@@ -560,7 +665,7 @@ In **Full match**, open **Moves / practice**, pick **Powerbomb** or **Running cl
 | Running clothesline | The receiver stays down about half a second longer, more when tired, and rises on the spot where they fell. |
 | Dropkick or suplex | Both go down. The wrestler who took the move favours it more than the one who threw it. |
 | Into the next exchange | Each wrestler walks from where the last move left them to where the next one starts. Each boot takes one lifted step for every 45 cm. The hunch eases and both hands are free before the next grip. |
-| Tired wrestlers | The hunch is deeper and lasts longer. Compare the same throw early and late in a long match. |
+| Tired wrestlers | The hunch is deeper and lasts longer. On guard the hips sink, the back rounds and the breathing gets faster. Compare the same throw early and late in a long match. |
 
 Before this change every exchange blended to and from one frozen stance. Between two moves both wrestlers walked out to that reset spot, stopped and walked back in. A frame of the full programme now also names the exchange before and after it when the two are back to back. The handover aims from each wrestler's position at 88% of the last exchange to their position at 12% of the next. Its route and footfalls are measured from the boundary, so a seek from either side rebuilds the same pose.
 
@@ -574,7 +679,7 @@ The table below gives the extra distance each pelvis travels between those two p
 
 In the three-minute fixture the clothesline receiver used to leave the mat 0.73 seconds after landing, slide 59 cm forward on one knee and stand at 1.17 seconds. They now leave the mat at 1.23 seconds and stand at 1.90 seconds without the slide. The other get-ups keep their timing.
 
-How much of a landing shows depends only on the match clock, the move, the wrestler's fatigue and whether they are upright. It builds over half a second, holds for 2.6 to 5 seconds and fades over the next 2.4 to 5 seconds. Fatigue sets the length. The layer waits until the wrestler is standing. It is a pose over the top of the scripted move. It changes no timing, cue, result, score or save. The programme's clock, chapters, sounds and captions matched `896c8eb` exactly across 32 sampled programmes.
+How much of a landing shows depends only on the match clock, the move, the wrestler's fatigue and whether they are upright. It builds over half a second, holds for 2.8 to 5.4 seconds and fades over the next 2.4 to 5 seconds. Fatigue sets the length and the depth. Most matches run from about 20 to 60 on the fatigue scale, so nearly all of the change now falls in that stretch. Before, the two ends of a match looked much the same. The layer waits until the wrestler is standing. It is a pose over the top of the scripted move. It changes no timing, cue, result, score or save. The programme's clock, chapters, sounds and captions matched `896c8eb` exactly across 32 sampled programmes.
 
 Run `npm test`. `tests/browser/handover.test.cjs` checks the neighbouring exchanges on each frame, the walking distance, continuity at 60 Hz across every boundary, planted boots, replay from a seek, the size and length of the hunch against fatigue, and that strikes, landings and counts fall outside the handover. Four of its seven tests fail on `896c8eb`.
 
@@ -666,7 +771,7 @@ Some full matches spill out of the ring. The attacker clotheslines the opponent 
 
 **Cameras.** Broadcast and Impact cut between a low camera in the aisle and a wide one over the barricade. Ringside stays with the one in the aisle. Hard, Arena, Overhead and Orbit turn or move with the fight and return with it. The key moments list has an entry for it.
 
-Known limits: every fight at ringside is this one, or its mirror image over the other near ropes. Nobody is counted out here. With capsules round the bones over four build pairings, a hand goes up to 6 cm into the other wrestler in the shove. The attacker's own forearms pass up to 14 cm into their trunk while they duck through the ropes, and a knee can jump in the same place on the smaller builds. Tag partners use the same steps. It was checked in headless software WebGL, not on a graphics card.
+Known limits: every fight at ringside is this one, or its mirror image over the other near ropes. Nobody is counted out here. With capsules round the bones over four build pairings, a hand goes up to 6 cm into the other wrestler in the shove. The attacker's own forearms pass up to 14 cm into their trunk while they duck through the ropes. Tag partners use the same steps. It was checked in headless software WebGL, not on a graphics card.
 
 `tests/browser/ringside-fight.test.cjs` checks which matches have one, that nothing else changes, the count, the floor, apron and barricade, planted boots, each blow, clear heads, shuffled seeks and both cameras for four build pairings from both corners. With the server running, `node tests/browser/ringside-fight.cjs` books one from the management screens and checks every camera, the captions, the still cards and that nothing is saved.
 
@@ -727,11 +832,11 @@ All six tests fail on `896c8eb`. The suplex and classic powerbomb checks also fa
 
 | Move | `f561983` | Now | Where the worst overlap is now |
 | --- | ---: | ---: | --- |
-| Vertical suplex | 15.5 cm | 9.1 cm | A hand at the waist as they lock up |
+| Vertical suplex | 15.5 cm | 9.0 cm | A hand at the waist as they lock up |
 | Chokeslam | 11.1 cm | 9.5 cm | The upper arm against the chest as the attacker steps in |
 | Classic powerbomb | 12.4 cm | 9.9 cm | A hand at the waist in the headscissors |
 | Pop-up powerbomb | 8.5 cm | 8.5 cm | The head against the stomach in the catch |
-| Spinebuster | 15.8 cm | 9.5 cm | A forearm under the back just before the landing |
+| Spinebuster | 15.8 cm | 9.8 cm | A forearm under the back just before the landing |
 | Back-to-back driver | 15.5 cm | 9.9 cm | A hand on the ribs as the kick is caught |
 | Pop-up cutter | 13.7 cm | 9.1 cm | A forearm brushing a shin on the way down |
 
@@ -806,7 +911,9 @@ An arm has one free choice once the shoulder and hand are placed: which way the 
 
 `tests/browser/hand-turns.test.cjs` plays four 13-minute matches with the newest move book: every exchange up to twice from each corner, then the finish and the celebration. It fails if any hand or forearm turns 38° or more in one frame, or if a gripping palm does not face the body it holds. No hand is excused. Each change in the table was undone in turn in a private copy, and the test failed every time. Results, sounds, timing and saves are untouched.
 
-Known limits: 37° in one frame is still a quick flick, seen in the cover after the splash, the pop-up powerbomb and the back-to-back driver. The check covers turning, not whether fingers sink into what they hold.
+On the lifter's shoulders in either powerbomb, the receiver now steadies themselves with both hands on the lifter's head. Their hands used to reach for the shoulders, which are under their own thighs.
+
+Known limits: 35° in one frame is still a quick flick. Four more full matches reached 35° in the back-to-back driver and 33° in the pop-up powerbomb. The check covers turning, not whether fingers sink into what they hold.
 
 ### How to check a change
 
@@ -877,6 +984,8 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 - [Subject 18](http://mocap.cs.cmu.edu/search.php?subjectnumber=18) and [19](http://mocap.cs.cmu.edu/search.php?subjectnumber=19), trial 05, recorded two people pulling and resisting at the elbow. [Subjects 20](http://mocap.cs.cmu.edu/search.php?subjectnumber=20) and [21](http://mocap.cs.cmu.edu/search.php?subjectnumber=21), trial 10, recorded a two-person turn. The game uses both performers’ synchronized hip heights, relative travel, orientation and grip trajectory. The spacing and reach are adapted to the rigs.
 
+- The walk, the run and the shift of weight on guard come from free motion-capture assets by [Rokoko](https://www.rokoko.com/). Strides were averaged into one, mirrored so both sides match, and fitted to the game's skeleton. Only those three tables are included, in the game's own format. No capture file or character model is in the repository.
+
 The suplex, powerbomb, chokeslam, short-arm knee, standing wristlock, other holds, falls, recovery, top-rope action, pins, escapes and officiating use keyframes, interpolation and inverse kinematics. There is no paired wrestling stunt capture for these throws.
 
 ### Rebuild the movement curves
@@ -910,12 +1019,14 @@ Venues share the same ring size and ramp alignment. Different shows change the b
 In order of how much each one hurts the picture, reviewed again on 23 December 2026 against 77 clips of the entrances, stage effects, arenas, moves and finishes:
 
 1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included. Hair has four shapes, so some wrestlers do not match a portrait closely.
-2. **Use of the space.** One [fight at ringside](#fight-at-ringside), always the same exchange, in singles matches only. Nobody uses the steps, the desk or the ramp, and a match won by count-out still ends in the ring.
-3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
-4. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
-5. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
-6. **Contact.** Holds overlap by up to about 10 cm where flesh would give. A wrestler getting up from a dropkick or a run off the ropes can pass a forearm about 12 cm into their own thigh.
-7. **Tiredness.** A worn-out wrestler stands lower and more hunched, and otherwise sells every move the same way.
+2. **Use of the space.** One [fight at ringside](#fight-at-ringside), always the same exchange, in singles matches only. Nobody uses the steps, the desk or the ramp, there are no tables, chairs or ladders, and a match won by count-out still ends in the ring.
+3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop does not offer the buildings, the ringside layouts or the stages.
+4. **Empty seats.** The stands are full in 3D whatever the ticket sales were.
+5. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
+6. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
+7. **Contact.** Holds overlap by up to about 10 cm where flesh would give. A wrestler's own forearm can still pass up to 7 cm into their thigh in the pop-up powerbomb and 4 cm getting up from a dropkick, and further while covering a pin. A hand can brush up to 8 cm into the thigh on the run off the ropes.
+8. **Tiredness.** A worn-out wrestler stands lower, breathes harder and hurts for longer. They still sell every move with the same few poses, with no limp or stumble.
+9. **The opening tie-up.** The first one of a match is still upright with the arms out. The lean is only in the lock-ups that follow.
 
 Limbs passing through each other in the lifts, stepped edges, black creases, stiff hair and cameras behind the action were on this list and are fixed. So were the belt at the entrance, the end of the match, the dark crowd, the plain entrances and the snapping hands. See [throw technique and clipping](#throw-technique-and-clipping), [show lighting and sweat](#show-lighting-and-sweat), [belts and the celebration](#belts-and-the-celebration), [light on the stands](#light-on-the-stands), [walkout clothes, light walls and cameras](#walkout-clothes-light-walls-and-cameras) and [hands and grips](#hands-and-grips).
 
@@ -924,9 +1035,9 @@ Tattoos, cloth that swings on shorts, and sweat that drips are smaller items aft
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-physique.mjs` shapes each build. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `stage-plan.mjs` lists the stages, `ringside-stages.mjs` builds them from the shapes and finishes in `ringside-solids.mjs`, and `ringside-stageparts.mjs` adds the lights along the ramp and the stage. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-gaits.mjs` holds the walk, the run and the guard. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 

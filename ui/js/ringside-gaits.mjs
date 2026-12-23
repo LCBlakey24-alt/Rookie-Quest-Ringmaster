@@ -345,3 +345,48 @@ export function settleHips(p, scale) {
   const over = p.y - limit;
   p.y -= over > 0.01 ? over : over > -0.01 ? (over + 0.01) ** 2 / 0.04 : 0;
 }
+
+// How worn out somebody looks. Most matches run from a fifth to a half on the
+// fatigue scale, so the posture changes over that stretch: upright and quick to
+// begin with, then the guard sinks, the back rounds and the chest heaves.
+export const worn = (fatigue) => ramped(fatigue, 0.12, 0.62);
+
+// Nobody stands still on guard. The weight goes from foot to foot, the hips and
+// shoulders follow it, and the chest breathes, slowly when fresh and twice as
+// fast when blown. A heavyweight shifts more weight more slowly. The boots keep
+// their places. `side` keeps the two from moving together.
+export function poise(p, time, scale, { side = 0, tired = 0, weight = 1 } = {}) {
+  const heavy = heft(scale);
+  const { rows, rate } = guard;
+  const [x, z, y, hipYaw, hipRoll, twist, chestRoll, lean] = read(
+    rows,
+    (time * rate * (1 - 0.22 * heavy)) / rows.length + 0.41 * side,
+  );
+  const amount = weight * (1 + 0.3 * tired);
+  const dx = x * amount * (1 + 0.45 * heavy),
+    dz = z * amount,
+    dy = y * amount * 0.8;
+  const s = Math.sin(p.yaw),
+    c = Math.cos(p.yaw);
+  p.x += c * dz - s * dx * scale.x;
+  p.z += -s * dz - c * dx * scale.x;
+  p.y += dy;
+  for (const foot of p.feet) {
+    foot.x -= dx;
+    foot.y -= dy;
+    foot.z -= dz;
+  }
+  p.hipYaw += hipYaw * amount;
+  p.hipRoll += hipRoll * amount;
+  p.twist += twist * amount;
+  p.chestRoll += chestRoll * amount;
+  p.spine += lean * amount;
+  const slow = Math.sin(2.35 * time + 2 * side),
+    fast = Math.sin(4.7 * time + 4 * side);
+  const breath = weight * mix(0.011 * slow, 0.03 * fast, tired);
+  p.spine -= breath;
+  p.nod += 0.5 * breath;
+  // The shoulders ride up with a heavy breath, and the guard with them.
+  for (const i of [0, 1])
+    p.hands[i].y += weight * (0.35 * breath + 0.012 * Math.sin(3.1 * time + 2 * i + side));
+}

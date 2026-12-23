@@ -129,14 +129,18 @@ function fitPalm(spin, hand, matrix, at, surface, weight) {
   weight *= 1 - (1 - weight ** 4) * (1 - smooth((inward.dot(n) + 0.45) / 0.6));
   const side = f.clone().cross(n);
   const turn = Math.atan2(inward.dot(side), Math.max(0.5, inward.dot(n)));
-  spin.premultiply(new Quaternion().setFromAxisAngle(forward, 0.86 * weight * turn));
+  const rolled = 0.86 * weight * turn;
+  spin.premultiply(new Quaternion().setFromAxisAngle(forward, rolled));
   // Distance from the wrist to the centre of the knuckle fan.
   const depth = 0.111;
   const gap = surface.radius + 0.022;
   const aim = (distance * distance + depth * depth - gap * gap) / (2 * distance * depth);
   const error =
     Math.asin(Math.max(-0.3, Math.min(0.78, aim))) - Math.asin(Math.min(1, Math.max(-1, f.dot(inward))));
-  const axis = f.cross(inward);
+  // Pointed straight at the hold, the forearm has no side to bend towards, so
+  // the wrist hinges the way its own palm faces.
+  const hinge = side.multiplyScalar(Math.cos(rolled)).addScaledVector(n, -Math.sin(rolled));
+  const axis = f.cross(inward).addScaledVector(hinge, 0.35 * (1 - smooth(f.length() / 0.8)));
   const bend = weight * Math.max(-0.81, Math.min(0.76, error)) * smooth(axis.length() / 0.48);
   const local = new Quaternion().setFromRotationMatrix(matrix).invert();
   axis.normalize().applyQuaternion(local);
@@ -166,7 +170,7 @@ export function poseHands(m, rest, p) {
     const height = shift.y + p.y - (p.canvasFloor?.(shift.x, shift.z) ?? p.floor ?? 0);
     // Open earlier when falling backwards. A wrestler leaning forward for
     // the leg hook needs to keep that grip clear of the mat.
-    const reach = 0.15 + 0.165 * Math.max(smooth(-Math.sin(p.pitch)), p.posting?.[i] ?? 0);
+    const reach = 0.15 + 0.29 * Math.max(smooth(-Math.sin(p.pitch)), p.posting?.[i] ?? 0);
     // A hand that holds on all the way down does not let go to post.
     const brace = (1 - smooth((height - 0.19) / reach)) * (1 - (p.clutch?.[i] ?? 0));
     let over = 0;

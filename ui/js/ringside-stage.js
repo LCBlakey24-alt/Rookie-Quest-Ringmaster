@@ -267,13 +267,15 @@
           text("IN CONTROL", x + dir * 82, 598, 17, navy, "center", 147, true);
         }
       }
-      const title = card ? m.label || "Match" : ringCredit(t) || sample.label;
+      // The 3D picture shows the move, so nothing written on it names one.
+      const title = (!card && (ringCredit(t) || sample.event)) || m.label || "Match";
+      const call = card ? desk.line : desk.view;
       text(title.toUpperCase(), 640, 632, 22, gold, "center", 504, true);
-      const lines = splitCall(desk.line, "900 23px Arial, sans-serif", 508);
+      const lines = splitCall(call, "900 23px Arial, sans-serif", 508);
       if (lines) {
         text(lines[0], 640, 658, 21, cream, "center", 508);
         text(lines[1], 640, 683, 21, cream, "center", 508);
-      } else text(desk.line, 640, 672, 23, cream, "center", 508);
+      } else text(call, 640, 672, 23, cream, "center", 508);
     }
 
     function liveCard(m, sample) {
@@ -375,7 +377,10 @@
           text(actor.look.style, x + dir * 77, 677, 14, silver, side ? "right" : "left", 222);
         }
       const onCard = canvas.dataset.camera === "cards" && !entering && !result;
-      text(
+      // As above: with nothing but a move to report, the match has the line.
+      const words = (canvas.dataset.camera === "ring" ? sample?.event : sample?.label) ?? M.caption(m, t);
+      const billed = words || m.label || "Match";
+      if (words) text(
         (entering ? "Making their way to the ring" : ringCredit(t) || m.label || "Match").toUpperCase(),
         640,
         onCard ? 665 : 647,
@@ -385,7 +390,7 @@
         490,
       );
       if (!onCard) text(
-        (sample?.label ?? M.caption(m, t)).toUpperCase(),
+        billed.toUpperCase(),
         640,
         683,
         29,

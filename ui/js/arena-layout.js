@@ -1,0 +1,267 @@
+/*
+  How a promotion sets up a hall: what it chose for a date, and the usual
+  set-up of each room where it chose nothing. The choice is part of a date's
+  plan in the calendar and is saved with the show, so an old show replays in the
+  hall it was held in. It changes what 3D matches look like, never a result, a
+  gate or a bill.
+
+  The 3D side draws these from hall-plan.mjs, ringside-rooms.mjs and
+  stage-plan.mjs, which have the same lists.
+*/
+(function () {
+  const option = (id, name, note) => Object.freeze({ id, name, note });
+  const BARRICADES = Object.freeze([
+    option("circle", "Circle", "An even ring of fans, the same distance away all round"),
+    option("hexagon", "Hexagon", "Six straight sides, close in at two corners"),
+    option("square", "Rounded square", "Follows the ring, with four rounded corners"),
+  ]);
+  // Metres from the edge of the ring to the barricade.
+  const SPACE = Object.freeze({ least: 2.8, most: 5, usual: 3.6, step: 0.1 });
+  const STANDARD = Object.freeze({
+    school: "square",
+    hall: "hexagon",
+    fieldhouse: "circle",
+    theatre: "circle",
+    arena: "hexagon",
+    stadium: "square",
+  });
+  // The buildings to choose from in each size of venue. The first is the usual
+  // one. They are kinds of building, not real places.
+  const HALLS = Object.freeze({
+    school: Object.freeze([option("gym", "School gym", "Bar joists and a steel deck over a wooden court")]),
+    hall: Object.freeze([
+      option("timber", "Timber hall", "Boards, beams and strings of lamps"),
+      option("bingo", "Bingo hall", "A low tiled ceiling, tube lights and painted sheets"),
+    ]),
+    fieldhouse: Object.freeze([
+      option("brick", "Brick fieldhouse", "Red trusses, roof lights and pennants"),
+      option("armoury", "Vaulted armoury", "One great arched roof on steel ribs"),
+    ]),
+    theatre: Object.freeze([
+      option("opera", "Opera house", "Red curtains under a painted dome"),
+      option("round", "Round concert hall", "Lit arches and a fluted dome hung with discs"),
+      option("ballroom", "Grand ballroom", "Coffers, tall mirrors and six chandeliers"),
+    ]),
+    arena: Object.freeze([
+      option("modern", "Modern arena", "A scoreboard over the ring and halos of light"),
+      option("garden", "Round garden", "A glowing ceiling slung on cables"),
+      option("octagon", "Timber-roofed hall", "Eight slopes of boards up to a lantern"),
+    ]),
+    stadium: Object.freeze([
+      option("bowl", "Open-air bowl", "Two tiers all the way round, under a dusk sky"),
+      option("dome", "White dome", "The same bowl under a roof of white cloth"),
+      option("stands", "Football ground", "Four separate stands and a pylon in each corner"),
+    ]),
+  });
+  // What stands at the end of the walk. Each ready-made stage comes with its own
+  // ramp, floor and lights, and any of those can be changed. All of them are our
+  // own designs.
+  const stage = (id, name, note, ramp, floor, parts) =>
+    Object.freeze({ id, name, note, ramp, floor, parts: Object.freeze(parts) });
+  const STAGES = Object.freeze([
+    stage("house", "The building's own", "The stage that goes with the building", "slope", "house", {}),
+    stage(
+      "tunnel",
+      "Light tunnel",
+      "Ribs of light opening out from the door, under a sunburst",
+      "slope",
+      "lit",
+      {
+        tubes: "ramp",
+      },
+    ),
+    stage(
+      "gantry",
+      "Steel gantry",
+      "Scaffold towers, racks of lamps and gates over the ramp",
+      "slope",
+      "steel",
+      {
+        lamps: "overhead",
+        struts: "ramp",
+      },
+    ),
+    stage("curve", "Curved wall", "One great wall of screens wrapped round the door", "slope", "lit", {
+      screens: "ramp",
+    }),
+    stage("towers", "Twin towers", "Two lit towers, a gate of lamps and fans of lasers", "slope", "steel", {
+      lasers: "stage",
+      lamps: "ramp",
+    }),
+    stage("castle", "Castle", "Stone walls, round towers, a raised portcullis and fire", "slope", "boards", {
+      fire: "all",
+    }),
+    stage("city", "Neon street", "A street at night, with shop fronts and neon signs", "level", "matting", {
+      lamps: "stage",
+    }),
+    stage("casino", "High rollers", "Turning wheels, giant cards and rows of bulbs", "slope", "carpet", {
+      lamps: "ramp",
+    }),
+    stage(
+      "coliseum",
+      "Coliseum",
+      "Two storeys of arches, whole on one side and ruined on the other",
+      "slope",
+      "carpet",
+      {
+        fire: "ramp",
+        lamps: "stage",
+      },
+    ),
+    stage("galleon", "Galleon", "The side of a wooden ship, with a pier to the ring", "runway", "boards", {
+      lamps: "ramp",
+    }),
+    stage("fair", "Fairground", "A big wheel, a helter-skelter and a striped tent", "level", "boards", {
+      tubes: "ramp",
+    }),
+    stage("machine", "The machine", "Great gears that turn together, pipes and a furnace", "slope", "steel", {
+      fire: "stage",
+      lasers: "overhead",
+    }),
+    stage("scrapyard", "Scrapyard", "Stacked cars, rusty sheets and fires in the aisle", "level", "steel", {
+      fire: "ramp",
+    }),
+    stage("crystal", "Crystal cave", "Shards of lit crystal over a glowing runway", "runway", "lit", {
+      lasers: "stage",
+    }),
+    stage(
+      "screens",
+      "Hall of screens",
+      "Columns of screens with one picture across them all",
+      "runway",
+      "lit",
+      {
+        screens: "ramp",
+        lasers: "overhead",
+      },
+    ),
+  ]);
+  const RAMPS = Object.freeze([
+    option("slope", "Sloping ramp", "Down from the stage to the ringside floor"),
+    option("level", "Level aisle", "Along the floor between the fans"),
+    option("runway", "Ring-high runway", "Straight to the ring apron, as high as the canvas"),
+  ]);
+  const FLOORS = Object.freeze([
+    option("house", "The building's own", "Goes with the building"),
+    option("steel", "Steel plate", "Tread plate"),
+    option("carpet", "Red carpet", "With gold edges"),
+    option("boards", "Wooden boards", "With strips of grip"),
+    option("matting", "Rubber matting", "Dark interlocking mats"),
+    option("lit", "Lit floor", "Panels in the wrestler's colour"),
+  ]);
+  const PARTS = Object.freeze([
+    option("tubes", "Light tubes", "Upright or hanging tubes of light"),
+    option("lamps", "Lamps", "Soft beams that lean slowly"),
+    option("lasers", "Lasers", "Fans of thin beams that sweep slowly"),
+    option("fire", "Fire", "Bowls of flame"),
+    option("screens", "Screens", "Extra screens in the wrestler's colour"),
+    option("struts", "Struts", "Steel trusses and gates"),
+  ]);
+  const PLACES = Object.freeze([
+    option("off", "None", ""),
+    option("ramp", "Along the ramp", ""),
+    option("stage", "On the stage", ""),
+    option("overhead", "Overhead", ""),
+    option("all", "Everywhere", ""),
+  ]);
+  const known = (list, id) => list.some((item) => item.id === id);
+  const sizeOf = (hall) => Object.keys(HALLS).find((tier) => known(HALLS[tier], hall));
+
+  // The parts of a saved choice that make sense. Anything else is left out.
+  function clean(choice) {
+    const out = {};
+    if (!choice || typeof choice !== "object") return out;
+    if (known(BARRICADES, choice.barricade)) out.barricade = choice.barricade;
+    if (typeof choice.ringside === "number" && Number.isFinite(choice.ringside))
+      out.ringside = Math.round(Math.max(SPACE.least, Math.min(SPACE.most, choice.ringside)) * 10) / 10;
+    // A building is chosen for its size of venue, so going back to a smaller one
+    // finds the building last used there.
+    const halls = { ...(choice.halls && typeof choice.halls === "object" ? choice.halls : {}) };
+    if (sizeOf(choice.hall)) halls[sizeOf(choice.hall)] = choice.hall;
+    const kept = Object.entries(halls).filter(
+      ([tier, id]) => Object.hasOwn(HALLS, tier) && known(HALLS[tier], id),
+    );
+    if (kept.length) out.halls = Object.fromEntries(kept);
+    for (const [part, list] of [
+      ["stage", STAGES],
+      ["ramp", RAMPS],
+      ["floor", FLOORS],
+    ])
+      if (known(list, choice[part])) out[part] = choice[part];
+    const lights = PARTS.filter(({ id }) => known(PLACES, choice.parts?.[id]));
+    if (lights.length) out.parts = Object.fromEntries(lights.map(({ id }) => [id, choice.parts[id]]));
+    return out;
+  }
+  // A saved choice with some of its parts changed.
+  function merge(before, change) {
+    const a = clean(before),
+      b = clean(change);
+    // Choosing a stage, even the same one again, brings back everything it comes with.
+    if (b.stage) for (const part of ["ramp", "floor", "parts"]) delete a[part];
+    const out = { ...a, ...b };
+    for (const part of ["halls", "parts"]) if (a[part] && b[part]) out[part] = { ...a[part], ...b[part] };
+    return out;
+  }
+  // Why a new choice cannot be used, or "".
+  function problem(choice) {
+    if (!choice || typeof choice !== "object") return "Choose a set-up for the hall.";
+    if (choice.barricade !== undefined && !known(BARRICADES, choice.barricade))
+      return "Choose a barricade on the list.";
+    if (choice.ringside !== undefined && !(choice.ringside >= SPACE.least && choice.ringside <= SPACE.most))
+      return `Leave between ${SPACE.least} and ${SPACE.most} metres at ringside.`;
+    if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
+    if (choice.stage !== undefined && !known(STAGES, choice.stage)) return "Choose a stage on the list.";
+    if (choice.ramp !== undefined && !known(RAMPS, choice.ramp)) return "Choose a ramp on the list.";
+    if (choice.floor !== undefined && !known(FLOORS, choice.floor)) return "Choose a floor on the list.";
+    if (choice.parts !== undefined) {
+      const chosen =
+        choice.parts && typeof choice.parts === "object" ? Object.entries(choice.parts) : [["", ""]];
+      if (!chosen.every(([part, place]) => known(PARTS, part) && known(PLACES, place)))
+        return "Choose where the lights go from the list.";
+    }
+    return "";
+  }
+  // Everything a show needs, with the room's usual set-up filled in.
+  function complete(choice, tier) {
+    const { halls = {}, ...parts } = clean(choice);
+    const list = Object.hasOwn(HALLS, tier) ? HALLS[tier] : null;
+    return {
+      barricade: Object.hasOwn(STANDARD, tier) ? STANDARD[tier] : "circle",
+      ringside: SPACE.usual,
+      ...(list ? { hall: halls[tier] ?? list[0].id } : {}),
+      ...parts,
+    };
+  }
+
+  // The stage a show has, with everything not chosen as the stage comes.
+  function stageOf(choice) {
+    const chosen = clean(choice),
+      usual = STAGES.find(({ id }) => id === chosen.stage) ?? STAGES[0];
+    const { ramp = usual.ramp, floor = usual.floor } = chosen;
+    const parts = Object.fromEntries(
+      PARTS.map(({ id }) => [id, chosen.parts?.[id] ?? usual.parts[id] ?? "off"]),
+    );
+    const changed =
+      ramp !== usual.ramp ||
+      floor !== usual.floor ||
+      PARTS.some(({ id }) => parts[id] !== (usual.parts[id] ?? "off"));
+    return { stage: usual.id, ramp, floor, parts, changed };
+  }
+
+  window.RingmasterArenaLayout = Object.freeze({
+    BARRICADES,
+    SPACE,
+    STANDARD,
+    HALLS,
+    STAGES,
+    RAMPS,
+    FLOORS,
+    PARTS,
+    PLACES,
+    stageOf,
+    clean,
+    merge,
+    problem,
+    complete,
+  });
+})();

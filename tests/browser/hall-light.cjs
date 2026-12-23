@@ -20,7 +20,7 @@ async function survey(browser, rooms, reducedMotion) {
     const { venue } = await import(at("js/ringside-venue.mjs"));
     const { broadcastFocus } = await import(at("js/ringside-focus.mjs"));
     const { standsLight } = await import(at("js/ringside-show.mjs"));
-    const { sectorSeats } = await import(at("js/ringside-crowd.mjs"));
+    const { baySeats } = await import(at("js/ringside-crowd.mjs"));
     const { finishTiming, stageCue } = await import(at("js/ringside-stagefx.mjs"));
     const motion = window.RingmasterMotion.enabled();
     const out = { motion, rooms: {} };
@@ -29,21 +29,22 @@ async function survey(browser, rooms, reducedMotion) {
       renderer.setSize(1280, 720, false);
       const scene = new T.Scene();
       const house = venue(scene, { name: "Test Night", week: 7, colour: "#d4af37", venueTier: tier });
-      const shoot = broadcastFocus(renderer, scene, house.look.house);
+      const shoot = broadcastFocus(renderer, scene, house.room);
       const camera = new T.PerspectiveCamera(47, 1280 / 720, 0.075, 66);
       camera.position.set(2.2, 5.4, 9.2);
       camera.lookAt(0, 1.4, -6);
       camera.updateMatrixWorld();
       // The chest of every fan in the picture, below the caption bar.
       const spots = [];
-      const floor = { arena: 4, stadium: 6 }[tier] ?? 0;
-      for (let row = 0; row < house.rows; row++)
-        for (let sector = 0; sector < 24; sector++)
-          for (const { x, y, z } of sectorSeats(sector, row, floor)) {
-            const p = new T.Vector3(x, y + 1.25, z).project(camera);
-            if (Math.abs(p.x) > 0.96 || Math.abs(p.y) > 0.7 || p.z > 1) continue;
-            spots.push(Math.round((p.y * 0.5 + 0.5) * 720) * 1280 + Math.round((p.x * 0.5 + 0.5) * 1280));
-          }
+      const { stands, open } = house.room;
+      const taken = stands.flatMap(({ bays, rows }) =>
+        rows.flatMap((row) => bays.flatMap((bay) => baySeats(bay, row, open))),
+      );
+      for (const { x, y, z } of taken) {
+        const p = new T.Vector3(x, y + 1.25, z).project(camera);
+        if (Math.abs(p.x) > 0.96 || Math.abs(p.y) > 0.7 || p.z > 1) continue;
+        spots.push(Math.round((p.y * 0.5 + 0.5) * 720) * 1280 + Math.round((p.x * 0.5 + 0.5) * 1280));
+      }
       const gl = renderer.getContext();
       const pixels = new Uint8Array(1280 * 720 * 4);
       const quiet = { colour: null, wash: 0, haze: 0, pyro: null, aim: null };
@@ -121,7 +122,9 @@ async function survey(browser, rooms, reducedMotion) {
       );
       assert.ok(room.fans > 60, tier + " has a crowd in the picture");
       // Dimmed, but people and not a dark mass: some stand out from the rest.
-      assert.ok(room.rest.mean > 17 && room.rest.mean < 60, `${tier} stands at ${room.rest.mean}`);
+      // The stadium's stands are under floodlights, and still far below the ring.
+      const most = tier === "stadium" ? 85 : 60;
+      assert.ok(room.rest.mean > 17 && room.rest.mean < most, `${tier} stands at ${room.rest.mean}`);
       assert.ok(room.rest.high - room.rest.low > 18, tier + " fans stand apart");
       // The hall takes the colour on stage, and never gets brighter for it.
       const [r, , b] = room.red.rgb;
