@@ -414,9 +414,15 @@ export function arena(show) {
     // Cache the solved contact, never a previous playback frame. Successive
     // beats can use the same throw at different ends of the ring.
     if (hit) {
-      if (!pressure || pressure.beat !== beat || pressure.kind !== hit.kind) {
+      const scripted = !!frame.scriptedLandings;
+      if (
+        !pressure ||
+        pressure.beat !== beat ||
+        pressure.kind !== hit.kind ||
+        pressure.scripted !== scripted
+      ) {
         const atContact = activePoses(m, tracks, rigs, hit.frame, M, active);
-        pressure = { beat, kind: hit.kind, loads: footprints(hit, atContact, rigs) };
+        pressure = { beat, kind: hit.kind, scripted, loads: footprints(hit, atContact, rigs) };
       }
       set.canvas.update(hit, pressure.loads);
     } else set.canvas.update(null);
@@ -436,7 +442,7 @@ export function arena(show) {
             : member === active
               ? pair[side]
               : positions(m, side, tracks[side], t, M, member, actor.body.scale);
-      if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height);
+      if (hit) followCanvas(p, actor.body.scale, side, set.canvas.height, actor.rig.joints);
       actor.update(p, walk || practice ? 0 : side, clock, !practice && !walk && !ref && member === active);
       const { position } = actor.body;
       if (practice || (!ref && member === active)) action.push(position);

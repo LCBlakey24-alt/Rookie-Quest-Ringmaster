@@ -97,6 +97,8 @@
       practice,
       replay,
       replayOption,
+      landingOption,
+      scripted = false,
       firstImpact,
       last;
     const length = find("length"),
@@ -178,13 +180,15 @@
         if (pin) chapters.add(new Option("Deciding pin", pinStart), chapters.length - 1);
         if (m.tags) chapters.querySelector('[value="11.3"]').textContent = "Tag exchange";
       }
-      replayOption = null;
+      replayOption = landingOption = null;
       if (in3D) {
         chapters.options[0].text = "Moves / practice";
         chapters.add(new Option("Ring practice", "practice"), 1);
         replayOption = new Option("Replay last impact", "replay");
         firstImpact = schedule.sounds.find(impactCue)?.at ?? Infinity;
         chapters.add(replayOption, 1);
+        landingOption = new Option("", "landings");
+        chapters.append(landingOption);
       }
       cover.disabled = cover.hidden = !in3D || !(pin || nearFall);
     }
@@ -193,11 +197,13 @@
       const m = list[index];
       canvas.dataset.quality = playing && slowFrames >= 3 ? "half" : "full";
       loadProgram(index);
-      // The override is local to this frame. Cached beats, counts, and the
-      // resolved result must remain identical when switching back to Auto.
+      // The overrides are local to this frame. Cached beats, counts, and the
+      // resolved result must remain identical when switching back.
       const frame = replay ? replay.source.at(replay.time) : schedule.at(time);
       if (replay) frame.replay = true;
-      const sample = use3D && cover.value !== "auto" ? { ...frame, coverStyle: cover.value } : frame;
+      const sample = { ...frame };
+      if (use3D && cover.value !== "auto") sample.coverStyle = cover.value;
+      if (use3D && scripted) sample.scriptedLandings = true;
       if (use3D && sample.label === "Cover!") {
         sample.label = sample.coverStyle === "press" ? "Tired cover" : "Leg hook";
       }
@@ -213,6 +219,11 @@
       }
       showChapters(m, scene === "3d");
       if (replayOption) replayOption.disabled = time < firstImpact;
+      if (landingOption) {
+        const text = scripted ? "Landings: scripted · use physics" : "Landings: physics · use scripted";
+        if (landingOption.text !== text) landingOption.text = text;
+        canvas.dataset.landings = scripted ? "scripted" : "physics";
+      } else delete canvas.dataset.landings;
       if (!cover.hidden && sample.coverStyle) canvas.dataset.coverStyle = sample.coverStyle;
       else delete canvas.dataset.coverStyle;
       const viewLabel = use3D ? "Match cards" : "Try 3D";
@@ -446,7 +457,10 @@
       const control = event.currentTarget;
       if (control.value === "practice") enterPractice();
       else if (control.value === "replay") enterReplay();
-      else if (control.value !== "") seek(index, Number(control.value));
+      else if (control.value === "landings") {
+        scripted = !scripted;
+        render();
+      } else if (control.value !== "") seek(index, Number(control.value));
       control.value = "";
     };
     range.oninput = () => seek(index, Number(range.value));

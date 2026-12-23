@@ -3116,6 +3116,7 @@ test("impact physics follows the receiver, preserves holds and ignores misses", 
 test("the same fall carries different momentum into the legs and returns control for a cover", async () => {
   const { match: M } = studioCareer();
   const { reactToImpact } = await import("../../ui/js/ringside-ragdoll.mjs");
+  const { fallPlan } = await import("../../ui/js/ringside-fall.mjs");
   const { activePoses } = await import("../../ui/js/ringside-contact.mjs");
   const { stance } = await import("../../ui/js/ringside-pose.mjs");
   const { Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
@@ -3139,7 +3140,10 @@ test("the same fall carries different momentum into the legs and returns control
   const fast = drop(0.17, 6.2);
   assert.ok(fast.feet[0].y > drop(0.17, 2.5).feet[0].y + 0.04);
   assert.ok(fast.feet[0].y > drop(0.51, 6.2).feet[0].y);
-  assert.deepEqual(drop(0.64, 6.2), drop(0, 6.2));
+  // The body is still down when the partial reaction used to let go. The
+  // authored recovery has it back once the fall's own tail runs out.
+  assert.notDeepEqual(drop(0.64, 6.2), drop(0, 6.2));
+  assert.deepEqual(drop(fallPlan.tail.powerbomb, 6.2), drop(0, 6.2));
   const run = (match, t) =>
     activePoses(
       match,
