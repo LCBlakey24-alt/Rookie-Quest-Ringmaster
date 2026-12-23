@@ -92,34 +92,94 @@ The live WebGL scene uses a complete ring with four corner posts and 12 ropes, f
 
 In a full match, jump to a counter or a throw from the timeline. A duck shifts the view across the two wrestlers. The reversal caption waits for the return strike in a newly managed bout. On a lift, Impact pulls back before the opponent goes overhead and lowers the view as they fall. Broadcast keeps its wider view of the throw. Both use the existing high angle on top-rope dives.
 
-The camera tracks the active pair’s heads and protects the upper and lower parts of the picture for the clock and desk. Shadows under boots, hands and bodies follow the ramp and the flexing mat. Close shots show a softer skin highlight, iris reflections and fabric trim. At full resolution the directed views soften the distant crowd. Adaptive low resolution skips the focus pass. Performance depends on the device and a slow renderer can stretch the replay in real time.
+The camera tracks the active pair’s heads and protects the upper and lower parts of the picture for the clock and desk. Shadows under boots, hands and bodies follow the ramp and the flexing mat. Close shots show a softer skin highlight, iris reflections and fabric trim. At full resolution the directed views soften the distant crowd, and every view takes the [show lighting](#show-lighting-and-sweat). Adaptive low resolution skips that display pass. Performance depends on the device and a slow renderer can stretch the replay in real time.
 
-For a repeatable check, run `node --test tests/browser/{strike,ringside-lens,ringside-shadows,instant-replay}.test.cjs` in Bash. The strike test checks projected fist or sole spacing before, at and after contact with the two body types in both orders. The camera test samples throws, a dropkick and a cover at 60 Hz and revisits the landing out of order. These sampled checks cannot rule out fingers, hair or clothing passing through another surface in other poses.
+For a repeatable check, run `node --test tests/browser/{strike,ringside-lens,ringside-shadows,instant-replay}.test.cjs` in Bash. The strike test checks projected fist or sole spacing before, at and after contact with the two body types in both orders. On contact it also checks that a jab or cross has the elbow between 152° and 168° and the front of the fist between 20% and 50% of the way up the receiver's head. The camera test samples throws, a dropkick and a cover at 60 Hz and revisits the landing out of order. These sampled checks cannot rule out fingers, hair or clothing passing through another surface in other poses.
 
 ### Venue and close-up detail
 
 Choose **Booking → Venue and event artwork → Arena tier** before the show. The seats below are rendered spectators. The business simulation calculates ticket sales separately.
 
-| Venue | Rows | Spectators |
-| --- | ---: | ---: |
-| Training school | 3 | 154 |
-| Community hall | 6 | 368 |
-| Regional fieldhouse | 9 | 634 |
-| Civic theatre | 12 | 990 |
-| Broadcast arena | 18 | 1,926 |
-| National stadium | 24 | 3,240 |
+| Venue | Rows | Floor rows | Spectators |
+| --- | ---: | ---: | ---: |
+| Training school | 3 | 0 | 176 |
+| Community hall | 6 | 0 | 436 |
+| Regional fieldhouse | 9 | 0 | 740 |
+| Civic theatre | 12 | 0 | 1,116 |
+| Broadcast arena | 30 | 4 | 5,454 |
+| National stadium | 40 | 6 | 9,196 |
 
-The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings. Use **Arena** to see the ring steps, floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion disables flashes and ambient crowd and stage movement.
+The rooms share a ring footprint. The tiers change the seating bowl, overhead rig and stage wings. Seats are 52 cm wide, down from 58 cm, so every room holds more people than before. The arena grew from 18 rows and 1,926 spectators, and the stadium from 24 rows and 3,240. Both now start with rows of folding chairs on the flat floor behind the barricade. The bowl rises behind a padded wall carrying an LED ribbon board. The house lights stay down, so the upper tiers read as a dim mass behind the lit ring.
+
+Every room also has a ringside crew. A commentary desk of three sits on the far left side of the ring and the timekeeper and announcer on the far right, with a bell. Camera operators with shoulder cameras stand either side of the foot of the ramp, and two security staff face the crowd at the barricade. They use the crowd's figures and lighting but stay still. Use **Arena** to see the ring steps, padded floor mats, apron and runway. Watch the entrance in **Full match** to see the stage light sequence. Spectators in different sections clap, raise signs and react to the action. Reduced motion hides steady spectator phone lights and freezes ambient crowd and stage movement.
 
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 
 The six staff referees have distinct models. Replays use the name recorded in the show report, so a later staffing change leaves an earlier match intact. Older reports with no assigned referee use the default official.
 
+### Show lighting and sweat
+
+The 3D match is lit like a televised show, with the house lights down. To see it, book a singles match of ten minutes or more, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**.
+
+1. Pause during an entrance. The hall is dark and a follow spot stays on the wrestler on the ramp. The video wall and the strip lights on the stage keep their full brightness.
+2. Jump to any exchange and choose **Arena**. The truss lights the ring and its apron. The first rows catch the spill. The back of the hall is dimmed to 42% of its old brightness with a cooler tint, before the contrast curve.
+3. Choose **Impact** during a lock-up or a hold. Skin and fabric darken where an arm lies against the ribs, under the chin, between the two bodies and where a boot or a back meets the canvas. The wrestlers have less fill light and a harder key from above than in the Studio.
+4. Stay on **Impact** or **Broadcast** while one wrestler has a guard up or stands across the other. An arm throws a shadow on its own chest, the head shades the neck and collarbone, and the wrestler nearer the lamp shades the other. Step through a lift at 0.25× to watch the shadow move across both bodies.
+5. Pause in the first minute, then jump to the closing stretch. Both wrestlers are dry on the ramp and wet by the end, with a tight highlight on the shoulders, arms and scalp and a finer sparkle in close-up where the sweat beads.
+
+| Measured from the fixed Arena camera, same frame | Before | Now |
+| --- | ---: | ---: |
+| Ring canvas brightness against the stands | 4.0× | 10.7× |
+| Video wall brightness against the stands | 3.0× | 8.1× |
+| Ring canvas brightness (0 to 1) | 0.40 | 0.39 |
+
+How it works:
+
+- One display pass draws the picture from the colour and depth of the frame in hand. It never reads an earlier frame and has no random or timed input, so a paused frame is stable and a seek gives the same pixels.
+- Contact shading reads the depth buffer at half resolution. Each pixel looks at 12 points within 27 cm and darkens by the share of its surroundings that rise above its own surface. A four-by-four pattern turns the points and the display pass averages each tile, with far-side samples left out at a silhouette.
+- The house lights use the world position of each pixel. `show` in `ringside-show.mjs` holds the three numbers: full light to 3.4 m from the centre of the ring, none of it left by 9.6 m and 42% of the original brightness beyond. The follow spot is full within 1.3 m of the wrestler on the ramp and gone by 4.4 m.
+- Cast shadows come from a 1,024 × 1,024 depth map drawn from the key light on every frame, a 5.2 m square centred on the action. Only the wrestlers and the official are drawn into it, with the poses, expressions and gear already solved for that frame. Skin, boots and waist gear test nine texels of the map and lose up to 78% of the key where something stands in the light. The fill, back light and kicker stay, so a shadow is never black. Surfaces already turned away from the key keep their soft terminator.
+- The video wall and stage strips mark themselves as lamps. Other pixels count as a lamp only when they are clipped white, which a paper sign is not.
+- The picture then gets a firmer contrast curve, 7% more colour and darker corners. The clock, desk and captions are drawn afterwards and are not graded.
+- Sweat is a number from 0 to 1 per wrestler from the match clock alone. It starts shortly after the opening bell, reaches its peak at 80% of the booked time and stays through the finish. The peak is `0.3 + minutes / 22`, so a three-minute opener raises a shine and a match of about 15 minutes or more soaks both. A wrestler who came in tired starts sooner and peaks up to 0.15 higher. The official gets 30% of it.
+
+To check a change, run `node --test tests/browser/show.test.cjs`. It covers the light at the ring posts, the front row, the back of the hall and under the follow spot, and sweat at 60 samples a second through a 13-minute match, across match lengths, in highlights and without a match clock. It also checks the lamp's view against the athlete shader's key direction and that every part of a wrestler both casts and is wired to receive. With the server running, `node tests/browser/studio-play.cjs` measures the ring, the video wall and both stands in a rendered Arena frame. `node tests/browser/key-shadows.cjs` renders a wrestler alone and with a second wrestler standing 1.3 m up the line to the lamp. Alone, self-shadowing takes 4% of the brightness. Behind the other wrestler it falls by 36%. The same poses give identical pixels, and a map centred elsewhere changes nothing.
+
+Known limits. This is a lighting and surface pass on the existing models, and the result is closer to a broadcast, not photographic. Cast shadows fall on the wrestlers and the official only. The canvas, ropes, posts and crowd do not receive them, so the deck keeps its existing projected shadows, which do not show a raised arm or a body held overhead in outline. Hair and eyes cast but do not receive. A partner on the apron or anyone more than 2.6 m from the action is outside the map and stays lit. There is one lamp, where a real truss has many, so shadows have a single direction and an edge about a centimetre wide at every distance. Contact shading is a screen effect, so it cannot see what is behind another surface or off the edge of the picture, and its reach shrinks in the closest shots. Sweat covers all skin evenly. It does not wet fabric or hair, drip, or follow who took the beating. The lighting plan is the same in every venue and on every show. The follow spot lights anything standing in its circle. The 640 × 360 path skips the pass, so there the hall stays evenly lit and the wrestlers keep the Studio light, although they still sweat. In this container's software renderer a redraw rose from about 227 ms to 333 ms on Broadcast and from 101 ms to 159 ms on Arena. About 40 ms of that is the display pass and the rest is drawing the cast a second time for the shadow map. The cost on a graphics card was not measured. A device that slows down enough to switch to 640 × 360 loses all of this until it is paused.
+
 On machines without WebGL 2, the fallback plays cards and captions. Previously created photographic inserts remain available in the fallback for the original Tempest vs Victor Kane and Raven Blade vs J. Strike singles matches, and L. Cross vs Victor Kane in a cage. A finish photo requires the matching move and winner. In 3D the action continues without photo freezes.
+
+### Entrance pyro, haze and finish lights
+
+Book a singles match, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**. Watch both entrances on **Broadcast**, then again on **Arena** for the whole stage.
+
+1. As the music hits, the hall eases into the wrestler’s colour over 0.85 seconds: the lamp columns on the stage, the truss beams, the steady light bars on the ramp and a light tint on the video wall. The colour is the wrestler’s gear. Gear in black, white or grey gives way to their accent colour, then to the show’s colour. It is brightened to full strength, so dark gear still gives a strong light.
+2. Low haze builds over the stage and the ramp in the first 0.8 seconds and fades away over the last 1.5 seconds of the walk. It takes most of the wrestler’s colour.
+3. The pyro fires 1.28 seconds in, as before, and suits how the wrestler works. Powerhouses and brawlers get six gerbs, columns of sparks about five metres high at the front of the stage with a glowing core. High flyers and luchadors get a waterfall of sparks from under the entrance header, behind them. Strikers and kickers get eight comets in their colour, crossing from the side pylons. Everyone else keeps the fan of fountains. Each spark is drawn as a head and a short streak back along its path, like a spark in flight on a broadcast camera, and it cools as it flies.
+4. There are **no strobes, camera-flash overlays or impact exposure changes**, even at normal motion. The local particle glow smoothly rises and falls, while the camera exposure remains fixed and the crowd phone lights stay steady. The entrance colour fades out over the last 1.1 seconds.
+5. From 0.3 to 1.2 seconds, the truss beams nearest the stage swing round onto the wrestler and follow them down the ramp, with a little drift left in. Beams more than 13 m from the wrestler keep their sweep, so no beam lies flat across the lens.
+6. The action and sound mark a slam, not a lighting flash. After the bell the hall takes the winner’s colour over 0.9 seconds. A match with no winner keeps its lights.
+
+Reduced motion turns off the pyro, haze drift, spectator phone lights and moving beams. The lamps, beams, haze and video wall still change colour gradually. Everything is worked out from the match clock and the two wrestlers, so a seek lands on the same lights as playback. Exchanges and **Moves / practice** leave the stage alone.
+
+To check a change, run `node --test tests/browser/stage-fx.test.cjs`. It checks:
+
+- the pyro chosen for each style and the colour fallbacks;
+- the colour, haze and pyro timing through an entrance, with one continuous wash and no strobe fields in either motion preference;
+- the unchanged stage lighting on finishing slams, the gentle winner’s colour wash, and that a match with no winner and exchanges get no colour;
+- a bounded local particle-glow envelope, steady crowd lights, and the removal of the broad flash shader control;
+- that each pyro style lights nothing before it fires and after it burns out, with gerbs at the front of the stage and the waterfall under the header, in front of the screen;
+- that the beams near the stage find the wrestler and the far ones keep their sweep;
+- that no beam lies flatter than 60 degrees from straight down anywhere along the path from the top of the ramp to the ring steps, in all four rooms with moving lights;
+- that reduced motion keeps the colours and stills the pyro, haze and beams.
+
+Known limits. The pyro is particles and streaks, not smoke or fire, and casts one low-intensity, smoothly faded point light. Gerbs read best in wide shots: close shots crop them at the sides. The haze is a few large soft sprites, not lit volume, so it does not shadow and a beam does not show where it crosses it. The colour comes from the leader of a tag team only. A wrestler’s pyro follows their style label, not a chosen entrance. In this container’s software renderer an entrance frame rose from about 205 ms to 241 ms on **Broadcast**, mostly the haze. Exchanges cost the same as before. The cost on a graphics card was not measured. The stage no longer intentionally strobes or brightens the whole picture on beat; this is not a certification that every camera cut or display is safe for someone sensitive to light. Use reduced motion and match cards as needed. The browser regression in `tests/browser/stage-comfort.cjs` samples the actual normal-motion and reduced-motion entrance/finish pictures and checks half-speed replay, without asserting a medical safety guarantee.
 
 ## Review the movement
 
-Select **Full match** in the player. The first two chapters are the entrances. Each lasts seven seconds and has a pose selected from the wrestler's identity, an instrumental sting, stage lights and sparks. At 00:15.50 the bell starts the match clock. A camera cut moves the performers from the ramp to their starting positions. Broadcast tracks the entrances automatically. Choose **Arena** for a wider view.
+For a separate, opt-in experiment with the parked full-body solver, open the [Ringside physics lab](RAGDOLL_PREVIEW.md). It is not a match mode and never changes the match programme.
+
+Select **Full match** in the player. The first two chapters are the entrances. Each lasts seven seconds and has a pose selected from the wrestler's identity, an instrumental sting, and stage lights, haze and pyro in the wrestler's colour ([Entrance pyro, haze and finish lights](#entrance-pyro-haze-and-finish-lights)). At 00:15.50 the bell starts the match clock. A camera cut moves the performers from the ramp to their starting positions. Broadcast tracks the entrances automatically. Choose **Arena** for a wider view.
 
 Use **Moves / practice** to inspect the holds and throws. Its times are positions on the playback bar, which includes the entrances. The clock on the canvas counts only the booked bell-to-bell time. Switching from TV cut to Full match retains the current action. Other coverage changes restart the selected match. Seeking, switching cameras and stepping while paused do not trigger extra sound cues.
 
@@ -165,9 +225,9 @@ In **Full match**, choose **Moves / practice** and look in **Timeline**. Try **B
 
 | Exchange | What to look for |
 | --- | --- |
-| Jab, cross or kick | The supporting ankle steadies as the strike reaches the other wrestler. A jab and a cross turn the head in different directions. A body shot brings the guard down. A missed cross still passes over a duck. |
+| Jab, cross or kick | The supporting ankle steadies as the strike reaches the other wrestler. A jab or cross lands on the nose or cheekbone with the arm almost straight, behind the fist, whichever wrestler is bigger. A jab and a cross turn the head in different directions. A body shot brings the guard down. A missed cross still passes over a duck. |
 | Lock-up and forearm control | Hands follow the opponent’s shoulders or the shared grip as the wrestlers shift their weight. |
-| Powerbomb and chokeslam | The lifter braces with both feet apart. Watch the eyes follow the lift, the hands drive down, then the hips rise as the receiver’s legs settle. |
+| Powerbomb and chokeslam | The lifter braces with both feet apart. Watch the eyes follow the lift, the hands drive down, then the hips rise as the receiver’s legs settle. On the classic powerbomb the lifter drives down on to both knees at the landing and comes back up through a half kneel. The chokeslam lifter stays on their feet. |
 | Vertical suplex | Both wrestlers go down. After the receiver lands on the far side, each takes a different path back to guard. |
 | Overhead slam finish | The heads pass on opposite sides. The guiding hand lets go before the arm folds. |
 
@@ -231,20 +291,52 @@ Run `npm test` to check shoulder separation with planted feet, the mirrored reco
 
 The underlying throws combine authored motion, contact corrections and the receiver’s simulated follow-through. The deck uses a damped wave model. Fingers and limbs can still overlap during pickups, upside-down transitions and covers. Knee steering eases off as the body tips over. The checks cover the sampled rigs and actions only.
 
+### Ring skirt, lip and floor mats
+
+Choose **Arena** or **Hard cam** to see the ring as a whole. Watch the entrances to see it from the ramp.
+
+- **Lip.** The canvas now wraps over a padded lip, 3 cm in radius, round the edge of the deck. It replaces the flat 12 cm band. The lip turns smoothly at each corner, and the skirt's top edge tucks in under it.
+- **Skirt.** The skirt is four separate cloths that hang from a line of eyelets.
+  - After each landing the hem swings out and back. It swings at 4.1 rad/s, the natural rate of a hanging sheet 85 cm long, then dies away within 3.2 seconds.
+  - The side nearest the fall swings furthest. A faster ripple runs along the skirt from the point nearest the landing.
+  - A throw that ended the previous exchange keeps swinging the cloth across the hand-over. The finishing slams also move it.
+  - A slow draught moves the cloth slightly at all times. Reduced motion turns the draught off but keeps the swing after landings, as it does for the deck and ropes.
+  - The match clock drives the motion, so pausing and seeking show the same folds as normal playback.
+- **Mats.** Padded mats, 2.5 cm thick, now surround the ring on the floor. There are four panels a side and a square at each corner. Each mat rolls over at its edge and has a stitched welt, with a dark seam between panels. There is no mat where the ramp meets the floor: the corner square there is left out and the two panels beside it stop short. The steel steps stand on the mats. The hall floor around them is now plain painted concrete instead of the checked pattern that stood in for mats.
+- **Base.** The ring's base is 8 cm narrower. The cloth can then swing inward without passing into it.
+
+Run `npm test` for `tests/browser/ring-apron.test.cjs`. It checks:
+
+- the skirt hangs still with no landing, and its line of eyelets never moves;
+- a landing swings the hem out and back at least three times, the side facing the fall furthest;
+- the motion is below 12% of its peak after 2.4 s and gone at 3.2 s;
+- under the heaviest pairs of landings anywhere in the ring, the cloth stays out of the base, off the mats and above them;
+- exchange landings, carried-over landings and the finishing slams each swing the skirt, and the entrances do not;
+- the mats cover the whole band round the ring, with no overlaps, apart from the foot of the ramp. No mat corner lies on the 3.6 m runway's foot;
+- the skirt's top edge is under the lip.
+
+Known limits.
+
+- The skirt is a fitted model of a hanging curtain, not a cloth simulation. Nothing collides with it, and it has no folds beyond its baked pleats. No wrestler ever leaves the ring or lands on the apron, so nothing touches it.
+- The swing uses the receiver's current position, not where the fall happened, so a receiver who rolls away moves the strongest part of the swing with them.
+- The swing is a few centimetres at most. It reads clearly only in a close view. In **Broadcast** and **Ringside** the skirt is low in the picture or under the score strip, and the **Orbit** camera cannot drop low enough to look at it.
+- The mats are flat. They do not dent under the steps or sag at the seams.
+- The cost of redrawing the cloth each frame was not measured on a graphics card.
+
 ### Impact timing
 
 In **Full match**, open **Moves / practice** and use **Timeline**. Start at 1× speed to judge the weight of a fall. Rewind, switch to 0.25× or pause and step with the arrow keys. The same scheduled impact drives the canvas sound, rope motion and a short broadcast camera response. Reduced motion suppresses that camera movement. The printed mat flexes and recovers at the landing position.
 
 | Move | What to watch | Descent in the earlier motion audit, previous → current |
 | --- | --- | ---: |
-| Powerbomb | The receiver keeps their boots down until the lifter pushes up. The hands slide from the hips to the thighs. Watch the knees fold again and the legs swing up after the back lands. | 1.120 → 0.452 s |
+| Powerbomb | The receiver keeps their boots down until the lifter pushes up. On the classic powerbomb the hands slide from a waistlock round the flanks to the thighs. Watch the knees fold again and the legs swing up after the back lands. | 1.120 → 0.452 s |
 | Chokeslam | One hand supports the upper chest, the other the hip. The two boots trail by different amounts. | 1.120 → 0.426 s |
 | Vertical suplex | The arms guide the waistband and shoulder through inversion. Both wrestlers hit the mat, then recover on opposite sides. | 0.885 → 0.714 s |
 | Overhead slam finish | The knees bend again before the final push. The hands support the torso from beneath and let go as it rotates into the fall. Also in **Highlights**. | 0.810 → 0.630 s |
 
 Times run from the start of the final downward phase to mat contact. For the three timeline throws, build `da03ea8` spent 13% of the throw clock on that phase. In this match each exchange lasts 8.617 seconds and the suplex uses 79% of the exchange before circling back. The new clock reserves time in seconds for the drive, brace and fall. Longer exchanges put the extra time into the setup. The airborne path accelerates until contact, followed by brief compression and a smaller recoil. These timings are animation choices, not measurements from a paired capture.
 
-**Running clothesline** replaces the cross after a rope rebound. The runner passes to one side and sweeps an arm across the upper chest. The receiver tips back, hits the canvas 0.356 seconds after the strike, kicks the legs up and recovers through a seated position. The strike and fall have separate sounds. In **Jab and cross**, follow the rear fist by the cheek while the lead fist goes out and back.
+**Running clothesline** replaces the cross after a rope rebound. The runner passes to one side and sweeps an arm across the upper chest. The receiver tips back, hits the canvas 0.356 seconds after the strike, kicks the legs up and recovers through a seated position. They stay down for a second, sit up, kneel and stand [where they fell](#between-moves-and-getting-up). The strike and fall have separate sounds. In **Jab and cross**, follow the rear fist by the cheek while the lead fist goes out and back.
 
 The tests sample the solved arm against the chest, check knee extension and guard height, and compare drop speeds in two-minute and thirteen-minute bouts. The motion audit checks the attacker's ankles through the end of the brace. Grip targets allow space for skin around each joint. Some hands can still hover or clip, especially during pickup and when the two bodies differ in size. The paired throws use authored movement paths, joint limits and collision corrections.
 
@@ -279,6 +371,174 @@ The historical comparison below shows the maximum movement of either attacking a
 | Vertical suplex | Under 0.1 mm | Under 0.1 mm |
 
 The movement audit also samples the sole perimeter independently of the leg solver at 60 Hz. It flags sole penetration over 0.5 mm or gaps under both feet over 2 mm on the ramp. These checks cover the sampled poses. Slides during climbs, large turns and falls can still occur. The steps use the existing motion curves with authored timing and contact constraints.
+
+### Between moves and getting up
+
+In **Full match**, open **Moves / practice**, pick **Powerbomb** or **Running clothesline** under **Timeline** and let it play into the next exchange. Use **Ringside** or **Orbit** at 0.5×.
+
+| Moment | What to look for |
+| --- | --- |
+| The last second of a throw | The receiver stands up bent forward. After a powerbomb, chokeslam or suplex one hand goes to the lower back and the other arm hangs. A clothesline or dropkick brings a hand to the chest. A short-arm knee leaves a hand on the ribs. |
+| Running clothesline | The receiver stays down about half a second longer, more when tired, and rises on the spot where they fell. |
+| Dropkick or suplex | Both go down. The wrestler who took the move favours it more than the one who threw it. |
+| Into the next exchange | Each wrestler walks from where the last move left them to where the next one starts. Each boot takes one lifted step for every 45 cm. The hunch eases and both hands are free before the next grip. |
+| Tired wrestlers | The hunch is deeper and lasts longer. Compare the same throw early and late in a long match. |
+
+Before this change every exchange blended to and from one frozen stance. Between two moves both wrestlers walked out to that reset spot, stopped and walked back in. A frame of the full programme now also names the exchange before and after it when the two are back to back. The handover aims from each wrestler's position at 88% of the last exchange to their position at 12% of the next. Its route and footfalls are measured from the boundary, so a seek from either side rebuilds the same pose.
+
+The table below gives the extra distance each pelvis travels between those two points beyond the straight line. Both builds were sampled at 60 Hz with `896c8eb` as the earlier one.
+
+| Fixture | Joined exchanges | Mean extra, before → after | Worst extra, before → after |
+| --- | ---: | ---: | ---: |
+| 5 minutes, Striker and Technician | 30 | 0.53 → 0.08 m | 1.39 → 0.52 m |
+| 3 minutes, Powerhouse and Striker | 16 | 0.47 → 0.09 m | 1.07 → 0.45 m |
+| 13 minutes, High flyer and Powerhouse | 86 | 0.53 → 0.10 m | 1.57 → 0.52 m |
+
+In the three-minute fixture the clothesline receiver used to leave the mat 0.73 seconds after landing, slide 59 cm forward on one knee and stand at 1.17 seconds. They now leave the mat at 1.23 seconds and stand at 1.90 seconds without the slide. The other get-ups keep their timing.
+
+How much of a landing shows depends only on the match clock, the move, the wrestler's fatigue and whether they are upright. It builds over half a second, holds for 2.6 to 5 seconds and fades over the next 2.4 to 5 seconds. Fatigue sets the length. The layer waits until the wrestler is standing. It is a pose over the top of the scripted move. It changes no timing, cue, result, score or save. The programme's clock, chapters, sounds and captions matched `896c8eb` exactly across 32 sampled programmes.
+
+Run `npm test`. `tests/browser/handover.test.cjs` checks the neighbouring exchanges on each frame, the walking distance, continuity at 60 Hz across every boundary, planted boots, replay from a seek, the size and length of the hunch against fatigue, and that strikes, landings and counts fall outside the handover. Four of its seven tests fail on `896c8eb`.
+
+Known limits: the first exchange after the opening, the two around the tag or circling, and the last before the finish still ease to the shared stance. A wrestler can carry up to half a metre of a get-up's own travel before turning towards the next spot. The worst sampled case is a suplex into an arm drag. An attacker with nowhere to go waits in guard for about 1.5 seconds with only breathing and sway. A powerbomb, chokeslam or clothesline lands late in its exchange, so the hunch shows for one to two seconds before the next hold takes the hands. There is no limp and no change to the choice or speed of the next move. In the TV cut an exchange can open with a wrestler still favouring a move from an omitted stretch. The hand on the back or chest has no collision check and can clip gear or hair.
+
+### Pop-up powerbomb
+
+A powerbomb whose receiver fights as a high flyer, luchador or striker becomes a pop-up. The choice reads the receiver's style from the roster, so it uses no seeded draw. The programme's chapters, sounds, clock and captions are identical with the pop-up switched on or off, and results, saves and commentary do not change. Both wrestlers play one authored clip on the exchange's own clock. Ragdoll physics plays no part in it.
+
+In **Full match**, open **Moves / practice** and pick **Powerbomb** in a match with an agile receiver. Watch it from the side in **Orbit** and from **Broadcast** at 0.25×, then at 1×. The share of the exchange is given for each beat.
+
+| Beat | What to look for |
+| --- | --- |
+| Approach, 0–25% | The receiver backs off, then runs in with opposite arm and leg swing and planted footfalls. The attacker stays on the spot, turns to face the run and opens the hands in front of the hips. |
+| Pop, 25–45% | Both boots plant at arm's length. The attacker sinks, takes the hips and throws the receiver straight up, then lets go and opens both arms wide. The receiver tucks both knees high over the attacker's head. |
+| Top, 45–55% | The legs come down either side of the head. The shins swing back over the arms and hang down the attacker's back. The receiver sits upright on the shoulders with both knees bent. The attacker holds the outside of the thighs with both feet planted. The hands are rig anchors, not a simulated grip. |
+| Drop and impact, 55–62% | The attacker drives down into a deep squat. The hands slide under the thighs and the receiver's legs splay round the attacker's arms. The hands let go just before the mat and lift clear inside the legs. The receiver lands face up and astride the attacker's legs. The mat sound and the camera bump fire at 62%, the same landing marker as the classic powerbomb. |
+| Recovery, 82–100% | The attacker stands back up. The receiver settles and rises away. There is no second impact cue and no snap into the next exchange. A cover comes only when the programme schedules one as its own exchange. |
+
+The keyframes were authored on two male rigs of the same height. While the receiver is seated, the contact pass raises or lowers them to suit the attacker's actual shoulder height. The female rig's shoulders sit 5.2 cm higher above the pelvis than the male rig's. `tests/browser/popup-powerbomb.test.cjs` checks four pairings: heavy on lean, lean on heavy, a short female attacker under a tall heavy receiver and a tall heavy attacker carrying a short lean female receiver. It requires the seated hips at least 5 cm above the attacker's shoulder line with the knees bent and the trunk upright, the receiver still in the air just before the marker and on the mat at it, the attacker's knees above 30 cm at impact, and planted boots from the catch to the release. It also checks per-frame joint steps against the motion audit's limits and the receiver's legs against the attacker's arms, legs and trunk. The same test switches the choice off in a copy of the programme and compares the two.
+
+`npm run test:motion` replays the fixture's powerbomb in both forms for both rigs and both sides. It checks grips, boot slide, landing and canvas contact and the receiver's leg overlap. The worst leg overlap is 3.1 cm, where the forearm rests on the thigh it holds. Measured the same way on the classic powerbomb before its headscissors lift, the receiver's thigh passed 11 cm into the lifter's holding arm at the top of the lift and the legs passed up to 9 cm into the kneeling lifter just before the landing.
+
+Known limits: contact uses capsules around the bones, so brushing contact of up to 4 cm shows where a forearm holds a thigh, where the thighs sit on the shoulders and where the knees pass the attacker's thighs on the jump. Only builds from lean to heavy and the two rig heights have been checked. The receiver's run starts from wherever the previous exchange leaves them. There is no sit-out variant. The classic powerbomb's remaining overlap is described in [Throw technique and clipping](#throw-technique-and-clipping).
+
+### Standing pop-up (viewer only)
+
+The standing pop-up is a second form of the pop-up powerbomb that only the viewer plays. Matches never choose it. `ringside-match.js` is unchanged, so programmes, results, saves and commentary are the same as before, and the generic powerbomb and the run-in pop-up are untouched. It was authored from a written description of the technique: the opponent is thrown straight up from a standing start and caught on the shoulders in powerbomb position in one fluid motion ([Powerbomb, Wikipedia](https://en.wikipedia.org/wiki/Powerbomb)). No video was viewed for it. The clips named in the request were not available in this environment, so no timestamp, pose or pace in this section comes from footage. Every figure here is measured on our own animation.
+
+To open it, serve the browser build as in [Try it](#try-it) and go to `http://127.0.0.1:3000/ui/ringside_viewer.html`. No game page links to it. It replays the first powerbomb of one fictional fixture: a five-minute power match, Powerhouse against High flyer, with the beat at 69.05 s and 8.70 s long. Both panes use the same fixed side camera. The left pane plays the beat as matches do, as a run-in pop-up. The right pane swaps the standing form into a copy of the beat. The clock runs from 0.6 s before the beat to 1.6 s into the next exchange, so both panes show the handover. The gold marker is the landing cue, the programme's own slam sound at 62% of the beat. Use **Play**, the timeline, **1× normal** and **¼ quarter**. Space also plays and pauses.
+
+Times are in seconds before the landing cue, for this beat.
+
+| Moment | Run-in pop-up | Standing pop-up |
+| --- | ---: | ---: |
+| Approach ends, arm's length | 3.22 | 2.25 |
+| Toss starts | 2.90 | 1.99 |
+| Top of the toss | 1.84 | 1.14 |
+| Seated on the shoulders | 1.48–0.45 | 0.85–0.45 |
+| Back on the mat | 0 | 0 |
+
+- **Approach.** After the blend out of the previous exchange, the standing receiver walks straight in at up to 0.66 m/s and never backs off. At that point the run-in receiver is still backing off, by another 0.2 m, then sprints in at up to 1.91 m/s. At the end of the approach the pelvises are 0.81 m apart, against 1.06 m for the run-in, which is still closing. The attacker steps up and opens the hands in front of the hips in both forms.
+- **Silhouette.** Both forms use the same toss, so the high shape is the same. At the top of the toss the receiver's pelvis is 19–20 cm above the attacker's head pivot in all four tested pairings: 1.84 m against 1.65 m, or 1.79 m against 1.59 m under the shorter female attacker. The standing toss is shorter, 1.4 s against 1.74 s, and so is the seat, 0.4 s against 1.03 s, so the catch flows into the drive.
+- **Settle.** From the start of the drop both forms share the clock, so the drop takes the same 0.45 s and lands on the same cue. From the cue to the end of the beat the two forms stay within 3.4 cm on every joint, from stepping that started differently. At the end of the beat they agree within 2 mm, so the next exchange starts from the same place. The viewer's own check finds 8 differing pixel samples between the panes at the cue and 71 at 1.2 s after it, against 4403 at 1.5 s before it.
+
+`tests/browser/standing-popup.test.cjs` scans programmes for six styles on each side with each of the three finishing moves, and no beat chooses the standing form. It checks that the standing clock reaches the landing marker at 62%, never runs backwards and matches the run-in from the start of the drop. For the four pairings of the pop-up test it checks the walk speed below 1 m/s, a gap that only closes, the pelvis peak at least 10 cm above the attacker's head pivot, the seated top, the attacker's planted boots and standing finish, per-frame joint steps and leg clearance. It also checks that from the cue on the poses stay within 5 cm of the run-in's. Swapping the walk for the run-in's back-off and sprint fails it. `tests/browser/joint-limits.test.cjs` replays the standing form from both sides. With the server running, `node tests/browser/standing-viewer.cjs` loads the page and compares the panes. It is part of `npm run test:browser`.
+
+Known limits: the standing form has not been compared with any footage. The walk uses the default gait. Only the approach, the clock and the length of the seat differ from the run-in: the toss, seat, drive and recovery poses are shared. The viewer uses a plain studio ring, with no crowd, canvas sag, contact shadows, broadcast camera or sound. The near ropes are left out so they don't hide the wrestlers. Only the four pairings above and this one fixture beat have been checked.
+
+### Throw technique and clipping
+
+The tie-up and the three slams were compared with written descriptions of how each is worked and taken safely. The sources are listed at the end of this section. The changes are poses only. The clock, chapters, sounds, captions, results and saves are unchanged, and ragdoll physics plays no part.
+
+In **Full match**, open **Moves / practice** and pick each move. Watch from the side in **Orbit** at 0.25×, then in **Broadcast** at 1×.
+
+| Move | What to look for |
+| --- | --- |
+| Lock-up and arm control | Each wrestler steps slightly away from their collar arm, so the heads pass ear to ear instead of pressing face into face. |
+| Any back landing | Powerbombs, the chokeslam, the suplex, the clothesline, the dropkick and the finishing slams all end the same way. Both arms spread to about 45° and the palms slap flat as the back lands. The chin stays tucked. After a chokeslam the protective hand still goes back to the throat. |
+| Jab and cross | The arm reaches out almost straight, at about 160° at the elbow, and the knuckles meet the nose or cheekbone. Before, the bigger wrestler punched with the elbow bent to 109–128°, so the fist rose into the forehead like an uppercut, and the smaller one with the arm locked at 165–176°. |
+| Vertical suplex | The receiver hangs down the lifter's near side. The lifter keeps that elbow tucked low and back at the hip during the hoist, then turns it in under the receiver's waist as they pass overhead. The receiver's draped arm rides over the outside of the lifter's near shoulder instead of through the chest. On the way down, the receiver's inner arm falls close along their own body instead of sweeping across the lifter's head. |
+| Classic powerbomb | The receiver ducks, then bends forward with the head between the lifter's thighs, a standing headscissors. The lifter stands wide with the knees turned out, bends over the receiver's back and reaches round the outside of the waist to lock the hands under the belly. The receiver holds the backs of the lifter's thighs. On the drive the receiver's legs leave the mat hanging, swing up behind, and the body turns upside down with the back against the lifter's chest, as in a piledriver. The lifter keeps pulling. The receiver flips the legs over the shoulders, knees wide either side of the head, and sits up facing the lifter while the hands slide round the flanks to the thighs. The knees close again before the drive down. The receiver lands astride the kneeling lifter with a boot either side of the hips. |
+| Chokeslam | The receiver keeps the legs together and long through the drop. They fall between the lifter's opened knees and slap flat. The first knee then bends up instead of kicking into the lifter. |
+| Selling after a landing | A hand clutching the chest or ribs rests on the hunched trunk. It used to be placed on the upright body, so it sank into the chest as the wrestler bent over. |
+
+`tests/browser/move-realism.test.cjs` checks four pairings in the three-minute fixture: heavy on lean, lean on heavy, a female attacker on a heavy male, and a heavy male on a lean female. Every side and mirror is sampled.
+
+| Check | Requirement |
+| --- | --- |
+| Back landing, 0.02 s after each slam | Each wrist is more than 55 cm out from the line of the spine and less than 10 cm above the canvas, with the chin tucked. The chokeslam's protective hand is exempt. |
+| Classic powerbomb, 0.1 s after landing | The receiver's boots are on opposite sides of the lifter's pelvis, each more than 40 cm out, and more than 80 cm apart. |
+| Chokeslam, 0.15–0.05 s before landing | The receiver's ankles are less than 20 cm apart. |
+| Vertical suplex, 27–34.5% of the exchange | The lifter's near upper arm and forearm stay more than 10 cm from the line of the receiver's spine. The closest point was 0.2 cm. It is now 13.8 cm. |
+| Classic powerbomb, 44–52% of the exchange | The receiver's thighs stay more than 18 cm from the line of the lifter's spine. The closest point was 12.3 cm. It was 22.3 cm after the first pass and is 32.2 cm with the headscissors lift, which turns the receiver over in this window. |
+| Lock-up, 25–75% of the exchange | The two heads stay more than 30 cm apart. |
+
+All six tests fail on `896c8eb`. The suplex and classic powerbomb checks also fail on `46fd9f1`, the commit before this pass.
+
+The worst overlap in each move was measured with a capsule survey that is not part of the repository. It samples at 30 Hz across two fixtures, both rigs, light and heavy builds and both sides. Each figure is the furthest any limb passes into the other wrestler's body.
+
+| Move | `896c8eb` | Now | Where the worst overlap is now |
+| --- | ---: | ---: | --- |
+| Vertical suplex | 16.8 cm | 11.1 cm | The lifter's near forearm round the receiver's waist during the hoist |
+| Classic powerbomb | 16.7 cm | 12.4 cm | The lean receiver's forearm against a heavy lifter's thigh while holding the legs in the headscissors |
+| Chokeslam | 14.0 cm | 11.4 cm | The lifter's throat-grip forearm beside the receiver's jaw at the top |
+| Lock-up | 11.6 cm | 8.1 cm | The two forearms crossing in the tie-up |
+
+Before the headscissors lift, the audit's pop-up leg measurement applied to the classic powerbomb gave 11.2 cm at the top of the lift and 9.1 cm just before the landing. That measurement was not repeated for the headscissors lift. In the survey, the lifter's palm on the thigh during the drive down is now the deepest hand contact, at 11.3 cm. `npm run test:motion` stays within every per-frame step limit. The largest finger step is 0.1115 against the 0.115 limit, on the female suplex. On the classic powerbomb the largest steps are 0.157 for an ankle and 0.173 for a wrist, against limits of 0.19.
+
+The headscissors lift turns the receiver through a whole forward roll, so its drive now takes 0.95 seconds instead of 0.68. The landing, the mat cue and the drop are unchanged. In exchanges shorter than about 6 seconds the lift, brace and drop are compressed together, as they already were below about 5.2 seconds.
+
+Punches used to open the same 8.2 cm gap between the wrestlers whatever their builds. The gap is now worked out for the pair from their poses at the instant of impact, so that the wrist reaches the face at 98.5% of the arm's length from the shoulder. It ranges from 6 to 19 cm in the three-minute fixture and is held for the whole strike. Measuring it every frame instead pushed the roots apart as the shoulder drove forward and the head snapped back, so the bodies moved up to 3.3 cm between frames. With the gap held, the largest root step around a punch is 1.8 cm, the same as before. Across the 17 punches in the opening and the fixture, the elbow now lands at 160–161° and the front of the fist 28–42% of the way up the receiver's head. The forearm still rises 20–39° because the shoulder sits below the face, more steeply when the smaller wrestler punches up.
+
+Known limits:
+
+- For 2–3 frames as the suplex receiver turns over the top, about 53% of the throw, their waist sweeps up to 15 cm through the lifter's palm at the waistband. The body turns about 10 cm a frame there, faster than the arm can follow.
+- As the suplex receiver lets go mid-fall, the draped forearm passes 1–10 cm from the centre of the lifter's head for about five frames, as before.
+- The classic powerbomb's headscissors was authored on two male rigs. With a lean receiver and a heavy lifter, the receiver's arms pass up to 12 cm into the lifter's thighs while holding the legs. The flip from upside down to seated takes about 0.4 seconds and has no weight shift through the lifter's legs.
+- A forearm across a wrestler's own body in a setup or selling pose can pass 15–16 cm into their own trunk. A general self-collision pass was tried and removed because it made elbows and fingers jump between frames.
+- The survey also counts a palm resting on the belly as 13–16 cm of overlap with the wearer's trunk. Renders of those frames show the hand on the surface.
+- Only the chest and rib clutches follow the hunched trunk. The hand that goes to the lower back was not changed and can still pass into the flank on the way.
+- Only the four pairings and the three-minute fixture above were tested, in headless software WebGL rather than on a graphics card.
+
+Technique references: [Professional wrestling throws](https://en.wikipedia.org/wiki/Professional_wrestling_throws) for the suplex, powerbomb and chokeslam; [Bump (professional wrestling)](https://en.wikipedia.org/wiki/Bump_(professional_wrestling)) for the arm slap and chin tuck; [Professional wrestling holds](https://en.wikipedia.org/wiki/Professional_wrestling_holds) for the collar-and-elbow tie-up.
+
+### Joint limits
+
+The limb solver in `ringside-pose.mjs` and the hand code in `ringside-hands.mjs` now treat each limb as a set of joints with a human range of motion. It changes poses only. The clock, chapters, sounds, captions, results and saves are unchanged, and the limits are worked out afresh every frame from the match clock.
+
+- **Knees and elbows are hinges.** The hinge axis is fixed in both bones, so the kneecap and the point of the elbow always face away from the bend. Neither joint can bend backwards or sideways against its upper bone. Before, the skin was turned separately from the bend, so a knee could fold like a bird's leg while the kneecap faced forwards.
+- **Hip rotation.** Turning the knee about the hip-to-boot line keeps the boot exactly where it was asked to go. The solver uses that freedom to bring the thigh's rotation back within 45° inward and outward. A knee authored exactly backwards turns back outward rather than flipping side to side between frames.
+- **Hip swing.** The thigh stays within 130° of flexion, 30° of extension, 50° of abduction and 30° of adduction, measured in the pelvis frame. When a boot target lies outside that range, the whole leg swings back to the edge of the range, so the boot falls short instead of the hip dislocating. The knee's rotation is then solved again about the new line.
+- **High kicks.** The captured kicks kept the spine bend but not the backward tilt of the pelvis, so a head-high kick needed 160–170° of hip flexion while standing upright. A standing kicker now leans back by the shortfall, up to 46°, and the guard hands follow half of that lean. In the test fixtures the kicker leans 34–44°. The boot keeps its authored angle, so the lean does not tip the toes further into the face.
+- **Headscissors stance.** The receiver of the classic powerbomb bends over with the pelvis tilted about 115°. With the soles held under the hips, the knees could reach the mat only by bending backwards. The held soles now sit 20 cm further back, side by side, so the knees bend forwards, the hips stay within 130° and both soles stay flat.
+- **Pinned backs.** In a cover the defender lies with the elbows bent out along the mat. The upper arm now turns with that bend, which carries the shoulder-blade skin up. Before, a sideways elbow crease dragged it down. The flatter male bind therefore rests 3 mm lower in a cover, and the near fall splays the defender's knees less, so the back and hips stay on the canvas.
+- **Free hand in the elbow pull and wrist spin.** The hand that isn't gripping was held out behind the hip with the elbow at the side, so the forearm pointed out and back. That turned the upper arm up to 54° further out than the shoulder window allows, and it read as a stiff, bent-back arm. The free hand now rests out in front of the hip, in a low guard. It comes no closer to the opponent than before: at least 15 cm between the free wrist and the opponent's trunk, thighs and upper arms.
+- **Forearm turn.** The rig has no forearm twist bone, so all of the hand's turn shows at the wrist. In a cover and after the bell, the pinned wrestler lies with the arms laid out overhead and, before, with the palms pressed flat to the canvas. That needed up to 157° of pronation, nearly twice a real forearm's 80°, and the wrist tape pinched into a bow tie. While the arms are laid out, a hand whose flat palm would need more than 60° now rolls onto its back, fully by 155°, and the fingers relax into a loose curl. Once the arms are laid out, the pinned hands turn at most 29°. Any turn past 80° either way is then stopped. In the fixture that backstop decides 0.2% of hand frames, for up to about 0.2 s at a time: as the arms slap the mat on a back landing, which needed up to 89°, and as the pinned arms come back down. Rolling the palm also removes the 35–42° single-frame wrist jumps at 60 Hz as the pinned arms reach the mat and after the bell. Other steps of up to 32° in the same stretch were there before and remain.
+- **Shoulder rotation** gets a soft limit, described under the known limits below.
+
+| Joint | Solver limit | Clinical reference |
+| --- | --- | --- |
+| Knee | Hinge. Straight to 135° of flexion. | 0–135° (AAOS). 137.7° (men) and 141.9° (women) flexion, 1.0–1.6° extension (CDC, ages 20–44). |
+| Elbow | Hinge. Straight to 145° of flexion. | 140° (AAOS). 144.6° (men) and 150.0° (women) flexion (CDC, ages 20–44). |
+| Hip rotation | 45° inward, 45° outward. | 0–45° medial and lateral rotation (AAOS). |
+| Hip swing | 130° flexion, 30° extension, 50° abduction, 30° adduction. | 130.4° (men) and 133.8° (women) flexion, 17.4–18.1° extension (CDC). 45° abduction, 30° adduction (AAOS). The extension and abduction limits are looser than these averages. |
+| Forearm turn | 80° pronation, 80° supination from thumb-up, all shown at the wrist. While a pinned wrestler's arms are laid out, a palm held flat to the canvas rolls onto its back from 60°. | 0–80° pronation and supination (AAOS). |
+| Shoulder rotation | 155° inward, 95° outward of a neutral reference centred in front of the scapular plane. Soft. | No clinical figure applies directly. The window was set from natural and impossible test poses, such as the arm hanging, out to the side, forward, overhead and behind the back. |
+
+To see the difference, open **Moves / practice** in **Full match**, pick **Powerbomb** in a match whose receiver is not agile, and watch from the side in **Orbit** at 0.25×. During the standing headscissors, the receiver's feet now stand back behind the hips and the knees bend forwards. Before, the knees bent backwards. A head-high kick now leans the kicker back. Before, the kicker stood upright with the thigh nearly vertical.
+
+`tests/browser/joint-limits.test.cjs` runs the three-minute fixture for a heavy male with a lean female and the reverse, every 1/15 s. It also replays the suplex, both powerbomb forms and the chokeslam from each side at 120 samples per exchange. On `a3ac836` the knee hinge was out by up to 180°, the elbow hinge by up to 170°, the hip swing by up to 44.8°, and hip rotation by up to 124° inward and 134.8° outward. Now the hinges are within 0.1°, the swing stays in range, and hip rotation goes at most 1.6° inward and 1.4° outward past its limit. The test allows 1°, 1° and 3° respectively. For the shoulder, it counts bent arms more than 5° past the window: 1.1% of all of them, against 4.1% before the free-hand change, and 0.2% of those with the upper arm within 45° of hanging, against 4.2%. It fails above 1.5% and 0.5%, and if the free arm in the elbow pull or wrist spin goes more than 5° past the window. For the forearm it measures each hand's turn against the forearm about the line from the wrist to the middle knuckle: at most 80° of pronation, held there by the backstop, and 65° of supination, against 157° of pronation before. It fails above 80.5°, if the backstop stops more than 0.4% of hands (0.2% now, 2.1% with the backstop alone), or if the pinned wrestler's hands turn more than 40° once the arms are laid out overhead (29° now). A survey that is not part of the repository sampled two fixtures and both rig orders at 30 Hz. It found the same: hinges exact, the thigh always inside its swing range, and hip rotation never more than 2° past 45°. `npm run test:motion` stays within every per-frame step limit.
+
+Known limits:
+
+- **The shoulder limit is soft.** It turns the elbow back toward the range only as far as it can without the elbow jumping between frames. Stronger settings made the referee's elbow jump during the count and an attacker's elbow jump in the aerial finish. The 1.1% of bent-arm frames still past the window are mostly raised-arm holds: the headscissors receiver's hands on the backs of the lifter's thighs (up to 37° past), the suplex lifter's tucked arm and the receiver's draped arm, the wristlock defender's reach for the rope (up to 25°, aimed at the real rope) and the clothesline wind-up (10°). Turning those elbows alone did not bring them inside: the hand targets would have to move. Near half a turn from the range, the pull lets go on purpose rather than flip the elbow from one side to the other.
+- **The shoulder window does not vary with arm position.** It measures rotation against one reference, so the allowed turn does not narrow or widen with where the arm points, as a real shoulder's does.
+- **Ankles, the wrist's bend, the spine and the neck have no anatomical limits in this layer.** The boot stays within a 50° cone about the shin. In the three-minute fixture the ankle bends up to 50° towards the shin, about what a deep crouch under body weight can reach. The foot turns up to 50° inward against the knee and tilts sideways by up to 41°, both more than a real ankle allows, mostly in the air or lying down after a throw. Only the forearm's turn is limited, not the bend of the hand against it. A palm pressed flat to the canvas while the forearm points steeply down bends the hand back by up to 99°; a real wrist manages about 70°, or nearer 90° under body weight. The hand also tilts sideways by up to 48°. Limiting that bend would push the fingertips into the mat. The neck reached 52° flexion, 46° extension, 61° turn and 32° tilt. The spine reached 50° flexion, 30° extension and 45° turn.
+- **Some hands still snap between frames.** At 60 Hz the largest single-frame turn of a hand against its forearm is 53.6°, in the suplex, and the rebound, chokeslam, dropkick and powerbomb each have a step over 50°. The forearm change did not touch these.
+- **Authored setups still need care.** A kick whose boot lies beyond the hip's reach falls short of its target, and some authored elbow targets still ask for a turned-out arm, which the soft shoulder limit only partly corrects.
+- **Limited coverage.** Only the three-minute fixture, two survey fixtures, the two rigs and light and heavy builds were checked, in headless software WebGL.
+
+Range-of-motion references: [CDC Normal Joint Range of Motion Study](https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html) for the CDC averages, and a [copy of the AAOS range-of-motion values](https://www.scribd.com/document/585002577/AAOS-ROM-VALUES) for the AAOS figures. The AAOS table was read from that secondary copy, not from the AAOS directly.
 
 ### How to check a change
 
@@ -318,7 +578,7 @@ Review covered the earlier 3D and arena gameplay recordings, including the tie-u
 | Paired wrist grip | An early version of the elbow pull left an 11.2 cm wrist gap on the shorter rig. | After scaling reach and stance spacing, the largest measured wrist gap was 4.6 cm in a mid-grip test that also varied build and height. |
 | New moves in review | A raised arm snapped during a walkout and a suplex rotation unwound during blending. | Move the hand around the shoulder and blend equivalent angles along the short arc. |
 
-The [joint motion diagrams in 38 CFR § 4.71, plates I and II](https://www.law.cornell.edu/cfr/text/38/4.71) illustrate the reference angles and anatomical zero. The game uses 145° elbow flexion and a conservative 135° knee cap. The wrist follows the forearm. The boot stays within about 50° of the lower leg orientation. These are animation constraints. They do not model individual joint laxity or every axis of the shoulders, hips or spine. The automated clearance check measures joint pivots. It cannot establish clearance of every mesh vertex.
+The [joint motion diagrams in 38 CFR § 4.71, plates I and II](https://www.law.cornell.edu/cfr/text/38/4.71) illustrate the reference angles and anatomical zero. The game uses 145° elbow flexion and a conservative 135° knee cap. The forearm turns the hand at most 80° either way, and the bend of the hand follows the pose. The boot stays within about 50° of the lower leg orientation. These are animation constraints. They do not model individual joint laxity or every axis of the shoulders, hips or spine. The automated clearance check measures joint pivots. It cannot establish clearance of every mesh vertex.
 
 ### Footage used for motion study
 
@@ -373,15 +633,15 @@ python3 tools/pack_motion.py "$motion"
 
 This is a browser prototype. The wrestlers use two body meshes with five groups of facial targets and a shared selection of skin textures, hairstyles and outfits. Jaw, cheeks, nose, mouth and under-eye shapes vary with the wrestler's identity. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
 
-Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
+Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
 
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect before the overlay.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn.
-- `npm test` checks results, compatibility, poses, movement curves, partner continuity, facial identity, referee counts and elbow motion. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `ringside-venue.mjs` and `ringside-crowd.mjs` build the venue. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
+- `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 
 ## Model sources and rebuilding

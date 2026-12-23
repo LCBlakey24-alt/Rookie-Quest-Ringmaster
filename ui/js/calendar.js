@@ -16,10 +16,100 @@
   const WEEKLY = "Weekly show",
     SPECIAL = "Pay-per-view";
   const VENUES = Object.freeze({
-    hall: Object.freeze({ id: "hall", name: "Community hall", capacity: 600, hire: 2500, ticket: 20, deposit: 0 }),
-    home: Object.freeze({ id: "home", name: "Home arena", capacity: 1200, hire: 6000, ticket: 20, deposit: 0 }),
-    civic: Object.freeze({ id: "civic", name: "Civic centre", capacity: 2500, hire: 9000, ticket: 20, deposit: 0 }),
-    special: Object.freeze({ id: "special", name: "Special event arena", capacity: 5000, hire: 40000, ticket: 35, deposit: 10000 }),
+    hall: Object.freeze({ id: "hall", venueTier: "hall", name: "Community hall", capacity: 600, hire: 2500, ticket: 20, deposit: 0 }),
+    home: Object.freeze({ id: "home", venueTier: "fieldhouse", name: "Home arena", capacity: 1200, hire: 6000, ticket: 20, deposit: 0 }),
+    civic: Object.freeze({ id: "civic", venueTier: "theatre", name: "Civic centre", capacity: 2500, hire: 9000, ticket: 20, deposit: 0 }),
+    special: Object.freeze({ id: "special", venueTier: "arena", name: "Special event arena", capacity: 5000, hire: 40000, ticket: 35, deposit: 10000 }),
+  });
+  // Production packages are per-show hires, not owned modular assets. The
+  // actual booked venue decides whether a known package can fit; the optional
+  // presentation artwork/tier on a card does not change the financial venue.
+  const EQUIPMENT_REQUIREMENTS = Object.freeze({
+    equip_basic: Object.freeze({ name: "Basic Indie Setup", minimum: "hall" }),
+    equip_old_school: Object.freeze({ name: "Old-School Road Kit", minimum: "hall" }),
+    equip_standard: Object.freeze({ name: "Standard Arena Setup", minimum: "home" }),
+    equip_premium: Object.freeze({ name: "Premium Stage Build", minimum: "civic" }),
+  });
+  const VENUE_ORDER = Object.freeze(["hall", "home", "civic", "special"]);
+
+  function equipmentProblem(date, setup) {
+    const rank = VENUE_ORDER.indexOf(date?.venueId);
+    if (rank < 0 || !setup) return "";
+    // Both identifiers exist in old browser saves. Check either if present;
+    // unrecognised pre-existing package records are left intact, not migrated.
+    for (const id of [setup.equipment?.id, setup.equipmentId]) {
+      if (!Object.hasOwn(EQUIPMENT_REQUIREMENTS, id)) continue;
+      const requirement = EQUIPMENT_REQUIREMENTS[id];
+      if (rank < VENUE_ORDER.indexOf(requirement.minimum))
+        return `${requirement.name} cannot fit the ${date.venue.toLowerCase()}. Choose ${VENUES[requirement.minimum].name.toLowerCase()} or a larger venue, or change Production equipment.`;
+    }
+    return "";
+  }
+  // Extra production modules can be hired for one date or bought once.
+  // Plans never carry over automatically to the following week. An owned
+  // module replaces any hire of that same ID, rather than adding a second fee.
+  const modules = State.PRODUCTION_MODULES;
+  function readInventory() {
+    return State.readJson(State.STORAGE_KEYS.productionInventory, { version: 1, owned: {}, plan: null });
+  }
+  function moduleFits(date, id) {
+    const item = modules[id];
+    return Object.hasOwn(modules, id) &&
+      VENUE_ORDER.indexOf(date.venueId) >= VENUE_ORDER.indexOf(item.minimumVenue);
+  }
+  function moduleProblem(date, id) {
+    return moduleFits(date, id) ? "" :
+      `${modules[id].name} requires ${VENUES[modules[id].minimumVenue].name.toLowerCase()} or a larger booked venue.`;
+  }
+  function inventoryPreview(date = dateFor(State.getWeek())) {
+    const data = readInventory(), modes = data.plan?.week === date.week ? data.plan.modes : {};
+    const items = [], problems = [];
+    for (const id of Object.keys(modules)) {
+      if (!modes[id]) continue;
+      const item = modules[id], owned = Object.hasOwn(data.owned, id);
+      if (!moduleFits(date, id)) { problems.push(moduleProblem(date, id)); continue; }
+      if (modes[id] === "owned" && !owned) { problems.push(`${item.name} is no longer owned.`); continue; }
+      const mode = owned ? "owned" : "hire";
+      items.push({ id, name: item.name, mode, hireCost: mode === "hire" ? item.hire : 0, rating: item.rating });
+    }
+    return { version: 1, week: date.week, venueTier: date.venueTier, items,
+      hireCost: items.reduce((n, i) => n + i.hireCost, 0),
+      rating: items.reduce((n, i) => n + i.rating, 0), problems };
+  }
+  function editInventory(id, action) {
+    return State.transaction(() => {
+      if (!State.hasCampaign() || !Object.hasOwn(modules, id))
+        throw new Error("Choose an available production module in a career.");
+      const item = modules[id], data = readInventory(), week = State.getWeek(),
+        date = dateFor(week), modes = data.plan?.week === week ? { ...data.plan.modes } : {};
+      if (action !== "remove" && !moduleFits(date, id)) throw new Error(moduleProblem(date, id));
+      const alreadyOwned = Object.hasOwn(data.owned, id);
+      if (action === "buy") {
+        if (alreadyOwned) throw new Error("This module is already owned.");
+        const state = State.getCampaignState();
+        if (state.cash < item.buy) throw new Error("Insufficient campaign funds.");
+        // Both ownership and the bank debit are part of the same transaction.
+        data.owned = { ...data.owned, [id]: { week, cost: item.buy } };
+        State.setCampaignState({ ...state, cash: state.cash - item.buy });
+        modes[id] = "owned";
+      } else if (action === "hire") {
+        if (alreadyOwned) throw new Error("Use the owned module for no extra hire.");
+        modes[id] = "hire";
+      } else if (action === "owned") {
+        if (!alreadyOwned) throw new Error("Buy this module before using it as owned equipment.");
+        modes[id] = "owned";
+      } else if (action === "remove") delete modes[id];
+      else throw new Error("Unknown production module action.");
+      State.writeJson(State.STORAGE_KEYS.productionInventory, { ...data, plan: { week, modes } });
+      return inventoryPreview(date);
+    });
+  }
+  window.RingmasterProductionInventory = Object.freeze({
+    modules, read: readInventory, preview: inventoryPreview, fits: moduleFits, problem: moduleProblem,
+    buy: id => editInventory(id, "buy"),
+    hire: id => editInventory(id, "hire"),
+    useOwned: id => editInventory(id, "owned"),
+    remove: id => editInventory(id, "remove"),
   });
   // A weekly show can be put in any of these; the special event has its own arena.
   const WEEKLY_VENUES = Object.freeze(["hall", "home", "civic"]);
@@ -92,7 +182,7 @@
   // A rival that has folded runs no more dates; if every rival has folded, there are none.
   // A special event confirmed with a counter-programming rival moves that rival's date onto it.
   function rivalDate(month) {
-    const seed = `${State.getBrandProfile()?.brand_name || "promotion"}/rival/${month}`,
+    const seed = `${State.getTerritorySeed()}/rival/${month}`,
       counter = read().specials[month]?.counter;
     const folded = window.RingmasterTerritory ? window.RingmasterTerritory.folded().map((f) => f.name) : [],
       open = RIVALS.filter((name) => !folded.includes(name));
@@ -130,6 +220,7 @@
       special,
       venue: venue.name,
       venueId: venue.id,
+      venueTier: venue.venueTier,
       capacity: venue.capacity,
       ticket: Math.round(venue.ticket * price.ticket),
       priceId: price.id,
@@ -191,7 +282,7 @@
     return venues.flatMap((venueId) =>
       Object.values(PRICES).map((price) => {
         const venue = VENUES[venueId],
-          option = { ...date, venue: venue.name, venueId, capacity: venue.capacity, hire: venue.hire, ticket: Math.round(venue.ticket * price.ticket), priceId: price.id, price: price.name, priceDemand: price.demand };
+          option = { ...date, venue: venue.name, venueId, venueTier: venue.venueTier, capacity: venue.capacity, hire: venue.hire, ticket: Math.round(venue.ticket * price.ticket), priceId: price.id, price: price.name, priceDemand: price.demand };
         return { ...option, ...projection(option, campaign), chosen: venueId === date.venueId && price.id === date.priceId };
       }),
     );
@@ -286,6 +377,8 @@
     SPECIAL,
     VENUES,
     WEEKLY_VENUES,
+    EQUIPMENT_REQUIREMENTS,
+    equipmentProblem,
     PRICES,
     setPlan,
     options,

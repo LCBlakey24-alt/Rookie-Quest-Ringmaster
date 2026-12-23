@@ -4,6 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { stance, poseRig } from "./ringside-pose.mjs";
 import { waistGear } from "./ringside-gear.mjs";
 import { bodyDetail } from "./ringside-detail.mjs";
+import { castLayer, texels } from "./ringside-keylight.mjs";
 import { boots } from "./ringside-boots.mjs";
 import { jointCount } from "./ringside-hands.mjs";
 
@@ -186,8 +187,28 @@ uniform vec3 expression;
 uniform vec3 primary, accent, tape, complexion, neckline;
 uniform float mask, beard, eyeLine, kind, costume, attire;
 uniform vec3 wrist, forearm;
+// The share of show lighting, how wet the skin is, then how much of the
+// key a cast shadow takes away.
+uniform vec3 stage;
+uniform sampler2D shadowMap;
+uniform mat4 toLight;
 varying vec3 bind,n,world;
 varying vec2 tc;
+// The share of the key that reaches a point, from the lamp's depth map.
+// A two-texel window slides over the nine texels around the point and
+// each counts by its overlap, so the edge is smooth and does not step
+// as a limb moves across the map.
+float keyLight(vec3 at){
+  vec3 q=(toLight*vec4(at,1.)).xyz*.5+.5;
+  if(q.x<.004||q.x>.996||q.y<.004||q.y>.996||q.z>1.)return 1.;
+  vec2 t=q.xy*${texels}., f=fract(t), base=(floor(t)+.5)/${texels}.;
+  float lit=0.;
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    float w=(i<0?1.-f.x:i>0?f.x:1.)*(j<0?1.-f.y:j>0?f.y:1.);
+    lit+=w*step(q.z-.0012,texture2D(shadowMap,base+vec2(float(i),float(j))/${texels}.).r);
+  }
+  return lit/4.;
+}
 #ifdef BODY
 // Reconstruct tangent directions on the deformed skin. Mirrored UV
 // islands and bent limbs can use the same pore tile without a seam.
@@ -452,17 +473,40 @@ void main(){
   vec3 L=normalize(vec3(-.43,.82,.58));
   vec3 B=normalize(vec3(.29,.55,-.9));
   float k=dot(N,L), b=max(dot(N,B),.0);
-  vec3 lit=c*(vec3(.49,.54,.65)+vec3(.74,.68,.60)*max(k,0.)+.12*N.y);
+  // With the house lights down there is less fill and a harder key from
+  // the truss. The pale canvas still bounces some of it back up.
+  float house=1.-.4*stage.x, truss=1.+.3*stage.x, bounce=.03*stage.x;
+  // What stands between this point and the key. Step off the surface
+  // along its normal so a smooth limb does not stripe itself, and leave
+  // the soft terminator to the wrapped diffuse term below.
+  float reached=1.;
+  #if defined(BODY) || defined(BOOTS) || defined(GEAR)
+  if(stage.z>0.){
+    float facing=smoothstep(-.06,.22,k);
+    if(facing>0.)reached=mix(1.,keyLight(world+N*(.014+.02*(1.-clamp(k,0.,1.)))),stage.z*facing);
+  }
+  #endif
+  truss*=reached;
+  // Wet skin is a shade darker under a film that catches every lamp.
+  float wet=stage.y*skin;
+  c*=1.-.07*wet;
+  vec3 lit=c*(vec3(.49,.54,.65)*house+vec3(.74,.68,.60)*truss*max(k,0.)+(.12+bounce)*N.y);
   // A softer terminator and broad, faint reflection keep the contours
   // legible on dark and fair skin without clipping the nose or forehead.
   float wrap=max(0.,(k+.32)/1.32);
-  vec3 diffuse=c*(vec3(.48,.495,.52)+vec3(.63,.60,.56)*wrap+.082*N.y);
+  vec3 diffuse=c*(vec3(.48,.495,.52)*house+vec3(.63,.60,.56)*truss*wrap+(.082+bounce)*N.y);
   diffuse+=c*vec3(.08,.018,.008)*(1.-wrap);
   lit=mix(lit,diffuse,skin);
   float fres=pow(1.-clamp(dot(N,V),0.,1.),3.);
-  float spec=pow(max(dot(N,normalize(L+V)),.0),mix(36.,14.,skin));
-  lit+=vec3(1.,.91,.8)*(.46*spec+.12*max(k,0.))*sheen;
-  float rim=1.-.57*skin-.48*strands;
+  float glint=max(dot(N,normalize(L+V)),.0);
+  float spec=pow(glint,mix(36.,14.,skin));
+  lit+=vec3(1.,.91,.8)*(.46*spec+.12*max(k,0.))*(sheen+.27*wet)*reached;
+  // A tight highlight on the film and a coarser one where it beads. The
+  // pore tile fades with distance, so the beads never shimmer in a wide shot.
+  float beads=smoothstep(.71,.9,tile.b);
+  lit+=vec3(1.,.96,.9)*wet*(.34*pow(glint,52.)+.2*beads*pow(glint,14.))*reached;
+  lit+=vec3(.6,.8,1.)*wet*.2*pow(max(dot(N,normalize(B+V)),0.),34.);
+  float rim=1.-.57*skin-.48*strands+.3*wet;
   // Two banks of lights across the cornea. Their reflections move
   // with the viewing angle and vanish with the small lamp on a blink.
   #if !defined(BODY) && !defined(BOOTS) && !defined(GEAR)
@@ -482,6 +526,17 @@ void main(){
   lit*=.74+.26*smoothstep(0.,.51,world.y);
   lit*=.96+.08*detail;
   gl_FragColor=vec4(lit,1.);
+}`;
+
+// The lamp's view only needs the silhouette, with hair cards cut out.
+const castShader = `
+uniform sampler2D albedo;
+varying vec2 tc;
+void main(){
+  #if !defined(BODY) && !defined(BOOTS) && !defined(GEAR)
+  if(texture2D(albedo,tc).a<.32)discard;
+  #endif
+  gl_FragColor=vec4(1.);
 }`;
 
 const rgb = (code) => new T.Color(code).convertLinearToSRGB();
@@ -550,7 +605,9 @@ export async function wrestler(actor) {
   const surfaceTile = await asset("surfaceTile", async () => microSurface());
   const expression = new T.Vector3(),
     effort = new T.Vector3(),
-    load = new T.Vector2();
+    load = new T.Vector2(),
+    stage = new T.Vector3(),
+    toLight = new T.Matrix4();
   const a = actor.look,
     id = Number(actor.uid?.slice(2));
   const model = a.frame || (women.has(id) || a.photo === "rush" ? "female" : "male");
@@ -603,6 +660,9 @@ export async function wrestler(actor) {
         expression,
         effort,
         load,
+        stage,
+        shadowMap: null,
+        toLight,
         wrist,
         forearm,
         albedo: map,
@@ -658,6 +718,19 @@ export async function wrestler(actor) {
     fabric.frustumCulled = false;
     body.add(fabric);
   }
+  // Each part can also be drawn from the key light, as a silhouette.
+  for (const part of body.children) {
+    const { defines, uniforms } = part.material;
+    part.layers.enable(castLayer);
+    part.userData.lit = part.material;
+    part.userData.cast = new T.ShaderMaterial({
+      defines,
+      uniforms,
+      vertexShader,
+      fragmentShader: castShader,
+      side: T.DoubleSide,
+    });
+  }
   const bulk = buildWidth(a);
   body.scale.set(bulk, model === "female" ? 0.93 : 1, 1);
   function drape(pose, t, opponent) {
@@ -671,10 +744,21 @@ export async function wrestler(actor) {
     joint(index, out = new T.Vector3()) {
       return out.copy(pivots[index]).applyMatrix4(palette[index]);
     },
+    // The arena turns on its show lighting and wets the skin as a match
+    // goes on. The creation form keeps its even studio light.
+    // Pass the lamp's depth map and matrix to add cast shadows.
+    light(share, wet, shadow) {
+      stage.set(share, wet, shadow ? 0.78 : 0);
+      meshes[0].material.uniforms.shadowMap.value = shadow ? shadow.map : null;
+      if (shadow) toLight.copy(shadow.matrix);
+    },
     dispose() {
       if (gear) gear.geometry.dispose();
       detail.dispose();
-      for (const part of body.children) part.material.dispose();
+      for (const part of body.children) {
+        part.userData.lit.dispose();
+        part.userData.cast.dispose();
+      }
     },
     update(pose, side, t = 0, paired = false) {
       const blink = Math.pow(Math.max(0, Math.cos(1.79 * t + phase)), 370);

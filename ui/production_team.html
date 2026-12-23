@@ -9,6 +9,7 @@
   </style>
 <link rel="stylesheet" href="css/ringmaster.css"><link rel="icon" href="../assets/branding/favicon.svg">
 <script src="js/ringmaster-state.js"></script>
+<script src="js/ringmaster-sim.js"></script><script src="js/calendar.js"></script>
 <script src="js/ringmaster-shell.js" defer></script>
 </head>
 <body>
@@ -21,7 +22,15 @@
   <section class="panel">
     <h2>Production budget</h2>
     <p id="productionQuote" role="status"></p>
+    <p id="productionFit" role="status"></p>
     <button class="secondary" id="houseSetup">Use house setup · $0 extra</button>
+  </section>
+  <section class="panel gold">
+    <h2>Extra production modules</h2>
+    <p class="small">Supplemental equipment, separate from the package above and Touring upgrades. Buy permanently with fictional campaign funds, or reserve a one-show hire payable only when the show settles. Choose which owned modules to use each week. Reserved modules are recorded for the show presentation.</p>
+    <p id="moduleQuote" role="status"></p>
+    <p id="moduleStatus" role="status"></p>
+    <div class="grid" id="moduleInventory"></div>
   </section>
   <section class="panel"><h2>Advertising</h2><p id="adStatus" role="status"></p><div class="actions" id="adChoices"></div></section>
   <section class="grid">
@@ -65,6 +74,8 @@ const timings=[
 ];
 const State = window.RingmasterState;
 const current = State.getStaffSetup().productionSetup;
+const nextDate = RingmasterCalendar.dateFor(State.getWeek());
+const equipmentProblem = setup => RingmasterCalendar.equipmentProblem(nextDate, setup);
 const selected = { ...current };
 const costOf = setup => (setup?.crew?.cost || 0) + (setup?.equipment?.cost || 0);
 for (const [key, choices, fallback] of [
@@ -75,9 +86,15 @@ for (const [key, choices, fallback] of [
 }
 function avgCrew(c){return Math.round((c.camera+c.timing+c.director+(100-c.chaos))/4)}
 function avgEquipment(e){return Math.round((e.safety+e.visuals+e.reliability)/3)}
-function card(item,type,score,label){const selectedId=selected[`${type}Id`];const sel=selectedId===item.id?' selected':'';return `<article class="card${sel}"><div class="card-head"><div><div class="name">${item.name}</div><span class="pill">${item.style}</span><span class="pill">${label}</span></div><div class="score">${score}</div></div><div class="bar"><span style="width:${score}%"></span></div><div class="small" style="margin-top:9px">${item.quirk}</div><button class="secondary" data-type="${type}" data-id="${item.id}" style="margin-top:10px">Select</button></article>`}
+function card(item,type,score,label){const selectedId=selected[`${type}Id`];const sel=selectedId===item.id?' selected':'';const problem=type==="equipment"?equipmentProblem({equipment:item}):"";return `<article class="card${sel}"><div class="card-head"><div><div class="name">${item.name}</div><span class="pill">${item.style}</span><span class="pill">${label}</span></div><div class="score">${score}</div></div><div class="bar"><span style="width:${score}%"></span></div><div class="small" style="margin-top:9px">${item.quirk}${type==="equipment"?`<div class="small" style="margin-top:5px;${problem?"color:var(--amber)":""}">${problem?"Locked · "+problem:"Fits tonight’s venue."}</div>`:""}</div><button class="secondary" data-type="${type}" data-id="${item.id}" style="margin-top:10px">${problem?"Preview (locked)":"Select"}</button></article>`}
 function render(){
-  const cost = costOf(selection());
+  const setup = selection();
+  const cost = costOf(setup);
+  const problem = equipmentProblem(setup);
+  const fit = document.getElementById("productionFit");
+  fit.textContent = problem || `Fits tonight’s venue: ${nextDate.venue}.`;
+  fit.style.color = problem ? "var(--amber)" : "";
+  document.getElementById("saveReturn").disabled = !!problem;
   document.getElementById('productionQuote').textContent =
     'Current $' + costOf(current).toLocaleString() + ' per show · Preview $' + cost.toLocaleString() +
     ' per show, in addition to venue and running costs. Overtime fines may apply.';
@@ -87,6 +104,8 @@ function selection(){return {crewId:selected.crewId,sponsorId:selected.sponsorId
 }
 function applySetup(setup) {
   try {
+    const problem = equipmentProblem(setup);
+    if (problem) throw new Error(problem);
     if (setup) State.writeJson(State.STORAGE_KEYS.productionSetup, setup);
     else State.remove(State.STORAGE_KEYS.productionSetup);
     location.href = "booking_board_v2.html";
@@ -94,6 +113,45 @@ function applySetup(setup) {
     document.getElementById("productionQuote").textContent = "Could not save production. " + error.message;
   }
 }
+const Inventory = window.RingmasterProductionInventory;
+const money = amount => "$" + amount.toLocaleString("en-US");
+function renderInventory(){
+  const data = Inventory.read(), date = RingmasterCalendar.dateFor(State.getWeek()),
+    modes = data.plan?.week === date.week ? data.plan.modes : {}, preview = Inventory.preview(date),
+    cash = State.getCampaignState().cash;
+  document.getElementById("moduleQuote").textContent =
+    `Week ${date.week} · ${date.venue} · Bank ${money(cash)} · Extra hire ${money(preview.hireCost)} · Presentation +${preview.rating}. ${preview.problems.join(" ")}`;
+  document.getElementById("moduleInventory").innerHTML = Object.values(Inventory.modules).map(item=>{
+    const owned = Object.hasOwn(data.owned, item.id), fit = Inventory.fits(date, item.id), mode = modes[item.id];
+    const status = owned ? "Owned permanently" : "Not owned";
+    const lock = fit ? "" : Inventory.problem(date, item.id);
+    return `<article class="card" data-module="${item.id}"><h3>${item.name}</h3>
+      <p>${status} · ${mode ? "Reserved for this show (" + mode + ")" : "Not reserved for this show"} · +${item.rating} presentation points when used</p>
+      <p class="small">Once ${money(item.buy)} to buy; ${money(item.hire)} per show to hire.</p>
+      ${lock ? '<p style="color:var(--amber)">' + lock + '</p>' : ''}
+      <div class="actions">
+      ${owned ? `<button class="secondary" data-module-action="owned" ${!fit || mode==="owned"?"disabled":""}>Use owned · $0 hire</button>` :
+      `<button class="secondary" data-module-action="hire" ${!fit || mode==="hire"?"disabled":""}>Reserve hire · ${money(item.hire)}</button>
+      <button class="primary" data-module-action="buy" ${!fit || cash<item.buy?"disabled":""}>Buy once · ${money(item.buy)}</button>`}
+      <button class="secondary" data-module-action="remove" ${mode?"":"disabled"}>Remove from this show</button>
+      </div></article>`;
+  }).join("");
+  document.querySelectorAll("[data-module-action]").forEach(button=>{
+    button.onclick=()=>{
+      const id = button.closest("[data-module]").dataset.module, action = button.dataset.moduleAction;
+      try {
+        if (action==="buy" && !window.confirm(`Buy ${Inventory.modules[id].name} permanently for ${money(Inventory.modules[id].buy)} of fictional campaign funds? It will be used for tonight's show with no extra hire.`)) return;
+        if (action==="buy") Inventory.buy(id);
+        else if (action==="hire") Inventory.hire(id);
+        else if (action==="owned") Inventory.useOwned(id);
+        else Inventory.remove(id);
+        document.getElementById("moduleStatus").textContent = action==="buy" ? "Purchased and reserved for tonight." : "Show reservation updated.";
+      } catch (error) { document.getElementById("moduleStatus").textContent = error.message; }
+      renderInventory();
+    };
+  });
+}
+renderInventory();
 document.getElementById("saveReturn").onclick = () => applySetup(selection());
 document.getElementById("houseSetup").onclick = () => applySetup(null);
 render();

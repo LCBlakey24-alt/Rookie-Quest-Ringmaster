@@ -79,6 +79,15 @@ const Promotion = {
       RingmasterFinance.bookingProblems(),
       RingmasterOwner.bookingProblems(),
     );
+    // Unlike a cosmetic arena tier, the financial venue must support the
+    // hired package. A pre-existing locked GM broadcast is grandfathered so
+    // that introducing this rule never strands an in-progress imported save.
+    if (rules?.checkEquipment !== false) {
+      const date = RingmasterCalendar.dateFor(RingmasterState.getWeek());
+      const fit = RingmasterCalendar.equipmentProblem(date, RingmasterState.getStaffSetup().productionSetup);
+      if (fit) errors.push(fit);
+      errors.push(...window.RingmasterProductionInventory.preview(date).problems);
+    }
     const titles = RingmasterState.getTitles(), stories = RingmasterState.getStories();
     const defences = new Set(), payoffs = new Set(), chapters = new Set(), departures = new Set();
     const roster = RingmasterRoster.load();

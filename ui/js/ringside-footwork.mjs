@@ -83,9 +83,15 @@ export function transitionSteps(p, q, w, scale) {
   for (const i of [0, 1]) {
     const from = place(p, i),
       to = place(q, i);
-    const step = smooth((w - i * 0.5) * 2);
+    const phase = Math.max(0, Math.min(1, (w - i * 0.5) * 2));
+    // Lift the moving foot before transferring its horizontal weight,
+    // land after the transfer, and leave tiny stance adjustments alone.
+    // Both phases are sampled solely from the blend clock, not last frame.
+    const step = smooth((phase - 0.18) / 0.64);
     const travel = Math.hypot(to.x - from.x, to.z - from.z);
-    const lift = 4 * step * (1 - step) * Math.min(1, travel / 0.44);
+    const lift =
+      smooth(phase / 0.18) * (1 - smooth((phase - 0.82) / 0.18)) *
+      (0.86 + 0.14 * Math.sin(Math.PI * phase)) * Math.min(1, travel / 0.44);
     const x = mix(from.x, to.x, step) - mix(p.x, q.x, w);
     const z = mix(from.z, to.z, step) - mix(p.z, q.z, w);
     p.feet[i].set(

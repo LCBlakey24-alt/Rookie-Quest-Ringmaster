@@ -67,18 +67,30 @@ export function clothesline(p, lead, { u, beat }) {
   p.twist += 0.195 * pulse(u, 0.215, 0.418, 0.601, 0.679);
   const elapsed = (u - beat.landing) * beat.length;
   const fall = Math.max(0, Math.min(1, t / ((beat.landing - beat.hits[0][0]) * beat.length)));
-  const down = pulse(u, beat.hits[0][0], beat.landing, 0.78, 0.84);
-  const sit = pulse(u, 0.773, 0.816, 0.819, 0.853);
-  const kneel = pulse(u, 0.805, 0.845, 0.847, 0.88);
-  const recover = smooth(u, 0.806, 0.88);
+  // The strike comes late in the exchange. Stay down a beat longer, more
+  // so when tired, and finish standing while the guard hands over to the
+  // next move. The get-up keeps its order on this slower clock.
+  const stir = 0.796 + 0.02 * (beat.fatigue?.[1 - beat.offense] ?? 0);
+  const g =
+    u <= 0.77
+      ? u
+      : u < stir
+        ? 0.77 + (0.005 * (u - 0.77)) / (stir - 0.77)
+        : 0.775 + (0.105 * (u - stir)) / (0.975 - stir);
+  const down = pulse(g, beat.hits[0][0], beat.landing, 0.78, 0.84);
+  const sit = pulse(g, 0.773, 0.816, 0.819, 0.853);
+  const kneel = pulse(g, 0.805, 0.845, 0.847, 0.88);
+  const recover = smooth(g, 0.806, 0.88);
   const brace = pulse(t, -0.282, -0.04, 0, 0.177);
-  const flat = smooth(t, 0.046, 0.312) * (1 - smooth(u, 0.813, 0.861));
+  const flat = smooth(t, 0.046, 0.312) * (1 - smooth(g, 0.813, 0.861));
   // Accelerate into the mat. A brief compression precedes the smaller,
   // delayed rebounds of the hips, open palms and finally the heels.
   const spring = pulse(elapsed, 0.022, 0.11, 0.123, 0.25);
   const mat = 0.152 - 0.012 * pulse(elapsed, 0, 0.019, 0.023, 0.062) + 0.036 * spring;
   const height = mix(0.915, mat, fall ** 2);
-  const travel = 0.594 * smooth(t, 0, 0.48) * (1 - recover);
+  // Rise where the fall ended. The handover into the next exchange walks
+  // back in on planted boots, where a return here would glide on one knee.
+  const travel = 0.594 * smooth(t, 0, 0.48);
   p.x -= travel;
   p.y = mix(p.y, height + 0.108 * sit, smooth(t, -0.08, 0) * (1 - recover));
   p.pitch = (-Math.PI / 2) * down - 0.151 * sit + 0.201 * kneel;
@@ -89,8 +101,8 @@ export function clothesline(p, lead, { u, beat }) {
   p.twist = p.twist * (1 - flat) + beat.variant * (0.181 * roll + 0.137 * sit);
   p.look += beat.variant * 0.292 * roll;
   p.spine = mix(p.spine, 0.015 + 0.129 * roll, flat) + 0.286 * sit + 0.21 * kneel;
-  const draw = pulse(u, 0.782, 0.811, 0.84, 0.88);
-  const plant = pulse(u, 0.799, 0.853, 0.854, 0.88);
+  const draw = pulse(g, 0.782, 0.811, 0.84, 0.88);
+  const plant = pulse(g, 0.799, 0.853, 0.854, 0.88);
   const heel = pulse(t, 0, 0.064, 0.093, 0.211);
   const lift = pulse(t, 0.081, 0.29, 0.299, 0.412);
   for (const i of [0, 1]) {
@@ -120,7 +132,7 @@ export function clothesline(p, lead, { u, beat }) {
     leg.lerp(v(d * 0.189, 0.094 - p.y, 0.703 + d * 0.139), draw);
     p.feet[i].z += travel * heel;
     p.feet[i].y = mix(p.feet[i].y, 0.09 - p.y, heel);
-    p.feet[i].lerp(leg, smooth(t, 0.064, 0.287) * (1 - smooth(u, 0.837, 0.875)));
+    p.feet[i].lerp(leg, smooth(t, 0.064, 0.287) * (1 - smooth(g, 0.837, 0.875)));
     if (lift) p.feet[i].y = Math.max(p.feet[i].y, 0.09 - p.y + (i ? 0.193 : 0.144) * lift);
     p.feet[i].lerp(v(d * 0.241, 0.09 - p.y, 0.074 + d * 0.277), plant);
     p.knees[i].x += d * (0.64 * kneel + 0.258 * kick);

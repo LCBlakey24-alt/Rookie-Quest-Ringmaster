@@ -16,6 +16,7 @@
     broadcastTeam: "ringmaster_broadcast_team",
     refereeAssignment: "ringmaster_referee_assignment",
     productionSetup: "ringmaster_production_setup",
+    productionInventory: "ringmaster_production_inventory",
     preShowIntel: "ringmaster_pre_show_intel",
     rosterState: "ringmaster_roster_state",
     lastShowReport: "ringmaster_last_show_report",
@@ -38,6 +39,13 @@
     broadcast: "ringmaster_broadcast_lock",
   });
 
+  // Stable workshop IDs shared with the independent arena asset kit.
+  // These are fictional incremental show modules, not existing Touring levels
+  // or entire crew/equipment packages.
+  const PRODUCTION_MODULES = Object.freeze({
+    "ramp-lights": Object.freeze({ id: "ramp-lights", name: "Ramp light bars", minimumVenue: "hall", buy: 7200, hire: 900, rating: 0.5 }),
+    "side-banners": Object.freeze({ id: "side-banners", name: "Portrait banner screens", minimumVenue: "home", buy: 14400, hire: 1800, rating: 1 }),
+  });
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
     week: 1,
     popularity: 67,
@@ -269,9 +277,19 @@
 
   // A live GM show is a frozen career snapshot. A reload replays the same
   // deterministic results. Only settlement or replacing the slot can write.
-  function beginBroadcast() {
+  function beginBroadcast(venueTier) {
     if (getCareerMode() === "gm" && !liveShow())
-      writeJson(STORAGE_KEYS.broadcast, { week: getWeek() });
+      transaction(() => {
+        // A directly-opened report may start from an old edited card. Stamp
+        // the authoritative venue on the card atomically with the lock, so
+        // reloading the GM broadcast does not change its presentation.
+        if (venueTier) {
+          const card = getBookingCard();
+          if (card.some(segment => segment.venueTier !== venueTier))
+            setBookingCard(card.map(segment => ({ ...segment, venueTier })));
+        }
+        writeJson(STORAGE_KEYS.broadcast, { week: getWeek() });
+      });
   }
   function settleBroadcast(change) {
     return transaction(() => {
@@ -399,11 +417,22 @@
     return careerModeOf(getBrandProfile());
   }
 
-  // Rebranding an existing career (name, colours, show) never changes its mode.
-  // Only startCampaign or a validated import can set one.
+  // Rival roster assignments, future rival events and AI results use the
+  // founding name as the stable territory seed, not the editable brand name.
+  // A version 1 save with no seed continues from the brand it currently has.
+  function getTerritorySeed() {
+    const profile = getBrandProfile();
+    return profile?.territory_seed || profile?.brand_name || "promotion";
+  }
+
+  // Rebranding changes presentation, never the mode or underlying territory.
+  // Only startCampaign or a validated import can set a new identity.
   function setBrandProfile(profile) {
     const next = { ...(profile || {}) };
-    if (hasCampaign()) next.mode = getCareerMode();
+    if (hasCampaign()) {
+      next.mode = getCareerMode();
+      next.territory_seed = getTerritorySeed();
+    } else next.territory_seed = next.brand_name || "promotion";
     return writeJson(STORAGE_KEYS.brandProfile, next);
   }
 
@@ -510,6 +539,18 @@
     return Array.isArray(history) ? history : [];
   }
 
+  const SHOW_ARCHIVE_LIMIT = 100;
+
+  // A show is settled once per week. Once the replay window fills, the most
+  // recent completed week identifies the lifetime count, not the archive size.
+  // Short old archives may lack earlier history: count only what is available.
+  function getLifetimeShowCount() {
+    const history = getShowHistory();
+    if (history.length < SHOW_ARCHIVE_LIMIT) return history.length;
+    return Math.max(history.length, ...history.map((show) =>
+      Number.isSafeInteger(show.week) && show.week > 0 ? show.week : 0));
+  }
+
   function addShowHistoryEntry(entry) {
     const history = getShowHistory();
     const nextEntry = {
@@ -522,7 +563,7 @@
       notes: Array.isArray(entry?.notes) ? entry.notes : [],
     };
     history.unshift({ ...entry, ...nextEntry });
-    const trimmed = history.slice(0, 100);
+    const trimmed = history.slice(0, SHOW_ARCHIVE_LIMIT);
     writeJson(STORAGE_KEYS.showHistory, trimmed);
     return trimmed;
   }
@@ -736,6 +777,9 @@
       !profile.brand_name.trim()
     )
       throw new Error("The save is missing a promotion name.");
+    if (profile.territory_seed != null &&
+        (typeof profile.territory_seed !== "string" || !profile.territory_seed.trim()))
+      throw new Error("Invalid territory seed in save.");
     if (profile.mode != null && !CAREER_MODES.includes(profile.mode))
       throw new Error("Unknown career mode in save: " + profile.mode);
     if (careerModeOf(profile) === "gm") {
@@ -794,6 +838,23 @@
         (keys[STORAGE_KEYS.week] != null && keys[STORAGE_KEYS.week] !== campaign.week)))
       throw new Error("The two saved weeks disagree or the campaign week is invalid.");
 
+    const inventory = keys[STORAGE_KEYS.productionInventory];
+    if (inventory) {
+      const currentWeek = keys[STORAGE_KEYS.week] ?? campaign?.week ?? 1;
+      const record = v => v && typeof v === "object" && !Array.isArray(v);
+      const validWeek = n => Number.isInteger(n) && n > 0 && n <= currentWeek;
+      if (inventory.version !== 1 || !record(inventory.owned) ||
+          Object.entries(inventory.owned).some(([id, value]) =>
+            !Object.hasOwn(PRODUCTION_MODULES, id) || !record(value) ||
+            !validWeek(value.week) || !Number.isSafeInteger(value.cost) || value.cost < 0) ||
+          (inventory.plan != null && (!record(inventory.plan) ||
+            !validWeek(inventory.plan.week) || !record(inventory.plan.modes) ||
+            Object.entries(inventory.plan.modes).some(([id, mode]) =>
+              !Object.hasOwn(PRODUCTION_MODULES, id) || !["hire", "owned"].includes(mode) ||
+              (mode === "owned" && !Object.hasOwn(inventory.owned, id)) ||
+              (mode === "hire" && Object.hasOwn(inventory.owned, id))))))
+        throw new Error("Invalid production inventory in save.");
+    }
     const live = keys[STORAGE_KEYS.broadcast];
     if (live && (careerModeOf(profile) !== "gm" || live.week !== (campaign?.week ?? keys[STORAGE_KEYS.week] ?? 1)
         || !keys[STORAGE_KEYS.bookingCard]?.length || keys[STORAGE_KEYS.showHistory]?.some((show) => show.week === live.week)))
@@ -893,6 +954,12 @@
   function importPrototypeSave(payload) {
     validateSave(payload);
     const keys = { ...payload.keys };
+    const profile = keys[STORAGE_KEYS.brandProfile];
+    // Older version 1 saves did not preserve their founding name. Freeze their
+    // current seed at import so subsequent rebrands never reroll their world.
+    keys[STORAGE_KEYS.brandProfile] = {
+      ...profile, territory_seed: profile.territory_seed || profile.brand_name,
+    };
     const campaign = keys[STORAGE_KEYS.campaignState];
     const week = keys[STORAGE_KEYS.week] ?? campaign?.week ?? 1;
     keys[STORAGE_KEYS.week] = week;
@@ -912,9 +979,13 @@
         ...profile,
         mode: careerModeOf(profile),
         brand_name: profile.brand_name.trim(),
+        territory_seed: profile.brand_name.trim(),
         starting_cash: cash,
       },
       [STORAGE_KEYS.campaignState]: { ...DEFAULT_CAMPAIGN_STATE, cash },
+      // Capture the bank before any initial booking deposit, signing or
+      // production purchase, even if the player never opens the dashboard.
+      [STORAGE_KEYS.seasons]: { financeOpening: { season: 1, week: 1, cash, borrowedTotal: 0 }, reviews: [] },
       [STORAGE_KEYS.week]: 1,
     });
     return getCampaignState();
@@ -950,6 +1021,7 @@
     studio, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,
+    PRODUCTION_MODULES,
     DEFAULT_CAMPAIGN_STATE,
     DEFAULT_ROSTER: clone(DEFAULT_ROSTER),
     readJson,
@@ -962,6 +1034,7 @@
     getBrandProfile,
     setBrandProfile,
     getCareerMode,
+    getTerritorySeed,
     hasCampaign,
     getCampaignState,
     setCampaignState,
@@ -973,6 +1046,7 @@
     setRoster,
     resetRoster,
     getShowHistory,
+    getLifetimeShowCount,
     addShowHistoryEntry,
     getLastShowReport,
     setLastShowReport,

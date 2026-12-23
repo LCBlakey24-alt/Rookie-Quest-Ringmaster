@@ -1208,7 +1208,7 @@ test("a season is reviewed once, on its finale, with awards from the saved cards
   const roster = S.getRoster();
   roster.find((w) => w.name === "Mara Quinn").popularity = 55;
   S.setRoster(roster);
-  S.writeJson(S.STORAGE_KEYS.campaignState, { ...S.getCampaignState(), popularity: start.popularity + 6, fanTrust: start.fanTrust + 4 });
+  S.writeJson(S.STORAGE_KEYS.campaignState, { ...S.getCampaignState(), cash: start.cash + 24000, popularity: start.popularity + 6, fanTrust: start.fanTrust + 4 });
 
   assert.equal(Z.commit(11), null, "a review waits for the finale");
   const review = Z.commit(12);
@@ -1243,6 +1243,70 @@ test("a season is reviewed once, on its finale, with awards from the saved cards
   assert.equal(next.season, 2);
   assert.equal(next.late, undefined, "season two starts from the picture filed at the finale");
   assert.equal(next.roster.find((r) => r.name === "Mara Quinn").popularity, 55);
+});
+
+test("season cash result reconciles deposits, module purchases, show ledgers and financing without double counting", () => {
+  const { S,C,F,Z,O,context }=setup();
+  const I=context.window.RingmasterProductionInventory;
+  S.startCampaign({ ...profile, mode:"gm", starting_cash:20000 });
+  // Direct booking/purchases precede the first season/dashboard snapshot.
+  C.confirmSpecial(4);
+  assert.equal(S.getCampaignState().cash,10000);
+  F.takeLoan();
+  I.buy("ramp-lights");
+  const started=Z.current();
+  assert.equal(started.cash,20000,"opening bank was recorded before any direct-page expense");
+  assert.equal(started.borrowedTotal,0);
+  assert.equal(started.exactOpening,true);
+  let progress=O.progress().objectives.find(o=>o.id==="money");
+  assert.equal(progress.actual,-17200,"loan advances are excluded even before the first show");
+  assert.equal(progress.met,false);
+  // Show ledger includes any repayment actually made that night; this is
+  // already cash paid, not a second deduction from the season.
+  S.addShowHistoryEntry({week:1,overall:80,fallout:{cash:30000},card:[]});
+  S.applyFallout({cash:30000});
+  const review=Z.build(1,started), f=review.finances;
+  assert.equal(f.openingCash,20000);
+  assert.equal(f.closingCash,82800);
+  assert.equal(f.showNet,30000);
+  assert.equal(f.deposits,10000);
+  assert.equal(f.loanAdvances,50000);
+  assert.equal(f.otherCashMovement,-7200);
+  assert.equal(f.cashChange,62800);
+  assert.equal(f.cashChange,f.showNet-f.deposits+f.otherCashMovement+f.loanAdvances);
+  assert.equal(f.result,12800);
+  assert.equal(review.net,12800);
+  assert.equal(O.progress().objectives.find(o=>o.id==="money").actual,12800);
+  S.setWeek(12);
+  const filed=Z.commit(12);
+  const verdict=O.commit(12,{overall:80,net:30000},filed);
+  assert.equal(verdict.verdict.objectives.find(o=>o.id==="money").actual,12800);
+  S.setWeek(13);
+  const next=Z.current();
+  assert.equal(next.cash,82800);
+  assert.equal(next.borrowedTotal,50000);
+  assert.equal(Z.build(2,next).net,0,"no old financing or outlay leaks into next season");
+});
+
+test("legacy active openings and archived reviews keep explicit financial scope without retroactive grading", () => {
+  const { S,Z }=setup();
+  S.startCampaign({...profile,starting_cash:50000});
+  const historical={season:1,net:12345,grade:"B",score:81,awards:[]};
+  S.writeJson(S.STORAGE_KEYS.seasons,{reviews:[historical],started:{season:2,week:13,cash:50000,popularity:67,fanTrust:68,roster:[]}});
+  S.setWeek(17);
+  S.setCampaignState({cash:60000});
+  const review=Z.build(2,Z.current());
+  assert.equal(review.finances.basis,"legacy-cash-change");
+  assert.equal(review.finances.loanAdvances,null);
+  assert.equal(review.net,10000);
+  assert.deepEqual(JSON.parse(JSON.stringify(Z.reviewFor(1))),historical);
+  const older=S.exportPrototypeSave();
+  delete older.keys[S.STORAGE_KEYS.seasons].started;
+  S.importPrototypeSave(older);
+  const start=Z.current();
+  assert.equal(start.financeWeek,17);
+  assert.equal(start.exactOpening,false);
+  assert.equal(Z.build(2,start).net,0);
 });
 
 test("an older save that reaches a season midway counts it from then, and its review survives export and import", () => {
@@ -1727,6 +1791,28 @@ test("the special-event preview uses the confirmed arena, rival, price and depos
   assert.equal(S.getCampaignState().cash, 150000 - date.depositPaid);
 });
 
+test("production package fit follows the booked venue, not the presentation tier", () => {
+  const { S, C } = setup();
+  S.startCampaign({ ...profile, starting_cash: 150000 });
+  const before = S.getRevision();
+  const premium = { equipmentId: "equip_premium" };
+  assert.match(C.equipmentProblem(C.dateFor(1), premium), /Home arena/i);
+  assert.equal(C.equipmentProblem(C.dateFor(1), { equipment: { id: "equip_standard" } }), "");
+  assert.equal(C.equipmentProblem(C.dateFor(1), null), "");
+  assert.equal(S.getRevision(), before, "fit previews do not write");
+  C.setPlan(1, { venue: "hall" });
+  const hall = C.dateFor(1);
+  for (const id of ["equip_basic", "equip_old_school", "legacy"]) {
+    assert.equal(C.equipmentProblem(hall, { equipmentId: id }), "");
+  }
+  assert.match(C.equipmentProblem(hall, { equipment: { id: "equip_standard" } }), /Home arena/i);
+  assert.match(C.equipmentProblem(hall, { equipmentId: "equip_standard", equipment: { id: "equip_basic" } }), /cannot fit/);
+  assert.match(C.equipmentProblem(hall, premium), /Civic centre/i);
+  C.setPlan(1, { venue: "civic" });
+  assert.equal(C.equipmentProblem(C.dateFor(1), premium), "");
+  assert.equal(C.equipmentProblem(C.previewSpecial(2), premium), "");
+});
+
 function setupBooking(mode) {
   const env = setup();
   const { S, context } = env;
@@ -1737,6 +1823,113 @@ function setupBooking(mode) {
   const match = { name: "Main event", type: "Match", mins: 20, participants: "L. Cross vs. Victor Kane" };
   return { ...env, L: context.window.RingmasterLocker, match, promotion: vm.runInContext("Promotion", context) };
 }
+
+test("calendar presentation tiers and GM lock agree, even when an old draft names a stadium", () => {
+  const { S, C } = setup();
+  S.startCampaign({ ...profile, mode: "gm", starting_cash: 100000 });
+  const tiers = { hall: "hall", home: "fieldhouse", civic: "theatre", special: "arena" };
+  for (const venue of ["hall", "home", "civic"]) {
+    C.setPlan(1, { venue });
+    assert.equal(C.dateFor(1).venueTier, tiers[venue]);
+    assert.ok(C.options(1).every(o => o.venueTier === tiers[o.venueId]));
+  }
+  assert.equal(C.previewSpecial(2).venueTier, "arena");
+  const card = [{ name: "Old draft", type: "Match", participants: "L. Cross vs. Victor Kane", venueTier: "stadium" }];
+  S.setBookingCard(card);
+  C.setPlan(1, { venue: "hall" });
+  S.beginBroadcast(C.dateFor(1).venueTier);
+  assert.equal(S.getBookingCard()[0].venueTier, "hall");
+  S.beginBroadcast("stadium");
+  assert.equal(S.getBookingCard()[0].venueTier, "hall", "an active broadcast cannot be restamped");
+  S.startCampaign({ ...profile, mode: "gm" });
+  S.setBookingCard(card);
+  S.beginBroadcast(); // older GM lock before the authoritative tier was recorded
+  S.beginBroadcast(C.dateFor(1).venueTier);
+  assert.equal(S.getBookingCard()[0].venueTier, "stadium", "old locked presentation is not changed");
+});
+
+test("only an already-locked broadcast may settle an old incompatible equipment package", () => {
+  const { S, C, match, promotion } = setupBooking("gm");
+  C.setPlan(1, { venue: "hall" });
+  S.writeJson(S.STORAGE_KEYS.productionSetup, { equipmentId: "equip_premium", equipment: { id: "equip_premium", cost: 30000 } });
+  const card = [{ ...match, venueTier: "stadium" }];
+  const problem = () => promotion.bookingProblems(card, { checkEquipment: !S.liveShow() });
+  assert.match(problem().join(" "), /cannot fit the community hall/);
+  assert.equal(S.liveShow(), null);
+  S.beginBroadcast(); // emulate a legacy/imported GM lock, predating the fit rule
+  assert.equal(problem().length, 0);
+  assert.throws(() => C.setPlan(1, { venue: "home" }), /live GM broadcast/);
+});
+
+test("supplemental module purchases are atomic, mutually exclusive with hire, and survive save/reload", () => {
+  const { S, C, F, context, data } = setup();
+  const I = context.window.RingmasterProductionInventory;
+  S.startCampaign({ ...profile, mode: "gm", starting_cash: 150000 });
+  C.setPlan(1, { venue: "hall" });
+  const before = S.getRevision(), bank = S.getCampaignState().cash;
+  assert.equal(I.preview().hireCost, 0);
+  assert.equal(S.getRevision(), before);
+  assert.throws(()=>I.buy("side-banners"), /home arena/i);
+  assert.throws(()=>I.hire("side-banners"), /home arena/i);
+  assert.equal(S.getCampaignState().cash, bank);
+  const quote = I.hire("ramp-lights");
+  assert.equal(quote.hireCost, 900);
+  assert.equal(S.getCampaignState().cash, bank);
+  assert.equal(F.forecast(C.dateFor(1), []).moduleHire, 900);
+  const storage = context.window.localStorage, set = storage.setItem, beforeFail = new Map(data);
+  storage.setItem = (key,value) => { if(key==="ringmaster_slot_revision") throw new Error("full"); set(key,value); };
+  assert.throws(()=>I.buy("ramp-lights"), /full/);
+  storage.setItem = set;
+  assert.deepEqual(data,beforeFail,"purchase/ownership/reservation roll back together");
+  const purchased = I.buy("ramp-lights");
+  assert.equal(S.getCampaignState().cash, bank - 7200);
+  assert.equal(purchased.hireCost, 0);
+  assert.equal(purchased.items[0].mode,"owned");
+  assert.equal(purchased.rating,0.5);
+  assert.throws(()=>I.buy("ramp-lights"), /already owned/);
+  assert.throws(()=>I.hire("ramp-lights"), /owned/);
+  assert.equal(S.getCampaignState().cash, bank-7200);
+  const saved=S.exportPrototypeSave();
+  S.startCampaign(profile);
+  assert.equal(Object.keys(I.read().owned).length,0);
+  S.importPrototypeSave(saved);
+  assert.equal(I.preview().items[0].mode,"owned");
+  assert.equal(I.read().owned["ramp-lights"].cost,7200);
+  S.beginBroadcast();
+  assert.throws(()=>I.remove("ramp-lights"),/live GM broadcast/);
+  S.settleBroadcast(()=>S.setWeek(2));
+  assert.equal(I.preview().items.length,0,"weekly reservations expire without another hire");
+  assert.equal(I.useOwned("ramp-lights").hireCost,0);
+});
+
+test("module fit is evaluated against current booked venue; invalid imported plans and duplicate modes are rejected", () =>{
+  const { S,C,context }=setup();
+  const I=context.window.RingmasterProductionInventory;
+  S.startCampaign({ ...profile, starting_cash: 100000 });
+  assert.equal(I.hire("side-banners").hireCost,1800);
+  C.setPlan(1,{venue:"hall"});
+  assert.match(I.preview().problems.join(" "),/home arena/i);
+  assert.equal(I.preview().hireCost,0,"oversized modules are never charged or activated");
+  I.remove("side-banners");
+  assert.equal(I.preview().problems.length,0);
+  C.setPlan(1,{venue:"home"});
+  I.buy("side-banners");
+  const stable=S.exportPrototypeSave(), raw=JSON.stringify(stable.keys);
+  for(const edit of [
+    inv=>{inv.plan.modes["side-banners"]="hire"},
+    inv=>{inv.owned["bad"]={week:1,cost:1}},
+    inv=>{inv.plan.week=9},
+    inv=>{inv.owned["side-banners"].cost=-1}
+  ]){
+    const bad=JSON.parse(JSON.stringify(stable));
+    edit(bad.keys[S.STORAGE_KEYS.productionInventory]);
+    assert.throws(()=>S.importPrototypeSave(bad),/production inventory/);
+    assert.equal(JSON.stringify(S.exportPrototypeSave().keys),raw);
+  }
+  S.startCampaign({...profile,starting_cash:500});
+  assert.throws(()=>I.buy("ramp-lights"),/Insufficient/);
+  assert.equal(S.getCampaignState().cash,500);
+});
 
 test("GM decisions use permanent identities across case, order and renames", () => {
   const { S, match, promotion } = setupBooking("gm");
@@ -2679,7 +2872,14 @@ test("the paired solver tracks different heights, preserves misses and is indepe
     const fallen = atMat[1 - side];
     assert.ok(fallen[4].y < 0.31 && fallen[0].y < 0.18);
     assert.ok(read(run.at(land + 0.14))[1 - side][10].y > fallen[10].y + 0.132, "boots settle too soon");
-    assert.ok(read(run.at(line.start + 0.9 * line.length))[1 - side][0].y > 0.77);
+    // Winded, the receiver stays down for a second, rises where the fall
+    // ended and is standing in time to hand over to the next exchange.
+    const hips = (time) => read(run.at(time))[1 - side][0];
+    assert.ok(hips(land + 1).y < 0.3, "pops straight back up");
+    const rising = hips(line.start + 0.9 * line.length);
+    assert.ok(rising.y > 0.38, "still flat late in the exchange");
+    assert.ok(Math.hypot(rising.x - fallen[0].x, rising.z - fallen[0].z) < 0.12, "glides while kneeling");
+    assert.ok(hips(line.start + 0.97 * line.length).y > 0.77, "not up for the handover");
     assert.deepEqual(read(run.at(strike)), atHit);
     // Clearance is measured between the animated skull pivots throughout recovery too.
     for (const key of ["suplex", "powerbomb", "chokeslam"]) {
@@ -2701,7 +2901,7 @@ test("the paired solver tracks different heights, preserves misses and is indepe
         assert.ok(clearance > 0.3, key + " head clearance " + clearance + " at " + u);
       }
       const before = (sec) => read(sample(beat.landing - sec / beat.length));
-      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.66, 0.98], chokeslam: [1.48, 0.8] }[key];
+      const [low, high] = { suplex: [1.92, 1.17], powerbomb: [1.93, 0.98], chokeslam: [1.48, 0.8] }[key];
       const crouch = before(low),
         top = before(high);
       for (const j of [9, 15]) {
@@ -2737,9 +2937,15 @@ test("the paired solver tracks different heights, preserves misses and is indepe
       if (key !== "suplex") {
         const lift = read(sample(0.48))[0];
         const impact = read(sample(0.62))[0];
-        const rise = read(sample(0.77))[0];
+        // The classic powerbomb drives down on to both knees and comes up
+        // through a half kneel. Its boots stay planted under load until the
+        // kneel begins.
+        const rise = read(sample(key === "powerbomb" ? 0.85 : 0.77))[0];
+        const planted = key === "powerbomb" ? read(sample(0.59))[0] : impact;
         for (const foot of [10, 16])
-          assert.ok(impact[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+          assert.ok(planted[foot].distanceTo(lift[foot]) < 0.024, key + " foot moved under load");
+        if (key === "powerbomb")
+          for (const knee of [9, 15]) assert.ok(impact[knee].y < 0.2, "powerbomb lands without kneeling");
         for (const wrist of [7, 13])
           assert.ok(impact[wrist].y < impact[2].y, key + " returned to guard before impact");
         assert.ok(rise[0].y > impact[0].y + 0.12, key + " attacker fell backwards");
@@ -3372,4 +3578,81 @@ test("the roster and the locker room share one renewal per person and week", () 
     assert.throws(officeFirst ? roster : office,/already renewed/);
     assert.deepEqual(S.exportPrototypeSave().keys,agreed);
   }
+});
+
+test("rebranding preserves rival roster identities, results and future calendar in both modes", () => {
+  for (const mode of ["booker", "gm"]) {
+    const { S, W, C } = setup();
+    S.startCampaign({ brand_name: "Original", mode });
+    W.commit(1, 70);
+    S.addShowHistoryEntry({ id: "one", week: 1, overall: 70 });
+    S.advanceWeek();
+    const before = JSON.stringify(W.read());
+    const future = JSON.stringify(W.preview(2, 68));
+    const dates = JSON.stringify([2, 3, 4, 5, 8, 12].map(w => C.dateFor(w)));
+    S.setBrandProfile({ ...S.getBrandProfile(), brand_name: "New Brand", territory_seed: "spoofed", mode: mode === "gm" ? "booker" : "gm" });
+    assert.equal(S.getCareerMode(), mode);
+    assert.equal(S.getTerritorySeed(), "Original");
+    assert.equal(W.standings().find(r => r.you).name, "New Brand");
+    assert.equal(JSON.stringify(W.read()), before);
+    assert.equal(JSON.stringify(W.preview(2, 68)), future);
+    assert.equal(JSON.stringify([2, 3, 4, 5, 8, 12].map(w => C.dateFor(w))), dates);
+    const save = S.exportPrototypeSave();
+    S.startCampaign({ brand_name: "Different Career" });
+    S.importPrototypeSave(save);
+    assert.equal(JSON.stringify(W.read()), before);
+    assert.equal(JSON.stringify(S.exportPrototypeSave().keys), JSON.stringify(save.keys));
+  }
+});
+
+test("old version 1 saves freeze the current territory on rebrand or import", () => {
+  const { S, W, C, data } = setup();
+  S.startCampaign({ brand_name: "Legacy Hall" });
+  W.commit(1, 65);
+  S.advanceWeek();
+  const legacy = S.exportPrototypeSave();
+  delete legacy.keys.ringmaster_brand_profile.territory_seed;
+  // Legacy localStorage already on disk, without an import first.
+  data.set(S.STORAGE_KEYS.brandProfile, JSON.stringify(legacy.keys.ringmaster_brand_profile));
+  const before = JSON.stringify(W.read());
+  const dates = JSON.stringify([2, 3, 4].map(w => C.dateFor(w)));
+  S.setBrandProfile({ ...S.getBrandProfile(), brand_name: "Renamed Legacy" });
+  assert.equal(S.getTerritorySeed(), "Legacy Hall");
+  assert.equal(JSON.stringify(W.read()), before);
+  assert.equal(JSON.stringify([2, 3, 4].map(w => C.dateFor(w))), dates);
+  S.importPrototypeSave(legacy);
+  assert.equal(S.getBrandProfile().territory_seed, "Legacy Hall");
+  assert.equal(JSON.stringify(W.read()), before);
+  const migrated = S.exportPrototypeSave();
+  const invalid = JSON.parse(JSON.stringify(migrated));
+  invalid.keys.ringmaster_brand_profile.territory_seed = {};
+  assert.throws(() => S.importPrototypeSave(invalid), /Invalid territory seed/);
+  assert.equal(JSON.stringify(S.exportPrototypeSave().keys), JSON.stringify(migrated.keys));
+});
+
+test("the 100-show archive limit does not cap lifetime territory standings", () => {
+  const { S, W } = setup();
+  S.startCampaign({ brand_name: "Career Year 1", mode: "gm" });
+  for (let week = 1; week <= 105; week++) {
+    S.addShowHistoryEntry({ id: "qa" + week, week, overall: 55 });
+    W.commit(week, 55);
+    S.advanceWeek();
+  }
+  assert.equal(S.getShowHistory().length, 100);
+  assert.equal(S.getShowHistory().at(-1).week, 6);
+  assert.equal(S.getLifetimeShowCount(), 105);
+  const standings = W.standings();
+  assert.equal(standings.find(r => r.you).shows, 105);
+  assert.ok(standings.length > 1);
+  for (const rival of standings.filter(r => !r.you)) assert.equal(rival.shows, 105);
+  const save = S.exportPrototypeSave();
+  S.startCampaign({ brand_name: "Another" });
+  S.importPrototypeSave(save);
+  assert.equal(S.getLifetimeShowCount(), 105);
+  assert.equal(JSON.stringify(W.standings()), JSON.stringify(standings));
+  // A short legacy archive cannot establish missing earlier reports.
+  S.startCampaign({ brand_name: "Short legacy" });
+  S.setWeek(12);
+  S.addShowHistoryEntry({ id: "late", week: 12, overall: 70 });
+  assert.equal(S.getLifetimeShowCount(), 1);
 });

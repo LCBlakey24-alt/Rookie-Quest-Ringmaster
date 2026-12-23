@@ -199,7 +199,9 @@ export function fitPinSupport(poses, rigs, { beat, u, t }, m, M) {
   if (age < -0.15 || !release) return;
 
   const flatter = rigs[side].joints[1].z > -0.04;
-  const support = flatter ? 0.116 : 0.159;
+  // The upper arms turn with the elbows bent out along the mat, which
+  // carries the shoulder-blade skin up. The flatter bind rests lower.
+  const support = flatter ? 0.113 : 0.159;
   const weight = smooth(1 + age / 0.15) * release;
   const rebound = Math.max(0, p.y - (attempt ? 0.146 : 0.142)) * (1 - smooth((age - 0.09) / 0.28));
   const delta = (support + rebound - p.y) * weight;

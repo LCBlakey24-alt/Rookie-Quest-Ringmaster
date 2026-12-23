@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { canvasWidth, canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
+import { canvasDeck, landing, footprints, followCanvas } from "./ringside-canvas.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
 import { rampHeight } from "./ringside-footwork.mjs";
@@ -8,8 +8,12 @@ import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
 import { contactShadows } from "./ringside-shadows.mjs";
 import { broadcastFocus } from "./ringside-focus.mjs";
+import { sweat } from "./ringside-show.mjs";
+import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { ringKit } from "./ringside-ring.mjs";
+import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
+import { stageCue } from "./ringside-stagefx.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -107,12 +111,10 @@ function ring(scene, show) {
     return obj;
   }
   const box = (w, h, d, ...args) => add(new T.BoxGeometry(w, h, d), ...args);
-  // The vertical skirt stays rigid. Leave the top open for the sprung deck.
+  // The padded lip round the deck stays rigid; the sprung deck meets it at
+  // the pinned edge and the skirt hangs from under it.
   const canvas = canvasDeck();
-  const skirt = new T.BoxGeometry(canvasWidth, 0.12, canvasWidth);
-  const faces = skirt.index.array;
-  skirt.setIndex([...faces.slice(0, 12), ...faces.slice(18)]);
-  add(skirt, new T.MeshLambertMaterial({ color: 0x334257 }), 0, -0.06, 0, Math.PI / 4);
+  add(...kit.lip, 0, 0, 0, Math.PI / 4);
   add(
     canvas.geometry,
     new T.MeshPhongMaterial({ map: mat, vertexColors: true, shininess: 12, specular: 0x171c21 }),
@@ -121,7 +123,10 @@ function ring(scene, show) {
     0,
   );
   add(...kit.floor, 0, -1.02, 0);
-  box(5.378, 0.92, 5.378, base, 0, -0.563, 0, Math.PI / 4);
+  add(...kit.mats, 0, 0, 0);
+  // Narrower than the skirt by its inward swing, so the cloth never enters it.
+  box(hang.base * 2, 0.92, hang.base * 2, base, 0, -0.563, 0, Math.PI / 4);
+  const skirt = apronCloth(kit.apron, add);
   const walls = [],
     nearPost = [],
     ropes = [],
@@ -133,7 +138,6 @@ function ring(scene, show) {
       a = angle + Math.PI / 4,
       u = Math.sin(a),
       v = Math.cos(a);
-    add(...kit.apron, u * 2.712, -0.554, v * 2.712, a);
     const post = add(...kit.post, x * 3.54, 0, z * 3.54, angle);
     if (i === 0) nearPost.push(post);
     const wire = new T.MeshBasicMaterial({
@@ -186,6 +190,7 @@ function ring(scene, show) {
     cloth,
     canvas,
     stretch: (...params) => tension(ropes, corners, ...params),
+    skirt,
     adapt(camera, ringside, clearCorner) {
       for (const { mesh, solid, faded } of foreground) mesh.material = clearCorner ? faded : solid;
       for (const { rope, solid, faded } of ropes) {
@@ -350,14 +355,17 @@ export function arena(show) {
     ref = refereeCast(show.refereeName);
   const shadows = contactShadows(scene);
   const film = broadcastFocus(renderer, scene);
+  const shade = keyShadows(renderer, scene);
   const axis = new T.Vector3();
   const subject = new T.Vector3();
+  const spot = new T.Vector4();
   let cast = [],
     ready = null,
     generation = 0,
     pressure = null,
     tracks,
-    impacts;
+    impacts,
+    finishes;
   const M = window.RingsideMatch;
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
   async function prepare(m) {
@@ -374,6 +382,7 @@ export function arena(show) {
     tracks = [0, 1].map((side) => M.timeline(m, side));
     pressure = null;
     impacts = M.impacts(m);
+    finishes = impacts.filter((at) => at === 16.71 || at === 20.25);
     ready = m;
     return true;
   }
@@ -384,6 +393,7 @@ export function arena(show) {
     if (canvas.width !== width) renderer.setSize(width, (width * 9) / 16, false);
     screen.dataset.crowd = house.count;
     screen.dataset.venueTier = house.tier;
+    screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
     screen.dataset.referee = ref.uid;
     const action = [];
@@ -458,8 +468,20 @@ export function arena(show) {
       ...impacts.map((at) => ease(t, at - 0.11, at + 0.25) * (1 - ease(t, at + 0.27, at + 1.36)) * 0.69),
       ease(t, 17.4, 20.27) * (1 - ease(t, 24.6, 26)),
     );
-    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample);
+    // Gentle entrance and winner colour washes, pyro and haze.
+    const cue = stageCue(m, sample, t, {
+      motion: allowShake,
+      colour: show.colour,
+    });
+    if (cue.aim) {
+      const { x, z } = action[0] ?? { x: 0, z: 0 };
+      Object.assign(cue.aim, { x, z, y: rampHeight(z) + 1 });
+    }
+    house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue);
     set.stretch(action, m, t, sample);
+    // The skirt swings after each landing. Its slow flutter in the hall's
+    // air is ambient motion, so it follows the reduced-motion setting.
+    set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
     let clearCorner = false;
     const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
     const directed = mode === "broadcast" || mode === "impact";
@@ -504,7 +526,7 @@ export function arena(show) {
         const s = beat.offense ? -1 : 1;
         if (high) {
           const suplex = beat.key === "suplex";
-          const r = throwPhase(beat.key, sample.u, beat.length);
+          const r = throwPhase(beat.key, sample.u, beat.length, beat.form);
           const dt = (sample.u - beat.landing) * beat.length;
           // Hold the wide composition through release. Let the wrestlers
           // fall through the frame before following them onto the mat.
@@ -597,8 +619,20 @@ export function arena(show) {
     camera.getWorldDirection(axis);
     subject.copy(action[0]);
     if (action[1]) subject.lerp(action[1], 0.5);
+    // Show lighting, sweat and the key's cast shadows, around the action.
+    const lights = width === 1280;
+    const shadow = lights ? shade(cast, subject) : null;
+    cast.forEach((actor, i) => {
+      const official = i === cast.length - 1,
+        side = official ? 0 : +(i >= partnerCount);
+      const tired = (m.teams[side]?.[i % partnerCount]?.fatigue ?? 20) / 100;
+      // The official works the match too, but never as hard.
+      actor.light(+lights, sweat(sample, m.minutes, tired) * (official ? 0.3 : 1), shadow);
+    });
     const focus = subject.sub(camera.position).dot(axis);
-    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0);
+    // A follow spot stays on whoever is on the ramp.
+    if (walk) spot.set(action[0].x, action[0].z, 2.6, cue.wash);
+    film(camera, focus, width, directed ? (mode === "impact" ? 1.17 : 1) : 0, walk ? spot : null);
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }

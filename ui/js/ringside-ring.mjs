@@ -2,6 +2,8 @@
 // on the deck use its own UVs so they follow every canvas deformation.
 import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
+import { canvasWidth } from "./ringside-canvas.mjs";
+import { skirt } from "./ringside-apron.mjs";
 
 const tau = 2 * Math.PI;
 const navy = "#0b1324";
@@ -97,6 +99,9 @@ function deck(name, accent) {
   return mat;
 }
 
+// Furthest a baked pleat stands off the skirt's plane, in metres.
+export const pleatDepth = 0.016;
+
 function apron(name, accent) {
   const map = surface(1536, 224, (c, w, h) => {
     const fill = c.createLinearGradient(0, 0, 0, h);
@@ -140,13 +145,13 @@ function apron(name, accent) {
     c.fillText("P R O   W R E S T L I N G", w / 2, 174);
   });
   // Pleats widen below the line of eyelets, keeping the header taut.
-  const geometry = new T.PlaneGeometry(5.39, 0.86, 96, 8);
+  const geometry = new T.PlaneGeometry(5.39, skirt.drop, 120, 16);
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
     const x = uv.getX(i),
       free = 1 - uv.getY(i);
     const fold = 0.52 * Math.cos(x * tau * 24 + free * 0.26) + 0.48 * Math.sin(x * tau * 11 - free * 0.68);
-    position.setZ(i, 0.016 * fold * (0.15 + 0.85 * free));
+    position.setZ(i, pleatDepth * fold * (0.15 + 0.85 * free));
     position.setY(i, position.getY(i) + 0.011 * free * fold);
   }
   geometry.computeVertexNormals();
@@ -278,29 +283,201 @@ function stairs(accent) {
   });
 }
 
+// The hall floor is painted concrete. The checked mats it used to imitate
+// are now padded panels of their own, so keep it plain and dark.
 function floor() {
-  const map = surface(1536, 1536, (c, w, h) => {
-    const cell = w / 12;
-    c.fillStyle = navy;
+  const map = surface(1024, 1024, (c, w, h) => {
+    c.fillStyle = "#121821";
     c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 12; i++)
-      for (let j = 0; j < 12; j++) {
-        c.save();
-        c.translate(i * cell, j * cell);
-        c.fillStyle = (i + j) % 2 ? "#25354a" : "#27374e";
-        c.fillRect(1, 1, cell - 2, cell - 2);
-        hem(c, cell, cell, 3, "#415167", 2);
-        c.restore();
-      }
+    // Scuffs and a little unevenness in the paint, fixed by a seed.
+    let seed = 7;
+    const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 2600; i++) {
+      c.fillStyle = next() < 0.5 ? "#0c1118" : "#18202b";
+      c.globalAlpha = 0.18 + 0.3 * next();
+      const r = 1 + 7 * next() ** 3;
+      disc(c, next() * w, next() * h, r, c.fillStyle);
+    }
+    c.globalAlpha = 1;
     c.translate(w / 2, h / 2);
     c.rotate(tau / 8);
     const radius = (2.71 * w) / 12.52;
     c.fillStyle = navy;
     c.shadowColor = "#01040c";
-    c.shadowBlur = 47;
+    c.shadowBlur = 31;
     c.fillRect(-radius, -radius, radius * 2, radius * 2);
   });
   return [new T.CircleGeometry(6.26, 48).rotateX(-tau / 4), new T.MeshLambertMaterial({ map })];
+}
+
+// The canvas wraps over a padded lip at the edge of the deck, and the skirt
+// hangs from under it. Sweep the lip's profile along each side and turn it
+// on the spot at each corner. Distances are from the deck's edge, in metres.
+export const lipProfile = (() => {
+  const round = 0.03,
+    profile = [[-0.008, 0.0012]];
+  for (let k = 0; k <= 12; k++) {
+    const phi = (k / 12) * 0.85 * Math.PI;
+    profile.push([round * Math.sin(phi), 0.0012 - round * (1 - Math.cos(phi))]);
+  }
+  profile.push([0.007, -0.075], [0.007, -0.134]);
+  return profile;
+})();
+
+function lip(half) {
+  const ring = [];
+  for (let i = 0; i < 4; i++) {
+    const corner = [i === 0 || i === 3 ? half : -half, i < 2 ? half : -half];
+    const start = (i * tau) / 4;
+    for (let k = 0; k <= 8; k++) {
+      const a = start + (k / 8) * (tau / 4);
+      ring.push([corner[0], corner[1], Math.cos(a), Math.sin(a)]);
+    }
+  }
+  const positions = [],
+    indices = [];
+  for (const [x, z, nx, nz] of ring)
+    for (const [out, y] of lipProfile) positions.push(x + nx * out, y, z + nz * out);
+  const n = lipProfile.length;
+  for (let s = 0; s < ring.length; s++) {
+    const a = s * n,
+      b = ((s + 1) % ring.length) * n;
+    for (let k = 0; k < n - 1; k++) indices.push(a + k, b + k, a + k + 1, b + k, b + k + 1, a + k + 1);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return [geometry, new T.MeshPhongMaterial({ color: 0x14213a, shininess: 16, specular: 0x1b2638 })];
+}
+
+// Ringside mats in metres: from just outside the skirt's widest swing to
+// beyond the stairs, four panels a side and a square at each corner. A
+// panel gives way where the ramp meets the floor.
+export const matting = { inner: 2.79, outer: 4.11, thick: 0.025, seam: 0.008, floor: -1.02 };
+export const rampFoot = { half: 1.85, end: -4.74 };
+export function matLayout() {
+  const { inner, outer } = matting;
+  const onRamp = ([x, z]) => Math.abs(x) < rampFoot.half && z < rampFoot.end;
+  const panels = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * tau) / 4 + tau / 8,
+      u = Math.sin(a),
+      v = Math.cos(a);
+    // Out from the ring along this side's normal, then along the side.
+    const at = (out, along) => [u * out + v * along, v * out - u * along];
+    const spans = [0, 1, 2, 3].map((k) => [-inner + (k * inner) / 2, -inner + ((k + 1) * inner) / 2]);
+    spans.push([inner, outer]);
+    for (let [from, to] of spans) {
+      for (;;) {
+        const far = onRamp(at(inner, to)) || onRamp(at(outer, to));
+        if (!far && !onRamp(at(inner, from)) && !onRamp(at(outer, from))) break;
+        if (far) to -= 0.02;
+        else from += 0.02;
+        if (to - from < 0.4) break;
+      }
+      if (to - from < 0.4) continue;
+      const [x, z] = at((inner + outer) / 2, (from + to) / 2);
+      panels.push({ x, z, a, width: to - from, depth: outer - inner });
+    }
+  }
+  return panels;
+}
+
+// One padded panel: a flat top that rolls over a quarter round to a low
+// wall. Grid lines crowd towards the edges so the roll stays smooth.
+function pad(width, depth, thick) {
+  const roll = 0.045;
+  const lines = (size) => {
+    const edge = [0, 0.004, 0.01, 0.018, 0.028, 0.045];
+    const inner = Math.max(1, Math.round((size - 2 * roll) / 0.22));
+    const out = edge.map((e) => -size / 2 + e);
+    for (let k = 1; k < inner; k++) out.push(-size / 2 + roll + (k * (size - 2 * roll)) / inner);
+    for (const e of [...edge].reverse()) out.push(size / 2 - e);
+    return out;
+  };
+  const xs = lines(width),
+    zs = lines(depth);
+  const height = (x, z) => {
+    const e = Math.min(width / 2 - Math.abs(x), depth / 2 - Math.abs(z));
+    return thick * (0.42 + 0.58 * Math.sin((Math.min(1, e / roll) * tau) / 4));
+  };
+  const positions = [],
+    uvs = [],
+    indices = [];
+  for (const z of zs)
+    for (const x of xs) {
+      positions.push(x, height(x, z), z);
+      uvs.push(x / width + 0.5, 0.5 - z / depth);
+    }
+  const row = xs.length;
+  for (let j = 0; j < zs.length - 1; j++)
+    for (let i = 0; i < row - 1; i++) {
+      const a = j * row + i;
+      indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+    }
+  // A wall round the outside, from the rolled edge down to the floor.
+  const rim = [];
+  for (let i = 0; i < row; i++) rim.push(i);
+  for (let j = 1; j < zs.length; j++) rim.push(j * row + row - 1);
+  for (let i = row - 2; i >= 0; i--) rim.push((zs.length - 1) * row + i);
+  for (let j = zs.length - 2; j > 0; j--) rim.push(j * row);
+  const base = positions.length / 3;
+  for (const k of rim) {
+    positions.push(positions[k * 3], 0, positions[k * 3 + 2]);
+    uvs.push(uvs[k * 2], uvs[k * 2 + 1]);
+  }
+  rim.forEach((k, r) => {
+    const next = (r + 1) % rim.length;
+    indices.push(k, rim[next], base + r, base + r, rim[next], base + next);
+  });
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function mats() {
+  const { thick, seam, floor: ground } = matting;
+  const map = surface(512, 512, (c, w, h) => {
+    c.fillStyle = "#1a2846";
+    c.fillRect(0, 0, w, h);
+    let seed = 11;
+    const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 1400; i++) {
+      c.fillStyle = next() < 0.5 ? "#141f38" : "#22304e";
+      c.fillRect(next() * w, next() * h, 2, 2);
+    }
+    // Vinyl welt along every edge and a stitched line just inside it.
+    hem(c, w, h, 3, "#0d1424", 6);
+    c.setLineDash([9, 6]);
+    hem(c, w, h, 19, "#46587a", 2);
+    c.setLineDash([]);
+  });
+  map.anisotropy = 4;
+  const positions = [],
+    normals = [],
+    uvs = [],
+    indices = [];
+  const turn = new T.Matrix4();
+  for (const { x, z, a, width, depth } of matLayout()) {
+    const g = pad(width - seam, depth - seam, thick);
+    turn.makeRotationY(a).setPosition(x, ground, z);
+    g.applyMatrix4(turn);
+    const offset = positions.length / 3;
+    positions.push(...g.attributes.position.array);
+    normals.push(...g.attributes.normal.array);
+    uvs.push(...g.attributes.uv.array);
+    for (const k of g.index.array) indices.push(offset + k);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  return [geometry, new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x1c2436 })];
 }
 
 export function ringKit(show, levels) {
@@ -315,5 +492,7 @@ export function ringKit(show, levels) {
     post: post(accent, levels),
     stairs: stairs(accent),
     floor: floor(),
+    lip: lip(canvasWidth / 2),
+    mats: mats(),
   };
 }

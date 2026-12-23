@@ -2,7 +2,7 @@
 // Start the repository's static server on 127.0.0.1:3000 before running.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const base = "http://127.0.0.1:3000/ui/";
+const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 const board = "booking_board_v2.html", report = "post_show_report_v2.html";
 const go = (page, path) => page.goto(base + path);
 const snapshot = (page) => page.evaluate(() => ({
@@ -117,9 +117,83 @@ const start = (page, mode = "gm") => page.evaluate((mode) => {
     assert.ok(await b.evaluate((net) => document.body.innerText.includes(
       "A steady night leaves about " + RingmasterFinance.money(net)), forecast.net));
     await go(b, "production_team.html");
+    await b.click('[data-id="equip_premium"]');
+    assert.match(await b.textContent("#productionFit"), /cannot fit the home arena/);
+    assert.ok(await b.isDisabled("#saveReturn"));
+    await go(b, board);
+    await b.selectOption("#venueChoice", "civic");
+    await go(b, "production_team.html");
+    await b.click('[data-id="equip_premium"]');
+    assert.match(await b.textContent("#productionFit"), /Fits tonight’s venue: Civic centre/);
+    assert.ok(await b.isEnabled("#saveReturn"));
+    const preHire = await snapshot(b);
+    await b.click("#saveReturn");
+    await b.waitForURL("**/" + board);
+    assert.equal((await snapshot(b)).keys.ringmaster_campaign_state.cash, preHire.keys.ringmaster_campaign_state.cash, "selecting a package is not a purchase");
+    await b.selectOption("#venueChoice", "hall");
+    assert.match(await b.textContent("#warnings"), /cannot fit the community hall/);
+    assert.ok(await b.isDisabled("#runShow"));
+    assert.ok(await b.isDisabled("#watchShow"));
+    const invalid = await snapshot(b);
+    await go(b, report);
+    assert.ok(await b.isDisabled("#advanceWeek"));
+    assert.match(await b.textContent("#segments"), /cannot fit the community hall/);
+    assert.deepEqual(await snapshot(b), invalid, "direct navigation cannot begin or settle an incompatible show");
+    await go(b, board);
+    await b.selectOption("#venueChoice", "civic");
+    assert.ok(await b.isEnabled("#runShow"), "upgrading the booked venue immediately restores the show");
+    assert.equal(await b.inputValue("#venueTier"), "theatre");
+    assert.ok(await b.isDisabled("#venueTier"), "artwork cannot independently enlarge the booked venue");
+    assert.match(await b.getAttribute("#arenaArt", "src"), /theatre\.webp$/);
+    await b.selectOption("#venueChoice", "hall");
+    assert.equal(await b.inputValue("#venueTier"), "hall");
+    assert.match(await b.getAttribute("#arenaArt", "src"), /hall\.webp$/);
+    assert.ok((await b.evaluate(()=>RingmasterState.getBookingCard())).every(s=>s.venueTier==="hall"));
+    await go(b, "production_team.html");
+    assert.ok(await b.isDisabled("#saveReturn"), "stored old hire is kept, with an explicit fix");
     await b.click("#houseSetup");
     await b.waitForURL("**/" + board);
     assert.equal((await snapshot(b)).keys.ringmaster_production_setup, null);
+
+    // Run a compatible premium hire once, then change the package for the
+    // next week. The archived ledger remains the original night's actual cost.
+    await start(b);
+    await go(b, board);
+    await b.selectOption("#venueChoice", "civic");
+    await go(b, "production_team.html");
+    await b.click('[data-id="crew_indie_scramble"]');
+    await b.click('[data-id="equip_premium"]');
+    await b.click("#saveReturn");
+    await b.waitForURL("**/" + board);
+    // Simulate an old direct report card which carried independent stadium art.
+    await b.evaluate(()=>RingmasterState.setBookingCard(RingmasterState.getBookingCard().map(s=>({...s,venueTier:"stadium"}))));
+    await go(b, report);
+    assert.ok(await b.isEnabled("#advanceWeek"));
+    assert.ok((await b.evaluate(()=>RingmasterState.getBookingCard())).every(s=>s.venueTier==="theatre"));
+    await b.reload();
+    assert.ok((await b.evaluate(()=>RingmasterState.getBookingCard())).every(s=>s.venueTier==="theatre"), "GM resume keeps the locked actual venue");
+    const productionAmount = Number(await b.locator('[data-ledger="production"]').getAttribute("data-amount"));
+    assert.equal(productionAmount, -34500);
+    const beforePremium = await snapshot(b);
+    await b.click("#advanceWeek");
+    await b.waitForURL("**/campaign_dashboard.html");
+    let premiumHistory = (await snapshot(b)).keys.ringmaster_show_history;
+    assert.equal(premiumHistory.length, 1);
+    assert.equal(premiumHistory[0].calendar.venueId, "civic");
+    assert.equal(premiumHistory[0].calendar.venueTier, "theatre");
+    assert.ok(premiumHistory[0].card.every(s=>s.venueTier==="theatre"), "historical playback records the paid-for venue");
+    assert.equal(premiumHistory[0].ledger.find(x => x.id === "production").amount, productionAmount);
+    assert.match(premiumHistory[0].ledger.find(x => x.id === "production").sub, /Premium Stage Build/);
+    assert.equal((await snapshot(b)).keys.ringmaster_campaign_state.cash,
+      beforePremium.keys.ringmaster_campaign_state.cash + premiumHistory[0].fallout.cash);
+    await go(b, "production_team.html");
+    await b.click("#houseSetup");
+    await b.waitForURL("**/" + board);
+    const beforeArchive = await snapshot(b);
+    await go(b, report + "?view=last&week=1");
+    assert.equal(Number(await b.locator('[data-ledger="production"]').getAttribute("data-amount")), productionAmount);
+    await b.reload();
+    assert.deepEqual(await snapshot(b), beforeArchive, "reopening a settled hire never charges it again");
 
     await start(b, "booker");
     await go(b, board);

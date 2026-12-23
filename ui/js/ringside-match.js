@@ -622,6 +622,10 @@
         else cue(start + 0.51 * total, "crowd", { heat: ai?.heat ?? 0.3 + progress * 0.33 });
         const title = titles[key];
         add(start, title);
+        // An agile opponent charges in and is popped up into the powerbomb.
+        // Read from the roster, so no seeded draw or later beat changes.
+        const popup =
+          key === "powerbomb" && /fly|lucha|aerial|strik/i.test(m.teams[1 - offense][active].look.style);
         append(start, total, anchor, {
           key,
           offense,
@@ -632,6 +636,7 @@
           attempt,
           variant: pick(2) ? 1 : -1,
           title,
+          ...(popup && { form: "popup" }),
         });
       }
       add(15.44 + shift, "Finish sequence");
@@ -687,10 +692,15 @@
         } else if (beat.key === "wristlock" && u >= 0.36) label = "Reaching for the ropes";
       }
       const style = attempt?.coverStyle ?? (pin(m) ? coverStyle(m) : undefined);
+      // Back-to-back exchanges hand over to one another. The opening, tag
+      // and finish keep their own settled stance on either side.
+      const joined = (a, b) => (a?.key && b?.key && Math.abs(a.start + a.length - b.start) < 1e-6 ? 1 : 0);
       const frame = {
         t,
         time,
         beat,
+        prev: joined(spans[lo - 2], beat) ? spans[lo - 2] : null,
+        next: joined(beat, spans[lo]) ? spans[lo] : null,
         u,
         label,
         call,

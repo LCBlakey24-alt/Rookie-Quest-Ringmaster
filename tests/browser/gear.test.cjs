@@ -153,14 +153,16 @@ test("the powerbomb grip presses a sash under the hand in either draw order", as
   }
   let free = 0,
     held = 0;
-  const pose = draw(26, [0, 1]);
-  for (let n = 18; n <= 34; n++) {
+  // The palms cross the sash as they slide round the flanks from the
+  // waistlock to the thighs, while the receiver flips onto the shoulders.
+  const pose = draw(39, [0, 1]);
+  for (let n = 32; n <= 48; n++) {
     const f = draw(n, [0, 1]);
     free += f.free;
     held += f.held;
   }
   assert.ok(free > 0.1, "the sampled grip must cross the free sash");
   assert.ok(held < 0.65 * free, "grabbed sash pressed through the palm");
-  assert.deepEqual(draw(26, [1, 0]), pose);
+  assert.deepEqual(draw(39, [1, 0]), pose);
   pair.forEach((actor) => actor.dispose());
 });

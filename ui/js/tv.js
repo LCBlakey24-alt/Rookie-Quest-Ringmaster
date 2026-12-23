@@ -43,7 +43,7 @@
   // What the network would offer today, or why it will not.
   function offer(campaign = State.getCampaignState(), week = State.getWeek()) {
     const tv = read(),
-      shows = State.getShowHistory().length,
+      shows = State.getLifetimeShowCount(),
       popularity = Number(campaign.popularity || 0);
     const no = (reason) => ({ available: false, network: NETWORK, reason });
     if (tv.deal) return no(`You are already on ${NETWORK} until Week ${tv.deal.endWeek}.`);
