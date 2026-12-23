@@ -12,7 +12,8 @@ import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { broadcastShot } from "./ringside-broadcast.mjs";
-import { ringKit } from "./ringside-ring.mjs";
+import { ringKit, stairSpots } from "./ringside-ring.mjs";
+import { apronEdge, useFloorPlan } from "./hall-plan.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
@@ -99,7 +100,12 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
   }
 }
 
-function ring(scene, show) {
+// The ring is square to its hall: a side of it faces the ramp. Wrestlers face
+// each other from corner to corner along X, so the hall is turned an eighth of
+// the way round the ring for the match. Entrances are laid out down the hall,
+// so there the ring turns instead.
+const eighth = Math.PI / 4;
+function ring(scene, show, hall) {
   const levels = [0.434, 0.858, 1.307];
   const kit = ringKit(show, levels);
   const { mat } = kit;
@@ -151,7 +157,7 @@ function ring(scene, show) {
     0,
     0,
   );
-  add(...kit.floor, 0, -1.02, 0);
+  add(...kit.floor, 0, -1.02, 0, 0, hall);
   add(...kit.mats, 0, 0, 0);
   // Narrower than the skirt by its inward swing, so the cloth never enters it,
   // and low enough that the deepest dent in the canvas never reaches it.
@@ -206,8 +212,8 @@ function ring(scene, show) {
       rope.rotation.order = "YXZ";
       rope.rotation.z = Math.PI / 2;
     }
-    if (i % 2) add(...kit.stairs, x * 4.34, -1.02, -0.554, x > 0 ? Math.PI : 0);
   }
+  for (const { x, z, a } of stairSpots()) add(...kit.stairs, x, -1.02, z, a).name = "Ring steps";
   // A long lens behind the near corner otherwise puts a post directly
   // over the impact. Take the whole post out of the shot instead of cutting
   // off ropes halfway across it with the camera's near plane. Even a faint
@@ -323,7 +329,8 @@ function direct(camera, m, t, action, c, M, style, screenTop, away) {
   }
   if (mode === "arena") {
     distance = 15.56;
-    angle = 0.25;
+    // From behind the ring, looking over it at the stage.
+    angle = eighth + 0.25;
     height = 6.47;
     // A taller video wall lifts the shot just enough to keep its top in frame.
     const over = Math.atan2(screenTop + 0.1 - height, 31.98) - Math.PI / 10;
@@ -331,8 +338,10 @@ function direct(camera, m, t, action, c, M, style, screenTop, away) {
     centre = 0;
   }
   if (mode === "hard") {
+    // Square on to the ring from the side opposite the desks, with the ramp on
+    // the left of the picture.
     distance = 7.56;
-    angle = 0.37;
+    angle = -eighth;
     height = 3.43;
     aim = 1.08;
     centre = 0;
@@ -412,9 +421,16 @@ export function arena(show) {
   const key = new T.DirectionalLight(0xfff5e8, 2.08);
   key.position.set(-1, 5, 2);
   scene.add(key);
-  const set = ring(scene, show),
-    house = venue(scene, show),
+  const hall = new T.Group(),
+    platform = new T.Group();
+  hall.name = "Hall";
+  platform.name = "Ring";
+  scene.add(hall, platform);
+  const set = ring(platform, show, hall),
+    house = venue(hall, show),
     ref = refereeCast(show.refereeName);
+  scene.background = hall.background;
+  scene.fog = hall.fog;
   const shadows = contactShadows(scene);
   const film = broadcastFocus(renderer, scene, house.look.house);
   const shade = keyShadows(renderer, scene);
@@ -444,7 +460,7 @@ export function arena(show) {
     if (id !== generation) return false;
     screens?.();
     for (const belt of belts) {
-      scene.remove(belt.body);
+      platform.remove(belt.body);
       belt.dispose();
     }
     for (const coat of coats) coat.jacket?.dispose();
@@ -466,7 +482,7 @@ export function arena(show) {
     belts = plate
       ? Array.from({ length: m.tags ? 2 : 1 }, () => looseBelt(m.belt.level, plate, cast[0]))
       : [];
-    for (const { body } of belts) scene.add(body);
+    for (const { body } of belts) platform.add(body);
     worn = plate
       ? m.belt.champions
           .flatMap((side) => cast.slice(side * size, (side + 1) * size))
@@ -483,6 +499,7 @@ export function arena(show) {
   }
   function draw(c, m, t, sample) {
     if (m !== ready || context.isContextLost()) return false;
+    useFloorPlan(house.room);
     // The celebration runs on from the last moment of the finish.
     sample = afterBell(sample, M);
     const party = sample?.finale;
@@ -494,12 +511,17 @@ export function arena(show) {
     screen.dataset.venueTier = house.tier;
     screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
+    screen.dataset.barricade = house.room.barricade;
+    screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;
     const action = [];
     const beat = sample?.beat,
       walk = beat?.walk != null;
     const practice = sample?.practice;
+    hall.rotation.y = walk ? 0 : eighth;
+    platform.rotation.y = walk ? -eighth : 0;
+    scene.updateMatrixWorld();
     const clock = sample?.time ?? t;
     screen.dataset.action = practice
       ? "practice"
@@ -620,7 +642,8 @@ export function arena(show) {
       colour: show.colour,
     });
     if (cue.aim) {
-      const { x, z } = action[0] ?? { x: 0, z: 0 };
+      // The lamps hang in the hall, so aim them in its axes.
+      const { x, z } = hall.worldToLocal(axis.copy(action[0] ?? { x: 0, y: 0, z: 0 }));
       Object.assign(cue.aim, { x, z, y: rampHeight(z) + 1 });
     }
     const screens = screenCue(m, sample, t, allowShake);
@@ -770,6 +793,7 @@ export function arena(show) {
       directed ? (mode === "impact" ? 1.17 : 1) : 0,
       walk || outside ? spot : null,
       stands,
+      hall,
     );
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;

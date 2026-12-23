@@ -8,7 +8,8 @@
 */
 (function () {
   const State = window.RingmasterState,
-    Sim = window.RingmasterSim;
+    Sim = window.RingmasterSim,
+    Layout = window.RingmasterArenaLayout;
   const WEEKS_PER_MONTH = 4,
     // A season is three months; its last week holds the season finale, which draws a quarter more.
     WEEKS_PER_SEASON = 12,
@@ -153,11 +154,24 @@
     };
   }
 
+  // How the hall is set up on a date: what was chosen for it, or else what the
+  // promotion last chose for an earlier one.
+  function arenaChoice(week) {
+    const { plans } = read(),
+      own = (at) => Object.keys(Layout.clean(plans[at]?.arena)).length > 0;
+    const from = Object.keys(plans)
+      .map(Number)
+      .filter((at) => at <= week && own(at))
+      .sort((a, b) => b - a)[0];
+    return from === undefined ? {} : Layout.clean(plans[from].arena);
+  }
+
   function planProblem(week, plan) {
     week = Number(week);
     if (!Number.isInteger(week) || week < State.getWeek()) return "That date has passed.";
     if (State.getShowHistory().some((show) => Number(show.week) === week)) return "That date has already been run.";
     if (plan.price !== undefined && !PRICES[plan.price]) return "Choose a ticket price on the list.";
+    if (plan.arena !== undefined && Layout.problem(plan.arena)) return Layout.problem(plan.arena);
     if (plan.venue !== undefined) {
       if (specialWeek(monthOf(week)) === week) return "The special event arena is already booked for this date.";
       if (!WEEKLY_VENUES.includes(plan.venue)) return "Choose a venue on the list.";
@@ -165,12 +179,14 @@
     return "";
   }
 
-  // Sets the venue, the price or both for a date that has not run. Nothing is charged until the show settles.
+  // Sets the venue, the price or the hall's set-up for a date that has not run. Nothing is charged until the show settles.
   function setPlan(week, plan) {
     const problem = planProblem(week, plan || {});
     if (problem) throw new Error(problem);
     const calendar = read();
-    calendar.plans[week] = { ...planFor(week, false), ...calendar.plans[week], ...plan };
+    // One part of the set-up can change without the others.
+    const arena = plan.arena && { arena: Layout.clean({ ...arenaChoice(Number(week)), ...plan.arena }) };
+    calendar.plans[week] = { ...planFor(week, false), ...calendar.plans[week], ...plan, ...arena };
     State.writeJson(State.STORAGE_KEYS.calendar, calendar);
     return dateFor(week);
   }
@@ -225,6 +241,7 @@
       venue: venue.name,
       venueId: venue.id,
       venueTier: venue.venueTier,
+      arena: Layout.complete(arenaChoice(week), venue.venueTier),
       capacity: venue.capacity,
       ticket: Math.round(venue.ticket * price.ticket),
       priceId: price.id,

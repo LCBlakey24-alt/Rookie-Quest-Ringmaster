@@ -8,6 +8,7 @@
 import { Vector3 } from "../vendor/three/three.module.min.js";
 import { official, officialRoute, positions } from "./ringside-pose.mjs";
 import { beltGrips, beltSize } from "./ringside-belt.mjs";
+import { floorPlan } from "./hall-plan.mjs";
 import { gate, place as cornerSpot, ringside } from "./ringside-corner.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -132,8 +133,9 @@ function extend(track, rows, side, M) {
   return out;
 }
 
-// The timekeeper's table, on the far right of the ring. See ringside-venue.mjs.
-const table = { heading: (3 * Math.PI) / 4, out: 4.83, top: -0.22 };
+// The timekeeper's table, on the far right of the ring. The belts lie on its
+// near side. See hall-plan.mjs.
+const table = { heading: (3 * Math.PI) / 4, top: -0.22 };
 const collect = { out: 2.02 };
 const outward = (r, along = 0) => [
   Math.sin(table.heading) * r + Math.cos(table.heading) * along,
@@ -141,7 +143,7 @@ const outward = (r, along = 0) => [
 ];
 // Where each belt lies during the match, face up beside the bell.
 export function onTable(k, count) {
-  const [x, z] = outward(table.out, count > 1 ? k * 0.56 - 0.46 : -0.17);
+  const [x, z] = outward(floorPlan.table - 0.17, count > 1 ? k * 0.56 - 0.46 : -0.17);
   return { at: v(x, table.top + 0.024, z), heading: table.heading, tilt: 0, flat: true };
 }
 
