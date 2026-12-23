@@ -12,6 +12,10 @@ The latest visual and gameplay pass is documented in [the review](docs/REVIEW_20
 
 Start with the [opening month walkthrough](docs/SHOW_NIGHT.md). Edit the running order and use **Choose wrestlers** to check style, energy and injury risk. Set each match to **Conserve energy**, **Standard** or **Push the pace**. **Run show** leads to the report. **Watch live** opens the [TV cut](docs/RINGSIDE.md#watch-the-action) on match cards. Watch the wrestlers adapt to fatigue, build combinations and fight for control. Select **Full match** to continue from the same moment. Open **Match breakdown** on the night report to replay the key exchanges. Booker picks the result and the GM simulation locks its own.
 
+### Shows around the world
+
+Choose **Watch world shows** on the main menu to browse 20 companies and watch any of their 80 shows, or **Take over a brand** to run one with its own wrestlers, champion, stages and rivals. See [the companies and their shows](docs/WORLD_SHOWS.md).
+
 ### Plan a rivalry
 
 Choose **Storylines** to pair two wrestlers and target a payoff week. [The rivalry guide](docs/RIVALRIES.md) explains chapter choices, crowd reactions and the backstage cost of a betrayal or faction split. For the optional [3D replay](docs/RINGSIDE.md#dropkick-and-top-rope-splash), select **Full match** and look for **Standing dropkick** when a high flyer is on the card.
