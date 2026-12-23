@@ -35,9 +35,13 @@ test("an agile receiver is popped up without changing the seeded programme", () 
   const bombs = beatsOf(run, "powerbomb");
   assert.ok(bombs.length >= 2);
   for (const b of bombs) assert.equal(b.form, "popup");
-  // Chapters, sounds, the clock and every other beat value stay identical.
-  // Each programme comes from its own context, so compare plain copies.
-  const plainCopy = (x) => JSON.stringify(x);
+  // Only the move's name tells the two apart. Chapters, sounds, the clock and
+  // every other beat value stay identical. Each programme comes from its own
+  // context, so compare plain copies.
+  const titles = run.chapters.map((c) => c.title);
+  assert.equal(titles.filter((title) => title === "Pop-up powerbomb").length, bombs.length);
+  assert.ok(!titles.includes("Powerbomb"));
+  const plainCopy = (x) => JSON.stringify(x).replaceAll('"Pop-up powerbomb"', '"Powerbomb"');
   assert.equal(plainCopy(run.chapters), plainCopy(plain.chapters));
   assert.equal(plainCopy(run.sounds), plainCopy(plain.sounds));
   assert.equal(run.duration, plain.duration);

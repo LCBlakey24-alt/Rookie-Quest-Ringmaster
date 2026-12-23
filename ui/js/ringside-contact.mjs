@@ -248,12 +248,12 @@ function carry(a, b, key, t, form) {
   const across = b.shoulders[0].clone().sub(b.shoulders[1]).normalize();
   const front = across.clone().cross(b.neck.clone().sub(b.waist)).normalize();
   const arc = Math.sin(Math.PI * lifting);
+  // The keyframes seat the receiver on a full-size male rig's shoulders.
+  // Raise or lower them for the lifter's actual shoulder height.
+  const seated = pop ? windowAt(t, 0.33, 0.4, 0.53, 0.6) : windowAt(t, 0.39, 0.45, 0.53, 0.6);
+  const rise = a.p.y * (a.scale.y - 1) + a.shoulderRest * a.scale.y - 0.499 - b.p.y * (b.scale.y - 1);
+  if (seated) b.move(up.clone().multiplyScalar((rise + (pop ? 0 : 0.03)) * seated));
   if (pop) {
-    // The keyframes seat the runner on a full-size male rig's shoulders.
-    // Raise or lower the runner for the attacker's actual shoulder height.
-    const seat = windowAt(t, 0.33, 0.4, 0.53, 0.6);
-    const rise = a.p.y * (a.scale.y - 1) + a.shoulderRest * a.scale.y - 0.499 - b.p.y * (b.scale.y - 1);
-    if (seat && rise) b.move(up.clone().multiplyScalar(rise * seat));
     // Non-physical anchors only. Palms meet the waist and move to the outside
     // of the hips for the toss. They let go while the knees come over the
     // head, then take the outside of the thighs on the shoulders and slide
@@ -299,11 +299,11 @@ function carry(a, b, key, t, form) {
     const ride = windowAt(t, 0.42, 0.475, 0.514, 0.572);
     for (const i of [0, 1]) {
       const d = i ? 1 : -1;
-      const waist = b.origin.clone().lerp(b.waist, 0.62 - 0.2 * seat);
+      const waist = b.origin.clone().lerp(b.waist, 1.2 - 0.78 * seat);
       const belly = waist
         .clone()
         .addScaledVector(front, 0.17 * b.scale.x + 0.03)
-        .addScaledVector(across, d * 0.075 * b.scale.x);
+        .addScaledVector(across, d * 0.17 * b.scale.x);
       const bone = b.hips[1 - i].clone().lerp(b.knees[1 - i], 0.06 + 0.21 * seat - 0.2 * drive);
       const axis = b.knees[1 - i]
         .clone()
@@ -313,13 +313,15 @@ function carry(a, b, key, t, form) {
       out.addScaledVector(axis, -out.dot(axis)).normalize();
       const side = bone
         .clone()
-        .addScaledVector(out, 0.128 * b.scale.x * (1 - 0.4 * drive))
-        .addScaledVector(up, 0.045 * seat - 0.11 * drive);
+        .addScaledVector(out, 0.128 * b.scale.x)
+        .addScaledVector(up, 0.045 * seat - 0.16 * drive);
       // Reach round the outside of the waist before locking under the belly.
       // Slide round the flank, outside the hips, on the way to the thigh.
       const wrap = 0.17 * (1 - smooth(t, 0.235, 0.29)) + 0.14 * Math.sin(Math.PI * seat);
       const hold = belly.lerp(side, seat).addScaledVector(across, d * wrap);
       gripSurface(a, i, hold, waist.lerp(bone, seat), 0.15 - 0.03 * seat, grip);
+      // Under the thighs the elbows drop, so the legs lie over the arms.
+      a.p.elbows[i].lerp(new Vector3(-d * 0.3, -0.9, 0.45), windowAt(t, 0.4, 0.45, 0.6, 0.7));
       if (hug) {
         const leg = a.hips[i].clone().lerp(a.knees[i], 0.55);
         const outward = a.hips[i]
@@ -328,8 +330,14 @@ function carry(a, b, key, t, form) {
           .setY(0)
           .normalize();
         const behind = a.origin.clone().sub(b.origin).setY(0).normalize();
-        const back = leg.clone().addScaledVector(outward, 0.075).addScaledVector(behind, 0.085);
+        // Round the outside of the legs on the way in and out.
+        const back = leg
+          .clone()
+          .addScaledVector(outward, 0.075 + 0.3 * Math.sin(Math.PI * hug ** 0.6))
+          .addScaledVector(behind, 0.085);
         gripSurface(b, 1 - i, back, leg, 0.1, hug);
+        // Forearms turned out, so the palms and not the knuckles hold on.
+        b.p.roll[1 - i] += (-0.4 - b.p.roll[1 - i]) * hug;
         // Elbows out, so the forearms come round the outside of the legs.
         b.p.elbows[1 - i].lerp(new Vector3(d * 0.9, -0.3, -0.45), hug);
       }

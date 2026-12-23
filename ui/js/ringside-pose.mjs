@@ -697,7 +697,7 @@ const bombLifter = [
   [0, -0.94, 0.92],
   // Stay tall while the receiver ducks, then bend over the back.
   [0.16, -0.52, 0.92, 0.04, 0.16],
-  [0.205, -0.45, 0.88, 0.1, 0.24],
+  [0.205, -0.46, 0.88, 0.1, 0.24],
   [0.25, -0.3, 0.8, 0.4, 0.55],
   [0.295, -0.29, 0.775, 0.46, 0.58],
   [0.325, -0.28, 0.75, 0.5, 0.6],
@@ -720,8 +720,8 @@ const bombLifter = [
 const bombReceiver = [
   [0, -0.94, 0.92],
   // Duck the head low first, then step it in between the lifter's thighs.
-  [0.16, -0.56, 0.93, 0.35, 0.16],
-  [0.205, -0.56, 0.9, 1.75, 0.34],
+  [0.16, -0.64, 0.93, 0.35, 0.16],
+  [0.205, -0.58, 0.9, 1.75, 0.34],
   [0.25, -0.36, 0.92, 1.95, 0.36],
   [0.295, -0.365, 0.915, 1.98, 0.38],
   [0.325, -0.36, 0.93, 2.02, 0.34],
@@ -1708,9 +1708,9 @@ function sell(p, { level, peak, favour, d, since }) {
   const share = level / peak;
   const travel = share * mix(peak, 1, clutch);
   p.hands[i].lerp(v(d * 0.2, 0.3, 0.36).lerp(hold, clutch), travel);
-  // The hand drops past the hip on its way to the back. Straight across, it
-  // would brush the shoulder and spin the folded arm round.
-  if (favour === "back") p.hands[i].add(v(0, -0.8, 0.5).multiplyScalar(travel * (1 - travel)));
+  // The hand swings wide of the hip on its way to the back. Straight across,
+  // it would pass through the waist and spin the folded arm round.
+  if (favour === "back") p.hands[i].add(v(d * 0.5, -0.1, 0.5).multiplyScalar(travel * (1 - travel)));
   p.hands[1 - i].lerp(v(-d * 0.218, 0.168, 0.262), 0.85 * level);
   p.elbows[i].lerp(favour === "back" ? v(d, -0.22, -0.6) : v(d * 0.8, -0.8, 0.1), share * clutch);
   for (const j of [0, 1]) p.curl[j] = mix(p.curl[j], j === i ? 0.2 : 0.34, level);
