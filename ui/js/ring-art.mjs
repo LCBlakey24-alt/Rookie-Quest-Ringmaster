@@ -409,8 +409,17 @@ export function brandInks(brand, accent, second = cream) {
   return { ground, deep, one, two, ink, trim, rim: ink === cream ? deep : mix(ground, cream, 0.6) };
 }
 
-// The company's logo, or its initials on a plate where there is no picture.
+// The event's emblem, or else the company's logo, or its initials on a plate
+// where there is no picture.
 function badge(c, brand, inks, x, y, size) {
+  if (brand.event) {
+    c.save();
+    c.shadowColor = "#01040cd0";
+    c.shadowBlur = size * 0.07;
+    brand.event.mark(c, x, y, size);
+    c.restore();
+    return;
+  }
   if (brand.logo) {
     c.save();
     c.shadowColor = "#01040cb0";
@@ -424,13 +433,23 @@ function badge(c, brand, inks, x, y, size) {
   write(c, brand, brand.short, x, y + size * 0.13, size * 0.26, { most: size * 0.68, fill: cream });
 }
 
+// The name of the show. An event's is in its own lettering, and in its own metal
+// where that reads on the cloth behind it.
+function billing(c, { brand, inks, name }, x, y, tall, { on = inks.ground, ...more }) {
+  const { event } = brand;
+  if (!event) return write(c, brand, name, x, y, tall, more);
+  const fill = contrast(event.metal, on) >= readable ? event.metal : more.fill;
+  return write(c, event.face, event.text, x, y, tall, { ...more, fill });
+}
+
 const pattern = (c, brand, inks, box, options) =>
   fillPattern(c, brand.pattern, box, [inks.one, inks.two], options);
 
 // How the panel is set out. Lettering keeps to the clear part of each.
 const layouts = {
   // The name on clear cloth, with the pattern coming in from both ends.
-  centre(c, w, h, { brand, inks, name, under }) {
+  centre(c, w, h, look) {
+    const { brand, inks, under } = look;
     pattern(c, brand, inks, [0, 22, w, h - 44], { u: 128, strength: 0.95 });
     const clear = c.createLinearGradient(0, 0, w, 0);
     for (const [at, alpha] of [
@@ -445,28 +464,30 @@ const layouts = {
     c.fillStyle = clear;
     c.fillRect(0, 22, w, h - 44);
     for (const x of [150, w - 150]) badge(c, brand, inks, x, h / 2, 166);
-    write(c, brand, name, w / 2, 134, 78, { most: 960, fill: inks.ink, rim: inks.rim });
+    billing(c, look, w / 2, 134, 78, { most: 960, fill: inks.ink, rim: inks.rim });
     write(c, brand, under, w / 2, 180, 20, { most: 860, fill: inks.trim });
   },
   // The pattern from end to end, and the name on a plate laid over it.
-  plate(c, w, h, { brand, inks, name, under }) {
+  plate(c, w, h, look) {
+    const { brand, inks, under } = look;
     pattern(c, brand, inks, [0, 22, w, h - 44], { u: 112, strength: 0.9 });
     c.fillStyle = inks.deep;
     c.fillRect(w / 2 - 500, 30, 1000, h - 60);
     hem(c, w / 2 - 490, 40, 980, h - 80, inks.trim, 4);
     for (const x of [148, w - 148]) badge(c, brand, inks, x, h / 2, 172);
-    write(c, brand, name, w / 2, 134, 74, { most: 920, fill: cream });
+    billing(c, look, w / 2, 134, 74, { on: inks.deep, most: 920, fill: cream });
     write(c, brand, under, w / 2, 170, 17, { most: 860, fill: inks.trim });
   },
   // A strip of the pattern along the foot, with the name standing on it.
-  band(c, w, h, { brand, inks, name }) {
+  band(c, w, h, look) {
+    const { brand, inks } = look;
     c.fillStyle = inks.deep;
     c.fillRect(0, 142, w, h - 164);
     pattern(c, brand, inks, [0, 142, w, h - 164], { u: 60 });
     c.fillStyle = inks.trim;
     c.fillRect(0, 136, w, 6);
     for (const x of [130, w - 130]) badge(c, brand, inks, x, h / 2, 176);
-    write(c, brand, name, w / 2, 122, 74, { most: 1060, fill: inks.ink, rim: inks.rim });
+    billing(c, look, w / 2, 122, 74, { most: 1060, fill: inks.ink, rim: inks.rim });
   },
   // The logo and the name by turns, like the board behind an interview.
   repeat(c, w, h, { brand, inks, name }) {
@@ -501,7 +522,8 @@ const layouts = {
     write(c, brand, under, w / 2, 164, 15, { most: 600, fill: inks.trim });
   },
   // Two blocks of cloth sewn together: the pattern in one, the name on the other.
-  split(c, w, h, { brand, inks, name, under }) {
+  split(c, w, h, look) {
+    const { brand, inks, under } = look;
     const at = 470;
     c.fillStyle = mix(inks.ground, night, 0.68);
     c.fillRect(0, 22, at, h - 44);
@@ -512,7 +534,7 @@ const layouts = {
     c.fillRect(w - 158, 22, 8, h - 44);
     badge(c, brand, inks, at / 2, h / 2, 176);
     const middle = (at + w - 158) / 2;
-    write(c, brand, name, middle, 136, 78, { most: 820, fill: inks.ink, rim: inks.rim });
+    billing(c, look, middle, 136, 78, { most: 820, fill: inks.ink, rim: inks.rim });
     write(c, brand, under, middle, 178, 18, { most: 800, fill: inks.ink });
   },
 };
@@ -549,6 +571,7 @@ export function printPromotion(c, w, h, design) {
 export function printPad(c, w, h, design, ink) {
   const { brand } = lookOf(design);
   if (brand.level === "local") return;
+  if (brand.event) return brand.event.mark(c, w / 2, h / 2, Math.min(w, h) * 0.62);
   write(c, brand, brand.short, w / 2, h * 0.64, h * 0.29, { most: w * 0.62, fill: ink });
 }
 
@@ -564,20 +587,25 @@ export function printPost(c, w, h, design) {
   for (let i = 0; i < times; i++) {
     c.fillStyle = inks.deep;
     c.fillRect(step * (i + 0.12), h * 0.13, step * 0.76, h * 0.74);
-    write(c, brand, brand.short, step * (i + 0.5), h * 0.7, h * 0.4, { most: step * 0.66, fill: cream });
+    // At an event the emblem comes between one set of initials and the next.
+    if (brand.event && i % 2) badge(c, brand, inks, step * (i + 0.5), h / 2, h * 0.7);
+    else write(c, brand, brand.short, step * (i + 0.5), h * 0.7, h * 0.4, { most: step * 0.66, fill: cream });
   }
   c.fillStyle = inks.trim;
   for (const y of [0, h * 0.95]) c.fillRect(0, y, w, h * 0.05);
 }
 
 // One padded panel of the barricade. Every other one has the logo on it, and
-// those between have the initials.
+// those between have the initials. At an event they have its emblem and its name.
 export function printBarrier(c, w, h, design, logo) {
-  const { brand, inks } = lookOf(design);
+  const look = lookOf(design),
+    { brand, inks } = look;
   c.fillStyle = inks.ground;
   c.fillRect(0, 0, w, h);
   pattern(c, brand, inks, [0, 0, w, h], { u: h * 0.62, strength: logo ? 0.85 : 0.4 });
   if (logo) badge(c, brand, inks, w / 2, h / 2, h * 0.86);
+  else if (brand.event)
+    billing(c, look, w / 2, h * 0.63, h * 0.27, { most: w * 0.88, fill: inks.ink, rim: inks.rim });
   else
     write(c, brand, brand.short, w / 2, h * 0.68, h * 0.36, {
       most: w * 0.7,
@@ -594,7 +622,8 @@ export function printMatLogo(c, x, y, size, design, ink) {
   const { brand, inks } = lookOf(design);
   c.save();
   c.globalAlpha = 0.55;
-  if (brand.logo) badge(c, brand, inks, x, y, size);
+  // The company's, at an event too.
+  if (brand.logo) badge(c, { ...brand, event: null }, inks, x, y, size);
   // Without a logo the initials are printed straight on the cloth.
   else {
     const tall = size * 0.42;

@@ -4,6 +4,8 @@
 // same moment is always the same picture.
 //
 // `u` is the size of one repeat in pixels.
+import { eventPatterns } from "./event-patterns.mjs";
+
 const tau = 2 * Math.PI;
 const { sin, cos, PI, ceil, floor } = Math;
 
@@ -495,6 +497,7 @@ export const patterns = {
       s * u * 0.02,
     );
   },
+  ...eventPatterns,
 };
 
 // Fill a box. `strength` is how much of the ground the inks cover.

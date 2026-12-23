@@ -27,6 +27,7 @@ import {
   figure,
   foot,
   letterer,
+  lockup,
   over,
   pale,
   path,
@@ -114,7 +115,8 @@ export function opening(
     second = show.second ? rgbOf(show.second) : null;
   const stars = starsOf(matches, special ? 5 : 3);
   const times = openingTimes({ size, special, stars: stars.length, matches: matches.length, motion });
-  const kit = { words: letterer(brandOf(show)), motion };
+  const brand = brandOf(show);
+  const kit = { words: letterer(brand), titles: brand.event && letterer(brand.event.face), brand, motion };
   const name = String(show.name || "Ringmaster").toUpperCase();
   const words = name.split(/\s+/);
   const lines = words.length < 2 ? ["", name] : [words.slice(0, -1).join(" "), words.at(-1)];
@@ -305,6 +307,18 @@ export function opening(
     plate(c, w * 0.09, h * 0.31, w * 0.82, h * 0.4, `rgba(3, 7, 17, ${0.6 * seen})`);
     c.fillStyle = css(pale(rgb, 0.15), 1, rest);
     for (const y of [0.293, 0.716]) c.fillRect(w * (0.5 - 0.37 * rest), h * y, w * 0.74 * rest, h * 0.008);
+    // An event has its emblem over a title of its own.
+    if (brand.event) {
+      brand.event.mark(c, w / 2, h * 0.36, h * 0.5 * mix(0.9, 1, down), { alpha: seen });
+      lockup(c, kit, [w * (0.5 - 0.34 * zoom), h * (0.63 - 0.07 * zoom), w * 0.68 * zoom, h * 0.14 * zoom], {
+        one: true,
+        alpha: seen,
+      });
+      set(c, kit.words(brand.name.toUpperCase()), w / 2, h * 0.062, h * 0.038, { alpha: rest });
+      set(c, kit.words(live, "solid", css6(pale(rgb, 0.45))), w / 2, h * 0.755, h * 0.045, { alpha: rest });
+      if (s > land + 0.3) sheen(c, w, h, s - land - 0.3, 2.6);
+      return;
+    }
     const size = h * (lines[0] ? 0.2 : 0.23) * zoom,
       middle = h * (lines[0] ? 0.565 : 0.51);
     if (lines[0])

@@ -1021,7 +1021,8 @@
       document.getElementById("eventFormat").value=showDate.type;
       const customShow=State.scheduledShow(showDate);
       if(customShow) document.getElementById("showStudio").textContent="Change show →";
-      document.getElementById("meta").textContent=customShow?.name || profile?.show_name || profile?.brand_name || "Build the card";
+      const tonight=customShow?.name || (State.getHouse() && showDate.event) || profile?.show_name || profile?.brand_name || "Build the card";
+      document.getElementById("meta").textContent=tonight;
       function renderVenueArt() {
         const art = customShow ? State.showArtwork(customShow) : "../assets/world/" + RingmasterWorld.arenas.find(a=>a.id===showDate.venueTier).image;
         document.querySelector(".top").style.backgroundImage=`linear-gradient(90deg,#040b18fa,#040b1877 60%,#040b18be),url(${art})`;
@@ -1095,7 +1096,7 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
         document.getElementById("hallChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{arena:{hall:ev.target.value}});document.getElementById("hallNote").textContent=RingmasterArenaLayout.HALLS[showDate.venueTier].find(x=>x.id===ev.target.value).note+".";};
         document.getElementById("barricadeChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{arena:{barricade:ev.target.value}});document.getElementById("barricadeNote").firstChild.data=RingmasterArenaLayout.BARRICADES.find(x=>x.id===ev.target.value).note+". For 3D matches, at no cost. Later shows keep it until you change it.";drawPlan();};
         const ringSetup=document.getElementById("ringSetup");
-        import("./js/ring-picker.mjs").then(({ringPicker})=>{if(ringSetup.isConnected)ringPicker(ringSetup,{layout:RingmasterArenaLayout,arena:showDate.arena,show:{venueTier:showDate.venueTier,...State.showLook(State.scheduledShow(showDate)),name:document.getElementById("meta").textContent},save:part=>RingmasterCalendar.setPlan(showDate.week,{arena:part}).arena});});
+        import("./js/ring-picker.mjs").then(({ringPicker})=>{if(ringSetup.isConnected)ringPicker(ringSetup,{layout:RingmasterArenaLayout,arena:showDate.arena,show:{venueTier:showDate.venueTier,...State.showLook(customShow,tonight),name:tonight},save:part=>RingmasterCalendar.setPlan(showDate.week,{arena:part}).arena});});
         space.oninput=()=>{document.getElementById("ringsideMetres").value=Number(space.value).toFixed(1)+" m";drawPlan();};
         space.onchange=()=>RingmasterCalendar.setPlan(showDate.week,{arena:{ringside:Number(space.value)}});
         const stageSetup=document.getElementById("stageSetup");

@@ -3,7 +3,10 @@
 // colours, logo and shows are in world-art.js and world-shows.js. Everything
 // that prints or shows a company, on the ring and on the screens, asks here.
 //
-// Your own promotion has no entry, and gets the plain look at the end.
+// Your own promotion has no entry, and gets the plain look at the end. A
+// pay-per-view has a look of its own on top of the company's (show-events.mjs).
+import { eventLook, eventOf } from "./show-events.mjs";
+
 const at = (file) => new URL("../../assets/" + file, import.meta.url).href;
 
 // `stretch` squeezes a broad face, `lean` slants an upright one. `ground` is
@@ -57,7 +60,8 @@ const picture = (url) =>
   });
 const fontOf = (code) =>
   once("font:" + code, async () => {
-    const face = new FontFace("Ringmaster " + code, `url("${at(`fonts/${code.toLowerCase()}.woff2`)}")`);
+    const file = code.length > 2 ? "events/" + code : code.toLowerCase();
+    const face = new FontFace("Ringmaster " + code, `url("${at(`fonts/${file}.woff2`)}")`);
     document.fonts.add(await face.load());
     return face;
   });
@@ -71,20 +75,26 @@ const known = (show) =>
 export async function loadBrand(show) {
   const code = known(show);
   if (code && typeof document !== "undefined" && typeof FontFace !== "undefined") {
-    const waits = [fontOf(code).wait, picture(logoOf(code)).wait];
+    const event = eventOf(show);
+    const waits = [fontOf(code).wait, picture(logoOf(code)).wait, ...(event ? [fontOf(event).wait] : [])];
     await Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, 4000))]);
   }
   return brandOf(show);
 }
 
-// A company's look, with whatever has been fetched by now.
+// A company's look, with whatever has been fetched by now. At a pay-per-view the
+// pattern and the cloth of the ring are the event's, and `event` has the rest.
 export function brandOf(show) {
   const code = known(show),
     look = code ? brands[code] : plain;
   const name = String(show?.promotion || show?.name || "Ringmaster"),
     short = initials(name);
+  const id = code ? eventOf(show) : null,
+    event = id && eventLook(id, [show.colour || "#d4af37", show.second || "#f4ecd8"]);
   return {
     ...look,
+    ...(event ? { pattern: event.pattern, apron: event.apron, ground: event.ground } : {}),
+    event,
     // A promotion of your own has the plain gear while it plays school halls.
     level: code || show?.venueTier !== "hall" ? look.level : "local",
     id: code ?? "",

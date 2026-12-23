@@ -459,10 +459,13 @@
       record = (v) => v && typeof v === "object" && !Array.isArray(v),
       list = (v, most, check) => Array.isArray(v) && v.length > 0 && v.length <= most && v.every(check);
     if (!record(house) || !text(house.country)) return "The save has an unknown ready-made company.";
-    if (!list(house.colours, 2, (c) => /^#[0-9a-f]{6}$/i.test(c)) || house.colours.length !== 2)
+    const pair = (v) => list(v, 2, (c) => /^#[0-9a-f]{6}$/i.test(c)) && v.length === 2;
+    if (!pair(house.colours))
       return "The company's colours in the save are not valid.";
     if (!record(house.shows) || !HOUSE_SHOWS.every((kind) => text(house.shows[kind]?.name) && record(house.shows[kind].arena)))
       return "The company's shows in the save are not valid.";
+    if (!HOUSE_SHOWS.every((kind) => house.shows[kind].colours === undefined || pair(house.shows[kind].colours)))
+      return "The colours of the company's shows in the save are not valid.";
     if (!list(house.regulars, 5, text) || house.regulars.length !== 5) return "The company's first card in the save is not valid.";
     if (house.equipment !== undefined &&
         !(Array.isArray(house.equipment) && house.equipment.every((id) => typeof id === "string" && Object.hasOwn(PRODUCTION_MODULES, id))))
@@ -478,14 +481,16 @@
     return getBrandProfile()?.house || null;
   }
   // The colours a show goes out in: the Studio design chosen for it, or else
-  // the ready-made company's own two.
-  function showLook(design) {
+  // the ready-made company's own two. A special event of the company's has two
+  // more, for as long as it keeps its `name`.
+  function showLook(design, name) {
     const house = getHouse();
     const promotion = getBrandProfile()?.brand_name;
     if (!house) return promotion ? { ...design, promotion } : design || undefined;
     // A design from the Studio changes the colours. The lettering, the pattern and
     // the logo stay the company's own.
-    const [colour, second] = house.colours;
+    const event = Object.values(house.shows).find((show) => show.name === String(name ?? "").trim());
+    const [colour, second] = event?.colours ?? house.colours;
     return { ...(design || { colour, second }), brand: house.country, promotion };
   }
 
