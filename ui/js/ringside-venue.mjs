@@ -7,8 +7,10 @@ import { inSection, seating, spectators, standers, standRow } from "./ringside-c
 import { barricade, barricadeFor, facing, reach, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { barricades, ringside } from "./ringside-barricade.mjs";
 import { grandstands, wallSpots } from "./ringside-bowl.mjs";
+import { bowl, longRamp, stadium, stadiumPlan } from "./ringside-stadium.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
-import { looks, tierOf } from "./ringside-rooms.mjs";
+import { hallFor, lookFor, tierOf } from "./ringside-rooms.mjs";
+import { ceiling, roofing } from "./ringside-ceilings.mjs";
 import { cloths, local, screenBase, stageSet, walkway } from "./ringside-stageset.mjs";
 const tau = 2 * Math.PI;
 // Stage fixtures within beamReach[0] m of the walker track them fully, and
@@ -376,12 +378,14 @@ function puffMaterial(map) {
       map: { value: map },
       tint: { value: new T.Color() },
       density: { value: 0 },
+      // Where the stage stands in the picture's own axes.
+      stand: { value: new T.Vector3() },
     },
     fog: true,
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
-    vertexShader: `varying vec2 at,spot;
+    vertexShader: `varying vec2 at,spot;uniform vec3 stand;
       #include <fog_pars_vertex>
       void main(){
         at=uv;
@@ -393,7 +397,7 @@ function puffMaterial(map) {
         vec3 across=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
         vec3 room=modelMatrix[3].xyz+across*corner.x+up*corner.y;
-        spot=room.yz;
+        spot=room.yz-stand.yz;
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
@@ -449,6 +453,7 @@ function haze(scene) {
       // A slow drift towards the ring, only with motion allowed.
       puff.position.x = x + (motion ? 0.35 * Math.sin(0.21 * t + k * 1.7) : 0);
       puff.position.z = z + (motion ? 0.25 * Math.sin(0.13 * t + k) : 0);
+      scene.getWorldPosition(puff.material.uniforms.stand.value);
       const { density, tint: colour } = puff.material.uniforms;
       density.value = 0.22 * amount;
       colour.value.copy(plain);
@@ -466,7 +471,8 @@ const rooms = {
   fieldhouse: { rows: 9, wings: 3, rig: 6.65, trim: 0x69a2c6 },
   theatre: { rows: 12, wings: 4, rig: 7.2, trim: 0xdd9858 },
   arena: { rows: 30, floor: 4, wings: 5, rig: 7.8, trim: 0x4291bc },
-  stadium: { rows: 40, floor: 6, wings: 6, rig: 9.2, trim: 0x549fcf },
+  // An open-air ground: its chairs, two tiers and long ramp have a plan of their own.
+  stadium: { rows: 46, wings: 6, rig: 9.2, trim: 0x549fcf, open: true },
 };
 
 function drape(cloth) {
@@ -579,28 +585,35 @@ const white = 0xe6f6ff,
 
 export function roomFor(show) {
   const tier = tierOf(show);
-  const { rows, floor = 0, wings, rig, trim } = rooms[tier];
+  const { rows, floor = 0, wings, rig, trim, open: outdoors = false } = rooms[tier];
   // The rows follow the barricade's shape, and move out with it.
   const kind = barricadeFor(show, tier),
     wall = wallFor(show),
     out = wall - usualWall;
   const shape = barricade(kind, wall);
-  const last = standRow(rows - 1, floor);
-  last.radius += out;
+  const look = lookFor(show),
+    hall = hallFor(show);
+  const plan = outdoors ? stadiumPlan({ shape, out, kind: hall }) : seating({ rows, floor, shape, out });
+  const last = outdoors ? { radius: bowl.back, y: plan.stands.at(-1).rows.at(-1).y } : standRow(rows - 1, floor);
+  if (!outdoors) last.radius += out;
   const radius = last.radius + 2.08;
-  const roof = Math.max(rig + 1.74, last.y + 5.31);
+  const roof = Math.max(rig + 1.74, last.y + 5.31) + (look.lift ?? 0);
   const portalWidth = 6.38 + wings * 0.61;
   const stageWidth = portalWidth + wings * 1.71;
   return {
     tier,
-    look: looks[tier],
+    hall,
+    look,
     rows,
     floor,
     barricade: kind,
     shape,
     wall,
     out,
-    ...seating({ rows, floor, shape, out }),
+    ...plan,
+    outdoors,
+    // How much further away and higher than in a hall the stage stands.
+    ...(outdoors ? longRamp : { run: 0, rise: 0 }),
     wings,
     rig,
     trim,
@@ -622,9 +635,10 @@ function scenery(scene) {
     curtains = [],
     walls = [],
     lamps = [];
-  const matrix = new T.Object3D();
+  const matrix = new T.Object3D(),
+    origin = new T.Vector3();
   function place(list, x, y, z, w, h, d, col, angle = 0, pitch = 0, roll = 0) {
-    matrix.position.set(x, y, z);
+    matrix.position.set(x, y, z).add(origin);
     matrix.scale.set(w, h, d);
     matrix.rotation.set(pitch, angle, roll, "YXZ");
     matrix.updateMatrix();
@@ -640,7 +654,13 @@ function scenery(scene) {
     return set;
   }
   const box = (...args) => place(batch, ...args);
-  const flare = (...args) => lamps.push(...args);
+  const flare = (x, y, z, size) => lamps.push(x + origin.x, y + origin.y, z + origin.z, size);
+  // Build something with its measurements taken from another point of the hall.
+  function from({ x, y, z }, build) {
+    origin.set(x, y, z);
+    build();
+    origin.set(0, 0, 0);
+  }
   // The wide camera sits outside the school walls. Only their inner faces
   // should be visible when the replay pans through the building.
   const wall = (x, y, z, width, height, color, angle) =>
@@ -648,23 +668,25 @@ function scenery(scene) {
   const panel = (x, y, z, width, height, angle) => place(panels, x, y, z, width, height, 1, white, angle);
   const curtain = (x, y, z, width, height, angle) =>
     place(curtains, x, y, z, width, height, 1, 0xffffff, angle);
-  const stepLight = (x, y, z, angle) => place(steps, x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
+  // Anything with its own light: the house lights leave it alone.
+  const glow = (x, y, z, w, h, d, color, angle = 0) => place(steps, x, y, z, w, h, d, color, angle);
+  const stepLight = (x, y, z, angle) => glow(x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
   const edgeLight = (x, y, z, color) => place(chase, x, y, z, 0.217, 0.021, 0.113, color, 0, ramp.pitch);
   function finish(show, cloth) {
     instances(batch, new T.BoxGeometry(), new T.MeshBasicMaterial());
     instances(walls, new T.PlaneGeometry(), new T.MeshBasicMaterial());
     instances(panels, new T.PlaneGeometry(), board(show, true));
     instances(curtains, new T.PlaneGeometry(), drape(cloth));
-    const glow = halos(scene, lamps);
+    const halo = halos(scene, lamps);
 
     const strip = new T.MeshBasicMaterial();
     strip.userData.selfLit = true;
     const lights = instances(chase, new T.BoxGeometry(), strip);
     lights.name = "Entrance edge lights";
     if (steps.length) instances(steps, new T.BoxGeometry(), strip).name = "Aisle lights";
-    return { lights, glow };
+    return { lights, glow: halo };
   }
-  return { box, wall, panel, curtain, flare, edgeLight, stepLight, finish };
+  return { box, wall, panel, curtain, flare, glow, edgeLight, stepLight, finish, from };
 }
 
 // A fieldhouse hangs pennant banners from the top of its walls, cut to a
@@ -793,37 +815,6 @@ function feature(scene, room, set) {
         box(x, y - 0.08, z, 0.14, 0.26, 0.09, 0xc9a24a, a);
         flare(x - Math.sin(a) * 0.12, y + 0.08, z - Math.cos(a) * 0.12, 1.05);
       }
-  } else if (look.feature === "floodlights") {
-    // Four scaffold towers stand on the pitch, in the aisle between the floor
-    // seats and the bowl, each with a bank of steady lamps facing the ring.
-    const foot = -1.03,
-      top = 7,
-      bays = 7,
-      bay = (top - foot) / bays,
-      lean = Math.atan2(0.64, bay);
-    const aisle = standRow(room.floor, room.floor).radius + room.out - 0.98;
-    for (const degrees of [62, 118, -62, -118]) {
-      const a = (degrees * Math.PI) / 180,
-        far = reach(room.shape, aisle, a);
-      const { put, glow } = local(set, { x: Math.sin(a) * far, z: Math.cos(a) * far, yaw: facing(room.shape, aisle, a) + Math.PI });
-      for (const across of [-0.32, 0.32])
-        for (const out of [-0.2, 0.2]) put(across, (foot + top) / 2, out, 0.07, top - foot, 0.07, 0x7d8b9c);
-      for (let k = 0; k < bays; k++) {
-        const y = foot + (k + 0.5) * bay;
-        put(0, y + bay / 2, 0.2, 0.64, 0.05, 0.05, 0x66758a);
-        put(0, y, 0.2, 0.04, Math.hypot(0.64, bay), 0.04, 0x5b697c, k % 2 ? lean : -lean);
-      }
-      put(0, foot + 0.09, 0, 1, 0.18, 0.62, 0x1a222d);
-      put(0, top - 0.7, 0.28, 2.3, 1.3, 0.1, 0x1a2230);
-      for (let i = 0; i < 4; i++)
-        for (let k = 0; k < 2; k++) {
-          const across = (i - 1.5) * 0.55,
-            y = top - 1 + k * 0.6;
-          put(across, y, 0.36, 0.44, 0.44, 0.1, 0x0c1119);
-          put(across, y, 0.42, 0.34, 0.34, 0.03, 0xf4fbff);
-          glow(across, y, 0.5, 1.7);
-        }
-    }
   }
 }
 
@@ -832,10 +823,14 @@ function runway(scene, room, set) {
   const { box, edgeLight } = set;
   // Use the exact slope sampled by the boots and shadows. The raised rails
   // sit outside both walk lanes. Gaps under the ramp get steel kick plates.
-  const centre = (ramp.edge + ramp.end) / 2;
-  const length = (ramp.end - ramp.edge) / Math.cos(ramp.pitch);
-  const top = rampHeight(centre);
-  box(0, ramp.top - 0.97, ramp.edge - 2.7, stageWidth, 1.91, 5.4, look.deck);
+  // A long ramp carries the same slope on up to a stage further away.
+  const edge = ramp.edge - room.run,
+    crest = ramp.top + room.rise,
+    height = (z) => crest - (z - edge) * Math.tan(ramp.pitch);
+  const centre = (edge + ramp.end) / 2;
+  const length = (ramp.end - edge) / Math.cos(ramp.pitch);
+  const top = height(centre);
+  box(0, (crest - 1.045) / 2 - 0.01, edge - 2.7, stageWidth, crest + 1.025, 5.4, look.deck);
   box(
     0,
     top - 0.18 * Math.cos(ramp.pitch),
@@ -848,25 +843,27 @@ function runway(scene, room, set) {
     ramp.pitch,
   );
   const tread = look.ramp === "steel" ? decking() : walkway(look.ramp, surface);
+  tread.map.repeat.y *= (ramp.end - edge) / (ramp.end - ramp.edge);
   mesh(scene, new T.PlaneGeometry(3.6, length), tread, 0, top + 0.001, centre).rotation.x =
     -Math.PI / 2 + ramp.pitch;
   const landing = new T.PlaneGeometry(3.6, 3.6);
   const uv = landing.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) / tread.map.repeat.y);
-  mesh(scene, landing, tread, 0, ramp.top + 0.001, ramp.edge - 1.8).rotation.x = -Math.PI / 2;
+  mesh(scene, landing, tread, 0, crest + 0.001, edge - 1.8).rotation.x = -Math.PI / 2;
+  const steps = Math.round((32 * (ramp.end - edge)) / (ramp.end - ramp.edge));
 
   for (const d of [-1, 1]) {
     box(1.6 * d, top + 0.005, centre, 0.405, 0.034, length, 0x091222, 0, ramp.pitch);
     for (const x of [1.41, 1.77]) {
       const color = x > 1.6 ? trim : accent;
       box(x * d, top + 0.011, centre, 0.033, 0.042, length, color, 0, ramp.pitch);
-      box(x * d, 0.292, ramp.edge - 1.1, 0.033, 0.042, 2.2, color);
+      box(x * d, crest + 0.007, edge - 1.1, 0.033, 0.042, 2.2, color);
     }
-    for (let i = 0; i < 32; i++) {
-      const z = ramp.edge + ((i + 0.5) * (ramp.end - ramp.edge)) / 32;
-      edgeLight(1.594 * d, rampHeight(z) + 0.029, z, trim);
+    for (let i = 0; i < steps; i++) {
+      const z = edge + ((i + 0.5) * (ramp.end - edge)) / steps;
+      edgeLight(1.594 * d, height(z) + 0.029, z, trim);
       if (i % 2 === 0) {
-        const size = rampHeight(z) + 1;
+        const size = height(z) + 1;
         box(1.67 * d, size / 2 - 1.07, z, 0.24, size, 0.61, 0x141e2e);
       }
     }
@@ -1004,12 +1001,14 @@ function stageLamps(scene, room, box, metal, dark) {
   const colour = new T.Color();
   return (t, cue, motion) => {
     const wash = cue.colour ? cue.wash : 0;
+    // The walker's place as seen from the stage.
+    const aim = cue.aim && { ...cue.aim, y: cue.aim.y - room.rise, z: cue.aim.z + room.run };
     beam.tint.value.copy(warm);
     if (cue.colour) beam.tint.value.lerp(colour.setRGB(...cue.colour), wash);
     beam.glow.value = 0.1 + 0.27 * wash;
     glass.color.copy(beam.tint.value).lerp(colour.setRGB(1, 1, 1), 0.35).multiplyScalar(0.55 + 0.45 * wash);
     for (const { fixture, yoke, head } of heads) {
-      const { yaw, pitch } = lampAim(fixture.position, cue.aim, t, motion);
+      const { yaw, pitch } = lampAim(fixture.position, aim, t, motion);
       yoke.rotation.y = yaw;
       head.rotation.set(pitch, yaw, 0, "YXZ");
     }
@@ -1020,7 +1019,7 @@ function stageLamps(scene, room, box, metal, dark) {
 // Arena Workshop. Each body is mounted to the existing ramp or stage, outside
 // the walk lane. This is art, not physical rigging guidance. Returns the
 // update for parts that move, if any are in use.
-function supplementalProduction(scene, room, show, ids, audience, feed) {
+function supplementalProduction(scene, stage, room, show, ids, audience, feed) {
   if (!ids.length) return null;
   const metal = new T.MeshBasicMaterial({color: 0x334054});
   const dark = new T.MeshBasicMaterial({color: 0x101722});
@@ -1034,11 +1033,13 @@ function supplementalProduction(scene, room, show, ids, audience, feed) {
   };
   if (ids.includes("ramp-lights")) {
     const rack = new T.Group();rack.name = "Supplemental ramp lights";
-    for (const side of [-1,1]) for (let i=0;i<3;i++) {
-      const position = ramp.edge + (ramp.end-ramp.edge)*(i+0.5)/3;
+    // Spaced the same on a long ramp, which takes more of them.
+    const span = ramp.end-ramp.edge+room.run, count = Math.round(3*span/(ramp.end-ramp.edge));
+    for (const side of [-1,1]) for (let i=0;i<count;i++) {
+      const position = ramp.end - span*(1-(i+0.5)/count);
       const bar = new T.Group();
       bar.name = "Supplemental ramp light "+(side<0?"left ":"right ")+(i+1);
-      bar.position.set(side*1.59,rampHeight(position)+0.075,position);
+      bar.position.set(side*1.59,ramp.top-(position-ramp.edge)*Math.tan(ramp.pitch)+0.075,position);
       bar.rotation.x=ramp.pitch;
       box(bar,[0,0,0],[.27,.10,.68],metal);
       box(bar,[0,.061,0],[.18,.022,.60],gold).name = "Steady ramp light lens";
@@ -1072,11 +1073,11 @@ function supplementalProduction(scene, room, show, ids, audience, feed) {
       panel.name="Steady portrait display";panel.position.z=.074;banner.add(panel);
       rack.add(banner);
     }
-    scene.add(rack);
+    stage.add(rack);
   }
   if (ids.includes("fence")) standingArea(scene, room, audience);
   const moving = [];
-  if (ids.includes("stage-lamps")) moving.push(stageLamps(scene, room, box, metal, dark));
+  if (ids.includes("stage-lamps")) moving.push(stageLamps(stage, room, box, metal, dark));
   if (ids.includes("over-ring")) moving.push(overRing(scene, room, show));
   return (...frame) => moving.forEach((update) => update(...frame));
 }
@@ -1125,12 +1126,14 @@ function standingArea(scene, room, audience) {
   let seed = 41;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const shirts = [0x293c69, 0x172135, 0x555869, 0xb8bbbe, 0xc3372c, 0xe7b744, 0x1a6862, 0x874896, 0xd66e23, room.accent];
-  const deep = pit.front - pit.back;
+  const front = pit.front - room.run,
+    back = pit.back - room.run,
+    deep = front - back;
   for (const side of [-1, 1]) {
-    barrier(side * pit.inner, (pit.front + pit.back) / 2, deep, Math.PI / 2);
-    barrier(side * (pit.inner + outer) * 0.5, pit.back, outer - pit.inner - 0.12, 0);
+    barrier(side * pit.inner, (front + back) / 2, deep, Math.PI / 2);
+    barrier(side * (pit.inner + outer) * 0.5, back, outer - pit.inner - 0.12, 0);
     for (let x = pit.inner + 0.42; x < outer - 0.15; x += 0.56)
-      for (let z = pit.back + 0.45; z < pit.front - 0.1; z += 0.6) {
+      for (let z = back + 0.45; z < front - 0.1; z += 0.6) {
         const px = side * (x + 0.16 * (random() - 0.5)),
           pz = z + 0.18 * (random() - 0.5);
         // Everyone faces the ramp, turned a little toward the stage door.
@@ -1200,7 +1203,8 @@ function overRing(scene, room, show) {
     }
     // Corner block and its pair of cables up to the roof.
     place(dark, 0, reach, depth / 2, 0.5, depth + 0.1, 0.5);
-    const drop = room.roof - bottom - depth;
+    // With no roof to hang from, the cables stop at the beams between the masts.
+    const drop = (room.outdoors ? room.rig + 0.55 : room.roof) - bottom - depth;
     for (const d of [-1, 1]) place(steelwork, d * 0.16, reach, depth + drop / 2, 0.03, drop, 0.03);
     place(strips, 0, 0, -0.06, length - 0.7, 0.035, 0.09);
   }
@@ -1273,7 +1277,7 @@ function truss(scene, room, set, screen) {
     if (screen.hired && z < -0.91) continue;
     const clear = screen.hired && z > 0.75 && x > -0.4 && x < 0.65;
     for (const y of [rig - 0.49, rig]) box(x * ringRadius, y, z * ringRadius, width, 0.093, 0.26, steel, a);
-    if (j % 2 === 0) {
+    if (j % 2 === 0 && !room.outdoors) {
       const drop = roof - rig;
       for (const d of [-1, 1]) {
         box(x * ringRadius + z * d, rig + drop / 2, z * ringRadius - x * d, 0.035, drop, 0.035, steel, a);
@@ -1320,25 +1324,33 @@ export function venue(scene, show) {
   const { look } = room;
   scene.background = new T.Color(look.air[0]);
   // Thin the haze as the bowl grows so the far stands still read.
-  scene.fog = new T.FogExp2(look.air[1], 0.036 * Math.min(1, 23.8 / room.radius));
+  scene.fog = new T.FogExp2(look.air[1], look.haze ?? 0.036 * Math.min(1, 23.8 / room.radius));
 
   const set = scenery(scene);
-  grandstands(scene, room, set);
+  let sky = null;
+  if (room.outdoors) sky = stadium(scene, room, set, { surface, shaft, board: () => board(show, true) });
+  else grandstands(scene, room, set);
   barricades(set, room);
   runway(scene, room, set);
+  // The stage and everything on it stand together, however long the ramp is.
+  const stage = new T.Group();
+  stage.name = "Stage";
+  stage.position.set(0, room.rise, -room.run);
+  scene.add(stage);
   const productionModules = productionModuleIds(show, tier);
   const main = screenFor(room, productionModules.includes("main-screen"));
   const feed = videoFeed(show);
-  entrance(scene, room, set, show, main, feed);
-  const doorway = portal(scene, look, cloths[look.cloth], show.colour);
-  const lamps = supplementalProduction(scene, room, show, productionModules, audience, feed);
+  set.from(stage.position, () => entrance(stage, room, set, show, main, feed));
+  const doorway = portal(stage, look, cloths[look.cloth], show.colour);
+  const lamps = supplementalProduction(scene, stage, room, show, productionModules, audience, feed);
   const { beams, haze: beam } = truss(scene, room, set, main);
   ringside(scene, set, audience, room);
-  feature(scene, room, set);
+  if (!ceiling(scene, room, set, { surface, board: (banner) => board(show, banner) })) feature(scene, room, set);
+  roofing(scene, room, set, { surface });
   const { lights, glow } = set.finish(show, look.cloth);
   glow.base.value.setRGB(...look.lamp);
-  const fire = motion ? pyro(scene, room) : null;
-  const air = haze(scene);
+  const fire = motion ? pyro(stage, room) : null;
+  const air = haze(stage);
   const screen = scene.getObjectByName("Main screen");
   const dim = new T.Color(trim),
     gold = new T.Color(0xffdd93),
@@ -1394,16 +1406,14 @@ export function venue(scene, show) {
       }
       if (!motion) t = 0;
       doorway(t, tint, fx.wash, fx.design);
+      sky?.(t, tint, fx.wash);
       lamps?.(t, fx, motion);
       const litEdges = walk && fx.wash > 0;
       if (litEdges || edgeWash) {
         lit.copy(gold);
         if (tint) lit.lerp(lamp.setRGB(...tint), 0.7 * fx.wash);
-        for (let i = 0; i < 32; i++) {
-          lamp.copy(dim).lerp(lit, litEdges ? fx.wash * 0.35 : 0);
-          lights.setColorAt(i, lamp);
-          lights.setColorAt(i + 32, lamp);
-        }
+        lamp.copy(dim).lerp(lit, litEdges ? fx.wash * 0.35 : 0);
+        for (let i = 0; i < lights.count; i++) lights.setColorAt(i, lamp);
         lights.instanceColor.needsUpdate = true;
         edgeWash = litEdges;
       }

@@ -103,6 +103,49 @@ export function entranceCamera(s, side, z, ground, { shot = "front", pair = fals
   };
 }
 
+// On a long ramp the walk is cut in two. The first shot stays with the stage
+// until the wrestler has stepped on to the slope at `cut`. The second takes them
+// from the front with the whole ramp, the stage and the crowd behind, high up at
+// first, and comes down to meet them.
+export const longWalk = {
+  cut: 3.1,
+  // The lens for a shot of the whole ground, in degrees from top to bottom.
+  lens: 50,
+  shot(s, side, z, ground, { pair = false, motion = true } = {}) {
+    if (s < this.cut) return null;
+    const down = motion ? smooth(s, this.cut + 0.3, 6.6) : 0.75;
+    const across = side ? -1 : 1;
+    const back = 11.4 - 5.9 * down + (pair ? 0.6 : 0);
+    // It starts over the ring and clears the near ropes before it comes down.
+    return {
+      from: [across * (2.1 - 1.3 * down), ground + 3.6 - 2 * down, Math.min(z + back, -3.4 + 5.4 * (1 - down) ** 2)],
+      aim: [0, ground + 2.1 - 0.95 * down, z],
+    };
+  },
+  // The first entrance opens on the whole ground from high in the far stand.
+  // Heights and distances are from the ring, wherever that is in the picture.
+  ground(s, motion) {
+    if (s >= openingShot) return null;
+    const push = motion ? smooth(s, -0.6, openingShot + 0.6) : 1;
+    return { from: [4.5 - 3 * push, 15.6 - 0.9 * push, 37 - 3.5 * push], aim: [0, 9.2, -30] };
+  },
+};
+
+// Indoors the first entrance opens on the whole building, from the back of the
+// hall: over the crowd to the ring and the stage, with the roof above. `last` is
+// the row it stands at, its distance and height. The camera is opened up for it,
+// so the stands show `light` times as bright as in the closer shots.
+export const hallLens = 52;
+export function wholeHall(s, motion, { last, roof, rows }) {
+  if (s >= openingShot) return null;
+  const push = motion ? smooth(s, -0.6, openingShot + 0.6) : 1;
+  const from = last.radius - 0.6 - 1.4 * push,
+    y = Math.min(last.y + 2.9, roof - 2.4);
+  // From high up it tips down, to keep the ring in the picture.
+  const aim = y < 7 ? y + 0.1 : 7.1 + 0.25 * (y - 7);
+  return { from: [3.6 - 1.6 * push, y - 0.3 * push, from], aim: [0, aim, -15], light: rows > 20 ? 1.7 : 1.25 };
+}
+
 // The wide entrance camera rides a crane over the ring and draws in from
 // fifteen metres to ten as the wrestler comes down the ramp. It stays above
 // the posts, the ropes and the cage throughout. It starts on the whole stage,

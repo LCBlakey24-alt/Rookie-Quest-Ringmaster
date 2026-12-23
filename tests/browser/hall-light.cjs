@@ -29,7 +29,7 @@ async function survey(browser, rooms, reducedMotion) {
       renderer.setSize(1280, 720, false);
       const scene = new T.Scene();
       const house = venue(scene, { name: "Test Night", week: 7, colour: "#d4af37", venueTier: tier });
-      const shoot = broadcastFocus(renderer, scene, house.look.house);
+      const shoot = broadcastFocus(renderer, scene, house.room);
       const camera = new T.PerspectiveCamera(47, 1280 / 720, 0.075, 66);
       camera.position.set(2.2, 5.4, 9.2);
       camera.lookAt(0, 1.4, -6);
