@@ -4,6 +4,7 @@
 // one draw call and a seek shows the same sparks as playback.
 import * as T from "../vendor/three/three.module.min.js";
 import { ramp } from "./ringside-footwork.mjs";
+import { clearance } from "./hall-plan.mjs";
 import { glows, pyroGlow, pyroPlan, pyroSize, sparks } from "./show-pyro.mjs";
 import { shotAt } from "./show-opening.mjs";
 
@@ -188,7 +189,8 @@ export function openingView(room, screenTop, size, s, motion = true) {
   // Low behind the ring, between its posts and under the truss.
   if (finale)
     return {
-      from: [mix(-0.7, -2.3), mix(2.8, 4.3), mix(8.2, 12.4)],
+      // Rows close to the ring rise sooner behind it.
+      from: [mix(-0.7, -2.3), mix(2.8, 4.3 + 0.6 * Math.max(0, -room.out)), mix(8.2, 12.4)],
       aim: [0, 4.5, -15],
       lens: 58,
       light: 1.2,
@@ -198,8 +200,15 @@ export function openingView(room, screenTop, size, s, motion = true) {
       high = Math.min(last.y + 2.9, roof - 2.2);
     // A tall hall is taken from above its truss all the way in.
     const over = high > 10;
-    const near = Math.min(far - 1.6, over ? 25 : 17),
-      low = Math.min(high, over ? 10.6 : 7);
+    const near = Math.min(far - 1.6, over ? 25 : 17);
+    // The way in is straight, and passes over everyone's raised hands and signs.
+    let low = Math.min(high, over ? 10.6 : 7);
+    for (const { rows } of room.stands)
+      for (const { distance, y } of rows) {
+        const along = (far - distance + 0.8) / (far - near);
+        if (along > 0.05 && distance > near - 1)
+          low = Math.max(low, high - (high - y - 2.9) / Math.min(1, along));
+      }
     const y = mix(high, low);
     return {
       from: [mix(3.6, 1.8), y, mix(far, near)],
@@ -218,9 +227,12 @@ export function openingView(room, screenTop, size, s, motion = true) {
       light: 1.1,
     };
   }
-  // Low at ringside, across the ring to the stage.
+  // Low at ringside, across the ring to the stage. A round barricade, or one
+  // close to the ring, cuts the corner, so the camera stands further in.
+  let inside = 1;
+  while (inside > 0.7 && clearance(room.shape, room.wall, 4.3 * inside, 5.6 * inside) > -0.55) inside -= 0.01;
   return {
-    from: [mix(4.3, 3.7), mix(0.6, 0.85), mix(5.6, 5)],
+    from: [mix(4.3, 3.7) * inside, mix(0.6, 0.85), mix(5.6, 5) * inside],
     aim: [-1.1, outdoors ? 4.8 : 2.9, -9],
     lens: 60,
     light: 1.2,
