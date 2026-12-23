@@ -198,7 +198,19 @@ test("every ready-made stage fits every building and keeps the door, the walk, t
         const { room } = house,
           way = wayHeight(room);
         const body = sets.find((set) => set.name === "Ready-made stage");
-        if (!hired) shapes.set(tier + id, body.geometry.attributes.position.count);
+        // Everything that makes the set: its own body, and the pieces of the kit in their places.
+        if (!hired)
+          shapes.set(
+            tier + id,
+            sets
+              .map((set) => [
+                set.geometry.attributes.position.count,
+                set.isInstancedMesh
+                  ? Math.round([...set.instanceMatrix.array].reduce((n, x) => n + x, 0) * 100)
+                  : 0,
+              ])
+              .join(),
+          );
         const screen = scene.getObjectByName("Main screen");
         const { width, height } = screen.geometry.parameters;
         const base = 3.71;

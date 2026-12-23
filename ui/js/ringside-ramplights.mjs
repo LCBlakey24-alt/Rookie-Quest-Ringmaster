@@ -129,7 +129,7 @@ export function rampBeams({ design, floors, rows, height, side, light, high, pos
   const rig = lampRig(light),
     all = [];
   // A floor with a light of its own needs less on top of it, or it turns white.
-  const strength = ["screen", "squares", "lit"].includes(design.floor) ? 0.34 : 0.75;
+  const strength = ["screen", "squares", "lit"].includes(design.floor) ? 0.34 : 0.5;
   rows.forEach((z, order) => {
     const share = rows.length > 1 ? (2 * order) / (rows.length - 1) - 1 : 0;
     for (const d of [-1, 1]) {
