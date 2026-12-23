@@ -13,6 +13,7 @@ import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { pressContact, pressHold } from "./ringside-press.mjs";
 import { suplexContact } from "./ringside-suplex.mjs";
+import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
@@ -512,7 +513,9 @@ export function contact(poses, rigs, frame, m, M, sample) {
       ? flipHold(beat, u)
       : pressed
         ? pressHold(t)
-        : 0;
+        : beat?.key === "hold"
+          ? headlockHold(u)
+          : 0;
   separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
@@ -537,11 +540,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
     tie(a, b, w);
     tie(b, a, w);
   } else if (key === "hold") {
-    const w = windowAt(u, 0.105, 0.239, 0.755, 0.903);
-    const hand = lead.chest.clone().lerp(receiver.waist, 0.42).addScaledVector(up, -0.104);
-    lead.reach(lead.p.hands[0], hand, w);
-    receiver.reach(receiver.p.hands[1], hand, w);
-    lead.reach(lead.p.hands[1], hand.clone().lerp(receiver.shoulders[1], 0.39), w);
+    headlockContact(lead, receiver, beat, u);
   } else if (isSlam(beat)) {
     slamContact(lead, receiver, beat, u);
   } else if (isFlip(beat)) {

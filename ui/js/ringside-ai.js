@@ -319,7 +319,7 @@
       drag: "pulls the arm and drags the fight across the ring.",
       turn: "turns the wrist to take control of the arm.",
       clinch: "ties up at close range.",
-      hold: "keeps the pressure on in the hold.",
+      hold: u < 0.76 ? "grinds " + rival + " down in a side headlock." : "lets go of the headlock.",
       body: "works the body to wear down " + rival + ".",
       flurry: "strings the strikes together.",
       knee: "drives a knee into the body.",

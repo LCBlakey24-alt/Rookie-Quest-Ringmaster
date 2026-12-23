@@ -481,7 +481,7 @@
     clinch: "Collar and elbow",
     flurry: "Striking exchange",
     counter: "Counter combination",
-    hold: "Arm control",
+    hold: "Side headlock",
     body: "Body shots",
     wristlock: "Standing wristlock",
     cover: "Pin attempt",

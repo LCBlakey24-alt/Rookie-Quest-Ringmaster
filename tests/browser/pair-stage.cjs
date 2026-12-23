@@ -82,7 +82,8 @@ async function stage(m, key, form) {
           scale: new Vector3(girth, height, 1),
         }));
         const poses = (dt, variant = beat.variant) => {
-          const u = beat.landing + dt / beat.length;
+          // A hold has no landing, so its clock starts with the exchange.
+          const u = (beat.landing ?? 0) + dt / beat.length;
           const frame = { ...run.at(beat.start + u * beat.length), beat: { ...beat, variant }, u };
           return activePoses(m, tracks, rigs, frame, M);
         };

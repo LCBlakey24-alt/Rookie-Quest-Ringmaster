@@ -16,6 +16,7 @@ import { throwPhase } from "./ringside-throws.mjs";
 import { pressLimbs, pressPose } from "./ringside-press.mjs";
 import { suplexRoots } from "./ringside-suplex.mjs";
 import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
+import { headlock } from "./ringside-headlock.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
 
@@ -1317,6 +1318,7 @@ function perform(side, frame, M, scale) {
   // ring coordinates into each wrestler's scaled local coordinates.
   const halfSpan = (gap) => (key === "turn" ? Math.min(0.558, gap * 0.414) : gap * 0.394);
   if (key === "wristlock") return wristlock(lead, frame, scale);
+  if (key === "hold") return headlock(stance(), lead, frame, scale);
   if (isFlip(b)) return flipPose(stance(), b, lead, u, scale);
   if (key === "cover") return nearFall(lead, frame, M, scale);
   if (key === "knee") return shortArmKnee(lead, frame, scale);
@@ -1339,7 +1341,7 @@ function perform(side, frame, M, scale) {
       };
     }
     if (key === "rebound") return linePath(lead, b, r);
-    const tie = key === "clinch" || key === "hold";
+    const tie = key === "clinch";
     const sway = variant * Math.sin(2 * Math.PI * r) * (tie ? 0.19 : 0.3);
     let gap = tie ? 0.419 : 0.585;
     for (const [f, s, type] of hits) {
@@ -1395,12 +1397,11 @@ function perform(side, frame, M, scale) {
     // the elbow at the side, the forearm would point out and back, which
     // needs more outward turn than a shoulder has.
     p.hands[1 - arm].lerp(v((arm ? 1 : -1) * 0.438, 0.208, 0.08), grip);
-  } else if (key === "clinch" || key === "hold") {
-    const lock = key === "hold";
+  } else if (key === "clinch") {
     for (const i of [0, 1]) grasp(p, i, grip, envelope(u, 0.193, 0.26, 0.738, 0.84));
-    p.spine += grip * (lock && !lead ? 0.386 : 0.21);
-    p.hands[0].lerp(v(0.165, lock ? 0.28 : 0.516, 0.578), grip);
-    p.hands[1].lerp(v(lock && lead ? 0.12 : -0.176, lock ? 0.26 : 0.389, 0.49), grip);
+    p.spine += grip * 0.21;
+    p.hands[0].lerp(v(0.165, 0.516, 0.578), grip);
+    p.hands[1].lerp(v(-0.176, 0.389, 0.49), grip);
     p.twist += 0.246 * grip;
   } else if (key === "rebound" && lead) {
     const rebound = envelope(u, 0.26, 0.38, 0.45, 0.575);

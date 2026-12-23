@@ -187,7 +187,7 @@ test("classic powerbomb knees rise around the lifter's head, not through the che
   }
 });
 
-test("an arm-control hold keeps the heads beside each other, not crown to crown", async () => {
+test("a headlock keeps the head well under the attacker's own", async () => {
   const { cases } = await setup();
   for (const { label, read, beat } of cases) {
     const b = beat("hold");
