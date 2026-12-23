@@ -165,6 +165,12 @@ void main(){
   }else if(finish==8.){ // Light tubes, white along the middle
     vec3 hue=mix(c,mix(c,tint,wash),own);
     c=hue*(.5+.5*square)+vec3(.55)*pow(square,5.);
+    // A slow change of its own: 2 breathes, 3 and 4 run along it, 5 passes from
+    // one tube to the next across the stage.
+    if(k.y>1.5){
+      float s=k.y<2.5?.85*time+6.2832*seed:k.y<4.5?2.4*(k.y<3.5?m.y:m.x)-1.25*time+6.2832*seed:1.1*abs(at.x)+.5*at.y-1.05*time;
+      c*=.22+.78*smoothstep(0.,1.,.5+.5*sin(s));
+    }
     c*=.52+.48*wash;
     glow=1.; own=0.;
   }else if(finish==9.){ // Crystal: bright edges, light inside

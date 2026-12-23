@@ -16,56 +16,13 @@ import {
   support,
   turned,
 } from "./stage-build.mjs";
+import { both, dice, footlights, mix, shapes, wings } from "./stage-shapes.mjs";
 
 const { PI, sin, cos, max, min, abs, round } = Math;
-const mix = (a, b, t) => a + (b - a) * t;
-const both = (draw) => [-1, 1].forEach(draw);
-// The same scatter every time.
-function dice(seed) {
-  let s = seed;
-  return (low = 0, high = 1) => {
-    s = (s * 16807) % 2147483647;
-    return mix(low, high, (s - 1) / 2147483646);
-  };
-}
-// The clear space at each side of the stage. A narrow stage has none beside the
-// screen, so there the space is in front of the wall below it.
-function wings({ portal, screen, wide, high }) {
-  const beside = max(portal, screen) + 0.2;
-  const slim = wide + 0.7 - beside < 1.9;
-  const from = slim ? 2.1 : beside,
-    to = wide + 0.7,
-    top = slim ? 3.85 : high - 0.15;
-  return {
-    from,
-    to,
-    mid: (from + to) / 2,
-    room: to - from,
-    top,
-    tall: top - deck,
-    slim,
-    z: slim ? -15.5 : -16.1,
-  };
-}
-// Low lights across the front, where every one of these has some.
-function footlights(list, place, look = "fan") {
-  const { from, to } = { from: 2.6, to: place.wide - 0.4 };
-  const count = max(1, round((to - from) / 1.9));
-  both((d) => {
-    for (let i = 0; i <= count; i++)
-      list.push({
-        kind: "mover",
-        at: [d * mix(from, to, i / count), deck, front - 0.35],
-        hang: false,
-        size: 0.9,
-        pan: d * 62,
-        tilt: 24,
-        look,
-      });
-  });
-}
 
 export const ideas = {
+  ...shapes,
+
   // Two giant robots guard the door, put together out of screens and speakers.
   robots(place) {
     const list = [];

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Stage builder · Ringmaster</title>
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/stage-builder.css" />
+  </head>
+  <body>
+    <main class="builder">
+      <header>
+        <img src="../assets/branding/ringmaster-logo.png" alt="Ringmaster" />
+        <div>
+          <p class="eyebrow">ARENA WORKSHOP</p>
+          <h1>Stage builder</h1>
+        </div>
+        <nav>
+          <a href="arena_workshop.html">← Arena Workshop</a>
+          <a href="booking_board_v2.html">Booking board →</a>
+        </nav>
+      </header>
+      <section class="bar" aria-label="This stage">
+        <label>Name <input id="name" maxlength="40" value="My stage" autocomplete="off" /></label>
+        <label
+          >Building
+          <select id="building"></select
+        ></label>
+        <label
+          >Start from
+          <select id="start"></select
+        ></label>
+        <span class="buttons">
+          <button type="button" id="undo" disabled>Undo</button>
+          <button type="button" id="redo" disabled>Redo</button>
+          <button type="button" id="save" class="main">Save stage</button>
+        </span>
+      </section>
+      <p id="notice" role="status"></p>
+      <div class="bench">
+        <section class="shelf" aria-label="Pieces to add">
+          <div class="areas" role="group" aria-label="Where to build">
+            <button type="button" data-area="stage" aria-pressed="true">Stage</button>
+            <button type="button" data-area="ramp" aria-pressed="false">Ramp</button>
+            <button type="button" data-area="ring" aria-pressed="false">Over the ring</button>
+          </div>
+          <p id="areaNote" class="small"></p>
+          <div id="shelf"></div>
+          <div id="ramp" hidden></div>
+        </section>
+        <section class="picture" aria-label="Your stage">
+          <div class="view">
+            <canvas id="hall" width="1280" height="720"></canvas>
+            <canvas
+              id="marks"
+              width="1280"
+              height="720"
+              tabindex="0"
+              role="application"
+              aria-label="Your stage. Pick a piece from the list, then use the arrow keys to move it."
+              aria-describedby="keys"
+            ></canvas>
+            <p id="wait">Opening the building…</p>
+          </div>
+          <div class="views">
+            <span id="views" role="group" aria-label="Look from"></span>
+            <button type="button" id="play" aria-pressed="false">Play the lights</button>
+          </div>
+          <p class="small" id="keys">
+            Drag a piece to move it, or drag anywhere else to look round. The wheel moves closer. Arrow keys
+            move the picked piece, Page Up and Page Down take it away from the ring and back, Delete removes
+            it.
+          </p>
+          <div id="wrong" class="wrong" aria-live="polite"></div>
+          <h2 id="onThis">On this stage</h2>
+          <div id="pieces" class="pieces"></div>
+        </section>
+        <section class="tools" aria-label="The picked piece" id="tools"></section>
+      </div>
+      <section class="mine" aria-label="My stages">
+        <h2>My stages</h2>
+        <div id="mine"></div>
+      </section>
+    </main>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/motion.js"></script>
+    <script src="js/arena-layout.js"></script>
+    <script src="js/stage-designs.js"></script>
+    <script type="module" src="js/stage-builder.mjs"></script>
+  </body>
+</html>

@@ -15,6 +15,7 @@ import { kitSet, lampRig } from "./ringside-kit.mjs";
 import { buildStage } from "./ringside-stages.mjs";
 import { fitted } from "./stage-tools.mjs";
 import { litFloor, stageParts } from "./ringside-stageparts.mjs";
+import { squaresFloor, videoFloor } from "./ringside-ramplights.mjs";
 import { hallFor, lookFor, tierOf } from "./ringside-rooms.mjs";
 import { ceiling, roofing } from "./ringside-ceilings.mjs";
 import { cloths, local, screenBase, stageSet, walkway } from "./ringside-stageset.mjs";
@@ -801,7 +802,16 @@ function feature(scene, room, set) {
   }
 }
 
-function runway(scene, room, set, light) {
+// The floor of the ramp, `long` metres from the stage to the ring.
+function treadOf(style, light, feed, long) {
+  if (style === "lit") return litFloor(light);
+  if (style === "squares") return squaresFloor(light);
+  if (style === "screen") return videoFloor(feed.screen("banner"), light, long);
+  return style === "steel" ? decking() : walkway(style, surface);
+}
+
+// Both kinds of ramp give back the meshes of their floor.
+function runway(scene, room, set, light, feed) {
   const { look, trim, accent, stageWidth } = room;
   const { box, edgeLight } = set;
   // Use the exact slope sampled by the boots and shadows. The raised rails
@@ -827,14 +837,16 @@ function runway(scene, room, set, light) {
     pitch,
   );
   const style = room.design.floor ?? look.ramp;
-  const tread =
-    style === "lit" ? litFloor(light) : style === "steel" ? decking() : walkway(style, surface);
+  const tread = treadOf(style, light, feed, length);
   if (tread.map) tread.map.repeat.y *= (end - edge) / (ramp.end - ramp.edge);
-  mesh(scene, new T.PlaneGeometry(3.6, length), tread, 0, top + 0.001, centre).rotation.x =
-    -Math.PI / 2 + pitch;
+  const way = mesh(scene, new T.PlaneGeometry(3.6, length), tread, 0, top + 0.001, centre);
+  way.name = "Ramp floor";
+  way.rotation.x = -Math.PI / 2 + pitch;
   const landing = new T.PlaneGeometry(3.6, 3.6);
   const uv = landing.attributes.uv;
   if (tread.map) for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) / tread.map.repeat.y);
+  // The video carries straight on over the top.
+  if (style === "screen") for (let i = 0; i < uv.count; i++) uv.setY(i, 1 + (uv.getY(i) * 3.6) / length);
   mesh(scene, landing, tread, 0, crest + 0.001, edge - 1.8).rotation.x = -Math.PI / 2;
   const steps = Math.round((32 * (end - edge)) / (ramp.end - ramp.edge));
   // A runway is closed in down both sides, with a lit line along the top.
@@ -860,12 +872,13 @@ function runway(scene, room, set, light) {
       }
     }
   }
+  return [way];
 }
 
 // A walkway above the heads of the crowd, on a frame of its own, that comes
 // down to the floor by the ring. One strip of floor follows the height the
 // boots walk on, over the rounded edge as well.
-function raisedWalk(scene, room, set, light) {
+function raisedWalk(scene, room, set, light, feed) {
   const { look, trim, accent, stageWidth, rampEnd: end } = room;
   const { box, edgeLight } = set;
   const way = wayHeight(room),
@@ -873,8 +886,7 @@ function raisedWalk(scene, room, set, light) {
     { crest, brow, soft } = highWalk;
   box(0, (crest - 1.045) / 2 - 0.01, edge - 2.7, stageWidth, crest + 1.025, 5.4, look.deck);
   const style = room.design.floor ?? look.ramp;
-  const tread =
-    style === "lit" ? litFloor(light) : style === "steel" ? decking() : walkway(style, surface);
+  const tread = treadOf(style, light, feed, end - edge);
   // Straight pieces, short ones over the edge.
   const at = [edge - 3.6, edge];
   const lay = (to, gap) => {
@@ -899,7 +911,8 @@ function raisedWalk(scene, room, set, light) {
   });
   floor.computeBoundingSphere();
   if (tread.map) tread.map.repeat.y *= long / (ramp.end - ramp.edge);
-  mesh(scene, floor, tread, 0, 0, 0).name = "Raised walkway";
+  const whole = mesh(scene, floor, tread, 0, 0, 0);
+  whole.name = "Raised walkway";
   const cells = Math.round((32 * long) / (ramp.end - ramp.edge));
   for (let i = 2; i < at.length; i++) {
     const [a, b] = [at[i - 1], at[i]],
@@ -946,6 +959,7 @@ function raisedWalk(scene, room, set, light) {
         tall = way(z) - 0.2 - foot;
       if (tall > 0.03) box(1.74 * d, foot + tall / 2, z, 0.08, tall, last / 10 + 0.004, 0x141e2e);
     }
+  return [whole];
 }
 
 // The stage's own board is a wide strip over the portal showing the event. A
@@ -1419,7 +1433,8 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
   if (design.id === "house") return null;
   const places = stagePlaces(room, screen);
   const colours = { trim, accent: parseInt(String(room.accent).replace("#", ""), 16) || 0xd4af37 };
-  const all = design.build ? fitted(design.build, places) : null;
+  // The builder shows a design as it stands, with whatever is wrong with it.
+  const all = design.build ? (design.exact ? design.build.pieces : fitted(design.build, places)) : null;
   const draw = (stage, place, name, pieces) => {
     const kit = solids(light, flare);
     const equipment = kitSet(light),
@@ -1498,8 +1513,7 @@ export function venue(scene, show) {
   else grandstands(scene, room, set);
   barricades(set, room, productionModules.includes("led-barricade"));
   const light = stageLight(scene, look);
-  if (room.design.ramp === "high") raisedWalk(scene, room, set, light);
-  else runway(scene, room, set, light);
+  const floors = (room.design.ramp === "high" ? raisedWalk : runway)(scene, room, set, light, feed);
   // What stands on the stage takes its height from there.
   useRamp(room.design.ramp, { y: -room.rise, z: room.run });
   // The stage and everything on it stand together, however long the ramp is.
@@ -1532,6 +1546,7 @@ export function venue(scene, show) {
     screenBase,
     shaft,
     standing,
+    floors,
   });
   const doorway = portal(stage, look, cloths[look.cloth], show.colour);
   const lamps = supplementalProduction(scene, stage, room, show, productionModules, audience, feed);
@@ -1563,7 +1578,7 @@ export function venue(scene, show) {
       });
       lot.clear();
     }
-    const design = { ...room.design, id: "custom", build };
+    const design = { ...room.design, id: "custom", build, exact: true };
     parts = build ? readyStage(own, { ...room, design }, light, main, standing, feed) : null;
   };
   return {
@@ -1617,7 +1632,7 @@ export function venue(scene, show) {
       light.wash.value = tint ? fx.wash : 0;
       light.time.value = t;
       parts?.(t, fx, motion);
-      dressing(t);
+      dressing(t, fx, motion);
       doorway(t, tint, fx.wash, fx.design);
       sky?.(t, tint, fx.wash);
       lamps?.(t, fx, motion);

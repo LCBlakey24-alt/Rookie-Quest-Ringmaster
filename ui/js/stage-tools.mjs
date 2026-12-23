@@ -11,6 +11,7 @@ import {
   faults,
   flatOn,
   front,
+  isClipped,
   isFixed,
   isFrame,
   kinds,
@@ -38,6 +39,14 @@ export function sight({ from, aim, lens }, x, y, shape = 16 / 9) {
     up = cross(right, ahead),
     half = tan((lens * PI) / 360);
   return { from, way: unit(plus(ahead, plus(times(right, x * half * shape), times(up, y * half)))) };
+}
+// Where a point is in the picture, from -1 to 1 across and up. Null behind it.
+export function seen({ from, aim, lens }, point, shape = 16 / 9) {
+  const ahead = unit(less(aim, from)),
+    right = unit(cross(ahead, [0, 1, 0])),
+    off = less(point, from),
+    deep = dot(off, ahead) * tan((lens * PI) / 360);
+  return deep > 0.05 ? [dot(off, right) / (deep * shape), dot(off, cross(right, ahead)) / deep] : null;
 }
 // Where a line of sight goes into a box, or Infinity.
 function enters({ from, way }, { middle, axes, half }, spare) {
@@ -122,11 +131,12 @@ export function mount(piece, frame, share) {
   const point = framePoint(frame, share),
     half = thickness(frame) / 2;
   let next;
-  if (piece.kind === "screen") {
+  if (piece.kind === "screen" || piece.kind === "tube") {
+    const gap = piece.kind === "tube" ? piece.thick / 2 + 0.02 : undefined;
     const facing = turned([0, 0, 1], piece.turn);
     next = piece.angled
-      ? { ...piece, at: plus(point, times(facing, half + 0.14)) }
-      : flatOn(piece, frame, point, { facing, spin: piece.turn?.[2] ?? 0 });
+      ? { ...piece, at: plus(point, times(facing, half + (gap ?? 0.14))) }
+      : flatOn(piece, frame, point, { facing, spin: piece.turn?.[2] ?? 0, gap });
   } else {
     const along = frame.kind === "truss" ? turned([1, 0, 0], frame.turn) : [1, 0, 0];
     next = { ...piece, at: plus(point, abs(along[1]) > 0.75 ? [0, 0, half + 0.12] : [0, -half - 0.02, 0]) };
@@ -150,7 +160,7 @@ export function holder(piece, pieces, point = piece.at) {
 // Everything that goes with a frame when it moves.
 export const fixedTo = (pieces, frame) =>
   pieces.flatMap((piece, i) =>
-    i !== frame && isFixed(piece) && holder(piece, pieces)?.frame === frame ? [i] : [],
+    i !== frame && isClipped(piece) && holder(piece, pieces)?.frame === frame ? [i] : [],
   );
 
 const within = (piece) => {
@@ -182,7 +192,7 @@ export const added = (pieces, piece) => agreed(pieces, [...pieces, piece]);
 export function moved(pieces, index, to, { snap = true } = {}) {
   const piece = pieces[index],
     list = [...pieces];
-  if (isFixed(piece)) {
+  if (isClipped(piece)) {
     const on = holder(piece, pieces, to);
     list[index] = on ? mount(piece, pieces[on.frame], on.share) : within({ ...piece, at: to });
     return agreed(pieces, list);
@@ -225,7 +235,7 @@ export function changed(pieces, index, change) {
   );
   if (isFrame(piece) && shape)
     for (const i of fixedTo(pieces, index)) list[i] = mount(pieces[i], next, frameShare(piece, pieces[i].at));
-  if (isFixed(piece) && shape) {
+  if (isClipped(piece) && shape) {
     const on = holder(piece, pieces);
     if (on) list[index] = mount(next, pieces[on.frame], on.share);
   }
@@ -268,6 +278,9 @@ export function fitted(build, places) {
   );
   const same = ["wide", "high", "screen", "top"].every((name) => abs(build[name] - stage[name]) < 0.02);
   const { pieces } = build;
+  // A tube that is on a frame goes with it. One that isn't stands by itself.
+  const clipped = (piece) =>
+    isFixed(piece) || (isClipped(piece) && !piece.spin && (holder(piece, pieces)?.far ?? 9) < 0.2);
   const sized = (piece) => {
     if (all > 0.98) return { ...piece };
     const next = { ...piece };
@@ -279,7 +292,7 @@ export function fitted(build, places) {
   let list = pieces;
   if (!same) {
     list = pieces.map((piece) => {
-      if (piece.over || isFixed(piece)) return piece;
+      if (piece.over || clipped(piece)) return piece;
       const about = piece.about ? { about: place(piece.about) } : {};
       if (piece.kind === "truss" && !piece.spin) {
         const [a, b] = [0, 1].map((share) => place(framePoint(piece, share)));
@@ -297,7 +310,7 @@ export function fitted(build, places) {
       return low < deck + 0.09 && next.at[2] < front ? standing(next) : next;
     });
     pieces.forEach((piece, i) => {
-      if (piece.over || !isFixed(piece)) return;
+      if (piece.over || !clipped(piece)) return;
       const next = sized(piece),
         on = piece.spin ? null : holder(piece, pieces);
       if (piece.spin && piece.about) {

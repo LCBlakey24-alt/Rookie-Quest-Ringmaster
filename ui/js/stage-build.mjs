@@ -42,6 +42,8 @@ const lamp = (name, note) => ({
   scale: [0.5, 3, 1],
   tinted: true,
 });
+// How the light in a glass tube behaves. Every one is a slow change, seconds long.
+export const glows = ["still", "breathe", "run", "wave"];
 const metres = (least, most, usual, step = 0.1) => [least, most, usual, step];
 export const kinds = {
   mover: lamp("Moving light", "Small, turns and tilts"),
@@ -53,10 +55,18 @@ export const kinds = {
   tube: {
     group: "lighting",
     name: "Light tube",
+    note: "Clips on to a frame at any angle",
     tinted: true,
+    glows,
     sizes: { long: metres(0.3, 12, 2), thick: metres(0.03, 0.4, 0.07, 0.01) },
   },
-  orb: { group: "lighting", name: "Glowing ball", tinted: true, sizes: { r: metres(0.08, 1.6, 0.4, 0.02) } },
+  orb: {
+    group: "lighting",
+    name: "Glowing ball",
+    tinted: true,
+    glows,
+    sizes: { r: metres(0.08, 1.6, 0.4, 0.02) },
+  },
   screen: {
     group: "screens",
     name: "Wall of screens",
@@ -85,6 +95,7 @@ export const kinds = {
     group: "lighting",
     name: "Ring of light",
     tinted: true,
+    glows,
     sizes: { r: metres(0.15, 4, 1, 0.05), thick: metres(0.03, 0.3, 0.06, 0.01) },
   },
   block: { group: "scaffolding", name: "Corner block", sizes: { w: metres(0.16, 1.4, 0.4, 0.02) } },
@@ -313,6 +324,9 @@ const bottom = (box) => 2 * box.middle[1] - top(box);
 export const reach = { screen: 1.6, lamp: 0.5, any: 1.2 };
 export const isFrame = ({ kind }) => kind === "truss" || kind === "hoop" || kind === "block";
 export const isFixed = ({ kind, hang }) => kind === "screen" || (Boolean(kinds[kind].lamp) && hang !== false);
+// What the stage builder clips on to a frame and slides along it. A tube may
+// also stand or be held off a frame by an arm, so it isn't one of the above.
+export const isClipped = (piece) => isFixed(piece) || piece.kind === "tube";
 export const rules = {
   screen: "A screen has to be fixed to a frame. Put a frame within a metre and a half of it.",
   lamp: "A hanging light has to be clamped to a frame. Put it on one, or stand it on the floor.",
@@ -356,7 +370,7 @@ const backing = 0.17;
 // A screen laid flat on the side of a frame, at a point of the frame's own line.
 // `facing` is roughly which way it looks and `spin` turns it on the frame like a
 // picture on a wall.
-export function flatOn(screen, frame, point, { facing = [0, 0, 1], spin = 0 } = {}) {
+export function flatOn(screen, frame, point, { facing = [0, 0, 1], spin = 0, gap = backing } = {}) {
   const [{ axes }] = boxes(frame.kind === "hoop" ? { ...frame, kind: "block", w: frame.thick } : frame);
   // A round frame lies in one plane, so a screen lies along that.
   const line = frame.kind === "hoop" ? null : axes[0];
@@ -370,7 +384,7 @@ export function flatOn(screen, frame, point, { facing = [0, 0, 1], spin = 0 } = 
   const degrees = (v) => (v * 180) / PI;
   return {
     ...screen,
-    at: plus(point, times(normal, deep + backing)),
+    at: plus(point, times(normal, deep + gap)),
     turn: [degrees(Math.atan2(normal[0], normal[2])), degrees(-Math.asin(normal[1])), spin],
   };
 }
@@ -592,7 +606,7 @@ export function cleanPiece(raw) {
   if (raw.at.length !== 3 || !raw.at.every(Number.isFinite)) return null;
   const out = {
     kind: raw.kind,
-    at: raw.at.map((v, i) => near(number(v, least[i], most[i]))),
+    at: raw.at.map((v, i) => near(number(v, least[i], most[i]), 3)),
     ...(raw.over === true ? { over: true } : {}),
   };
   const turn = [0, 1, 2].map((i) => {
@@ -615,7 +629,8 @@ export function cleanPiece(raw) {
   }
   if (kind.finish) out.finish = kind.finish.includes(raw.finish) ? raw.finish : kind.finish[0];
   if (kind.shows && raw.shows === "video") out.shows = "video";
-  if (raw.kind === "screen" && raw.angled === true) out.angled = true;
+  if ((raw.kind === "screen" || raw.kind === "tube") && raw.angled === true) out.angled = true;
+  if (kind.glows?.includes(raw.glow) && raw.glow !== "still") out.glow = raw.glow;
   if (kind.lamp) {
     if (raw.hang === false) out.hang = false;
     out.pan = near(number(raw.pan, -180, 180, 0), 1);
@@ -641,6 +656,12 @@ export function cleanBuild(raw) {
     high: near(number(raw.high, 4, 14, 10.9)),
     screen: near(number(raw.screen, 2, 6, 4.7)),
     top: near(number(raw.top, 5, 11, 7.81)),
+    // The ramp that goes with it. stage-plan.mjs knows what each one can be.
+    ...Object.fromEntries(
+      ["ramp", "floor", "beams", "moves"].flatMap((part) =>
+        typeof raw[part] === "string" && /^[a-z]{1,12}$/.test(raw[part]) ? [[part, raw[part]]] : [],
+      ),
+    ),
     pieces,
   };
 }

@@ -8,6 +8,10 @@ const iron = 0x2c3542,
   black = 0x0c1018,
   slate = 0x2a3444;
 const tube = { finish: "tube", tinted: 1, seg: 6 };
+// How a tube glows, as ringside-solids.mjs has them. A ring runs the other way of
+// its own drawing.
+const glowOf = ({ kind, glow }) =>
+  ({ breathe: { glow: 2 }, run: { glow: kind === "ring" ? 4 : 3 }, wave: { glow: 5 } })[glow];
 // The usual colour of each finish.
 const usual = {
   steel: 0x5a6677,
@@ -120,13 +124,18 @@ function draw(set, place, piece, order) {
       kit.put("truss-block", at, { ...way, size: w / 0.48 });
       break;
     case "ring":
-      set.arc(...at, r, thick, colour, { ...way, ...tube, seg: max(16, Math.round(r * 24)) });
+      set.arc(...at, r, thick, colour, {
+        ...way,
+        ...tube,
+        ...glowOf(piece),
+        seg: max(16, Math.round(r * 24)),
+      });
       break;
     case "tube":
-      set.beam(to(-long / 2, 0, 0), to(long / 2, 0, 0), thick, colour, tube);
+      set.beam(to(-long / 2, 0, 0), to(long / 2, 0, 0), thick, colour, { ...tube, ...glowOf(piece) });
       break;
     case "orb":
-      set.ball(...at, r, colour, { finish: "tube", tinted: 1, seg: 14, rows: 10 });
+      set.ball(...at, r, colour, { ...tube, ...glowOf(piece), seg: 14, rows: 10 });
       break;
     case "screen": {
       const { across, up } = kit.cabinets(...at, w, h, way);

@@ -3,6 +3,7 @@
 // decoration goes. Plain numbers and names, free of the renderer. The booking
 // page has the same lists, with their descriptions, in arena-layout.js.
 
+import { looks } from "./lamp-plan.mjs";
 import { cleanBuild } from "./stage-build.mjs";
 
 // Where each part can go. "all" is every place at once.
@@ -12,7 +13,11 @@ export const ramps = ["slope", "level", "runway", "high"];
 // A raised walkway needs a building long enough for it. Anywhere smaller has a
 // runway in its place.
 export const longHalls = ["arena", "stadium"];
-export const floors = ["house", "steel", "carpet", "boards", "matting", "lit"];
+export const floors = ["house", "steel", "screen", "squares", "lit", "carpet", "boards", "matting"];
+// Moving lights down both sides of the ramp: what they shine on, and how they
+// move. The movements are the ones every other lamp has.
+export const beams = ["off", "ramp", "sky", "both"];
+export const moves = looks;
 
 // Each ready-made stage comes with a ramp, a floor and its own lights. A `tall`
 // one reaches well over the screen, so the camera takes it from further back. The
@@ -20,6 +25,18 @@ export const floors = ["house", "steel", "carpet", "boards", "matting", "lit"];
 // stage draws the front of its deck itself.
 export const stages = {
   house: { ramp: "slope", floor: "house", parts: {} },
+  // Shapes made of frames, screens, tubes and moving lights, in stage-shapes.mjs.
+  chevrons: { ramp: "slope", floor: "squares", beams: "both", moves: "wave", parts: {}, tall: true },
+  skyline: { ramp: "slope", floor: "screen", beams: "sky", moves: "fan", parts: {}, tall: true },
+  sunburst: { ramp: "runway", floor: "squares", beams: "sky", moves: "fan", parts: {}, tall: true },
+  checks: { ramp: "slope", floor: "screen", beams: "ramp", moves: "cross", parts: {}, tall: true },
+  wave: { ramp: "slope", floor: "lit", beams: "both", moves: "wave", parts: {}, tall: true },
+  frames: { ramp: "slope", floor: "steel", beams: "ramp", moves: "nod", parts: {}, tall: true },
+  honeycomb: { ramp: "slope", floor: "squares", beams: "ramp", moves: "circle", parts: {}, tall: true },
+  circles: { ramp: "runway", floor: "lit", beams: "sky", moves: "circle", parts: {}, tall: true },
+  lines: { ramp: "slope", floor: "steel", beams: "both", moves: "sweep", parts: {}, tall: true },
+  slant: { ramp: "slope", floor: "steel", beams: "sky", moves: "cross", parts: {}, tall: true },
+  diamonds: { ramp: "slope", floor: "screen", beams: "ramp", moves: "follow", parts: {}, tall: true },
   tunnel: { ramp: "slope", floor: "lit", parts: { tubes: "ramp" } },
   gantry: { ramp: "slope", floor: "steel", parts: { lamps: "overhead", struts: "ramp" } },
   curve: { ramp: "slope", floor: "lit", parts: { screens: "ramp" } },
@@ -38,13 +55,13 @@ export const stages = {
   catwalk: { ramp: "high", floor: "lit", parts: { lamps: "ramp" } },
   bow: { ramp: "slope", floor: "lit", parts: { tubes: "ramp" }, round: true },
   petals: { ramp: "slope", floor: "lit", parts: {}, round: true },
-  robots: { ramp: "slope", floor: "steel", parts: {} },
-  spider: { ramp: "slope", floor: "steel", parts: {}, tall: true },
   whirl: { ramp: "runway", floor: "lit", parts: {} },
   shatter: { ramp: "slope", floor: "lit", parts: {}, tall: true },
   wreck: { ramp: "level", floor: "steel", parts: {}, tall: true },
-  serpent: { ramp: "slope", floor: "matting", parts: {}, tall: true },
   upside: { ramp: "runway", floor: "carpet", parts: {}, tall: true },
+  robots: { ramp: "slope", floor: "steel", parts: {} },
+  spider: { ramp: "slope", floor: "steel", parts: {}, tall: true },
+  serpent: { ramp: "slope", floor: "matting", parts: {}, tall: true },
 };
 
 // A show may have a stage of the promotion's own, put together in the Arena
@@ -59,8 +76,8 @@ const own = (map, key) => (typeof key === "string" && Object.hasOwn(map, key) ? 
 export function stagePlan(show, tier = show?.venueTier) {
   const chosen = show?.arena ?? {};
   const id = own(stages, chosen.stage) ?? "house",
-    usual = stages[id],
-    build = designOf(chosen);
+    build = designOf(chosen),
+    usual = build ? { ramp: "slope", floor: "house", ...build, parts: {} } : stages[id];
   const floor = floors.includes(chosen.floor) ? chosen.floor : usual.floor;
   const spots = Object.fromEntries(
     parts.map((part) => {
@@ -78,6 +95,8 @@ export function stagePlan(show, tier = show?.venueTier) {
     round: Boolean(usual.round),
     tall: Boolean(build ? build.pieces.some(({ over, at }) => !over && at[1] > 9) : usual.tall),
     parts: spots,
+    beams: beams.includes(chosen.beams) ? chosen.beams : (usual.beams ?? "off"),
+    moves: moves.includes(chosen.moves) ? chosen.moves : (usual.moves ?? "sweep"),
   };
 }
 export const isAt = (plan, part, place) => plan.parts[part] === place || plan.parts[part] === "all";

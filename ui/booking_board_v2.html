@@ -296,6 +296,8 @@
       .stage-setup label{font-size:12px;color:var(--muted)}
       .stage-now{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:14px;align-items:center}
       .stage-setup img{display:block;width:100%;height:auto;border-radius:6px;background:#0b1324}
+      .stage-own p{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
+      .stage-own a{color:var(--gold);font-weight:700}
       .stage-list summary{cursor:pointer;color:var(--gold);font-weight:700}
       .stage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
       .stage-grid button{padding:0 0 7px;border:2px solid #2a3448;border-radius:8px;background:#0f1728;color:var(--text);font:inherit;font-size:13px;text-align:center;cursor:pointer;overflow:hidden}
@@ -589,7 +591,7 @@
     <script src="js/world-art.js"></script><script src="js/event-presentation.js"></script><script src="js/contenders.js"></script>
     <datalist id="rosterList"></datalist>
     <script src="js/ringmaster-state.js"></script>
-    <script src="js/ringmaster-sim.js"></script><script src="js/arena-layout.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script>
+    <script src="js/ringmaster-sim.js"></script><script src="js/arena-layout.js"></script><script src="js/stage-designs.js"></script><script src="js/calendar.js"></script><script src="js/talent-photos.js"></script><script src="js/talent.js"></script><script src="js/roster.js"></script><script src="js/locker.js"></script>
     <script src="js/ringside-context.js"></script>
     <script src="js/stories.js"></script><script src="js/promotion.js"></script>
     <script src="js/sponsors.js"></script><script src="js/finance.js"></script><script src="js/inbox.js"></script><script src="js/territory.js"></script><script src="js/tv.js"></script><script src="js/seasons.js"></script><script src="js/owner.js"></script>
@@ -1084,7 +1086,7 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
         space.oninput=()=>{document.getElementById("ringsideMetres").value=Number(space.value).toFixed(1)+" m";drawPlan();};
         space.onchange=()=>RingmasterCalendar.setPlan(showDate.week,{arena:{ringside:Number(space.value)}});
         const stageSetup=document.getElementById("stageSetup");
-        import("./js/stage-picker.mjs").then(({stagePicker})=>{if(stageSetup.isConnected)stagePicker(stageSetup,{layout:RingmasterArenaLayout,arena:showDate.arena,save:part=>RingmasterCalendar.setPlan(showDate.week,{arena:part}).arena});});
+        import("./js/stage-picker.mjs").then(({stagePicker})=>{if(stageSetup.isConnected)stagePicker(stageSetup,{layout:RingmasterArenaLayout,designs:RingmasterStageDesigns,arena:showDate.arena,save:part=>RingmasterCalendar.setPlan(showDate.week,{arena:part}).arena});});
         document.getElementById("venueChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{venue:ev.target.value});render();};
         document.getElementById("priceChoice").onchange=ev=>{RingmasterCalendar.setPlan(showDate.week,{price:ev.target.value});renderDateBrief();};
         document.getElementById("ringSponsor").onchange=ev=>{RingmasterSponsors.setRing(showDate.week,ev.target.value);renderDateBrief();render();};
