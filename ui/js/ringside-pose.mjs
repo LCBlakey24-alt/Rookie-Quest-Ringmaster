@@ -14,6 +14,7 @@ import {
 } from "./ringside-footwork.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { isSlam, slamPose, slamLine, slamSettle } from "./ringside-slams.mjs";
+import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -1347,6 +1348,7 @@ function perform(side, frame, M, scale) {
   // ring coordinates into each wrestler's scaled local coordinates.
   const halfSpan = (gap) => (key === "turn" ? Math.min(0.558, gap * 0.414) : gap * 0.394);
   if (key === "wristlock") return wristlock(lead, frame, scale);
+  if (isFlip(b)) return flipPose(stance(), b, lead, u, scale);
   if (key === "cover") return nearFall(lead, frame, M, scale);
   if (key === "knee") return shortArmKnee(lead, frame, scale);
   if (key === "dropkick") return dropkick(stance(), lead, frame, scale);
@@ -1742,7 +1744,9 @@ function officialRoute(sec, clock, t, sample, sign, decision) {
   if (beat?.key) {
     const r = sample.u + (sec - clock) / beat.length;
     if (beat.attempt?.counts) {
-      approach(envelope(r, 0.096, 0.327, 0.733, 0.909));
+      // Stay clear of a sunset flip until the opponent is down.
+      const wait = beat.attempt.impact - 0.255;
+      approach(envelope(r, 0.096 + wait, 0.327 + wait, 0.733, 0.909));
       // Rock back as the shoulder rises. The far hand sweeps through
       // the counting lane when the defender rolls onto their side.
       const back = envelope(r, beat.attempt.escape, beat.attempt.escape + 0.044, 0.708, 0.878);
@@ -1814,7 +1818,7 @@ export function official(m, t, M, sample, scale = { x: 1, y: 1 }, pair) {
   const decision = M.decision(m);
   const count = attempt
     ? attempt.counts
-      ? envelope(u, 0.249, 0.374, attempt.escape + 0.036, 0.763)
+      ? envelope(u, attempt.impact - 0.006, attempt.impact + 0.119, attempt.escape + 0.036, 0.763)
       : 0
     : !decision
       ? envelope(t, 20.01, 20.88, 23.05, 23.97)

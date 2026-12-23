@@ -216,6 +216,8 @@ In **Try 3D**, select **Broadcast** and use **Moves / practice**. Pause during t
 | **Leg hook** | The arm on the foot side of the cover scoops under the near calf. The other arm reaches over the far shoulder. Use Orbit to check from the opposite side. |
 | **Tired cover** | The wrestler turns less, drops their hips and spreads their arms across the chest. Both of the defender’s boots stay down through the count. |
 
+Some quick and technical wrestlers use a [sunset flip](#sunset-flip) instead of the leg hook in shows booked from this build on.
+
 On **Auto cover**, the wrestler making the attempt uses a tired cover when their starting fatigue plus 1.8 points per elapsed booked minute reaches 60. Tag matches use the active partner and 1.1 points per minute. This is a playback rule. It spends no energy and changes no saved results.
 
 Run `npm run test:pins` to check for intersecting triangles between the two posed bodies. The audit samples both sides, both body models and opposite build extremes during the entry, counts and release. It also checks which leg is higher and requires the correct hand to come within 25 mm of the knee or upper calf at each hook count. For all nine width pairings use `npm run test:pins -- --builds`. Add `--counts` to isolate the slaps. To inspect an individual moment, run `node tools/audit_pinfalls.mjs near hook 1 female:0.92 male:1.14 .446 --gaps`. The first model is the covering wrestler.
@@ -469,9 +471,10 @@ Three more slams share the powerbomb's place in a match. All are authored keyfra
 | --- | --- | --- |
 | None | Pop-up powerbomb | Classic powerbomb |
 | `moves: 1` | Pop-up, driver | Classic, spinebuster |
-| `moves: 2`, stamped by this build | Pop-up, driver, cutter | Classic, spinebuster, cutter |
+| `moves: 2` | Pop-up, driver, cutter | Classic, spinebuster, cutter |
+| `moves: 3`, stamped by this build | As book 2 | As book 2 |
 
-Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and in the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
+The third book changes pins, not throws: see [Sunset flip](#sunset-flip). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
 **Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
@@ -480,6 +483,27 @@ Each wrestler's powerbombs take turns through their row. The wrestler's own ID d
 Known limits: limbs still brush. Measured with capsules round the bones over six build pairings, the deepest overlap is 12.2 cm in the spinebuster (thigh against thigh as the attacker ducks in) and 14.7 cm in the driver (the small attacker's forearm against a heavier opponent's chest during the hoist). The cutter's worst is 12.3 cm (a heavy attacker's forearm against a small opponent's chest just before the catch), and the two heads brush by up to 8.8 cm as one passes the other. The classic powerbomb's worst is about 12 cm. The hands follow the body and are not a simulated grip. The opponent turns at the far ropes and that strand kicks on the clock, but there is no contact solve between the back and the rope. None of the three ends in a pin of its own.
 
 `tests/browser/slams.test.cjs` checks that a match only shows moves from its own book and nothing else in it moves, that the spinebuster lands flat with the attacker on both knees, that the driver ends in a sit-out with the head clear, that the cutter lifts the opponent over the attacker's head and lands both with the heads together, and that no joint jumps between frames for either corner. It also seeks in a shuffled order and expects the same poses. `npm run test:motion` and `tests/browser/joint-limits.test.cjs` include all three.
+
+### Sunset flip
+
+A pin that comes out of a leap instead of a takedown. It takes the place of the leg hook in some pin attempts. The keyframes are in `ui/js/ringside-flips.mjs`, drawn from a clip supplied by the project owner on the same terms as the slams above.
+
+| Moment | What to look for |
+| --- | --- |
+| **Vault** | The opponent comes in with the head down. The attacker puts both hands on their back, straddles the shoulders and dives over. |
+| **Roll** | The attacker takes the waist from behind and rolls through on to the seat. The opponent grabs at the legs, is pulled off balance and sits back over the attacker. |
+| **Count** | The opponent lies on the shoulder blades with the hips in the attacker's lap and both legs held. The arms lie out flat. The referee counts two. |
+| **Escape** | The legs kick free, the arms come in to the chest and the opponent goes over backwards on to the knees. The attacker catches themselves on both hands. |
+
+**Which matches show it.** Only shows booked under move book 3 or later. The attacker must fight as a quick or technical wrestler and still have the energy for a leg hook on [Auto cover](#pinfalls), and each wrestler uses it on alternate weeks. A tired attacker still drapes across the chest. Archived reports keep the pins they were watched with. The booked result, the exchange's place on the clock and everything outside that one pin are the same in either book. The first slap comes 1.1 seconds after the landing and the second 0.78 seconds later, as in any pin. The leg hook and tired cover buttons do nothing to a flip, which has no leg to hook. The deciding pin is never a sunset flip.
+
+**Different builds.** The attacker stays against the opponent's back on the way over whatever the two sizes are. For the count each opponent is set down on their own skin, at the shoulder blades or the back of the skull, so both body models lie on the canvas.
+
+**Cameras.** Broadcast comes down to a low three-quarter view for the count and rises with the escape. The Mat camera now stays low through every pin attempt; before, it rose behind the caption bar and hid ordinary pins too.
+
+Known limits: limbs still brush. With capsules round the bones over six build pairings, the deepest overlap is 12.0 cm, where the attacker's thighs pass the opponent's upper arms in the dive. The attacker's forearms sit up to 10.9 cm into the opponent's thighs through the hold. During the count the shoulder blades are between 1 and 4 cm above the canvas, depending on the build, and the head is about 1 cm above it. The rig's neck does not bend as far as a person's, so the hips are lower than in a real one. The move is authored throughout, with no landing physics. It was checked in headless software WebGL, not on a graphics card.
+
+`tests/browser/flips.test.cjs` checks which matches show it, that nothing else in the match moves, the captions and count, the vault, fold and hold for four build pairings from both corners, the mirror image down to the fingers, per-frame steps and shuffled seeks. `tests/browser/pin-canvas.test.cjs` skins the real body meshes and checks that neither goes more than 6 mm into the moving deck from the landing to the knees, and that the shoulders are down at both slaps. `npm run test:motion` and `tests/browser/joint-limits.test.cjs` include it.
 
 ### Standing pop-up (viewer only)
 
@@ -651,7 +675,7 @@ The [joint motion diagrams in 38 CFR § 4.71, plates I and II](https://www.law.c
 
 - The [WWE 2K26 Steam listing](https://store.steampowered.com/app/3717070/WWE_2K26/) includes the launch trailer (Steam video 257301096, 00:48–00:52) and Showcase trailer (257283676, 00:37–00:39). Frame review covered the order of hand control, knee lift, release and recoil, then the shift across a cover, leg collection and the official’s position. YouTube playback was unavailable during this review.
 
-- Three short clips supplied by the project owner: a spinebuster, a caught kick into a back-to-back sit-out driver and a pop-up cutter. Frame review covered the run, kick, duck, lift, turn, landing and recovery. They show real performers, so no clip or frame from them is kept in the repository. See [Spinebuster, back-to-back driver and pop-up cutter](#spinebuster-back-to-back-driver-and-pop-up-cutter).
+- Four short clips supplied by the project owner: a spinebuster, a caught kick into a back-to-back sit-out driver, a pop-up cutter and a sunset flip. Frame review covered the run, kick, duck, lift, vault, turn, landing, hold and recovery. They show real performers, so no clip or frame from them is kept in the repository. See [Spinebuster, back-to-back driver and pop-up cutter](#spinebuster-back-to-back-driver-and-pop-up-cutter) and [Sunset flip](#sunset-flip).
 
 Only the public reference clips and excerpts, and the supplied clips, were inspected. No broadcast video, likeness or audio is embedded in the game. The movement study informed hand-authored changes and repeatable checks. No model was trained on these recordings.
 

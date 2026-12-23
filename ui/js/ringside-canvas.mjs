@@ -9,8 +9,11 @@ import {
 } from "../vendor/three/three.module.min.js";
 import { poseRig } from "./ringside-pose.mjs";
 import { flatBack } from "./ringside-slams.mjs";
+import { isFlip } from "./ringside-flips.mjs";
 
 export const canvasWidth = 5.43;
+// The furthest the springs under the boards give, however hard the landing.
+export const deepest = 0.119;
 const segments = 80;
 const duration = 0.94;
 const up = new Vector3(0, 1, 0);
@@ -50,6 +53,7 @@ export function footprints(event, poses, rigs) {
     powerbomb: 1.08,
     driver: 0.7,
     cutter: 0.86,
+    sunset: 0.5,
     suplex: 0.91,
     chokeslam: 1,
     cover: 0.72,
@@ -58,9 +62,9 @@ export function footprints(event, poses, rigs) {
     kick: 0.82,
     aerial: 1.14,
   };
-  // A sit-out loads the deck under the attacker's seat as well, and a
-  // cutter puts both of them down flat.
-  const both = ["suplex", "dropkick", "driver", "cutter"].includes(kind);
+  // A sit-out loads the deck under the attacker's seat as well, a cutter
+  // puts both of them down flat and a sunset flip rolls both over it.
+  const both = ["suplex", "dropkick", "driver", "cutter", "sunset"].includes(kind);
   const sides = both ? [receiver, 1 - receiver] : [receiver];
   return sides.map((side) => {
     const p = poses[side],
@@ -92,7 +96,7 @@ function displacement(x, z, loads, time, press) {
     const wave = lag > 0 ? -0.081 * Math.sin(35 * lag) * Math.exp(-lag * 10.5 - 0.56 * r) : 0;
     height += s.weight * (press * Math.exp(-r2 * 3.7) + wave * smooth(r / 0.54));
   }
-  return Math.max(-0.119, height);
+  return Math.max(-deepest, height);
 }
 
 export function canvasDeck() {
@@ -270,7 +274,7 @@ function seatBack(p, joints, floor) {
 // bob once pinned. Keep the landing recoil and the kickout shoulder lift.
 export function fitPinSupport(poses, rigs, { beat, u, t }, m, M) {
   const attempt = beat?.key === "cover" && beat.attempt;
-  if (!attempt && (beat || t < 20.1 || !M.pin(m))) return;
+  if (isFlip(beat) || (!attempt && (beat || t < 20.1 || !M.pin(m)))) return;
   const lead = attempt ? beat.offense : m.winner;
   const side = 1 - lead;
   const p = poses[side];

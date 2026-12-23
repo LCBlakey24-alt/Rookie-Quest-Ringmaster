@@ -413,8 +413,15 @@
     cover: "Pin attempt",
     knee: "Short-arm knee",
   };
-  // Two more slams share the powerbomb's place on the match clock.
-  const slamTitles = { spinebuster: "Spinebuster", driver: "Back-to-back driver", cutter: "Pop-up cutter" };
+  // Later moves share the place of an older one on the match clock.
+  const formTitles = {
+    spinebuster: "Spinebuster",
+    driver: "Back-to-back driver",
+    cutter: "Pop-up cutter",
+    sunset: "Sunset flip",
+  };
+  // A fixed number for each wrestler, so their turns do not all line up.
+  const tally = (uid) => [...String(uid)].reduce((n, c) => n + c.charCodeAt(0), 0);
   const hitName = {
     clothesline: "Clothesline",
     dropkick: "Both boots connect!",
@@ -553,22 +560,33 @@
         const { key, offense, ai, fatigue: base } = plan ? plan[i] : legacy(i, active, progress);
         const fatigue = ai ? ai.energy.map((n) => 1 - n) : base;
         const heavy = /power|brawl/i.test(m.teams[offense][active].look.style);
-        let attempt;
+        let attempt, form;
         if (key === "wristlock") {
           attempt = { escape: 0.627 };
           cue(start + total * 0.285, "thud");
           cue(start + total * 0.48, "crowd", { heat: 0.48 });
         } else if (key === "cover") {
+          const style = coverStyle(m, offense, m.minutes * progress, active);
+          // The third book: a quick or technical wrestler with the legs left
+          // for it goes over the top into a sunset flip every other week.
+          const { moves, week } = m.context ?? {};
+          if (moves >= 3 && style === "hook" && /^(air|mat)$/.test(ai?.kind)) {
+            if ((tally(m.teams[offense][active].uid) + (week || 0)) % 2) form = "sunset";
+          }
           // The official counts in real seconds even when exchange lengths vary.
-          const counts = [0.446, 0.446 + 0.78 / total];
+          const impact = form ? 0.36 : 0.255;
+          const one = form ? impact + 1.1 / total : 0.446;
+          const counts = [one, one + 0.78 / total];
           attempt = {
-            coverStyle: coverStyle(m, offense, m.minutes * progress, active),
+            ...(!form && { coverStyle: style }),
             counts,
             escape: counts[1] + (0.51 + 0.12 * fatigue[1 - offense]) / total,
-            impact: 0.255,
+            impact,
           };
-          cue(start + total * attempt.impact, "slam");
-          cue(start + total * 0.3, "crowd", { heat: 0.58 });
+          // The attacker rolls in under them before the opponent lands.
+          if (form) cue(start + total * impact - 0.27, "thud");
+          cue(start + total * impact, "slam");
+          cue(start + total * (form ? 0.405 : 0.3), "crowd", { heat: 0.58 });
           for (const f of counts) cue(start + total * f, "count");
           cue(start + total * attempt.escape, "thud");
         }
@@ -627,14 +645,14 @@
         // Read from the roster, so no seeded draw or later beat changes.
         const popup =
           key === "powerbomb" && /fly|lucha|aerial|strik/i.test(m.teams[1 - offense][active].look.style);
-        let form = popup ? "popup" : undefined;
+        if (popup) form = "popup";
         // Newer reports take turns between the slams. One who likes to kick
         // has the kick caught, one who stands and fights is run off the
         // ropes. Each attacker's own turn sets which comes first.
         if (key === "powerbomb" && m.context?.moves >= 1) {
           const { moves, week } = m.context;
           const { uid } = m.teams[offense][active];
-          const turn = (bombs[uid] = (bombs[uid] ?? [...String(uid)].reduce((n, c) => n + c.charCodeAt(0), 0)) + 1);
+          const turn = (bombs[uid] = (bombs[uid] ?? tally(uid)) + 1);
           // The second book adds the cutter as a third turn, and moves the
           // whole order on each week.
           const order = moves >= 2 ? (turn + (week || 0)) % 3 : turn % 2;
@@ -648,8 +666,8 @@
         // back this way, whichever corner the attacker comes from. The draw
         // still happens, so every later beat stays where it was.
         let variant = pick(2) ? 1 : -1;
-        if (slamTitles[form]) variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
-        const title = slamTitles[form] || titles[key];
+        if (formTitles[form]) variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
+        const title = formTitles[form] || titles[key];
         add(start, title);
         append(start, total, anchor, {
           key,
@@ -711,12 +729,13 @@
         const point = (f) => beat.start + f * beat.length;
         if (time + 1e-9 >= point(attempt.escape)) {
           label = u >= 0.8 ? "Back to their feet" : attempt.counts ? "Kickout!" : "Rope break!";
-        } else if (attempt.counts && u > 0.33) {
+        } else if (attempt.counts && u > (beat.form ? attempt.impact : 0.33)) {
           call = attempt.counts.filter((f) => time + 1e-9 >= point(f)).length;
-          label = ["Cover!", "One…", "Two…"][call];
+          label = [beat.form ? beat.title + "!" : "Cover!", "One…", "Two…"][call];
         } else if (beat.key === "wristlock" && u >= 0.36) label = "Reaching for the ropes";
       }
-      const style = attempt?.coverStyle ?? (pin(m) ? coverStyle(m) : undefined);
+      // A sunset flip has no leg to hook, so there is no cover to choose.
+      const style = attempt?.coverStyle ?? (pin(m) && !(attempt && beat.form) ? coverStyle(m) : undefined);
       // Back-to-back exchanges hand over to one another. The opening, tag
       // and finish keep their own settled stance on either side.
       const joined = (a, b) => (a?.key && b?.key && Math.abs(a.start + a.length - b.start) < 1e-6 ? 1 : 0);

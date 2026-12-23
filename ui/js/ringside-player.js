@@ -158,7 +158,7 @@
         for (const { at, title } of schedule.chapters) {
           const option = timedOption(at, title);
           const beat = schedule.at(at).beat;
-          if (beat?.attempt?.counts) nearFall = true;
+          if (beat?.attempt?.coverStyle) nearFall = true;
           // Keep a short jump list even on a long card. Every exchange
           // remains available, in sequence, in the complete timeline.
           if (
@@ -202,7 +202,8 @@
       const frame = replay ? replay.source.at(replay.time) : schedule.at(time);
       if (replay) frame.replay = true;
       const sample = { ...frame };
-      if (use3D && cover.value !== "auto") sample.coverStyle = cover.value;
+      if (use3D && cover.value !== "auto" && !(sample.beat?.attempt && sample.beat.form))
+        sample.coverStyle = cover.value;
       if (use3D && scripted) sample.scriptedLandings = true;
       if (use3D && sample.label === "Cover!") {
         sample.label = sample.coverStyle === "press" ? "Tired cover" : "Leg hook";

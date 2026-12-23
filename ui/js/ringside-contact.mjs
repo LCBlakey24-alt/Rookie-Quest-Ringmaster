@@ -11,6 +11,7 @@ import { gripSurface } from "./ringside-hands.mjs";
 import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
+import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 
 const up = new Vector3(0, 1, 0);
 function smooth(x, a, b) {
@@ -83,6 +84,10 @@ function body(p, { scale, joints }, side) {
     bounds,
     move,
     reach,
+    // Which of the two bind meshes this is, and how high a point on its trunk
+    // or head stands above the flat canvas. Points are in the bind pose.
+    build: joints[1].z > -0.04 ? 0 : 1,
+    height: (j, at) => origin.y + new Vector3(...at).applyMatrix4(torso[j]).y * scale.y,
     // Height of the shoulders above the pelvis in the rest pose, unscaled.
     shoulderRest: joints[5].y,
     // Ring-space offsets in the rig's own unscaled frame, where the arm
@@ -500,7 +505,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
     }
   }
   // A slam's own keyframes keep the pair apart while they are in the hold.
-  separate(a, b, isSlam(beat) ? 1 - slamHold(beat, u) : 1);
+  separate(a, b, isSlam(beat) ? 1 - slamHold(beat, u) : isFlip(beat) ? 1 - flipHold(beat, u) : 1);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
     if (lock) {
@@ -547,6 +552,8 @@ export function contact(poses, rigs, frame, m, M, sample) {
     lead.reach(lead.p.hands[1], hand.clone().lerp(receiver.shoulders[1], 0.39), w);
   } else if (isSlam(beat)) {
     slamContact(lead, receiver, beat, u);
+  } else if (isFlip(beat)) {
+    flipContact(lead, receiver, beat, u);
   } else if (["powerbomb", "suplex", "chokeslam"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }

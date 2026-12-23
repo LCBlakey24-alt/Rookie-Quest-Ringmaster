@@ -246,6 +246,13 @@
       if (u < turnover(b)) return who + " ducks under the cross.";
       return who + " turns the exchange around on " + rival + ".";
     }
+    if (key === "cover" && b.form) {
+      const left = (b.attempt.impact - u) * b.length;
+      if (left > 1.7) return rival + " charges at " + who + ", head down.";
+      if (left > 0) return who + " goes over the top and takes the waist. Sunset flip!";
+      if (u < b.attempt.escape) return who + " has " + rival + " folded up. The referee counts.";
+      return rival + " kicks free at two and rolls through!";
+    }
     if (key === "cover") {
       if (u < b.attempt.impact) {
         if (lifts.includes(ai.setup)) return who + " follows the lift with another takedown.";

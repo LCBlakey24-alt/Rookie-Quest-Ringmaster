@@ -384,6 +384,20 @@ for (const model of ["male", "female"]) {
         );
       if (beat?.walk === side)
         inspect("entrance", (t) => entrance(run.at(at + t), 0, rigs[side].scale), 0, 6.99);
+      if (beat?.key === "cover")
+        for (const offense of [0, 1]) {
+          // The fixture has no move book. Give its pin a sunset flip's timing.
+          const after = (sec) => 0.36 + sec / beat.length;
+          const attempt = { impact: 0.36, counts: [after(1.1), after(1.88)], escape: after(2.45) };
+          const flip = { ...beat, offense, form: "sunset", landing: 0.36, attempt };
+          const frame = (t) => ({ ...run.at(t + at), beat: flip, u: t / flip.length });
+          inspect(
+            ["cover sunset", offense, side].join(" "),
+            (t) => activePoses(m0, tracks, rigs, frame(t), M)[side],
+            0,
+            beat.length - 1 / hz,
+          );
+        }
       if (beat?.key === "powerbomb")
         for (const offense of [0, 1]) {
           for (const form of ["popup", "spinebuster", "driver", "cutter"]) {
