@@ -139,11 +139,12 @@ const spinebuster = {
         [-3.3, -0.62, 0.04, 0.885, -0.42, 0.04, 0.18, -0.34],
         [-2.85, -0.6, 0.09, 0.92, face, 0, 0.12, -0.18],
         [-1.95, -0.53, 0.14, 0.915, face, 0, 0.12, -0.05],
-        [-1.5, -0.5, 0.15, 0.85, face, 0.08, 0.2, 0],
-        [-1.25, -0.52, 0.136, 0.6, face, 0.34, 0.34, 0, -0.2],
-        [-1.06, -0.52, 0.136, 0.475, face, 0.47, 0.36, 0, -0.3],
-        [-0.96, -0.505, 0.147, 0.5, face, 0.43, 0.34, 0, -0.2],
-        [-0.8, -0.47, 0.17, 0.72, face, 0.19, 0.2, 0, -0.05],
+        // Hips back, so the knees stay short of the opponent's legs.
+        [-1.5, -0.53, 0.13, 0.85, face, 0.1, 0.22, 0],
+        [-1.25, -0.63, 0.06, 0.68, face, 0.38, 0.36, 0, -0.3],
+        [-1.06, -0.645, 0.047, 0.615, face, 0.46, 0.38, 0, -0.4],
+        [-0.96, -0.615, 0.068, 0.63, face, 0.43, 0.36, 0, -0.3],
+        [-0.8, -0.5, 0.15, 0.76, face, 0.24, 0.24, 0, -0.05],
         [-0.67, -0.455, 0.18, 0.905, -0.5, -0.02, 0.02],
         [-0.54, -0.46, 0.2, 0.945, -0.12, -0.08, -0.04],
         [-0.4, -0.475, 0.215, 0.94, 0.45, -0.05, 0],
@@ -186,10 +187,13 @@ const spinebuster = {
         [-3.3, 0.3, 0.32, 0.4],
         [-1.9, 0.3, 0.3, 0.42],
         // One arm sweeps up and round, the other reaches low.
-        [-1.45, 0.5, 0.72, 0.3],
-        [-1.22, 0.42, 0.5, 0.5],
-        [-1.02, 0.26, 0.36, 0.55],
+        [-1.45, 0.52, 0.72, 0.3],
+        [-1.22, 0.46, 0.7, 0.42],
+        // Past the ribs first, then round the back.
+        [-1.02, 0.16, 0.66, 0.6],
+        [-0.9, 0.26, 0.36, 0.55],
         [-0.2, 0.26, 0.36, 0.5],
+        [-0.08, 0.42, 0.34, 0.46],
         [0.1, 0.34, 0.3, 0.42],
         [0.55, 0.3, 0.02, 0.26],
         [1.2, 0.27, -0.04, 0.24],
@@ -199,10 +203,12 @@ const spinebuster = {
         [-3.3, -0.32, 0.4, 0.5],
         [-2.7, -0.32, 0.36, 0.42],
         [-1.9, -0.3, 0.3, 0.42],
-        [-1.45, -0.42, 0.12, 0.52],
-        [-1.22, -0.4, 0.2, 0.58],
-        [-1.02, -0.26, 0.36, 0.55],
+        [-1.45, -0.5, 0.22, 0.46],
+        [-1.22, -0.58, 0.56, 0.42],
+        [-1.02, -0.58, 0.68, 0.52],
+        [-0.9, -0.42, 0.46, 0.55],
         [-0.2, -0.26, 0.36, 0.5],
+        [-0.08, -0.42, 0.34, 0.46],
         [0.1, -0.34, 0.3, 0.42],
         [0.55, -0.3, 0.02, 0.26],
         [1.2, -0.27, -0.04, 0.24],
@@ -226,23 +232,23 @@ const spinebuster = {
       [-0.9, -0.3, 0.55, 0.93, face, 0, 0.06],
     ]),
     carried: track([
-      [-1.1, 0.6, -0.23, 0.91, 0, 0.02, 0.06],
-      [-0.98, 0.51, -0.23, 0.92, 0, 0.06, 0.16],
-      [-0.86, 0.43, -0.22, 1.03, 0, 0.05, 0.2],
-      [-0.72, 0.35, -0.18, 1.25, 0, 0.0, 0.16],
-      [-0.58, 0.31, -0.14, 1.345, 0, 0.0, 0.12],
-      [-0.42, 0.31, -0.14, 1.345, 0, -0.04, 0.12],
-      [-0.29, 0.36, -0.15, 1.27, 0, -0.32, 0.12],
-      [-0.18, 0.44, -0.14, 0.98, 0, -0.85, 0.08],
-      [-0.09, 0.5, -0.09, 0.6, 0, -1.3, 0.04],
+      [-1.1, 0.77, -0.27, 0.91, 0, 0.02, 0.06],
+      [-0.98, 0.68, -0.27, 0.92, 0, 0.06, 0.16],
+      [-0.86, 0.52, -0.26, 1.03, 0, 0.05, 0.2],
+      [-0.72, 0.37, -0.24, 1.25, 0, 0.0, 0.16],
+      [-0.58, 0.33, -0.21, 1.345, 0, 0.0, 0.12],
+      [-0.42, 0.33, -0.2, 1.345, 0, -0.04, 0.12],
+      [-0.29, 0.42, -0.18, 1.27, 0, -0.32, 0.12],
+      [-0.18, 0.53, -0.14, 0.98, 0, -0.85, 0.08],
+      [-0.09, 0.57, -0.08, 0.6, 0, -1.3, 0.04],
       [0, seatGap, -0.03, 0.149, 0, -1.571, 0],
     ]),
     loose: [
       // Weight, foot, sole angle, then where the knee points.
       track([
         [-1.0, 0, 0.17, -0.86, 0, 0, 0.3, 0, 1],
-        [-0.86, 1, 0.24, -0.85, -0.1, 0.3, 0.6, 0, 1],
-        [-0.7, 1, 0.6, -0.62, -0.02, 0.3, 1.4, 0, 1],
+        [-0.86, 1, 0.34, -0.84, -0.02, 0.3, 0.9, 0, 1],
+        [-0.7, 1, 0.68, -0.58, 0.04, 0.3, 1.5, 0, 1],
         [-0.55, 1, 0.78, -0.5, 0.06, 0.2, 1.5, 0.1, 1],
         [-0.35, 1, 0.74, -0.54, 0.12, 0.2, 1.4, 0.1, 1],
         [-0.15, 1, 0.6, -0.6, 0.2, 0.1, 1.2, 0.1, 1],
@@ -250,8 +256,10 @@ const spinebuster = {
       ]),
       track([
         [-1.0, 0, -0.17, -0.86, 0, 0, -0.3, 0, 1],
-        [-0.86, 1, -0.24, -0.86, -0.02, 0.2, -0.6, 0, 1],
-        [-0.7, 1, -0.58, -0.65, 0, 0.3, -1.4, 0, 1],
+        // It trails until the attacker's knee has straightened past it.
+        [-0.86, 1, -0.2, -0.83, -0.18, 0.4, -0.5, 0, 1],
+        [-0.74, 1, -0.42, -0.74, -0.18, 0.5, -1.1, 0, 1],
+        [-0.64, 1, -0.7, -0.58, -0.02, 0.3, -1.5, 0.1, 1],
         [-0.55, 1, -0.76, -0.52, 0.1, 0.2, -1.5, 0.1, 1],
         [-0.35, 1, -0.74, -0.5, 0.2, 0.2, -1.4, 0.1, 1],
         // This leg is flung highest and comes down last.
@@ -993,6 +1001,8 @@ export function view(actor, mirrored) {
     hand: (i, at, w) => actor.reach(p.hands[k(i)], at, w),
     foot: (i, at, w) => actor.reach(p.feet[k(i)], at, w),
     grip: (i, at, centre, radius, w) => gripSurface(actor, k(i), at, centre, radius, w),
+    // Set a boot down further to the left.
+    step: (i, left, w) => (p.feet[k(i)].x += m * left * w),
     // How closely the palm still follows what it holds.
     ease: (i, w) => p.grips?.[k(i)] && (p.grips[k(i)].weight *= w),
     // Hold on at the canvas instead of laying the palm flat on it.
@@ -1048,9 +1058,9 @@ function spinebusterGrips(a, b, t) {
     a.curl(1, 0.75, whip);
   }
   const hug = span(t, -1.03, -0.88, -0.2, -0.05);
-  const clasp = span(t, -1.02, -0.86, -0.36, -0.17);
   for (const i of [0, 1]) {
     const d = i ? 1 : -1;
+    const clasp = span(t, -1.02, -0.86 + 0.1 * i, -0.36, -0.17);
     if (hug) {
       const centre = b.actor.origin.clone().lerp(b.actor.waist, 0.55);
       const hold = centre
@@ -1060,29 +1070,55 @@ function spinebusterGrips(a, b, t) {
         .addScaledVector(b.spine, i ? 0.03 : -0.04);
       // One hand leaves early for the canvas.
       a.grip(i, hold, centre, 0.13, hug * (i ? 1 : 1 - smooth(t, -0.24, -0.1)));
-      a.elbow(i, [-d, -0.25, 0.1], hug);
+      // The elbows come up over the opponent's thighs on the way down.
+      const over = smooth(t, -0.34, -0.2);
+      a.elbow(i, [mix(-d, -0.3 * d, over), mix(-0.25, 1, over), 0.1], hug);
       a.curl(i, 0.4, hug);
     }
     if (clasp) {
-      const centre = a.actor.waist.clone().lerp(a.actor.neck, 0.72);
+      // One arm goes over the attacker's back. The other hand holds the
+      // shoulder, clear of the head between them.
+      const centre = i ? a.shoulder(0).clone() : a.actor.waist.clone().lerp(a.actor.neck, 0.72);
       const hold = centre
         .clone()
-        .addScaledVector(a.front, -0.15)
-        .addScaledVector(a.across, d * 0.05)
-        .addScaledVector(a.spine, i ? 0.03 : -0.05);
-      b.grip(i, hold, centre, 0.13, clasp);
+        .addScaledVector(a.front, i ? -0.03 : -0.15)
+        .addScaledVector(a.across, i ? 0.05 : -0.05)
+        .addScaledVector(a.spine, i ? 0.09 : -0.05);
+      b.grip(i, hold, centre, i ? 0.1 : 0.13, clasp);
       b.elbow(i, [-d, -0.35, 0.2], clasp);
     }
   }
-  // The free hand comes down ahead of the shoulder and takes the attacker's
-  // weight off the opponent, then pushes back up.
-  const post = span(t, -0.14, -0.005, 0.24, 0.5);
-  if (post) {
-    const palm = a.beside(0.66, 0.44, 0);
-    palm.y = 0.065;
-    a.hand(0, palm, post);
-    a.elbow(0, [0.9, 0.1, -0.5], post);
-    a.curl(0, 0.05, post);
+  for (const i of [0, 1]) a.elbow(i, [i ? -0.3 : 0.3, 1, 0.1], span(t, -0.24, -0.16, -0.06, 0.1));
+  // The hands slip out from under the ribs to either side, one ahead of the
+  // other, and take the attacker's weight on the opponent's belly. Then they
+  // come up over the thighs, not back through them, until the attacker is on
+  // the way up. The front boot comes through between the opponent's legs.
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    const press = span(t, -0.14 + 0.03 * i, 0.04 + 0.03 * i, 0.28, 0.6);
+    const clear = span(t, 0.28, 0.6, 0.9, 1.4);
+    a.hand(i, a.beside(0.42, 0.24 * d, 0.24), clear);
+    a.elbow(i, [d, 0.45, -0.2], span(t, -0.06, 0.1, 0.9, 1.4));
+    if (!press) continue;
+    const centre = b.actor.origin
+      .clone()
+      .lerp(b.actor.waist, 0.7)
+      .addScaledVector(b.across, -0.06 * d);
+    const hold = centre
+      .clone()
+      .addScaledVector(b.front, 0.25)
+      .addScaledVector(b.across, -0.06 * d)
+      .addScaledVector(b.spine, -0.04);
+    a.grip(i, hold, centre, 0.18, press);
+    a.clutch(i, press);
+    a.curl(i, 0.1, press);
+    // The palm turns flat once it is down, and is loose again before it lifts.
+    a.ease(i, span(t, -0.02, 0.12, 0.12, 0.34));
+  }
+  a.step(1, 0.12, span(t, 0.72, 0.9, 1.25, 1.7));
+  for (const i of [0, 1]) {
+    b.step(i, i ? -0.24 : 0.24, span(t, 0.5, 0.75, 1, 1.3));
+    b.knee(i, [i ? -1.3 : 1.3, 0, 1], 0.8 * span(t, 0, 0.22, 0.95, 1.3));
   }
 }
 

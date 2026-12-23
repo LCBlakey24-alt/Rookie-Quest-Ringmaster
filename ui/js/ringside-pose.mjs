@@ -884,7 +884,7 @@ function carry(beat, lead, u, pose, scale, line) {
   // Knees reach the canvas with the opponent's back. The front boot comes
   // through first to rise from a half kneel, the other knee stays down.
   const kneel = lead && kneels ? envelope(t, 0.565, 0.619, 0.7, 0.79) : 0;
-  const halfKneel = lead && kneels ? envelope(t, 0.69, 0.745, 0.79, 0.86) : 0;
+  const halfKneel = lead && kneels ? envelope(t, 0.68, 0.755, 0.79, 0.86) : 0;
   const base = rot(p.pitch);
   p.twist *= 1 - Math.max(lift, down);
   p.nod = 0.24 * down + 0.126 * rise + (onBack ? 0.139 * hit - 0.062 * rebound : 0);
@@ -996,7 +996,12 @@ function carry(beat, lead, u, pose, scale, line) {
         const tucked = v(d * 0.168, kneelAnkle - p.y, -0.42 - 0.03 * d * variant);
         const step = v(d * 0.2, soleDepth - p.y, 0.36);
         shoe.lerp(tucked, kneel);
-        if (front) shoe.lerp(step, halfKneel);
+        if (front) {
+          // Round the outside. Straight through would fold the knee flat.
+          const r = smooth(t, 0.68, 0.755);
+          shoe.lerp(step, halfKneel);
+          shoe.x += d * 0.72 * r * (1 - r);
+        }
         p.shoe[i] = mix(p.shoe[i], front ? mix(1.45, 0, halfKneel) : 1.45, kneel);
         p.toe[i] = mix(p.toe[i], 0, kneel);
         p.knees[i].lerp(v(d * 0.12, 0, 1), kneel);
