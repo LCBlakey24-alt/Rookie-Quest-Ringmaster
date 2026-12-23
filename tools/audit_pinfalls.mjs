@@ -6,7 +6,9 @@
 //   node tools/audit_pinfalls.mjs --all [near|kick|power|aerial] [hook|press] [--counts] [--strict]
 // --all checks both sides and both meshes with opposing lean/heavy builds.
 // Add --builds for all nine build combinations, --counts for mat slaps only.
-// --strict fails for any crossings or a hook hand >25 mm from the knee at a count.
+// --strict fails for any crossings, a hook hand >25 mm from the knee at a count,
+// the near leg raised instead of the far one, or the far knee not in front of
+// the shoulder that holds it.
 // The times are exchange fractions for near falls and seconds for finishes.
 // Widths default to a lean pinner against a heavy opponent, in that order.
 // Side and limb indices match poseRig. Counts are triangle pairs, not depth.
@@ -116,6 +118,19 @@ function mesh(model, width) {
     if (!Number.isFinite(root.box.min.x + root.box.min.y + root.box.min.z)) throw Error("Nonfinite skin");
     const y = (index) => tmp.copy(joints[index]).applyMatrix4(matrices[index]).y;
     root.highKnee = y(9) > y(15) ? 0 : 1;
+    const at = (index) => joints[index].clone().applyMatrix4(matrices[index]).applyMatrix4(world);
+    root.knees = [at(9), at(15)];
+    // Millimetres from one shoulder along the line of the back, neck end up.
+    root.ahead = (point, arm) => {
+      const spine = at(3).sub(at(1)).normalize();
+      return (
+        1000 *
+        point
+          .clone()
+          .sub(at(arm ? 11 : 5))
+          .dot(spine)
+      );
+    };
     return root;
   }
   return { rig: { joints, scale }, skin };
@@ -232,8 +247,12 @@ for (const flag of argv.filter((a) => a.startsWith("--")))
     throw Error("Unknown option " + flag);
 if (builds && !all) throw Error("--builds requires --all");
 const maxGap = 25;
+// How far the knee has to be past the shoulder, towards the pinner's head.
+const minAhead = 100;
 let widestGrip = 0,
   widestAt,
+  nearest = Infinity,
+  nearestAt,
   checked = 0;
 const [move, style, index = "0", attacker = "male", receiver = "male", ...times] = argv.filter(
   (a) => !a.startsWith("--"),
@@ -301,6 +320,8 @@ function scenario(move, coverStyle, pinner, top, bottom) {
     for (const [key, value] of Object.entries(hits)) counts[key] = (counts[key] || 0) + value;
 
     const mm = (left, right) => 1000 * Math.sqrt(minimum(a, b, left, right));
+    // A hooked leg is the one on the far side of the cover, and it comes up
+    // in front of the shoulder rather than beside the ribs.
     const knee = b.highKnee;
     const hand = (i) => mm(HAND << i, KNEE << knee);
     if ((strict || gaps) && coverStyle === "hook" && slaps.includes(t)) {
@@ -311,7 +332,12 @@ function scenario(move, coverStyle, pinner, top, bottom) {
         widestGrip = grip;
         widestAt = label + " at " + t.toFixed(4);
       }
-      if (knee !== expected) throw Error(label + " raised wrong knee at " + t);
+      if (knee === expected) throw Error(label + " raised wrong knee at " + t);
+      const ahead = a.ahead(b.knees[knee], expected);
+      if (ahead < nearest) {
+        nearest = ahead;
+        nearestAt = label + " at " + t.toFixed(4);
+      }
     }
     if (all && !gaps) continue;
     let clearance = "";
@@ -371,4 +397,6 @@ if (checked)
     `Largest hand-to-knee gap over ${checked} hook counts: ${widestGrip.toFixed(1)} mm`,
     widestAt || "",
   );
-if (strict && (total || widestGrip > maxGap)) process.exitCode = 1;
+if (checked)
+  console.log(`Least the raised knee is ahead of the shoulder: ${nearest.toFixed(0)} mm`, nearestAt);
+if (strict && (total || widestGrip > maxGap || (checked && nearest < minAhead))) process.exitCode = 1;

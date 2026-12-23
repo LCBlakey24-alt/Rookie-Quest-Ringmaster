@@ -316,7 +316,7 @@ In a standard singles or tag bout, select **Full match**, then **Moves / practic
 | Standing dropkick | Watch for a knee bend, both soles meeting the chest and the two landings 0.42 seconds later. Look for it in bouts featuring a high flyer. |
 | Standing wristlock | The defender moves sideways under wrist control, reaches the top strand with the free hand and lets go as the official signals a break. |
 | Short-arm knee | The attacker takes a wrist, plants the supporting boot and brings the other knee up. The receiver protects the abdomen after release. |
-| Pin attempt | The defender hits the mat first. The attacker hooks the near leg or drapes across the chest. The two lit bars above the ring correspond to two counted slaps. The near shoulder comes up and the official waves off the fall. |
+| Pin attempt | The defender hits the mat first. The attacker hooks the far leg or drapes across the chest. The two lit bars above the ring correspond to two counted slaps. The near shoulder comes up and the official waves off the fall. |
 
 The time between slaps is 0.78 seconds at normal speed. A more fatigued defender escapes later in the interval before three. This sequence replaces part of the booked time and plays independently of the eventual result. Only the deciding pin can light all three bars. The short highlights still last 27 seconds.
 
@@ -328,16 +328,16 @@ In **Try 3D**, select **Broadcast** and use **Moves / practice**. Pause during t
 
 | Moment | What to watch |
 | --- | --- |
-| **Full match → Pin attempt** | In a competitive match the near shoulder comes off the deck after two. The covering wrestler releases the leg and rolls back to their knees. |
+| **Full match → Pin attempt** | In a competitive match the near shoulder comes off the deck after two. The covering wrestler's arm slides out from behind the knee before the leg drops, and they roll back to their knees. |
 | **Deciding pin** | In either playback length this jumps just before the final impact. Available for pinfall finishes. The referee stays low for three slaps. |
-| **Leg hook** | The arm on the foot side of the cover scoops under the near calf. The other arm reaches over the far shoulder. Use Orbit to check from the opposite side. |
+| **Leg hook** | The arm on the foot side of the cover reaches across and in behind the far knee, lifts it, then slides through until the knee sits in the crook of the elbow. The leg stands up in front of the shoulder, not beside the armpit, and the near leg stays on the mat. The other arm reaches over the far shoulder. Use Orbit to check from the opposite side. |
 | **Tired cover** | The wrestler turns less, drops their hips and spreads their arms across the chest. Both of the defender’s boots stay down through the count. |
 
 Some quick and technical wrestlers use a [sunset flip](#sunset-flip) instead of the leg hook in shows booked from this build on.
 
 On **Auto cover**, the wrestler making the attempt uses a tired cover when their starting fatigue plus 1.8 points per elapsed booked minute reaches 60. Tag matches use the active partner and 1.1 points per minute. This is a playback rule. It spends no energy and changes no saved results.
 
-Run `npm run test:pins` to check for intersecting triangles between the two posed bodies. The audit samples both sides, both body models and opposite build extremes during the entry, counts and release. It also checks which leg is higher and requires the correct hand to come within 25 mm of the knee or upper calf at each hook count. For all nine width pairings use `npm run test:pins -- --builds`. Add `--counts` to isolate the slaps. To inspect an individual moment, run `node tools/audit_pinfalls.mjs near hook 1 female:0.92 male:1.14 .446 --gaps`. The first model is the covering wrestler.
+Run `npm run test:pins` to check for intersecting triangles between the two posed bodies. The audit samples both sides, both body models and opposite build extremes during the entry, counts and release. At each hook count it also requires the far leg to be the higher one, its knee to be at least 10 cm past the shoulder towards the pinner's head, and the correct hand to come within 25 mm of the knee or upper calf. For all nine width pairings use `npm run test:pins -- --builds`. Add `--counts` to isolate the slaps. To inspect an individual moment, run `node tools/audit_pinfalls.mjs near hook 1 female:0.92 male:1.14 .446 --gaps`. The first model is the covering wrestler.
 
 These are sampled body checks. They exclude hair, clothing, facial changes and shader effects. A clear sample cannot rule out clipping between frames. The canvas and referee have separate tests in `npm test`.
 
