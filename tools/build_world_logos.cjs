@@ -5,8 +5,9 @@
 
   Each logo is the promotion's initials over a plain shape in its two colours.
   The shapes are drawn here. The lettering is set in open fonts (SIL Open Font
-  License) from github.com/google/fonts, which are not kept in the project: put
-  the .ttf files named in FACES in one folder first. Needs Playwright's Chromium.
+  License) from github.com/google/fonts. The project keeps only a cut-down copy of
+  each (assets/fonts, for the game's screens), so put the full .ttf files named in
+  FACES in one folder first. Needs Playwright's Chromium.
 */
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -26,7 +27,7 @@ const cream = "#f4ecd8",
     US: "RussoOne-Regular",
     CA: "SquadaOne-Regular",
     MX: "Bangers-Regular",
-    BR: "BlackHanSans-Regular",
+    BR: "LilitaOne-Regular",
     AR: "Goldman-Bold",
     GB: "AlfaSlabOne-Regular",
     DE: "BlackOpsOne-Regular",
@@ -368,7 +369,7 @@ const logos = {
     const face = fs.readFileSync(path.join(fonts, FACES[country] + ".ttf")).toString("base64"),
       art = logos[country](...window.RingmasterShows.promotions[country].colours, short);
     await page.setContent(
-      `<style>@font-face{font-family:Initials;src:url(data:font/ttf;base64,${face})}body{margin:0}.t{font:100px Initials;stroke-linejoin:round}</style><svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="${navy}"/>${art}</svg>`,
+      `<style>@font-face{font-family:Initials;src:url(data:font/ttf;base64,${face})}body{margin:0;background:transparent}.t{font:100px Initials;stroke-linejoin:round}</style><svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">${art}</svg>`,
     );
     await page.evaluate(async () => {
       await document.fonts.load("100px Initials");
@@ -389,7 +390,7 @@ const logos = {
         }
       }
     });
-    const png = (await page.screenshot({ type: "png" })).toString("base64"),
+    const png = (await page.screenshot({ type: "png", omitBackground: true })).toString("base64"),
       webp = await page.evaluate(async (data) => {
         const picture = new Image();
         picture.src = "data:image/png;base64," + data;

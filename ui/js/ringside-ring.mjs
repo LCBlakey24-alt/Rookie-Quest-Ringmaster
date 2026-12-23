@@ -6,8 +6,18 @@ import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
 import { lookFor, tierOf } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
-import { ringLook } from "./ringside-ringlook.mjs";
-import { apronPlan, chevrons, hasArt, panel, printPromotion, printSponsor } from "./ringside-apronart.mjs";
+import { blend, ringLook } from "./ring-looks.mjs";
+import {
+  apronPlan,
+  hasArt,
+  panel,
+  printMatLogo,
+  printPad,
+  printPost,
+  printPromotion,
+  printSponsor,
+} from "./ring-art.mjs";
+import { brandOf } from "./show-brands.mjs";
 
 const tau = 2 * Math.PI;
 const navy = "#0b1324";
@@ -25,21 +35,30 @@ function hem(c, w, h, inset, colour, width) {
   c.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
 }
 
-function deck(name, look) {
+// The mat: plain cloth with its seams, and whatever the show has round the edge.
+// The middle is bare unless the show asks for its logo there.
+function deck(look, design, logo) {
   const mat = surface(1536, 1536, (c, w) => {
     const r = w / 2;
     const wash = c.createRadialGradient(r, r, 35, r, r, 1000);
     [0, 0.72, 1].forEach((at, i) => wash.addColorStop(at, look.canvas[i]));
     c.fillStyle = wash;
     c.fillRect(0, 0, w, w);
+    c.translate(r, r);
+    look.print(c, r);
+    if (logo) {
+      // Upright from the side of the ring where the main camera stands.
+      c.save();
+      c.rotate(tau / 8);
+      printMatLogo(c, 0, 0, 560, design, look.ink);
+      c.restore();
+    }
+    c.translate(-r, -r);
     hem(c, w, w, 9, navy, 18);
-    hem(c, w, w, 24, look.edge, 6);
-    hem(c, w, w, 75, "#1e3557ad", 6);
     c.setLineDash([7, 5]);
-    hem(c, w, w, 36, "#233d5975", 2);
-    hem(c, w, w, 40, "#e6f3ff7a", 2);
+    hem(c, w, w, 28, look.ink + "80", 2);
+    hem(c, w, w, 33, look.ink + "40", 2);
     c.setLineDash([]);
-    c.save();
     c.translate(r, r);
     for (let i = 0; i < 4; i++) {
       // Diffuse contact shadows under each post and the adjacent cables.
@@ -47,29 +66,9 @@ function deck(name, look) {
       shade.addColorStop(0, "#06132999");
       shade.addColorStop(1, "#06132900");
       disc(c, -r + 57, -r + 57, 198, shade);
-      c.fillStyle = "#284067b0";
-      c.fillRect(-344, -r + 51, 688, 9);
-      for (const side of [-1, 1]) {
-        c.save();
-        c.scale(side, 1);
-        chevrons(c, 532, -r + 53, 25, "#152a45");
-        c.restore();
-      }
       c.rotate(tau / 4);
     }
-    // The ring stands diagonally. Face the ink towards the hard camera.
-    c.rotate(tau / 8);
-    look.print(c, r);
-    c.fillStyle = look.words;
-    c.font = "italic 900 106px Arial";
-    c.textAlign = "center";
-    c.fillText(name, 0, 33, 823);
-    for (const side of [-1, 1]) {
-      c.fillRect(-189, side * 72, 378, 4);
-      for (let i = -1; i <= 1; i++) disc(c, i * 31, side * 106, 6, look.dots);
-    }
-    // The linen overlay arrives asynchronously in deck space.
-    c.restore();
+    c.translate(-r, -r);
   });
   mat.anisotropy = 4;
   return mat;
@@ -121,7 +120,7 @@ function cushion() {
   }
   return geo;
 }
-function cover(cloth, accent) {
+function cover(cloth, accent, design) {
   const map = surface(256, 160, (c, w, h) => {
     c.fillStyle = cloth;
     c.fillRect(0, 0, w, h);
@@ -129,9 +128,15 @@ function cover(cloth, accent) {
     c.setLineDash([5, 4]);
     hem(c, w, h, 23, "#75869b", 2);
     c.setLineDash([]);
-    chevrons(c, 86, 80, 75, accent);
+    printPad(c, w, h, design, accent);
   });
   return new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x394255 });
+}
+
+function postCover(design) {
+  const map = surface(2048, 208, (c, w, h) => printPost(c, w, h, design));
+  map.anisotropy = 4;
+  return map;
 }
 
 function cable(colour) {
@@ -492,21 +497,21 @@ function pad(width, depth, thick) {
   return geometry;
 }
 
-function mats() {
+function mats(tint) {
   const { thick, seam, floor: ground } = matting;
   const map = surface(512, 512, (c, w, h) => {
-    c.fillStyle = "#1a2846";
+    c.fillStyle = tint;
     c.fillRect(0, 0, w, h);
     let seed = 11;
     const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
     for (let i = 0; i < 1400; i++) {
-      c.fillStyle = next() < 0.5 ? "#141f38" : "#22304e";
+      c.fillStyle = next() < 0.5 ? blend(tint, "#05070d", 0.22) : blend(tint, "#6f7f9b", 0.12);
       c.fillRect(next() * w, next() * h, 2, 2);
     }
     // Vinyl welt along every edge and a stitched line just inside it.
     hem(c, w, h, 3, "#0d1424", 6);
     c.setLineDash([9, 6]);
-    hem(c, w, h, 19, "#46587a", 2);
+    hem(c, w, h, 19, blend(tint, "#8fa0bd", 0.42), 2);
     c.setLineDash([]);
   });
   map.anisotropy = 4;
@@ -535,7 +540,7 @@ function mats() {
 
 export function ringKit(show, levels) {
   const accent = show.colour || "#d4af37";
-  const style = ringLook(show.arena?.ring, accent, show.second);
+  const style = ringLook(show.arena?.ring, accent, show.second, show.arena);
   const each = (colours, make) => {
     const made = new Map(colours.map((colour) => [colour, make(colour)]));
     return colours.map((colour) => made.get(colour));
@@ -545,19 +550,25 @@ export function ringKit(show, levels) {
     shape = barricade(barricadeFor(show, tierOf(show)), wall);
   const name = show.name.toUpperCase();
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
+  const design = { name, accent, second: show.second, brand: brandOf(show) };
   return {
-    mat: deck(name, style),
+    mat: deck(style, design, show.arena?.logo === true),
+    // The cloth, its edge and whether the logo is on it.
+    look: [style.mat, style.edge, ...(show.arena?.logo === true ? ["logo"] : [])],
     weave: style.weave,
-    apron: apron({ name, accent, second: show.second }, sponsor),
+    apron: apron(design, sponsor),
     sponsor: sponsor?.id || "",
+    // The smallest companies leave the steel of the posts bare.
+    cover: design.brand.level === "local" ? null : () => postCover(design),
     pad: cushion(),
     // From the lowest rope up.
-    pads: each(style.pads, (cloth) => cover(cloth, style.stitch(cloth))),
+    pads: each(style.pads, (cloth) => cover(cloth, style.stitch(cloth), design)),
     ropes: each(style.ropes, cable),
     post: post(style.band, levels, style.post),
     stairs: stairs(style.band),
     floor: floor(look.floor, accent, shape, wall),
     lip: lip(canvasWidth / 2),
-    mats: mats(),
+    // A dark shade of the show's colour. Navy goes with the house gold.
+    mats: mats(show.colour && show.second ? blend("#12161f", accent, 0.2) : "#1a2846"),
   };
 }

@@ -53,28 +53,41 @@
       option("stands", "Football ground", "Four separate stands and a pylon in each corner"),
     ]),
   });
-  // The ring itself: its canvas and what is printed on it, the ropes, the pads
-  // and the posts. A style uses the show's own colours; ringside-ringlook.mjs
-  // draws it.
+  // The ropes, the pads and the posts, in the show's own colours, and the mat
+  // that goes with them until one is chosen. ring-looks.mjs draws it all.
   const RINGS = Object.freeze([
-    option("house", "Usual ring", "Blue-grey canvas, a cream rope between two in the show's colour"),
-    option("tricolour", "Tricolour", "A star on white canvas and three ropes in three colours"),
-    option("sun", "Rising disc", "One great disc on white canvas, cream ropes and black posts"),
-    option("velvet", "Velvet", "Canvas dyed in the show's colour, with every rope in the second"),
-    option("steel", "Steelworks", "Grey canvas, steel ropes and bare metal posts"),
-    option("festival", "Festival", "Rays from the middle of the ring to the ropes"),
-    option("tide", "Tide", "Waves across the canvas from side to side"),
-    option("frost", "Frost", "Ice-blue canvas, six-sided crystals and white posts"),
-    option("sash", "Sashes", "Two broad bands crossing in the middle"),
-    option("halves", "Two halves", "One colour on each side of the ring"),
-    option("night", "Night club", "Dark canvas with a target in both colours"),
-    option("lattice", "Lattice", "A double border with square corners on old cream canvas"),
-    option("earth", "Red earth", "Clay-coloured canvas, rope of plain hemp and timber posts"),
-    option("linen", "Linen", "Unbleached canvas with crossed sashes and black posts"),
-    option("blackout", "Blackout", "Charcoal canvas and black ropes, with one in the show's colour"),
-    option("chequers", "Chequers", "A chequered border all the way round"),
-    option("stripes", "Stripes", "Broad stripes across the canvas"),
-    option("champion", "Championship", "Ivory canvas, black posts and three gold ropes"),
+    option("house", "Usual ring", "A cream rope between two in the show's colour, navy pads"),
+    option("tricolour", "Tricolour", "Three ropes and three pads in three colours"),
+    option("sun", "Red and cream", "One rope in the show's colour between two in cream, black posts"),
+    option("velvet", "Velvet", "Pads in the show's colour and every rope in the second"),
+    option("steel", "Steelworks", "Steel ropes and bare metal posts"),
+    option("festival", "Festival", "Ropes and pads take the two colours in turn"),
+    option("tide", "Tide", "Both colours, with white posts"),
+    option("frost", "Frost", "Cream ropes, dark pads and white posts"),
+    option("sash", "Sashes", "A cream rope between two in the show's colour, pads in the second"),
+    option("halves", "Three bands", "The second colour, cream, then the first"),
+    option("night", "Night club", "Black pads and posts with ropes in both colours"),
+    option("lattice", "Lattice", "Every rope and post in the second colour"),
+    option("earth", "Hemp and timber", "Ropes of plain hemp and brown posts"),
+    option("linen", "Black and bright", "Black posts and pads with both colours on the ropes"),
+    option("blackout", "Blackout", "Black ropes, with one in the show's colour"),
+    option("chequers", "Two by two", "Ropes and pads in opposite colours"),
+    option("stripes", "Stripes", "Cream between two of the show's colour, on ropes and pads"),
+    option("champion", "Championship", "Black posts and three gold ropes"),
+  ]);
+  // The mat is always plain: one of three cloths, with a line or a border round
+  // the edge and, for a company that has one, its logo in the middle.
+  const MATS = Object.freeze([
+    option("blue", "Faded blue", "A light, washed-out blue"),
+    option("black", "Faded black", "Charcoal, worn a little grey"),
+    option("white", "Greyish white", "Off-white cloth"),
+  ]);
+  const EDGES = Object.freeze([
+    option("plain", "Plain", "Nothing but the seam"),
+    option("line", "One line", "One line all the way round in the show's colour"),
+    option("lines", "Two lines", "Two lines, one in each of the show's colours"),
+    option("border", "Border", "A broad border in the show's colour"),
+    option("corners", "Corners", "Each corner in the show's colours"),
   ]);
   // What stands at the end of the walk. Each ready-made stage comes with its own
   // ramp, floor and lights, and any of those can be changed. All of them are our
@@ -392,6 +405,9 @@
     if (!choice || typeof choice !== "object") return out;
     if (known(BARRICADES, choice.barricade)) out.barricade = choice.barricade;
     if (known(RINGS, choice.ring)) out.ring = choice.ring;
+    if (known(MATS, choice.mat)) out.mat = choice.mat;
+    if (known(EDGES, choice.edge)) out.edge = choice.edge;
+    if (typeof choice.logo === "boolean") out.logo = choice.logo;
     if (typeof choice.ringside === "number" && Number.isFinite(choice.ringside))
       out.ringside = Math.round(Math.max(SPACE.least, Math.min(SPACE.most, choice.ringside)) * 10) / 10;
     // A building is chosen for its size of venue, so going back to a smaller one
@@ -433,6 +449,11 @@
     if (choice.ringside !== undefined && !(choice.ringside >= SPACE.least && choice.ringside <= SPACE.most))
       return `Leave between ${SPACE.least} and ${SPACE.most} metres at ringside.`;
     if (choice.ring !== undefined && !known(RINGS, choice.ring)) return "Choose a ring on the list.";
+    if (choice.mat !== undefined && !known(MATS, choice.mat)) return "Choose a mat on the list.";
+    if (choice.edge !== undefined && !known(EDGES, choice.edge))
+      return "Choose an edge for the mat on the list.";
+    if (choice.logo !== undefined && typeof choice.logo !== "boolean")
+      return "Choose whether the mat has a logo.";
     if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
     if (choice.stage !== undefined && !known(STAGES, choice.stage) && !ownStage(choice))
       return "Choose a stage on the list.";
@@ -493,6 +514,8 @@
   window.RingmasterArenaLayout = Object.freeze({
     BARRICADES,
     RINGS,
+    MATS,
+    EDGES,
     SPACE,
     STANDARD,
     HALLS,

@@ -71,9 +71,9 @@ float art(vec2 p){
     float top=1.5+.55*sin(col*1.9)+.5*sin(col*.83+.45*time)+.22*x*x;
     return (.35+.65*inside)*(.25+.75*smoothstep(top+.35,top-1.5,y));
   }
-  if(design<3.5){ // Broad chevrons pointing up
-    float v=y+.8*x;
-    return pow(wave(3.3*v-.55*time),1.8);
+  if(design<3.5){ // Square frames, one inside the other
+    float v=max(x,abs(y-1.4)*.8);
+    return pow(wave(5.2*v-.55*time),1.8);
   }
   if(design<4.5){ // Smoke
     vec2 q=p*1.15+vec2(.12*time,-.16*time);

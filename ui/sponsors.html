@@ -60,7 +60,7 @@
           })
           .join("");
         RingmasterMotion.stagger(document.querySelectorAll(".sponsor-card"), 20);
-        import("./js/ringside-apronart.mjs").then(({ hasArt, printPanel }) => {
+        import("./js/ring-art.mjs").then(({ hasArt, printPanel }) => {
           for (const canvas of document.querySelectorAll(".sponsor-card canvas")) {
             const sponsor = Sponsors.byId(canvas.parentElement.dataset.sponsor);
             if (hasArt(sponsor)) printPanel(canvas, { sponsor });

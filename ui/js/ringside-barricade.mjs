@@ -17,29 +17,64 @@ import { commentary, place } from "./hall-desks.mjs";
 import { staff } from "./ringside-crowd.mjs";
 import { ramp } from "./ringside-footwork.mjs";
 
-const steel = 0x344051;
+const steel = 0x344051,
+  rail = 0x7d8794;
 // Half the width left open for the ramp.
 export const lane = 1.95;
 
-// `lit` puts one long screen on the face of the barricade and along the rails.
+// What the barricade is made of. A company with little money has bare steel rails
+// with its banner tied to a few of them. The next size up has padded walls printed
+// in its colours, `screens` puts one long screen on the face of those and along
+// the rails by the ramp, and `padded` is the plain navy wall.
+export const barriers = ["rails", "padded", "printed", "screens"];
 export function barricades(
-  { box, panel: display },
+  { box, panel: display, print },
   { shape, wall, accent, design, pitch = ramp.pitch },
-  lit = false,
+  kind = "padded",
 ) {
+  const lit = kind === "screens",
+    bare = kind === "rails";
   // The panels are 21 cm thick with their padded face on the line.
   const middle = wall + 0.1;
   const clear = (x, z) => z > 0 || Math.abs(x) > lane;
-  const panel = ({ x, z, angle, width }, along) => {
+  const panel = ({ x, z, angle, width }, along, i) => {
     const sx = Math.sin(angle),
       sz = Math.cos(angle);
     const put = (back, y, w, h, d, colour) => box(x - sx * back, y, z - sz * back, w, h, d, colour, angle);
+    if (bare) {
+      // A crowd barrier: a frame on two feet, filled with thin uprights.
+      const wide = width - 0.07,
+        many = Math.round(wide / 0.13);
+      for (const y of [-0.075, -0.86]) put(0, y, wide, 0.042, 0.042, rail);
+      for (let k = 0; k <= many; k++) {
+        const at = (k / many - 0.5) * (wide - 0.03),
+          end = k === 0 || k === many;
+        const thick = end ? 0.04 : 0.016;
+        box(x + sz * at, -0.47, z - sx * at, thick, 0.79, thick, rail, angle);
+        if (end) box(x + sz * at, -1.005, z - sx * at, 0.05, 0.03, 0.42, rail, angle);
+      }
+      if (i % 4 === 1) print("logo", x - sx * 0.03, -0.47, z - sz * 0.03, wide * 0.86, 0.6, angle + Math.PI);
+      return;
+    }
     put(0, -0.594, width, 0.89, 0.21, 0x121b2d);
     put(0, -0.126, width - 0.022, 0.097, 0.263, 0x40495a);
     if (lit) {
       put(0.12, -0.55, width, 0.74, 0.05, 0x0a0e16);
       const face = 0.149;
       display(x - sx * face, -0.55, z - sz * face, width, 0.68, angle + Math.PI, along);
+      return;
+    }
+    if (kind === "printed") {
+      const face = 0.113;
+      print(
+        i % 2 ? "words" : "logo",
+        x - sx * face,
+        -0.6,
+        z - sz * face,
+        width - 0.03,
+        0.82,
+        angle + Math.PI,
+      );
       return;
     }
     put(0.109, -0.452, width - 0.09, 0.51, 0.049, 0x1c273b);
@@ -54,7 +89,7 @@ export function barricades(
       for (const chord of chords(slice(bay, a, b), middle, Math.PI / 12)) panels.push(chord);
   }
   const runs = messageRuns(panels);
-  panels.forEach((one, i) => panel(one, runs[i]));
+  panels.forEach((one, i) => panel(one, runs[i], i));
   // A padded post closes each corner of a shape with straight sides.
   if (sharp)
     for (const { at, end, from, to } of parts(shape)) {
@@ -62,6 +97,7 @@ export function barricades(
       const a = (from + to) / 2,
         x = at[0] + Math.sin(a) * 0.11,
         z = at[1] + Math.cos(a) * 0.11;
+      if (bare) continue;
       box(x, -0.56, z, 0.26, 0.94, 0.26, 0x1a2438, a);
       box(x, -0.07, z, 0.31, 0.09, 0.31, 0x40495a, a);
       box(x - Math.sin(a) * 0.12, -0.45, z - Math.cos(a) * 0.12, 0.07, 0.6, 0.04, accent, a);
@@ -76,6 +112,18 @@ export function barricades(
   const top = -0.126 + (length * Math.sin(slope)) / 2,
     mid = -(front + back) / 2;
   for (const d of [-1, 1]) {
+    if (bare) {
+      const many = Math.round((back - front) / 0.16);
+      for (const y of [0.05, -0.74]) box(lane * d, top + y, mid, 0.042, 0.042, length, rail, 0, slope);
+      for (let k = 0; k <= many; k++) {
+        const at = ((back - front) * k) / many,
+          foot = -0.126 + at * Math.tan(slope);
+        const thick = k % 12 === 0 ? 0.045 : 0.016;
+        box(lane * d, foot - 0.345, -front - at, thick, 0.79, thick, rail);
+        if (k % 12 === 0) box(lane * d, (foot - 0.74 - 1.03) / 2, -front - at, 0.05, foot + 0.29, 0.05, rail);
+      }
+      continue;
+    }
     box(lane * d, top - Math.cos(slope), mid - Math.sin(slope), 0.13, 2, length, 0x121b2d, 0, slope);
     box(lane * d, top, mid, 0.193, 0.097, length, 0x40495a, 0, slope);
     if (lit)

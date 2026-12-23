@@ -118,6 +118,7 @@
         return { ...spot, cell: [n % 10, Math.floor(n / 10) % 10] };
       };
       const mod = await import("./show-opening.mjs").catch(() => null);
+      await mod?.loadBrand(show);
       const hall = "../assets/world/arenas/" + (venueTier || "hall") + ".webp";
       return (titles ??=
         mod?.opening({ ...show, venueTier, special }, M.billed(card, roster), {

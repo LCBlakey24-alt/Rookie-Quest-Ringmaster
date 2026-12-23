@@ -61,7 +61,7 @@
       detail: "A screen along each side of the ring in place of the cloth. It plays each wrestler's own video, the match and the ring sponsor." }),
     "led-posts": Object.freeze({ id: "led-posts", name: "Electronic ring posts", minimumVenue: "home", buy: 14400, hire: 1800, rating: 0.8,
       detail: "Screens on all four posts from the floor to the top, with names and faces running up them." }),
-    "led-barricade": Object.freeze({ id: "led-barricade", name: "Electronic barricade", minimumVenue: "special", buy: 48000, hire: 6000, rating: 2,
+    "led-barricade": Object.freeze({ id: "led-barricade", name: "Electronic barricade", minimumVenue: "home", buy: 48000, hire: 6000, rating: 2,
       detail: "One long screen all the way round ringside and up both sides of the ramp." }),
   });
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
@@ -464,6 +464,9 @@
     if (!record(house.shows) || !HOUSE_SHOWS.every((kind) => text(house.shows[kind]?.name) && record(house.shows[kind].arena)))
       return "The company's shows in the save are not valid.";
     if (!list(house.regulars, 5, text) || house.regulars.length !== 5) return "The company's first card in the save is not valid.";
+    if (house.equipment !== undefined &&
+        !(Array.isArray(house.equipment) && house.equipment.every((id) => typeof id === "string" && Object.hasOwn(PRODUCTION_MODULES, id))))
+      return "The company's equipment in the save is not valid.";
     const rivals = house.rivals,
       signed = Array.isArray(rivals) ? rivals.flatMap((r) => (Array.isArray(r?.roster) ? r.roster : [])) : [];
     if (!list(rivals, 8, (r) => text(r?.name) && list(r.roster, 60, (id) => /^RM\d{3,4}$/.test(id))) ||
@@ -477,8 +480,13 @@
   // The colours a show goes out in: the Studio design chosen for it, or else
   // the ready-made company's own two.
   function showLook(design) {
-    const colours = getHouse()?.colours;
-    return design || (colours ? { colour: colours[0], second: colours[1] } : undefined);
+    const house = getHouse();
+    const promotion = getBrandProfile()?.brand_name;
+    if (!house) return promotion ? { ...design, promotion } : design || undefined;
+    // A design from the Studio changes the colours. The lettering, the pattern and
+    // the logo stay the company's own.
+    const [colour, second] = house.colours;
+    return { ...(design || { colour, second }), brand: house.country, promotion };
   }
 
   // Rebranding changes presentation, never the mode or underlying territory.
@@ -1121,6 +1129,11 @@
         [STORAGE_KEYS.titles]: clone(opening.titles),
         [STORAGE_KEYS.storylines]: clone(opening.stories),
         [STORAGE_KEYS.locker]: { ...lockerRoom(), teams: clone(opening.teams) },
+        // What the company owned before you came. Nothing was paid for it.
+        ...(opening.house.equipment?.length && {
+          [STORAGE_KEYS.productionInventory]: { version: 1, plan: null,
+            owned: Object.fromEntries(opening.house.equipment.map((id) => [id, { week: 1, cost: 0 }])) },
+        }),
       }),
       [STORAGE_KEYS.brandProfile]: {
         ...rest,

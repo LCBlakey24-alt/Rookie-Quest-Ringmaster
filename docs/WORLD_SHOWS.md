@@ -13,17 +13,17 @@ Every name, logo, wrestler and event is invented. See the [fictional content pol
 | Argentina | Unión Argentina de Catch | Local | UAC Furia | Viento Blanco | Sin Rendición | Bajo Cero | Sashes |
 | United Kingdom | Royal British Wrestling | National | RBW Ruckus | Last Orders | Locked In | Time’s Up | Velvet |
 | Germany | Deutsche Catch Liga | National | DCL Vollgas | Stahlhart | Schwerkraft | Feuertaufe | Steelworks |
-| France | Alliance Catch France | Touring | ACF Choc | Dernier Round | Rideau Rouge | La Nuit des Colosses | Two halves |
-| Spain | Liga Española de Wrestling | Touring | LEW Sin Frenos | Cuenta Atrás | Última Apuesta | Todo Arde | Chequers |
+| France | Alliance Catch France | Touring | ACF Choc | Dernier Round | Rideau Rouge | La Nuit des Colosses | Three bands |
+| Spain | Liga Española de Wrestling | Touring | LEW Sin Frenos | Cuenta Atrás | Última Apuesta | Todo Arde | Two by two |
 | Italy | Lega Wrestling Italia | Local | LWI Scontro | Resa dei Conti | Carnevale di Botte | Re per una Notte | Championship |
-| Japan | Japan Ring Wrestling | National | JRW Zenkai | Thunder Drum | Red Storm | Final Bell | Rising disc |
+| Japan | Japan Ring Wrestling | National | JRW Zenkai | Thunder Drum | Red Storm | Final Bell | Red and cream |
 | South Korea | Korea Wrestling Stars | Touring | KWS Overload | Blue Fire | Neon Tiger | Night of the Goblin | Night club |
 | China | China Wrestling Union | Touring | CWU Firepower | Jade Rush | Dragon Night | Red Lantern War | Lattice |
 | India | Bharat Pro Wrestling | National | BPW Dhamaka | Drums of War | Hard Rain | Thunder Season | Sashes |
-| Australia | Australian National Wrestling | Touring | ANW Full Bore | Scrap Iron | Big Sky Showdown | Scorched Earth | Red earth |
+| Australia | Australian National Wrestling | Touring | ANW Full Bore | Scrap Iron | Big Sky Showdown | Scorched Earth | Hemp and timber |
 | New Zealand | Tasman Pro Wrestling | Local | TPW Haymaker | Hard Yards | After Dark | Fault Line | Blackout |
 | South Africa | South Africa Wrestling Union | Local | SAWU Throwdown | Strike Gold | Hailstorm | Lightning Strike | Night club |
-| Egypt | Egypt Wrestling League | Local | EWL Crossfire | Sunstroke | Set in Stone | Fall of the Pharaohs | Linen |
+| Egypt | Egypt Wrestling League | Local | EWL Crossfire | Sunstroke | Set in Stone | Fall of the Pharaohs | Black and bright |
 | Nigeria | Lagos Wrestling Entertainment | Local | LWE Wahala | Big Noise | Power Cut | Crown of Lagos | Stripes |
 | United Arab Emirates | Gulf Wrestling Alliance | Touring | GWA High Rise | Falcon Strike | Vertigo | City of Gold | Velvet |
 
@@ -44,7 +44,8 @@ Every name, logo, wrestler and event is invented. See the [fictional content pol
 
 - its ten wrestlers. The first eight have the same popularity, energy and momentum as the eight in a career of your own, and there are two beginners;
 - its champion, a second title and a tag team title, two running stories and three or four tag teams;
-- its colours on the screens, ropes and aprons;
+- its colours, lettering, pattern and logo on the screens, ring and barricade;
+- the [equipment](#equipment) it owns;
 - its set-up for the weekly show and for each month's special event. A change on the booking board stays with that kind of show and leaves the other three alone;
 - four rival companies, the nearest ones first and never your own. Each has its own ten wrestlers and signs 14 more from outside the featured group.
 
@@ -52,11 +53,40 @@ All of this is written into the save when the career starts, under `house` in th
 
 Four of the companies used to be rivals under other names. An old save shows the new names, with the same popularity, wrestlers, dates and results. Finished reports keep the words they were saved with.
 
-A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $93,000 for AWU, $186,000 for TPW and $191,000 for JRW as a General Manager, against $127,000 for a career of your own. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
+A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $183,000 for AWU, $176,000 for DWL and $186,000 for TPW, against $127,000 for a career of your own. Before AWU owned its equipment it ended with $93,000: the extra rating points win a TV deal sooner. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
+
+## Each company's design
+
+No two companies look alike. Each has its own:
+
+- **lettering**, on every screen, apron, post and barricade panel;
+- **pattern**, such as stars for AWU, diamonds for RBW and hazard stripes for DCL;
+- **apron layout**, one of six ways to arrange the show's name, the logo and the pattern;
+- **colours and logo**.
+
+A promotion of your own has pinstripes, slanted Inter lettering and its initials for a logo. It has bare posts and rails while it plays community halls, and printed ones in bigger buildings.
+
+If you rename a company you took over, its old logo goes, because the logo has the old initials in it. The initials of the new name take its place. The lettering and pattern stay. A show designed in the Studio changes the colour only.
+
+`ui/js/show-brands.mjs` lists the designs and `ui/js/show-patterns.mjs` draws the patterns.
+
+## Equipment
+
+What a company takes to a show follows its size:
+
+| Size | Ring posts | Barricade | Apron | Owns |
+| --- | --- | --- | --- | --- |
+| National | Screens | Screens | Screens | Moving lights, video wall, electronic aprons, posts and barricade |
+| Touring | Printed covers | Padded and printed | Printed cloth | Moving lights and video wall |
+| Local | Bare steel | Steel rails with a few banners | Printed cloth | Nothing |
+
+On World shows, companies hire more for big nights. A touring company has electronic aprons and posts for its season finale only, and a local one hires lamps for its last two events.
+
+When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 6.6 points and a touring one with 2.3.
 
 ## Rings
 
-**Ring** under **Building and ringside** on the booking board changes the canvas, ropes, pads and posts. There are 18 to choose from, free for any career, in the show's own colours. A show with one colour uses cream for the second. A finished show keeps the ring it had. The usual ring is still what you get until you choose another.
+**Building and ringside** on the booking board changes the ropes, pads and posts, the mat, its edge and the logo on it. There are 18 sets of ropes, three plain mats and five edges, free for any career, in the show's own colours. A show with one colour uses cream for the second. A finished show keeps the ropes, mat and edge it was saved with. Until you choose, you get the usual ring, or the company's own.
 
 ## Files
 
@@ -65,15 +95,19 @@ A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, end
 | `ui/js/world-art.js` | Countries, company names, initials, weekly and finale names, logos |
 | `ui/js/world-shows.js` | Colours, rosters, the 80 shows, `night()` for the player and `career()` for a new career |
 | `ui/world_shows.html`, `ui/js/world-shows-page.js`, `ui/css/world-shows.css` | The page |
-| `ui/js/ringside-ringlook.mjs` | What each ring looks like |
+| `ui/js/show-brands.mjs`, `ui/js/show-patterns.mjs` | Each company's lettering, pattern and layout |
+| `ui/js/ring-looks.mjs` | What each ring looks like |
+| `assets/fonts/` | The 20 typefaces, cut down by `tools/build_fonts.py` |
 | `assets/world/promotions/` | Logos, drawn by `tools/build_world_logos.cjs` |
 | `assets/world/shows/` | Stage pictures, taken in the game's own halls by `tools/render_world_shows.cjs` |
 
-The logos are drawn in code. Their lettering is set in open fonts from [Google Fonts](https://github.com/google/fonts) under the SIL Open Font License, listed under `FACES` in the tool. The fonts themselves are not in the project.
+The logos are drawn in code. Their lettering is set in open fonts from [Google Fonts](https://github.com/google/fonts) under the SIL Open Font License. The game ships a small copy of each with only the characters it needs, listed with their authors in [`assets/fonts/CREDITS.md`](../assets/fonts/CREDITS.md).
 
 ## Checks
 
 - `tests/browser/world-shows.test.cjs`: names and initials, rosters, building sizes, main events, all 20 opening careers, saves and set-ups.
+- `tests/browser/show-brands.test.cjs`: 20 different designs, fonts and licences, plain mats, saved mat choices, and equipment by size.
+- `tests/browser/led-ring.test.cjs`: rails, printed panels and post covers in the 3D hall.
 - `tests/browser/world-shows-page.cjs`: opens every company in Chromium, watches a show in 3D and compares the career before and after.
 - `tests/browser/company-career.cjs`: takes over a company, runs a weekly show and a special event, and replays the first.
 - `tests/browser/state-sim.test.cjs`: a career from before the rivals were renamed.

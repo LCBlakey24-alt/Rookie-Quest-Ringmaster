@@ -6,6 +6,8 @@
 // Every painter takes the time since its card came up, so the same moment is
 // always the same picture. The light on a card stays level: pictures change and
 // move, but a whole screen never jumps from dark to bright.
+import { brandOf } from "./show-brands.mjs";
+import { fillPattern } from "./show-patterns.mjs";
 import { cuts, pictureAt, smooth, stutter } from "./show-reel.mjs";
 
 const tau = 2 * Math.PI;
@@ -50,28 +52,35 @@ export function showLines(name) {
 
 // Words ---------------------------------------------------------------------
 
-// Lettering is drawn once and kept, then moved about as a picture. `look` is
-// solid, line (an outline alone) or metal.
-export function letterer() {
+// Lettering is drawn once and kept, then moved about as a picture. It is set in
+// the company's own face. `look` is solid, line (an outline alone) or metal.
+export function letterer(brand = brandOf()) {
   const kept = new Map();
   return (text, look = "solid", colour = cream) => {
     const key = [text, look, colour].join("|");
     if (kept.has(key)) return kept.get(key);
-    const px = 150,
-      font = `italic 900 ${px}px Inter, Arial, sans-serif`;
+    const { stretch, lean } = brand;
     const rule = sheet(8, 8).getContext("2d");
+    // Faces differ in how tall their capitals are, so go by those.
+    const cap = 111;
+    rule.font = brand.font(100);
+    const px = (100 * cap) / (rule.measureText("H")?.actualBoundingBoxAscent || 72),
+      font = brand.font(px);
     rule.font = font;
-    const run = Math.ceil(rule.measureText(text)?.width || text.length * px * 0.66);
-    const pad = 26;
-    const picture = sheet(run + 2 * pad, px + 2 * pad, (c) => {
+    const run = Math.ceil((rule.measureText(text)?.width || text.length * 99) * stretch + lean * cap);
+    const pad = 26,
+      top = pad + 18;
+    const picture = sheet(run + 2 * pad, 150 + 2 * pad, (c) => {
       c.font = font;
       c.textBaseline = "alphabetic";
-      const base = pad + px * 0.86;
+      const base = top + cap;
       c.lineJoin = "round";
+      // Upright faces that the company slants are slanted here.
+      c.transform(stretch, 0, -lean, 1, pad, base);
       if (look === "line") {
         c.strokeStyle = colour;
         c.lineWidth = 4;
-        c.strokeText(text, pad, base);
+        c.strokeText(text, 0, 0);
         return;
       }
       c.shadowColor = "rgba(2, 5, 14, 0.85)";
@@ -79,11 +88,11 @@ export function letterer() {
       c.shadowOffsetY = 6;
       c.strokeStyle = ink;
       c.lineWidth = 9;
-      c.strokeText(text, pad, base);
+      c.strokeText(text, 0, 0);
       c.shadowColor = "transparent";
       c.shadowBlur = c.shadowOffsetY = 0;
       if (look === "metal") {
-        const g = c.createLinearGradient(0, pad, 0, base);
+        const g = c.createLinearGradient(0, -cap - 18, 0, 0);
         const rgb = rgbOf(colour);
         g.addColorStop(0, css(pale(rgb, 0.75)));
         g.addColorStop(0.46, css(pale(rgb, 0.18)));
@@ -92,10 +101,10 @@ export function letterer() {
         g.addColorStop(1, css(rgb, 0.8));
         c.fillStyle = g;
       } else c.fillStyle = colour;
-      c.fillText(text, pad, base);
+      c.fillText(text, 0, 0);
     });
     // Capitals fill this part of the picture.
-    const words = { picture, pad, run, cap: px * 0.74, top: pad + px * 0.12 };
+    const words = { picture, pad, run, cap, top };
     kept.set(key, words);
     return words;
   };
@@ -174,18 +183,13 @@ const worlds = {
       c.fillRect(k * step + step * 0.09, top, step * 0.82, Math.max(2, h * 0.012));
     }
   },
-  chevrons(c, w, h, rgb, s) {
-    const gap = h * 0.3,
-      off = (s * h * 0.11) % gap;
-    c.lineWidth = h * 0.075;
-    for (let y = -h; y < h * 1.9; y += gap) {
-      const at = y - off;
-      c.strokeStyle = css(rgb, 1, 0.42);
-      c.beginPath();
-      c.moveTo(-h * 0.1, at + w * 0.34);
-      c.lineTo(w / 2, at);
-      c.lineTo(w + h * 0.1, at + w * 0.34);
-      c.stroke();
+  frames(c, w, h, rgb, s) {
+    const far = Math.max(w, h) * 0.62;
+    for (let k = 0; k < 7; k++) {
+      const u = (k + ((s * 0.13) % 1)) / 7;
+      c.strokeStyle = css(rgb, 1, 0.55 * Math.sin(Math.PI * u));
+      c.lineWidth = h * (0.02 + 0.055 * u);
+      c.strokeRect(w / 2 - far * u, h / 2 - far * u, 2 * far * u, 2 * far * u);
     }
   },
   smoke(c, w, h, rgb, s) {
@@ -232,6 +236,39 @@ export function backdrop(c, w, h, rgb, design, s, house = false, second = null) 
   (worlds[design] ?? worlds.shafts)(c, w, h, second ?? rgb, s);
 }
 
+// The company's pattern, drifting, on a deep shade of its colour. `hue` is for a
+// board that goes out in somebody else's colour, such as a sponsor's.
+function cloth(c, w, h, kit, s, { u, strength = 1, hue = null, clear = 0 }) {
+  const { rgb, second } = kit.show;
+  const one = hue ?? rgb,
+    two = hue ? pale(hue, 0.45) : (second ?? pale(rgb, 0.4));
+  const base = navy.map((v, i) => mix(v * 0.55, one[i] * 0.42, hue || second ? 0.72 : 0.3));
+  c.fillStyle = css(base);
+  c.fillRect(0, 0, w, h);
+  const inks = [css(one, 0.62), css(two, 0.8)];
+  fillPattern(c, kit.brand.pattern, [0, 0, w, h], inks, { u, s, strength });
+  if (!clear) return;
+  // Lettering needs a calm middle.
+  const g = c.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, css(base, 0.8, 0));
+  g.addColorStop(0.5 - clear / 2, css(base, 0.8, 0.9));
+  g.addColorStop(0.5 + clear / 2, css(base, 0.8, 0.9));
+  g.addColorStop(1, css(base, 0.8, 0));
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+}
+
+// The company's logo, with its middle at `x` and `y`. A promotion without one
+// has its initials.
+function logo(c, kit, x, y, size) {
+  const { brand, words } = kit;
+  if (brand.logo) c.drawImage(brand.logo, x - size / 2, y - size / 2, size, size);
+  else {
+    const tall = size * 0.44;
+    set(c, words(brand.short, "metal", css6(pale(kit.show.rgb, 0.4))), x, y - tall / 2, tall, { most: size });
+  }
+}
+
 // Darken the foot of a picture, where the words go.
 export function foot(c, w, h, from = 0.5, depth = 0.86) {
   const g = c.createLinearGradient(0, h * from, 0, h);
@@ -253,9 +290,9 @@ export function sheen(c, w, h, s, length = 2.6) {
   c.fillRect(0, 0, w, h);
 }
 
-// A slanted plate behind a line of words.
-export function plate(c, x, y, w, h, colour) {
-  const lean = h * 0.32;
+// A plate behind a line of words, slanted if the lettering is.
+export function plate(c, x, y, w, h, colour, slant = 0.32) {
+  const lean = h * slant;
   c.fillStyle = colour;
   path(c, [
     [x + lean, y],
@@ -590,7 +627,7 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 
 function title(c, w, h, kit, { s }) {
   const { rgb, second, name, lines, special } = kit.show;
-  backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true, second);
+  cloth(c, w, h, kit, s, { u: Math.min(w, h) * 0.34, strength: 0.75 });
   const metal = special ? "#e8c25a" : css6(pale(rgb, 0.4));
   if (w > h) {
     // The last word is the mark, with the rest of the name riding on it.
@@ -600,19 +637,22 @@ function title(c, w, h, kit, { s }) {
     const tall = small && /[\u0300-\u030c]/.test(large.normalize("NFD"));
     const size = h * (tall ? 0.24 : 0.29) * push,
       y = h * (tall ? 0.57 : small ? 0.545 : 0.5) - size / 2;
-    plate(c, w * 0.08, h * 0.24, w * 0.84, h * 0.54, "rgba(3, 7, 17, 0.62)");
-    c.fillStyle = css(pale(rgb, 0.15));
-    for (const line of [0.225, 0.785]) c.fillRect(w * 0.12, h * line, w * 0.76, h * 0.012);
-    if (small) set(c, kit.words(small), w / 2, h * 0.262, h * 0.1 * push, { most: w * 0.7 });
-    set(c, kit.words(large, "metal", metal), w / 2, y, size, { most: w * 0.74 });
-    set(c, kit.words(special ? "SPECIAL EVENT" : "PRO WRESTLING"), w / 2, h * 0.105, h * 0.065, {
-      most: w * 0.6,
-    });
+    c.fillStyle = "rgba(3, 7, 17, 0.7)";
+    c.fillRect(0, h * 0.23, w, h * 0.55);
+    c.fillStyle = css(second ?? pale(rgb, 0.15));
+    for (const line of [0.222, 0.778]) c.fillRect(0, h * line, w, h * 0.012);
+    if (kit.brand.logo)
+      for (const x of [0.1, 0.9]) logo(c, kit, w * x, h * 0.5, Math.min(h * 0.42, w * 0.165));
+    const most = w * (kit.brand.logo ? 0.62 : 0.86);
+    if (small) set(c, kit.words(small), w / 2, h * 0.262, h * 0.1 * push, { most });
+    set(c, kit.words(large, "metal", metal), w / 2, y, size, { most });
+    set(c, kit.words(kit.company), w / 2, h * 0.105, h * 0.065, { most: w * 0.8 });
     set(c, kit.words("LIVE TONIGHT", "solid", css6(pale(rgb, 0.45))), w / 2, h * 0.84, h * 0.07, {
       most: w * 0.6,
     });
   } else {
-    foot(c, w, h, 0.1, 0.7);
+    foot(c, w, h, 0.1, 0.8);
+    logo(c, kit, w / 2, h * 0.2, w * 0.62);
     const rows = splitName(name);
     rows.forEach((line, i) =>
       set(
@@ -831,38 +871,31 @@ const messages = {
       : [folk[0], [folk[0].first, folk[0].last].filter(Boolean).join(" "), folk[0].style || folk[0].last];
   },
 };
-// The moving bars behind the words of a long board.
+// What moves behind the words of a long board: the company's own pattern, or for
+// a wrestler the design of their entrance.
 function ground(c, w, h, kit, card) {
   const side = kit.sides[card.team];
   const rgb =
     side?.rgb ??
     (card.card === "sponsor" && kit.show.sponsor ? rgbOf(kit.show.sponsor.colour) : kit.show.rgb);
   const house = rgb === kit.show.rgb;
-  const base = c.createLinearGradient(0, 0, 0, h);
-  const tone = house ? navy.map((n) => n * 1.7) : rgb;
-  base.addColorStop(0, css(tone, 0.62));
-  base.addColorStop(0.5, css(tone, 0.36));
-  base.addColorStop(1, css(tone, 0.62));
-  c.fillStyle = ink;
-  c.fillRect(0, 0, w, h);
-  c.fillStyle = base;
-  c.fillRect(0, 0, w, h);
   const s = kit.motion ? card.s : 0;
-  // Slanted bars run the other way under the words, a whole number of them.
-  const bars = 2 * Math.round(w / h / 2.4),
-    gap = w / bars,
-    off = (s * h * 0.5) % gap;
-  for (let k = -2; k <= bars + 1; k++) {
-    c.fillStyle = css(rgb, 1, (k % 2 ? 0.34 : 0.16) * (house ? 0.8 : 1));
-    const x = k * gap + off;
-    path(c, [
-      [x + h * 0.4, 0],
-      [x + h * 0.4 + gap * 0.45, 0],
-      [x - h * 0.4 + gap * 0.45, h],
-      [x - h * 0.4, h],
-    ]);
-    c.fill();
-  }
+  if (side) {
+    // The design is drawn for a screen of ordinary shape, side by side.
+    const cells = Math.max(1, Math.round(w / h / 2.4));
+    for (let k = 0; k < cells; k++) {
+      // Whole pixels: a soft edge would let the last frame show through.
+      const from = Math.round((k * w) / cells),
+        wide = Math.round(((k + 1) * w) / cells) - from;
+      c.save();
+      c.translate(from, 0);
+      c.beginPath();
+      c.rect(0, 0, wide, h);
+      c.clip();
+      backdrop(c, wide, h, rgb, side.design, s);
+      c.restore();
+    }
+  } else cloth(c, w, h, kit, s, { u: h * 0.62, strength: 0.7, hue: house ? null : rgb });
   return { rgb, house, s };
 }
 
@@ -901,16 +934,13 @@ export function ribbon(c, w, h, kit, card) {
       const long = ((one.run * size) / one.cap) * fit;
       if (one.face) portrait(c, one.face, x + long / 2, h);
       else set(c, one, x, h * 0.24, size, { align: 0, most: long + 0.01 });
+      // The company's mark stands between one message and the next.
       const at = x + long + (space * fit + spare) / 2;
-      c.fillStyle = css(pale(rgb, 0.35));
-      for (const d of [-0.16, 0.16])
-        (path(c, [
-          [at + (d + 0.1) * h, h * 0.26],
-          [at + (d + 0.22) * h, h * 0.26],
-          [at + (d - 0.1) * h, h * 0.76],
-          [at + (d - 0.22) * h, h * 0.76],
-        ]),
-          c.fill());
+      if (kit.brand.logo) logo(c, kit, at, h * 0.5, h * 0.82);
+      else {
+        c.fillStyle = css(pale(rgb, 0.35));
+        c.fillRect(at - h * 0.03, h * 0.26, h * 0.06, h * 0.5);
+      }
       x += long + space * fit + spare;
     }
   }
@@ -1000,20 +1030,7 @@ export function side(c, w, h, kit, card) {
     set(c, kit.words(name, "metal", mark), w / 2, h * 0.17, h * 0.42, { most: w * 0.66 });
     const under = card.card === "sponsor" && kit.show.sponsor ? "RING SPONSOR" : "LIVE TONIGHT";
     set(c, kit.words(under), w / 2, h * 0.7, h * 0.12, { most: w * 0.4 });
-    for (const d of [-1, 1])
-      for (let i = 0; i < 3; i++) {
-        const x = w / 2 + d * (w * 0.375 + i * h * 0.3);
-        c.fillStyle = css(pale(rgb, 0.25), 1, 0.9 - 0.25 * i);
-        path(c, [
-          [x, h * 0.24],
-          [x + d * h * 0.14, h * 0.24],
-          [x + d * h * 0.36, h * 0.5],
-          [x + d * h * 0.14, h * 0.76],
-          [x, h * 0.76],
-          [x + d * h * 0.22, h * 0.5],
-        ]);
-        c.fill();
-      }
+    for (const x of [h * 0.72, w - h * 0.72]) logo(c, kit, x, h * 0.5, h * 0.86);
   }
   edges(c, w, h, pale(rgb, 0.3));
 }
@@ -1024,10 +1041,19 @@ export function graphics(
   match,
   { photos = [], portraits = [], colours, design = () => "shafts", motion = true } = {},
 ) {
-  const words = letterer();
+  const brand = brandOf(show),
+    words = letterer(brand);
   const rgb = rgbOf(show.colour);
   const kit = {
     words,
+    brand,
+    // Over the title: whose show it is, or what it is when that is all there is.
+    company: (show.promotion && show.promotion !== show.name
+      ? brand.name
+      : show.special
+        ? "Special event"
+        : "Pro wrestling"
+    ).toUpperCase(),
     motion,
     tint: rgb,
     show: {

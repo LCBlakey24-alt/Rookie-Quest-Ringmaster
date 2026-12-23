@@ -207,7 +207,7 @@ export function openingBell(t, hold) {
 
 // What the wall of light behind the doorway draws. The same wrestler always has
 // the same design. It is worked out from who they are and never saved.
-export const designs = ["arches", "shafts", "columns", "chevrons", "smoke", "lattice"];
+export const designs = ["arches", "shafts", "columns", "frames", "smoke", "lattice"];
 export const designFor = (member) => choose("wall:", member, designs);
 
 const hex = /^#[0-9a-f]{6}$/i;

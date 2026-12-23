@@ -12,7 +12,8 @@ import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { ringsideLens } from "./ringside-lens.mjs";
 import { broadcastShot } from "./ringside-broadcast.mjs";
-import { postScreens, sideScreens } from "./ringside-ledring.mjs";
+import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
+import { loadBrand } from "./show-brands.mjs";
 import { ringKit, stairSpots } from "./ringside-ring.mjs";
 import { apronEdge, useFloorPlan } from "./hall-plan.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
@@ -234,6 +235,8 @@ function ring(scene, show, hall) {
     stretch: (...params) => tension(ropes, corners, ...params),
     skirt,
     sponsor: kit.sponsor,
+    cover: kit.cover,
+    mat: kit.look,
     // The near post's screen leaves the shot with the post.
     dress: ([near]) => nearPost.push(near),
     adapt(camera, ringside, clearCorner) {
@@ -413,6 +416,11 @@ export function refereeCast(name) {
   const [uid, frame, hair, skin, build] = crew.get(name) || ["official", "male", "Crop", "#b17255", "Lean"];
   return { uid, look: { official: true, gear: "#eeeeee", frame, skin, hair, build } };
 }
+// Ready to be built once the show's lettering and logo have arrived.
+export async function open(show) {
+  await loadBrand(show);
+  return arena(show);
+}
 export function arena(show) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", {
@@ -441,6 +449,7 @@ export function arena(show) {
     sideScreens(platform, house.display);
   }
   if (house.productionModules.includes("led-posts")) set.dress(postScreens(platform, house.display));
+  else if (set.cover) set.dress(postCovers(platform, set.cover(), 0x141a26));
   scene.background = hall.background;
   scene.fog = hall.fog;
   const shadows = contactShadows(scene);
@@ -556,6 +565,9 @@ export function arena(show) {
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.ringStyle = show.arena?.ring ?? "house";
+    screen.dataset.mat = set.mat.join(" ");
+    screen.dataset.brand = house.brand.id;
+    screen.dataset.barrier = house.barrier;
     screen.dataset.referee = ref.uid;
     return width;
   }

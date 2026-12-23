@@ -17,7 +17,7 @@ export const OPTIONS = Object.freeze([
   { id: "fence", name: "Standing-area fence", minimum: 0, count: 4, cost: 700, description: "Four modular fence panels around a standing-only spectator area." },
   { id: "led-apron", name: "Electronic ring aprons", minimum: 2, count: 4, cost: 3200, description: "A screen along every side of the ring in place of the printed cloth." },
   { id: "led-posts", name: "Electronic ring posts", minimum: 2, count: 4, cost: 1800, description: "Screens on every ring post, from the floor to the top." },
-  { id: "led-barricade", name: "Electronic barricade", minimum: 3, count: 3, cost: 6000, description: "One long screen round three sides of ringside." },
+  { id: "led-barricade", name: "Electronic barricade", minimum: 2, count: 3, cost: 6000, description: "One long screen round three sides of ringside." },
 ].map(Object.freeze));
 export const PRESETS = Object.freeze({
   local: { name: "Local / minimal", options: ["stage-lamps"] },

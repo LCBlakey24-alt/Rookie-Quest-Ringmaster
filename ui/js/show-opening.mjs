@@ -36,7 +36,9 @@ import {
   set,
   sheen,
 } from "./show-graphics.mjs";
+import { brandOf } from "./show-brands.mjs";
 import { smooth, wipe } from "./show-reel.mjs";
+export { loadBrand } from "./show-brands.mjs";
 
 const mix = (a, b, u) => a + (b - a) * u;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -112,7 +114,7 @@ export function opening(
     second = show.second ? rgbOf(show.second) : null;
   const stars = starsOf(matches, special ? 5 : 3);
   const times = openingTimes({ size, special, stars: stars.length, matches: matches.length, motion });
-  const kit = { words: letterer(), motion };
+  const kit = { words: letterer(brandOf(show)), motion };
   const name = String(show.name || "Ringmaster").toUpperCase();
   const words = name.split(/\s+/);
   const lines = words.length < 2 ? ["", name] : [words.slice(0, -1).join(" "), words.at(-1)];

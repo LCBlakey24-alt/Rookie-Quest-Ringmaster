@@ -40,7 +40,7 @@ test("tier restrictions, supported modular equipment, no duplicate placements an
       assert.ok(wall.at.some((x,i)=>Math.abs(x-other.at[i])>=wall.size[i]/2+other.size[i]/2-1e-9)||other.kind==="led-wall",wall.id+" overlaps "+other.id);
     assert.ok(walls.every(x=>x.at[2]-x.size[2]/2>-4.9),"clear of the ramp");
   }
-  assert.throws(()=>layout("fieldhouse",["led-barricade"]));assert.throws(()=>layout("hall",["led-apron"]));
+  assert.throws(()=>layout("hall",["led-barricade"]));assert.throws(()=>layout("fieldhouse",["over-ring"]));assert.throws(()=>layout("hall",["led-apron"]));
 });
 test("media slots preserve source aspect when resized, including letterbox and pillarbox",async()=>{
   const {containMedia}=await api();
