@@ -398,7 +398,8 @@ function partnered(m, side, track, t, M, member, scale, { since = t - M.tagAt, c
     const ready = 1 - smooth(since, enter.start, 0.2);
     const waits = ready && wait(gate.fresh, { since, tired: 0 });
     if (ready === 1) return waits;
-    const w = smooth(since - enter.start - enter.length, -0.12, 0.22);
+    // Two strides to join the run, one with each boot.
+    const w = smooth(since - enter.start - enter.length, -0.12, 0.42);
     if (w === 1) return normal();
     const p = cross(1, at(enter, since), gate.fresh);
     return ready ? regrip(waits, p, 1 - ready, scale) : regrip(p, w && normal(), w, scale);

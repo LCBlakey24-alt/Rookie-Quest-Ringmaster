@@ -802,7 +802,8 @@ export function plantBoots(p, boots, t, sign, scale) {
       return { x: px, z: pz, yaw };
     });
     const air = r > 0 && r < 1 ? Math.sin(Math.PI * r) ** 2 : 0;
-    const height = mix(from[7] ?? soleDepth, to[7] ?? soleDepth, w) + (to[9] ?? 0.07) * air;
+    const hop = to[9] ?? 0.07;
+    const height = mix(from[7] ?? soleDepth, to[7] ?? soleDepth, w) + hop * air;
     // A sweep takes the boot round the outside instead of straight through.
     const wide = (to[10] ?? 0) * air * (i ? -1 : 1);
     const dx = mix(a.x, b.x, w) - p.x - wide * s,
@@ -812,7 +813,9 @@ export function plantBoots(p, boots, t, sign, scale) {
     p.toe[i] = (i ? -0.14 : 0.14) + Math.atan2(Math.sin(angle) / scale.x, Math.cos(angle));
     // A whole turn of the body is no turn of the sole.
     const tilt = Math.atan2(Math.sin(p.pitch), Math.cos(p.pitch));
-    p.shoe[i] = mix(from[8] ?? 0, to[8] ?? 0, w) + 0.3 * air * Math.cos(Math.PI * r) - tilt;
+    // A step rolls from heel to toe. A heel raised in place just rises.
+    const roll = hop ? 0.3 * air * Math.cos(Math.PI * r) : 0;
+    p.shoe[i] = mix(from[8] ?? 0, to[8] ?? 0, w) + roll - tilt;
   }
 }
 

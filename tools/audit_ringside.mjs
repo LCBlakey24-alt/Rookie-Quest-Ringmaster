@@ -216,13 +216,28 @@ for (const model of ["male", "female"]) {
       let anchor;
       // Include the entire knee drive up to the final release, even
       // when a longer grip moves the top of the lift later in the beat.
-      const start = 0.319 * (key === "suplex" ? 0.79 : 1);
+      // The chokeslam holds the throat long before the other hand takes the hip.
+      const start =
+        key === "chokeslam" ? beat.landing - 1.6 / beat.length : 0.319 * (key === "suplex" ? 0.79 : 1);
       const release = beat.landing - throws[key].drop / beat.length;
       for (let k = 0; k <= 60; k++) {
         const u = start + (k / 60) * (release - start);
         const f = { ...run.at(beat.start + u * beat.length), beat, u };
         const pose = activePoses(m0, tracks, rigs, f, M)[offense];
         const actual = ring(pose, offense, rigs[offense].scale);
+        // The chokeslam goes up on the toes, so follow the toe of each boot.
+        const { scale } = rigs[offense];
+        const sign = offense ? -1 : 1;
+        const planted = [10, 16].map((j) =>
+          key === "chokeslam"
+            ? new Vector3(0, -soleDepth, 0.25)
+                .add(rest[j])
+                .applyMatrix4(matrices[j])
+                .multiply(scale)
+                .applyAxisAngle(new Vector3(0, 1, 0), pose.yaw + (sign * Math.PI) / 2)
+                .add(new Vector3(sign * pose.x, pose.y * scale.y, sign * pose.z))
+            : actual[j],
+        );
         // Measure solved hands in rig space against the moving grip surfaces.
         // Test individual finger roots and distal pivots instead of relying on
         // requested wrist targets, which can exceed the arm's reach.
@@ -239,11 +254,17 @@ for (const model of ["male", "female"]) {
             closest = Math.min(closest, gap(hand(j)), gap(hand(j + 2)));
           if (k >= 48) note("grip surface gap", closest, [model, label, offense, i, u.toFixed(3)].join(" "));
         }
-        anchor ??= actual;
-        for (const j of [10, 16])
+        // The toe tip settles onto the canvas as the heel comes up.
+        if (key === "chokeslam")
+          for (const [n, toe] of planted.entries()) {
+            note("toe off canvas", Math.abs(toe.y), [model, label, offense, n, u.toFixed(3)].join(" "));
+            toe.y = 0;
+          }
+        anchor ??= planted;
+        for (const [n, j] of [10, 16].entries())
           note(
             "lift foot slide",
-            actual[j].distanceTo(anchor[j]),
+            planted[n].distanceTo(anchor[n]),
             [model, label, offense, j, u.toFixed(3)].join(" "),
           );
       }
@@ -454,6 +475,7 @@ const limits = {
   "rope to wrist": 0.06,
   "support foot slide": 0.02,
   "lift foot slide": 0.005,
+  "toe off canvas": 0.01,
   "grip surface gap": 0.04,
   // Brushing contact: the forearm on the thigh it holds, the thighs on the
   // shoulders and the knees passing the attacker's thighs on the jump.

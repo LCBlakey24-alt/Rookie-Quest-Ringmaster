@@ -205,7 +205,7 @@ export function fitSubmission(poses, rigs, frame, m, M, body) {
     }
     // Both hands round the wrist, thumbs up, elbows in against the ribs.
     const victim = body(back, rigs[1 - lead], 1 - lead);
-    const take = span(t, 21.08, 21.24, release - 0.02, release + 0.16);
+    const take = span(t, 21.03, 21.24, release - 0.02, release + 0.2);
     const along = wrist.clone().sub(victim.shoulders[0]).normalize();
     for (const i of [0, 1]) {
       const d = i ? -1 : 1;
@@ -217,9 +217,13 @@ export function fitSubmission(poses, rigs, frame, m, M, body) {
       top.curl[i] = mix(top.curl[i], 0.72, take);
       top.tension[i] = mix(top.tension[i], 0.5 + 0.4 * pull, take);
       // Both hands push off the canvas on the way up.
-      const push = span(t, 23.6, 23.86, 24, 24.18);
+      const push = span(t, 23.6, 23.86, 23.96, 24.4);
       actor.reach(top.hands[i], world(0.81 + shift - d * 0.36, 0.08, 1.12), push);
-      if (push) top.elbows[i].lerp(v(d * 0.7, 0.1, -0.7), push);
+      if (push) {
+        top.elbows[i].lerp(v(d * 0.7, 0.1, -0.7), push);
+        // The palm peels off the canvas instead of snapping away from it.
+        (top.posting ??= [0, 0])[i] = span(t, 23.6, 23.86, 24.3, 24.4);
+      }
       const rest = hold * (1 - take) * (1 - push) * smooth(t, release, release + 0.3);
       top.hands[i].lerp(v(d * 0.3, 0.12, 0.34), rest);
       top.curl[i] = mix(top.curl[i], 0.3, rest);
@@ -243,7 +247,7 @@ export function fitSubmission(poses, rigs, frame, m, M, body) {
     const line = world(ax, ay, az).normalize();
     const full = actor.arms[0] / actor.local(line).length();
     const drawn = actor.shoulders[0].clone().addScaledVector(line, 0.992 * full);
-    const held = smooth(t, 21.05, 21.26) * (1 - loose);
+    const held = smooth(t, 21.02, 21.28) * (1 - loose);
     const chest = actor.origin.clone().add(world(0.3, 0.25, 0.02));
     actor.reach(p.hands[0], chest, loose);
     actor.reach(p.hands[0], drawn, held);

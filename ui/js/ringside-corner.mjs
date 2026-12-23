@@ -53,10 +53,10 @@ function lean(p, d) {
     c = Math.cos(p.pitch);
   return d.set(d.x, c * d.y + s * d.z, c * d.z - s * d.y).normalize();
 }
-function grip(p, side, scale, i, point, elbow, w) {
+function grip(p, side, scale, i, point, elbow, w, from = limit(depth(side, p) / 0.15, -1, 1)) {
   if (!w) return;
   // The heel of the hand sits just above the strand, on the wrestler's side.
-  const heel = 0.075 * limit(depth(side, p) / 0.15, -1, 1);
+  const heel = 0.075 * from;
   p.hands[i].lerp(into(p, side, scale, { ...point, deep: heel, height: point.height + 0.045 }), w);
   p.curl[i] = mix(p.curl[i], 0.78, w);
   p.elbows[i].normalize().lerp(lean(p, heading(p, side, scale, ...elbow)), w);
@@ -221,8 +221,8 @@ const legs = [
     [0.17, -0.14, 0.02, 0.38, 0.1, 0.1, 0.86],
     [0.26, -0.02, 0.2, 0.72, 0.31, 0.06, 1.1],
     [0.33, 0.22, 0.2, 0.66, 0.4, 0.1, 1.05],
-    [0.41, 0.44, 0.06, 0.2, 0.55, 0.1, 0.65],
-    [0.46, 0.5, -0.04, 0, 0.62, 0.1, 0.5],
+    [0.42, 0.44, 0.06, 0.2, 0.55, 0.1, 0.65],
+    [0.48, 0.5, -0.04, 0, 0.62, 0.1, 0.5],
     [1, 0.5, -0.04, 0, 0.95, 0.05, 0.5],
   ]),
   track([
@@ -281,12 +281,15 @@ export function through(way, stance, side, scale, q, along) {
     height: ropes[top ? "top" : "middle"] + pull(top, x, gap),
   });
   const leaves = way < 0;
-  const take = (i, top, by, elbow, w) => grip(p, side, scale, i, strand(top, along + way * by), elbow, w);
+  const take = (i, top, by, elbow, w, from) =>
+    grip(p, side, scale, i, strand(top, along + way * by), elbow, w, from);
   for (const i of [0, 1]) hang(p, i);
   // One hand holds the top rope throughout. The other lets go of it to turn,
   // then holds the middle rope down on the way under.
   const free = leaves ? [0.66, 0.86] : [0.5, 0.76];
-  take(1 - inside, true, hold.top, [-0.5, -0.3 * way, -1], 1 - smooth(q, ...free));
+  // Coming in, it lets go from outside instead of rolling over the rope.
+  const outside = leaves ? undefined : -1;
+  take(1 - inside, true, hold.top, [-0.5, -0.3 * way, -1], 1 - smooth(q, ...free), outside);
   take(inside, true, -hold.top, [-0.45, -0.35 * way, -1], 1 - smooth(q, 0, 0.22));
   take(inside, false, hold.middle, [0.35, -0.6 * way, 0.5], span(q, 0.3, 0.46, ...free));
   return p;
@@ -313,9 +316,9 @@ export function withdraw(stance, side, scale, since) {
 export const back = (since) =>
   mix(gate.out, gate.spent, smooth(since, leave.start + leave.length + 0.2, 4.9));
 
-// Seconds from the tag: the fresh partner is through in under a second, and
-// the tired one takes longer over it.
-export const enter = { start: 0.03, length: 0.94 };
+// Seconds from the tag: the fresh partner is through in a second, and the tired
+// one takes longer over it.
+export const enter = { start: 0.03, length: 1 };
 export const leave = { start: 0.6, length: 1.35 };
 
 // What a partner on the apron goes by: the seconds since the tag, the clock

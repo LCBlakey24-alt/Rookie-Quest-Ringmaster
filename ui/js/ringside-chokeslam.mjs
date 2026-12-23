@@ -43,6 +43,8 @@ export const mirrored = (beat) => !!beat.offense;
 // falling legs pass outside the front boot.
 export const lane = { lead: -0.28, receiver: 0.34 };
 export const stand = { x: -0.155, width: 0.285, stagger: 0.063 };
+// Heels up with the toes still on the same spot.
+const tiptoe = { out: 0.015, ahead: 0.025, ankle: soleDepth + 0.062, angle: 0.24 };
 const top = 1.46;
 const crest = -0.43;
 const lead = {
@@ -75,7 +77,18 @@ const lead = {
       [-4.4, -4.1, -0.6, -0.03, 0.05, 0.2, 0.02],
       [-2.42, -2.08, stand.x, lane.lead, 0, stand.width, stand.stagger],
       // Up on the toes at the top of the lift.
-      [-1.12, -0.84, stand.x, lane.lead, 0, stand.width, stand.stagger + 0.01, soleDepth + 0.05, 0.36, 0],
+      [
+        -1.12,
+        -0.84,
+        stand.x,
+        lane.lead,
+        0,
+        stand.width + tiptoe.out,
+        stand.stagger + tiptoe.ahead,
+        tiptoe.ankle,
+        tiptoe.angle,
+        0,
+      ],
       [-0.44, -0.24, stand.x, lane.lead, 0, stand.width, stand.stagger, soleDepth, 0, 0],
     ],
     [
@@ -83,7 +96,18 @@ const lead = {
       [-4.78, -4.46, -0.62, -0.02, 0, -0.19, -0.14],
       [-3.92, -3.62, -0.5, -0.04, 0.1, -0.19, 0.12],
       [-2.02, -1.72, stand.x, lane.lead, 0, -stand.width, -stand.stagger],
-      [-1.12, -0.84, stand.x, lane.lead, 0, -stand.width, 0.01 - stand.stagger, soleDepth + 0.05, 0.36, 0],
+      [
+        -1.12,
+        -0.84,
+        stand.x,
+        lane.lead,
+        0,
+        -stand.width - tiptoe.out,
+        tiptoe.ahead - stand.stagger,
+        tiptoe.ankle,
+        tiptoe.angle,
+        0,
+      ],
       [-0.44, -0.24, stand.x, lane.lead, 0, -stand.width, -stand.stagger, soleDepth, 0, 0],
     ],
   ],
@@ -273,7 +297,7 @@ export function chokeContact(a, b, beat, u) {
   const hold = collarOf(b, B);
   if (throat) {
     const centre = collar;
-    A.grip(1, hold, centre, 0.09, throat);
+    A.grip(1, hold, centre, 0.105, throat);
     A.elbow(1, [-1, -0.35, 0.1], throat);
     A.curl(1, 0.42, throat);
   }
