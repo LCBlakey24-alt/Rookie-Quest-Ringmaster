@@ -115,6 +115,8 @@ function fitPalm(spin, hand, matrix, at, surface, weight) {
   const n = palm.clone().applyQuaternion(spin).transformDirection(matrix);
   // A bounded turn avoids a sudden half revolution if a hand passes
   // behind the target. The flexion axis follows this turn.
+  // Letting go, a palm stops following what has already passed behind it.
+  weight *= 1 - (1 - weight ** 4) * (1 - smooth((inward.dot(n) + 0.45) / 0.6));
   const side = f.clone().cross(n);
   const turn = Math.atan2(inward.dot(side), Math.max(0.5, inward.dot(n)));
   spin.premultiply(new Quaternion().setFromAxisAngle(forward, 0.86 * weight * turn));
@@ -154,14 +156,16 @@ export function poseHands(m, rest, p) {
     const height = shift.y + p.y - (p.canvasFloor?.(shift.x, shift.z) ?? p.floor ?? 0);
     // Open earlier when falling backwards. A wrestler leaning forward for
     // the leg hook needs to keep that grip clear of the mat.
-    const reach = 0.15 + 0.165 * smooth(-Math.sin(p.pitch));
+    const reach = 0.15 + 0.165 * Math.max(smooth(-Math.sin(p.pitch)), p.posting?.[i] ?? 0);
     // A hand that holds on all the way down does not let go to post.
     const brace = (1 - smooth((height - 0.19) / reach)) * (1 - (p.clutch?.[i] ?? 0));
     let over = 0;
     spin.setFromAxisAngle(forward, s * p.roll[i]);
     const surface = p.grips?.[i];
     const touch = surface ? surface.weight * (1 - brace) : 0;
-    if (touch) fitPalm(spin, rig[i], m[wrist], shift, surface, touch);
+    // Hooked fingers keep their hold without the palm facing it.
+    const facing = touch * (1 - (surface?.hooked ?? 0));
+    if (facing) fitPalm(spin, rig[i], m[wrist], shift, surface, facing);
     if (brace > 0) {
       // Spread the palm towards the canvas as the wrestler posts, or the
       // official counts. Use the solved wrist height, not the requested one.

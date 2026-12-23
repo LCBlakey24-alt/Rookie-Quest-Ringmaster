@@ -344,6 +344,9 @@ function splash(p, t, scale, cover) {
     arm.applyQuaternion(base);
     p.hands[i].lerp(arm, recover);
     p.elbows[i].x += d * (0.61 * tuck + 0.32 * landing * recover);
+    // Swung down and back, the arms run straight through the usual elbow
+    // target. Point the elbows up and back until the hands come round again.
+    p.elbows[i].lerp(v(d * 0.5, 0.2, -0.85), envelope(t, 18.5, 18.63, 19.1, 19.24));
     if (dt < 0.26)
       grasp(p, i, recover, 0, Math.max(0.37 * leap * recover, compress) * (1 - smooth(dt, 0.08, 0.26)));
     const stepGoal = v((d * 0.084) / scale.x, pad / y + soleDepth - p.y, -3.288 - p.x);
@@ -1665,7 +1668,11 @@ function sell(p, { level, peak, favour, d, since }) {
     .applyQuaternion(lean)
     .add(pivot);
   const share = level / peak;
-  p.hands[i].lerp(v(d * 0.2, 0.3, 0.36).lerp(hold, clutch), share * mix(peak, 1, clutch));
+  const travel = share * mix(peak, 1, clutch);
+  p.hands[i].lerp(v(d * 0.2, 0.3, 0.36).lerp(hold, clutch), travel);
+  // The hand drops past the hip on its way to the back. Straight across, it
+  // would brush the shoulder and spin the folded arm round.
+  if (favour === "back") p.hands[i].add(v(0, -0.8, 0.5).multiplyScalar(travel * (1 - travel)));
   p.hands[1 - i].lerp(v(-d * 0.218, 0.168, 0.262), 0.85 * level);
   p.elbows[i].lerp(favour === "back" ? v(d, -0.22, -0.6) : v(d * 0.8, -0.8, 0.1), share * clutch);
   for (const j of [0, 1]) p.curl[j] = mix(p.curl[j], j === i ? 0.2 : 0.34, level);

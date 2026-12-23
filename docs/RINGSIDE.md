@@ -748,18 +748,35 @@ The limb solver in `ringside-pose.mjs` and the hand code in `ringside-hands.mjs`
 
 To see the difference, open **Moves / practice** in **Full match**, pick **Powerbomb** in a match whose receiver is not agile, and watch from the side in **Orbit** at 0.25×. During the standing headscissors, the receiver's feet now stand back behind the hips and the knees bend forwards. Before, the knees bent backwards. A head-high kick now leans the kicker back. Before, the kicker stood upright with the thigh nearly vertical.
 
-`tests/browser/joint-limits.test.cjs` runs the three-minute fixture for a heavy male with a lean female and the reverse, every 1/15 s. It also replays the suplex, both powerbomb forms and the chokeslam from each side at 120 samples per exchange. On `a3ac836` the knee hinge was out by up to 180°, the elbow hinge by up to 170°, the hip swing by up to 44.8°, and hip rotation by up to 124° inward and 134.8° outward. Now the hinges are within 0.1°, the swing stays in range, and hip rotation goes at most 1.6° inward and 1.4° outward past its limit. The test allows 1°, 1° and 3° respectively. For the shoulder, it counts bent arms more than 5° past the window: 1.1% of all of them, against 4.1% before the free-hand change, and 0.2% of those with the upper arm within 45° of hanging, against 4.2%. It fails above 1.5% and 0.5%, and if the free arm in the elbow pull or wrist spin goes more than 5° past the window. For the forearm it measures each hand's turn against the forearm about the line from the wrist to the middle knuckle: at most 80° of pronation, held there by the backstop, and 65° of supination, against 157° of pronation before. It fails above 80.5°, if the backstop stops more than 0.4% of hands (0.2% now, 2.1% with the backstop alone), or if the pinned wrestler's hands turn more than 40° once the arms are laid out overhead (29° now). A survey that is not part of the repository sampled two fixtures and both rig orders at 30 Hz. It found the same: hinges exact, the thigh always inside its swing range, and hip rotation never more than 2° past 45°. `npm run test:motion` stays within every per-frame step limit.
+`tests/browser/joint-limits.test.cjs` runs the three-minute fixture for a heavy male with a lean female and the reverse, every 1/15 s. It also replays the suplex, both powerbomb forms and the chokeslam from each side at 120 samples per exchange. On `a3ac836` the knee hinge was out by up to 180°, the elbow hinge by up to 170°, the hip swing by up to 44.8°, and hip rotation by up to 124° inward and 134.8° outward. Now the hinges are within 0.1°, the swing stays in range, and hip rotation goes at most 1.6° inward and 1.4° outward past its limit. The test allows 1°, 1° and 3° respectively. For the shoulder, it counts bent arms more than 5° past the window: 1.1% of all of them, against 4.1% before the free-hand change, and 0.2% of those with the upper arm within 45° of hanging, against 4.2%. It fails above 1.5% and 0.5%, and if the free arm in the elbow pull or wrist spin goes more than 5° past the window. For the forearm it measures each hand's turn against the forearm about the line from the wrist to the middle knuckle: at most 80° of pronation, and 80° of supination, held there by the backstop, against 157° of pronation before. It fails above 80.5°, if the backstop stops more than 0.4% of hands (0.14% now, 2.1% with the backstop alone), or if the pinned wrestler's hands turn more than 40° once the arms are laid out overhead (29° now). A survey that is not part of the repository sampled two fixtures and both rig orders at 30 Hz. It found the same: hinges exact, the thigh always inside its swing range, and hip rotation never more than 2° past 45°. `npm run test:motion` stays within every per-frame step limit.
 
 Known limits:
 
 - **The shoulder limit is soft.** It turns the elbow back toward the range only as far as it can without the elbow jumping between frames. Stronger settings made the referee's elbow jump during the count and an attacker's elbow jump in the aerial finish. The 1.1% of bent-arm frames still past the window are mostly raised-arm holds: the headscissors receiver's hands on the backs of the lifter's thighs (up to 37° past), the suplex lifter's tucked arm and the receiver's draped arm, the wristlock defender's reach for the rope (up to 25°, aimed at the real rope) and the clothesline wind-up (10°). Turning those elbows alone did not bring them inside: the hand targets would have to move. Near half a turn from the range, the pull lets go on purpose rather than flip the elbow from one side to the other.
 - **The shoulder window does not vary with arm position.** It measures rotation against one reference, so the allowed turn does not narrow or widen with where the arm points, as a real shoulder's does.
 - **Ankles, the wrist's bend, the spine and the neck have no anatomical limits in this layer.** The boot stays within a 50° cone about the shin. In the three-minute fixture the ankle bends up to 50° towards the shin, about what a deep crouch under body weight can reach. The foot turns up to 50° inward against the knee and tilts sideways by up to 41°, both more than a real ankle allows, mostly in the air or lying down after a throw. Only the forearm's turn is limited, not the bend of the hand against it. A palm pressed flat to the canvas while the forearm points steeply down bends the hand back by up to 99°; a real wrist manages about 70°, or nearer 90° under body weight. The hand also tilts sideways by up to 48°. Limiting that bend would push the fingertips into the mat. The neck reached 52° flexion, 46° extension, 61° turn and 32° tilt. The spine reached 50° flexion, 30° extension and 45° turn.
-- **Some hands still snap between frames.** At 60 Hz the largest single-frame turn of a hand against its forearm is 53.6°, in the suplex, and the rebound, chokeslam, dropkick and powerbomb each have a step over 50°. The forearm change did not touch these.
 - **Authored setups still need care.** A kick whose boot lies beyond the hip's reach falls short of its target, and some authored elbow targets still ask for a turned-out arm, which the soft shoulder limit only partly corrects.
 - **Limited coverage.** Only the three-minute fixture, two survey fixtures, the two rigs and light and heavy builds were checked, in headless software WebGL.
 
 Range-of-motion references: [CDC Normal Joint Range of Motion Study](https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html) for the CDC averages, and a [copy of the AAOS range-of-motion values](https://www.scribd.com/document/585002577/AAOS-ROM-VALUES) for the AAOS figures. The AAOS table was read from that secondary copy, not from the AAOS directly.
+
+### Hands and grips
+
+An arm has one free choice once the shoulder and hand are placed: which way the elbow points. Several moves asked for an elbow that lay almost along the arm itself. The smallest movement then swung it to the other side, and the forearm and hand spun with it, by up to 99° between two frames. In twelve matches of 13 minutes a hand turned more than 40° in one frame 312 times, and a forearm 257 times. The same matches now have none, and the largest turn is 37°. The figures compare `1b420d0` with this branch at 60 frames a second.
+
+| Where | What changed |
+| --- | --- |
+| Chokeslam | The lifting elbow rides out to the side and the palm lies on the chest. The arm used to fold behind the lifter's own head, with the palm facing back. |
+| Powerbomb | The receiver's arms swing out wide of their own shoulders between the two holds, not across them. |
+| Suplex | The lifter's far palm turns down onto the shoulder and the receiver's draped palm turns in. The belt hand hooks its fingers inside the waistband, palm outward, and no longer chases the waist as the body passes over. |
+| Back landings | The elbows meet the mat out past the shoulders, so a small bounce no longer rolls the forearm over. |
+| Cover and pin | The arm rides up and over the leg it hooks. A hand that drops to take the weight turns palm down on the way. The beaten wrestler's elbows stay low while the arms fall out to the sides. |
+| Top-rope splash | The elbows point up and back while the arms swing behind the diver. |
+| Hurt back | The hand drops past the hip on its way to the small of the back. |
+
+`tests/browser/hand-turns.test.cjs` plays four 13-minute matches with the newest move book: every exchange up to twice from each corner, then the finish and the celebration. It fails if any hand or forearm turns 38° or more in one frame, or if a gripping palm does not face the body it holds. Only the suplex's belt hand is excused from facing. Each change in the table was undone in turn in a private copy, and the test failed every time. Results, sounds, timing and saves are untouched.
+
+Known limits: 37° in one frame is still a quick flick, seen in the cover after the splash, the pop-up powerbomb and the back-to-back driver. The check covers turning, not whether fingers sink into what they hold.
 
 ### How to check a change
 
@@ -863,15 +880,14 @@ Venues share the same ring size and ramp alignment. Different shows change the b
 In order of how much each one hurts the picture, from 37 match frames and the full roster of 44 photographed wrestlers, reviewed on 22 December 2026:
 
 1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included.
-2. **Hands.** A few moves still snap a hand round by more than 50° in one frame.
-3. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
-4. **Use of the space.** Nobody leaves the ring, before or after the bell, fights at ringside or uses the barricade.
-5. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
-6. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
-7. **Fans up close.** The front rows can now be seen, and their faces and hands are very simple.
-8. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
+2. **Contact.** Limbs still pass through each other in tight holds, by up to about 15 cm in the worst sampled frame.
+3. **Use of the space.** Nobody leaves the ring, before or after the bell, fights at ringside or uses the barricade.
+4. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match.
+5. **Sharpness.** Gear edges, shadow edges and rope edges step at 1280 × 720.
+6. **Fans up close.** The front rows can now be seen, and their faces and hands are very simple.
+7. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
 
-The belt at the entrance, the end of the match, the dark crowd and the plain entrances were near the top of this list. See [belts and the celebration](#belts-and-the-celebration), [light on the stands](#light-on-the-stands) and [walkout clothes, light walls and cameras](#walkout-clothes-light-walls-and-cameras).
+The belt at the entrance, the end of the match, the dark crowd, the plain entrances and the snapping hands were near the top of this list. See [belts and the celebration](#belts-and-the-celebration), [light on the stands](#light-on-the-stands), [walkout clothes, light walls and cameras](#walkout-clothes-light-walls-and-cameras) and [hands and grips](#hands-and-grips).
 
 Tattoos, cloth that swings on shorts, and sweat that drips are smaller items after these.
 
