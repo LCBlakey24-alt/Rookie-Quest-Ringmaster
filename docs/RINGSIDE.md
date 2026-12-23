@@ -232,6 +232,22 @@ Known limits. The two bodies still share two faces with small variations, so a w
 
 To check a change, run `node --test tests/browser/{ring-wear,looks}.test.cjs` in Bash. With the server running, `node tests/browser/studio-play.cjs` also compares the chest, hair and jaw on the rendered ring model before and after a change of gear.
 
+### Bodies and builds
+
+Lean, Athletic and Heavy used to be one body stretched sideways, head included, so from the side a flyer and a giant were the same person. Each build now has its own neck, shoulders, trunk, arms and legs. To compare them, open **Creation Studio → Wrestler** and change **Build**, or put a Heavy and a Lean wrestler in the same match and look from the side in **Orbit**.
+
+- **Lean** is narrower through the waist and limbs. **Athletic** has broad shoulders over a trim waist. **Heavy** has a thick neck, a deep chest and belly, and heavy thighs. The head stays head-sized on all three.
+- **The women's body** has an athlete's chest, waist and hips under the same ring wear.
+- **Shoulders** rise with the arm. A raised arm used to leave a notch at the top of the shoulder.
+- **Boots** are one tall laced shaft that closes on the shin, on a smaller foot. The toes bend at the ball.
+- **Muscle lines** are softer, and faintest on a heavy build.
+
+`ringside-physique.mjs` works each body out once from the packed mesh. The skeleton is untouched, so holds, landings, results and saves do not change. The width used for contacts is the same as before.
+
+Known limits: there are still three builds for two bodies and no height setting. Flesh does not swing or press flat. Checked in headless software WebGL, not on a graphics card.
+
+`tests/browser/physique.test.cjs` checks that the builds differ in depth as well as width, that no seam opens or fold turns inside out, that left mirrors right, that covers allow for the body, that only a raised arm lifts the shoulder, that the boot closes on every shin, and that paint stays in place.
+
 ### Entrance pyro, haze and finish lights
 
 Book a singles match, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**. Watch both entrances on **Broadcast**, then again on **Arena** for the whole stage.
@@ -553,11 +569,13 @@ The animation uses the original MakeHuman joint weights with authored finger ben
 
 ### Footwork and weight transfer
 
-In **Full match**, watch the first entrance at 0.25×. At 4–7 seconds the wrestler should step off the deck, shift onto each planted boot and swing the opposite arm. The ramp and the boot solver use the same surface. Each entrance step has a short heel sound timed to the landing. Highlights omit those steps. Seeking is silent.
+In **Full match**, watch the first entrance at 0.25×. At 4–7 seconds the wrestler should step off the deck, shift onto each planted boot and swing the opposite arm. The heel lands first, the sole rolls flat, and the boot leaves from the ball with the toes bent. The hips and shoulders turn against each other. The walk covers the ramp at the same speed as before in longer steps, 2.5 a second instead of 3.4. The ramp and the boot solver use the same surface. Each entrance step has a short heel sound timed to the landing. Highlights omit those steps. Seeking is silent.
 
-In the opening exchanges, use **Overhead** to watch the guard change into a clinch. The lead boot moves first and the rear boot follows. On the front kick, look for the supporting knee to turn out with the boot. From **Moves / practice**, pick a powerbomb or chokeslam and use **Orbit** to watch the feet from the side. The hips should rise and shift between the boots while both soles stay down during the lift.
+In the opening exchanges, use **Overhead** to watch the guard change into a clinch. The lead boot moves first and the rear boot follows. In a lock-up during a match, both wrestlers lean in 26–35° with the shoulders ahead of the boots. They used to stand almost upright, at 15°. On guard the weight goes from foot to foot and the chest breathes, more slowly and further on a heavyweight.
 
-The previous build used a dark skin texture on the feet. The new pair of boots has a rigid sole and toe box, crossed laces and a collar weighted between the ankle and shin. The solver checks the lowest point on each sole after limiting ankle rotation. When a crouch exhausts knee flexion, the foot can slide outward to keep the shin and thigh lengths intact.
+On a **Running clothesline**, watch the run off the ropes from the side. The knees drive, the trunk leans and the arms pump. It used to be an upright shuffle. On the front kick, look for the supporting knee to turn out with the boot. From **Moves / practice**, pick a powerbomb or chokeslam and use **Orbit** to watch the feet from the side. The hips should rise and shift between the boots while both soles stay down during the lift.
+
+Each boot has a sole that bends once, at the ball, with crossed laces and a shaft weighted between the ankle and shin. The solver checks the lowest point on each sole after limiting ankle rotation. When a crouch exhausts knee flexion, the foot can slide outward to keep the shin and thigh lengths intact.
 
 The historical comparison below shows the maximum movement of either attacking ankle from its initial position during the loaded part of each lift. The comparison samples 61 poses over 31.9–49% of the throw, before the release. The suplex recovery is excluded. Both rigs and both sides take turns on offense in the three-minute fixture in `tools/audit_ringside.mjs`.
 
@@ -569,6 +587,8 @@ The historical comparison below shows the maximum movement of either attacking a
 
 The movement audit also samples the sole perimeter independently of the leg solver at 60 Hz. It flags sole penetration over 0.5 mm or gaps under both feet over 2 mm on the ramp. These checks cover the sampled poses. Slides during climbs, large turns and falls can still occur. The steps use the existing motion curves with authored timing and contact constraints.
 
+The walk, the run and the shift of weight on guard are three small tables in `ringside-gaits.mjs`. See [motion sources](#motion-sources-and-adaptation). `tests/browser/gaits.test.cjs` checks that they repeat without a jump, stay inside every joint's range for each body and build, and keep the boots planted on guard. It also checks the lean in a lock-up, fatigue, the knee through the ropes, and each wrestler's own forearms against their thighs.
+
 ### Between moves and getting up
 
 In **Full match**, open **Moves / practice**, pick **Powerbomb** or **Running clothesline** under **Timeline** and let it play into the next exchange. Use **Ringside** or **Orbit** at 0.5×.
@@ -579,7 +599,7 @@ In **Full match**, open **Moves / practice**, pick **Powerbomb** or **Running cl
 | Running clothesline | The receiver stays down about half a second longer, more when tired, and rises on the spot where they fell. |
 | Dropkick or suplex | Both go down. The wrestler who took the move favours it more than the one who threw it. |
 | Into the next exchange | Each wrestler walks from where the last move left them to where the next one starts. Each boot takes one lifted step for every 45 cm. The hunch eases and both hands are free before the next grip. |
-| Tired wrestlers | The hunch is deeper and lasts longer. Compare the same throw early and late in a long match. |
+| Tired wrestlers | The hunch is deeper and lasts longer. On guard the hips sink, the back rounds and the breathing gets faster. Compare the same throw early and late in a long match. |
 
 Before this change every exchange blended to and from one frozen stance. Between two moves both wrestlers walked out to that reset spot, stopped and walked back in. A frame of the full programme now also names the exchange before and after it when the two are back to back. The handover aims from each wrestler's position at 88% of the last exchange to their position at 12% of the next. Its route and footfalls are measured from the boundary, so a seek from either side rebuilds the same pose.
 
@@ -593,7 +613,7 @@ The table below gives the extra distance each pelvis travels between those two p
 
 In the three-minute fixture the clothesline receiver used to leave the mat 0.73 seconds after landing, slide 59 cm forward on one knee and stand at 1.17 seconds. They now leave the mat at 1.23 seconds and stand at 1.90 seconds without the slide. The other get-ups keep their timing.
 
-How much of a landing shows depends only on the match clock, the move, the wrestler's fatigue and whether they are upright. It builds over half a second, holds for 2.6 to 5 seconds and fades over the next 2.4 to 5 seconds. Fatigue sets the length. The layer waits until the wrestler is standing. It is a pose over the top of the scripted move. It changes no timing, cue, result, score or save. The programme's clock, chapters, sounds and captions matched `896c8eb` exactly across 32 sampled programmes.
+How much of a landing shows depends only on the match clock, the move, the wrestler's fatigue and whether they are upright. It builds over half a second, holds for 2.8 to 5.4 seconds and fades over the next 2.4 to 5 seconds. Fatigue sets the length and the depth. Most matches run from about 20 to 60 on the fatigue scale, so nearly all of the change now falls in that stretch. Before, the two ends of a match looked much the same. The layer waits until the wrestler is standing. It is a pose over the top of the scripted move. It changes no timing, cue, result, score or save. The programme's clock, chapters, sounds and captions matched `896c8eb` exactly across 32 sampled programmes.
 
 Run `npm test`. `tests/browser/handover.test.cjs` checks the neighbouring exchanges on each frame, the walking distance, continuity at 60 Hz across every boundary, planted boots, replay from a seek, the size and length of the hunch against fatigue, and that strikes, landings and counts fall outside the handover. Four of its seven tests fail on `896c8eb`.
 
@@ -685,7 +705,7 @@ Some full matches spill out of the ring. The attacker clotheslines the opponent 
 
 **Cameras.** Broadcast and Impact cut between a low camera in the aisle and a wide one over the barricade. Ringside stays with the one in the aisle. Hard, Arena, Overhead and Orbit turn or move with the fight and return with it. The key moments list has an entry for it.
 
-Known limits: every fight at ringside is this one, or its mirror image over the other near ropes. Nobody is counted out here. With capsules round the bones over four build pairings, a hand goes up to 6 cm into the other wrestler in the shove. The attacker's own forearms pass up to 14 cm into their trunk while they duck through the ropes, and a knee can jump in the same place on the smaller builds. Tag partners use the same steps. It was checked in headless software WebGL, not on a graphics card.
+Known limits: every fight at ringside is this one, or its mirror image over the other near ropes. Nobody is counted out here. With capsules round the bones over four build pairings, a hand goes up to 6 cm into the other wrestler in the shove. The attacker's own forearms pass up to 14 cm into their trunk while they duck through the ropes. Tag partners use the same steps. It was checked in headless software WebGL, not on a graphics card.
 
 `tests/browser/ringside-fight.test.cjs` checks which matches have one, that nothing else changes, the count, the floor, apron and barricade, planted boots, each blow, clear heads, shuffled seeks and both cameras for four build pairings from both corners. With the server running, `node tests/browser/ringside-fight.cjs` books one from the management screens and checks every camera, the captions, the still cards and that nothing is saved.
 
@@ -746,11 +766,11 @@ All six tests fail on `896c8eb`. The suplex and classic powerbomb checks also fa
 
 | Move | `f561983` | Now | Where the worst overlap is now |
 | --- | ---: | ---: | --- |
-| Vertical suplex | 15.5 cm | 9.1 cm | A hand at the waist as they lock up |
+| Vertical suplex | 15.5 cm | 9.0 cm | A hand at the waist as they lock up |
 | Chokeslam | 11.1 cm | 9.5 cm | The upper arm against the chest as the attacker steps in |
 | Classic powerbomb | 12.4 cm | 9.9 cm | A hand at the waist in the headscissors |
 | Pop-up powerbomb | 8.5 cm | 8.5 cm | The head against the stomach in the catch |
-| Spinebuster | 15.8 cm | 9.5 cm | A forearm under the back just before the landing |
+| Spinebuster | 15.8 cm | 9.8 cm | A forearm under the back just before the landing |
 | Back-to-back driver | 15.5 cm | 9.9 cm | A hand on the ribs as the kick is caught |
 | Pop-up cutter | 13.7 cm | 9.1 cm | A forearm brushing a shin on the way down |
 
@@ -825,7 +845,9 @@ An arm has one free choice once the shoulder and hand are placed: which way the 
 
 `tests/browser/hand-turns.test.cjs` plays four 13-minute matches with the newest move book: every exchange up to twice from each corner, then the finish and the celebration. It fails if any hand or forearm turns 38° or more in one frame, or if a gripping palm does not face the body it holds. No hand is excused. Each change in the table was undone in turn in a private copy, and the test failed every time. Results, sounds, timing and saves are untouched.
 
-Known limits: 37° in one frame is still a quick flick, seen in the cover after the splash, the pop-up powerbomb and the back-to-back driver. The check covers turning, not whether fingers sink into what they hold.
+On the lifter's shoulders in either powerbomb, the receiver now steadies themselves with both hands on the lifter's head. Their hands used to reach for the shoulders, which are under their own thighs.
+
+Known limits: 35° in one frame is still a quick flick. Four more full matches reached 35° in the back-to-back driver and 33° in the pop-up powerbomb. The check covers turning, not whether fingers sink into what they hold.
 
 ### How to check a change
 
@@ -896,6 +918,8 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 - [Subject 18](http://mocap.cs.cmu.edu/search.php?subjectnumber=18) and [19](http://mocap.cs.cmu.edu/search.php?subjectnumber=19), trial 05, recorded two people pulling and resisting at the elbow. [Subjects 20](http://mocap.cs.cmu.edu/search.php?subjectnumber=20) and [21](http://mocap.cs.cmu.edu/search.php?subjectnumber=21), trial 10, recorded a two-person turn. The game uses both performers’ synchronized hip heights, relative travel, orientation and grip trajectory. The spacing and reach are adapted to the rigs.
 
+- The walk, the run and the shift of weight on guard come from free motion-capture assets by [Rokoko](https://www.rokoko.com/). Strides were averaged into one, mirrored so both sides match, and fitted to the game's skeleton. Only those three tables are included, in the game's own format. No capture file or character model is in the repository.
+
 The suplex, powerbomb, chokeslam, short-arm knee, standing wristlock, other holds, falls, recovery, top-rope action, pins, escapes and officiating use keyframes, interpolation and inverse kinematics. There is no paired wrestling stunt capture for these throws.
 
 ### Rebuild the movement curves
@@ -933,8 +957,9 @@ In order of how much each one hurts the picture, reviewed again on 23 December 2
 3. **The Workshop and the stadium.** Downloaded layouts and five or six-sided rings do not reach a match, and nobody can book the stadium.
 4. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
 5. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
-6. **Contact.** Holds overlap by up to about 10 cm where flesh would give. A wrestler getting up from a dropkick or a run off the ropes can pass a forearm about 12 cm into their own thigh.
-7. **Tiredness.** A worn-out wrestler stands lower and more hunched, and otherwise sells every move the same way.
+6. **Contact.** Holds overlap by up to about 10 cm where flesh would give. A wrestler's own forearm can still pass up to 7 cm into their thigh in the pop-up powerbomb and 4 cm getting up from a dropkick, and further while covering a pin. A hand can brush up to 8 cm into the thigh on the run off the ropes.
+7. **Tiredness.** A worn-out wrestler stands lower, breathes harder and hurts for longer. They still sell every move with the same few poses, with no limp or stumble.
+8. **The opening tie-up.** The first one of a match is still upright with the arms out. The lean is only in the lock-ups that follow.
 
 Limbs passing through each other in the lifts, stepped edges, black creases, stiff hair and cameras behind the action were on this list and are fixed. So were the belt at the entrance, the end of the match, the dark crowd, the plain entrances and the snapping hands. See [throw technique and clipping](#throw-technique-and-clipping), [show lighting and sweat](#show-lighting-and-sweat), [belts and the celebration](#belts-and-the-celebration), [light on the stands](#light-on-the-stands), [walkout clothes, light walls and cameras](#walkout-clothes-light-walls-and-cameras) and [hands and grips](#hands-and-grips).
 
@@ -943,9 +968,9 @@ Tattoos, cloth that swings on shorts, and sweat that drips are smaller items aft
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-physique.mjs` shapes each build. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-gaits.mjs` holds the walk, the run and the guard. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 
