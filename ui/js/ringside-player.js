@@ -354,7 +354,8 @@
       }
       // Hold the billing card briefly on a cold load. Continue with stills on a slow connection.
       // The opening waits for the arena on the name of the show instead.
-      const gate = index < 0 ? titles.times.arena : 1.5;
+      // It holds near the start, so the finished card is up for a moment too.
+      const gate = index < 0 ? titles.times.arena : 0.4;
       if (canvas.dataset.scene === "loading" && time < gate && (loadingTime += elapsed) < 5 && time >= gate - 0.05) {
         raf = requestAnimationFrame(tick);
         return;

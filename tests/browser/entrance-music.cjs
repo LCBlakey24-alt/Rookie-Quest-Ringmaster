@@ -114,6 +114,8 @@ const until = (page, music) =>
       assert.match(result, /(Brick Atlas|Raven Blade) wins/);
       assert.equal(after.music, /Brick Atlas wins/.test(result) ? one : two, "the winner's own theme");
       await page.click("#returnReport");
+      // The browser says it has closed just after the click.
+      await until(page, null);
       const closed = await hears(page);
       assert.deepEqual([closed.music, closed.murmur], [null, false]);
       assert.deepEqual(await save(), before, "music never changes the save");

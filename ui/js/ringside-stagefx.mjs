@@ -3,6 +3,9 @@
 // match clock and the booked wrestlers, never of an earlier frame, so a
 // seek lands on the same lights as playback.
 
+import { choose, designFor, entranceColour } from "./entrance-colours.mjs";
+export { designFor, designs, entranceColour } from "./entrance-colours.mjs";
+
 const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
 const smooth = (n, lo, hi) => {
   const t = clamp((n - lo) / (hi - lo));
@@ -49,13 +52,6 @@ export function lampAim(from, aim, t, motion) {
   const dx = target.x - from.x,
     dz = target.z - from.z;
   return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(Math.hypot(dx, dz), from.y - target.y) };
-}
-
-// The same wrestler always gets the same one of these.
-function choose(what, member, options) {
-  let h = 2166136261;
-  for (const c of what + (member?.uid ?? member?.name ?? "")) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return options[(h >>> 7) % options.length];
 }
 
 // How the camera follows a wrestler down the ramp once the opening shot has cut
@@ -222,25 +218,6 @@ export function openingBell(t, hold) {
     height: 4.3 - 1.92 * push,
     aim: -0.1 + 1.2 * push,
   };
-}
-
-// What the wall of light behind the doorway draws. The same wrestler always has
-// the same design. It is worked out from who they are and never saved.
-export const designs = ["arches", "shafts", "columns", "frames", "smoke", "lattice"];
-export const designFor = (member) => choose("wall:", member, designs);
-
-const hex = /^#[0-9a-f]{6}$/i;
-const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
-const saturation = (rgb) => (Math.max(...rgb) - Math.min(...rgb)) / Math.max(1e-3, Math.max(...rgb));
-// A team's entrance colour is its leader's gear, or their accent when the
-// gear is black, white or grey, then the show's colour.
-export function entranceColour(team, fallback = "#d4af37") {
-  const look = team?.[0]?.look ?? {};
-  const options = [look.gear, look.accent, fallback].filter((c) => hex.test(c ?? "")).map(rgbOf);
-  const rgb = options.find((c) => saturation(c) >= 0.25) ?? options[0] ?? rgbOf("#d4af37");
-  // Light keeps the hue at full strength, however dark the fabric.
-  const top = Math.max(...rgb, 0.05);
-  return rgb.map((c) => clamp(c / top));
 }
 
 // What the stage does at this moment. `motion` is the reduced-motion

@@ -1,6 +1,22 @@
 // What the ring gear is made of and how it is decorated. The garments themselves
 // are cut in ringside-outfit.mjs. Trim is placed in the body's rest coordinates,
 // so it stays sewn to the cloth as the wrestler moves.
+// The ways the second colour can be laid over the first. "" is in panels.
+export const prints = [
+  "halves",
+  "split",
+  "fade",
+  "flames",
+  "tiger",
+  "splatter",
+  "sash",
+  "hoops",
+  "diamonds",
+  "shards",
+  "tears",
+  "waves",
+  "stars",
+];
 export const wears = ["Singlet", "Trunks", "Tights", "Shorts", "Top and tights"];
 
 export const wearUniforms = `
@@ -49,7 +65,7 @@ vec3 leatherwork(vec3 p,inout float h,inout float sheen){
   float down=y-.8*foot*max(z-.066,0.);
   vec3 c=kind==1.?ink*1.5:mix(ink,primary,.86);
   float outer_=side-.034-.05*foot*smoothstep(.06,.2,z);
-  if(outer_>0.)c=kind==1.?primary:ink;
+  if(outer_>0.)c=kind==1.?primary:second;
   float seam=band(outer_,.0028);
   c=mix(c,accent,seam);
   h+=.0008*seam;
@@ -126,6 +142,119 @@ float stitched(float d,float along,inout vec3 c){
   return .0005*row-.0006*band(d,.0014);
 }
 float outerSeam(float x,float y,float z){return band(z-.022,.0016)*step(.15,x+.12*min(y,0.));}
+// Which of the prints the second colour is laid on in, if not in panels.
+uniform float pattern;
+// One where 'd' metres is inside, with an edge a pixel wide. The pixel is measured
+// on the body, for a print is full of places where 'd' itself jumps.
+float pixel;
+float clean(float d){return clamp(.5+d/pixel,0.,1.);}
+float zigzag(float v){return abs(fract(v)-.5)*4.-1.;}
+// Below nought inside a five-pointed star.
+float starred(vec2 v,float r){
+  float a=abs(mod(atan(v.x,v.y)+.6283,1.2566)-.6283);
+  vec2 q=length(v)*vec2(cos(a),sin(a))-vec2(r,0.),e=vec2(-.6602,.2469)*r;
+  return (q.y*-e.x+q.x*e.y)/length(e);
+}
+// How much of the second colour is at this point of the resting body: nought or
+// one but for a fade. 'rim' is the edge between the two, for a line of piping.
+float printed(vec3 p,out float rim){
+  float x=abs(p.x),y=p.y,z=p.z-.02;
+  pixel=max(max(length(dFdx(p)),length(dFdy(p))),1e-5);
+  // Metres round the leg or the body from its outer side, towards the front.
+  float legs=smoothstep(.0,-.12,y);
+  float u=mix(atan(z,x)*.15,atan(z,x-.1+.18*min(y,0.))*.08,legs);
+  // Each side of the body has its own.
+  float own=p.x>0.?0.:3.7;
+  // From the bottom of this garment to the top.
+  float low=wear<.5?(kind>0.?-.26:-.09):wear<1.5?-.1:wear<2.5?-.56:wear<3.5?-.258:-.56,high=wear<.5?.5:.12;
+  if(wear>3.5&&y>.18){low=${crop};high=.52;}
+  float up=(y-low)/(high-low),room=high-low;
+  rim=0.;
+  if(pattern==1.){rim=band(p.x,.0035);return clean(p.x);}
+  if(pattern==2.){
+    // Quarters. On anything short, the front of one side and the back of the other.
+    float cut_=wear<.5?y-.13:wear>1.5&&wear<2.5||wear>3.5?(y>.18?y-.33:y+.27):z;
+    float a=p.x*cut_;
+    rim=max(band(p.x,.0025),band(cut_,.0025));
+    return clean(sign(a)*min(abs(p.x),abs(cut_)));
+  }
+  if(pattern==3.)return smoothstep(.12,.88,1.-up+.22*(soften(p*vec3(34.,19.,34.))-.5));
+  if(pattern==4.){
+    // Tongues of fire from the hem, two rows of them.
+    float tall=0.;
+    for(int i=0;i<2;i++){
+      float n=i==0?13.:21.;
+      float a=u*n+own+float(i)*.43+.32*sin(y*(i==0?31.:47.)+own);
+      float tip=.55+.45*hash(vec3(floor(a),own,float(i)+2.));
+      float t=1.-abs(fract(a)-.5)*2.;
+      tall=max(tall,(i==0?.34:.24)+(i==0?.5:.34)*tip*t*t);
+    }
+    float d=(tall-up)*room;
+    rim=band(d,.0035);
+    return clean(d);
+  }
+  if(pattern==5.){
+    // Stripes that come in from the side and run out before the front.
+    float v=y*13.+.8*sin(u*17.+own)+.7*soften(vec3(u*31.,y*24.,own));
+    float thick=.62-2.7*abs(u)+.5*(hash(vec3(floor(v),own,3.))-.5);
+    return clean((thick-abs(fract(v)-.5)*2.)*.035);
+  }
+  if(pattern==6.){
+    vec3 q=p+.02*soften(p*30.);
+    float blot=soften(q*23.+own)+.42*soften(q*61.);
+    return clean((blot-.86)*.05);
+  }
+  if(pattern==7.){
+    // One broad band, from a shoulder to the other hip or across the front.
+    vec2 q=wear<.5||y>.2?vec2(p.x,y-.27):vec2(p.x,y-.045+.24*legs);
+    float d=.052-abs(dot(q,wear<.5||y>.2?vec2(.8,-.6):vec2(.55,-.835))*(p.z>0.?1.:-1.));
+    rim=band(d,.0045);
+    return clean(d);
+  }
+  if(pattern==8.){
+    float v=y*(wear>.5&&wear<1.5?17.:10.);
+    float d=(abs(fract(v)-.5)-.29)*.1;
+    rim=band(d,.0022);
+    return clean(d);
+  }
+  if(pattern==9.){
+    float a=zigzag(u*7.+.25),b=zigzag(y*(wear>.5&&wear<1.5?7.5:5.));
+    float d=a+b;
+    rim=band(abs(a-b)*.5,.045)*.6;
+    return clean(d*.03);
+  }
+  if(pattern==10.){
+    // Broken glass.
+    vec2 q=vec2(u*(p.x>0.?1.:-1.)+.7,y);
+    vec3 d=vec3(zigzag(dot(q,vec2(3.1,5.3))),zigzag(dot(q,vec2(-6.1,2.3))+.3),zigzag(dot(q,vec2(4.7,-4.1))+.1));
+    vec3 far=abs(d)*.04;
+    return clean(sign(d.x*d.y*d.z)*min(far.x,min(far.y,far.z)));
+  }
+  if(pattern==11.){
+    // Three rakes of a claw, one below the other round the leg or the ribs.
+    float cell=floor(y/.2+own*.13),lift=(fract(y/.2+own*.13)-.5)*.2;
+    vec2 d=vec2(u-.075+.05*mod(cell,2.),lift);
+    d=vec2(d.x*.86+d.y*.5,d.y*.86-d.x*.5);
+    d.x+=.9*d.y*d.y;
+    float n=d.x/.032+.5;
+    if(n<-1.||n>2.)return 0.;
+    float reach=.075+.02*hash(vec3(floor(n),cell,own));
+    float gap=.0105*(1.-d.y*d.y/(reach*reach))*(1.-.25*sin(d.y*90.+n))-abs(fract(n)-.5)*.032;
+    rim=band(gap,.0011);
+    return clean(gap);
+  }
+  if(pattern==12.){
+    float v=y*8.+.55*sin(u*24.+own)+.2*sin(u*53.);
+    float d=(abs(fract(v)-.5)-.25+.13*sin(u*17.+y*19.))*.12;
+    rim=band(d,.0022);
+    return clean(d);
+  }
+  vec2 at=vec2(u*(p.x>0.?1.:-1.)+.5,y)/.062;
+  at.x+=.5*mod(floor(at.y),2.);
+  vec2 home=floor(at);
+  float size=hash(vec3(home,own+1.));
+  return size<.22?0.:clean(-starred((fract(at)-.5)*.062,.012+.013*size));
+}
 vec3 bottoms(vec3 p,vec3 ink,inout float h,inout float sheen){
   float x=abs(p.x),y=p.y,z=p.z;
   float side=1.-smoothstep(.0,.004,abs(z-.022)-.021-.05*max(0.,y));
@@ -133,39 +262,44 @@ vec3 bottoms(vec3 p,vec3 ink,inout float h,inout float sheen){
   float around=atan(z-.03,p.x)*.17;
   vec3 c=primary;
   float seam=0.;
+  if(pattern>0.)c=mix(primary,second,printed(p,seam));
   if(wear<1.5){
     // Trunks: side panels, a slash across the hip or a band along the leg.
     sheen=.58;
-    if(kind==0.){
-      if(x>.137)c=ink;
+    if(pattern>0.){}
+    else if(kind==0.){
+      if(x>.137)c=second;
       seam=band(x-.137,.004);
     }
-    if(kind==1.)seam=band(p.x*.8+y,.013);
-    if(kind==2.&&cut.y<.03)c=ink;
+    else if(kind==1.)seam=band(p.x*.8+y,.013);
+    else if(cut.y<.03)c=second;
     if(cut.y<.0075&&y<.05)c=accent;
     h+=stitched(cut.y-.0095,around,c);
   }else if(wear>2.5&&wear<3.5){
     sheen=.24;
-    if(side*outer>.5)c=kind==1.?accent:ink;
-    if(kind==2.)seam=band(y+.11-.5*abs(x-.14),.015);
-    if(cut.y<.024&&y<0.)c=ink;
+    if(pattern==0.){
+      if(side*outer>.5)c=kind==1.?accent:second;
+      if(kind==2.)seam=band(y+.11-.5*abs(x-.14),.015);
+    }
+    if(cut.y<.024&&y<0.)c=second;
     if(abs(cut.y-.027)<.003&&y<0.)c=accent;
     if(y<0.)h+=stitched(cut.y-.02,atan(z-.03,x-.15)*.1,c);
     seam=max(seam,0.);
   }else{
     float down=-y;
     sheen=.46;
-    if(kind==0.){
+    if(pattern>0.){}
+    else if(kind==0.){
       seam=side*outer;
-      if(abs(z-.022)>.021&&abs(z-.022)<.034&&outer>.5)c=ink;
+      if(abs(z-.022)>.021&&abs(z-.022)<.034&&outer>.5)c=second;
     }else if(kind==1.){
       float bolt=abs(fract(down*5.2)-.5)*.07;
-      if(x<.1&&y<-.1)c=ink;
+      if(x<.1&&y<-.1)c=second;
       seam=outer*band(z-.004-bolt,.018);
     }else{
       float a=abs(x-.13+.113*y);
       float chevron=fract((down+.62*a)*5.4);
-      if(down>.16&&chevron>.24&&chevron<.36)c=ink;
+      if(down>.16&&chevron>.24&&chevron<.36)c=second;
       seam=down>.16?1.-step(.24,chevron):0.;
     }
   }
@@ -188,14 +322,17 @@ vec3 upper(vec3 p,vec3 ink,inout float h,inout float sheen){
   vec3 c=primary;
   float seam=0.;
   sheen=.46;
-  if(wear>3.5){
+  if(pattern>0.){
+    c=mix(primary,second,printed(p,seam));
+    if(wear>3.5&&y-${crop}<.028)c=ink;
+  }else if(wear>3.5){
     float v=y-${crop};
     float cross_=y-.3-.62*x;
     if(kind==1.){
-      if(x>.11)c=ink;
+      if(x>.11)c=second;
       seam=band(x-.098-.09*(y-.3),.01);
     }else if(kind==2.){
-      if(cross_>.066)c=mix(primary,ink,.5);
+      if(cross_>.066)c=mix(primary,second,.5);
       seam=band(cross_-.05,.013);
     }else seam=band(cross_,.008);
     if(v<.028)c=ink;
@@ -219,22 +356,22 @@ vec3 upper(vec3 p,vec3 ink,inout float h,inout float sheen){
     float edge=x-.146-.3*clamp(-y,0.,.24);
     float panel=smoothstep(-.001,.001,edge)*step(y,.4);
     if(kind==1.){
-      // A dark bodysuit with the colour up the middle and a bolt on each leg.
+      // The colour up the middle and a bolt on each leg.
       float middle=.075+.05*smoothstep(.05,.42,y)-.075*smoothstep(-.02,-.12,y);
-      c=mix(primary,ink,smoothstep(-.001,.001,x-middle));
+      c=mix(primary,second,smoothstep(-.001,.001,x-middle));
       seam=band(x-middle,.0045)*step(-.12,y);
       float bolt=abs(fract(-y*5.2)-.5)*.07;
       seam=max(seam,step(y,-.08)*smoothstep(.13,.15,x)*band(z-.004-bolt,.016));
     }else if(kind==2.){
       float vine=abs(x-.081-.031*sin(6.*y))+.012*cos(71.*y+x*66.);
-      c=mix(primary,ink,panel);
+      c=mix(primary,second,panel);
       seam=max(band(vine-.023,.003),band(edge,.004)*step(y,.4))*step(-.5,y);
       if(y<-.1)seam=band(edge,.004);
     }else{
       float chevron=y-.289-.72*x;
-      c=mix(primary,ink,panel);
+      c=mix(primary,second,panel);
       seam=band(edge,.004)*step(chevron,-.059);
-      if(abs(chevron)<.059)c=ink;
+      if(abs(chevron)<.059)c=second;
       seam=max(seam,band(chevron-.032,.024));
     }
   }
@@ -302,7 +439,7 @@ vec3 cloth(vec3 p,vec3 ink,inout float h,inout float sheen,float detail){
       float mouth=length(vec2(x/.037,(face+.061)/.023));
       if(eye<1.34||mouth<1.24)c=ink;
       float wing=face-1.14*x+.004;
-      if(face>.002&&wing<.015&&wing>-.049)c=ink;
+      if(face>.002&&wing<.015&&wing>-.049)c=second;
       if(face>.008&&wing<.009&&wing>-.038)c=accent;
       if(abs(face+.054-.38*x)<.006&&x>.041)c=accent;
     }
@@ -339,6 +476,13 @@ vec3 cloth(vec3 p,vec3 ink,inout float h,inout float sheen,float detail){
       if(z>.05&&x<.021){c=x>.015||abs(cut.y-.019)>.012?vec3(.72,.71,.68):c;h+=.0016;}
     }
     stretch=false;
+  }
+  if(marked>0.&&(piece<2.5||piece==5.)){
+    // Printed on in a skin of vinyl that catches the light.
+    vec4 mark=markAt(p);
+    c=c*(1.-mark.a)+mark.rgb;
+    h+=.0006*mark.a;
+    sheen=mix(sheen,.62,mark.a);
   }
   h+=folds(p,piece);
   if(stretch){

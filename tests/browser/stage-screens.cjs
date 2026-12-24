@@ -148,7 +148,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     // and allows three in a second. Nothing here may pass half of that.
     const steady = await page.evaluate(async () => {
       const at = (file) => new URL(file, location.href).href;
-      const { graphics } = await import(at("js/show-graphics.mjs"));
+      const { graphics, designs } = await import(at("js/show-graphics.mjs"));
+      const { pictures } = await import(at("js/wrestler-reels.mjs"));
       const { programme } = await import(at("js/show-reel.mjs"));
       const { shapes, rate } = await import(at("js/ringside-video.mjs"));
       const linear = Array.from({ length: 256 }, (_, i) =>
@@ -167,6 +168,64 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       };
       const swings = {},
         moved = {};
+      // Every picture and every background, for wrestlers in the two colours furthest
+      // apart, with a pale figure on it. Nobody's own reel is as hard on the eyes.
+      const opens = pictures.filter((name) => /^(arrive|crest|curtain)$/.test(name)),
+        ends = pictures.filter((name) => /^(stand|halo|poster)$/.test(name)),
+        rest = pictures.filter((name) => !opens.includes(name) && !ends.includes(name));
+      const pale = document.createElement("canvas");
+      pale.width = 400;
+      pale.height = 512;
+      const p = pale.getContext("2d");
+      p.fillStyle = "#f3d2b8";
+      p.fillRect(150, 30, 100, 130);
+      p.fillRect(40, 160, 320, 352);
+      const shots = { hero: pale, flex: pale, side: pale, close: pale };
+      const schemes = [
+        ["#101014", "#f4f1ea"],
+        ["#c8102e", "#f4f1ea"],
+        ["#d9ae4f", "#101014"],
+        ["#14306e", "#f4f1ea"],
+      ];
+      const shown = new Set();
+      const hard = designs.map((design, i) => {
+        const [gear, second] = schemes[i % schemes.length];
+        const m = {
+          teams: [[{ name: "Ada Redgrave", uid: "x" + i, look: { gear, second, badge: "star" } }]],
+          winner: 0,
+        };
+        const reel = [
+          opens[i % 3],
+          ...[0, 1, 2, 3, 4].map((k) => rest[(i * 5 + k) % rest.length]),
+          ends[i % 3],
+        ];
+        reel.forEach((name) => shown.add(name));
+        return { m, design, reel };
+      });
+      // The most turns up or down in any one second, in any quarter of the picture.
+      const worst = (shape, seen) => {
+        for (let q = 0; q < 4; q++) {
+          const turns = [];
+          let low = seen[0][q],
+            top = low,
+            way = 0;
+          seen.forEach((now, k) => {
+            low = Math.min(low, now[q]);
+            top = Math.max(top, now[q]);
+            if (way <= 0 && now[q] - low >= 0.1) {
+              turns.push(k);
+              way = 1;
+              top = now[q];
+            } else if (way >= 0 && top - now[q] >= 0.1) {
+              turns.push(k);
+              way = -1;
+              low = now[q];
+            }
+          });
+          for (const k of turns)
+            swings[shape] = Math.max(swings[shape], turns.filter((n) => n >= k && n < k + rate).length);
+        }
+      };
       for (const [shape, [wide, high]] of Object.entries(shapes)) {
         const w = wide / 4,
           h = high / 4;
@@ -202,27 +261,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
               art.draw(c, w, h, programme(m, sample(s), s, { bell: 23, sponsor: true }));
               seen.push(quarters());
             }
-            for (let q = 0; q < 4; q++) {
-              const turns = [];
-              let low = seen[0][q],
-                top = low,
-                way = 0;
-              seen.forEach((now, k) => {
-                low = Math.min(low, now[q]);
-                top = Math.max(top, now[q]);
-                if (way <= 0 && now[q] - low >= 0.1) {
-                  turns.push(k);
-                  way = 1;
-                  top = now[q];
-                } else if (way >= 0 && top - now[q] >= 0.1) {
-                  turns.push(k);
-                  way = -1;
-                  low = now[q];
-                }
-              });
-              for (const k of turns)
-                swings[shape] = Math.max(swings[shape], turns.filter((n) => n >= k && n < k + rate).length);
-            }
+            worst(shape, seen);
           }
           // With reduced motion the one picture stands still between its fades.
           const still = graphics(night, m, { motion: false });
@@ -234,11 +273,32 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
           for (let s = 1.2; s < 6; s += 0.4)
             moved[shape] += frame(s).reduce((n, v, k) => n + (v !== first[k]), 0);
         }
+        // The shapes with a layout of their own.
+        if (!["wall", "banner", "ribbon", "strip"].includes(shape)) continue;
+        for (const { m, design, reel } of hard) {
+          const art = graphics(night, m, { motion: true, design: () => design, photos: [[shots]] });
+          art.kit.sides[0].reel = reel;
+          const seen = [];
+          for (let s = 0.5; s < 6.6; s += 1 / rate) {
+            art.paint(c, w, h, { card: "package", team: 0, s }, shape);
+            seen.push(quarters());
+          }
+          worst(shape, seen);
+          const calm = graphics(night, m, { motion: false, design: () => design, photos: [[shots]] });
+          calm.kit.sides[0].reel = reel;
+          const held = [1, 3.3, 5].map((s) => {
+            calm.paint(c, w, h, { card: "package", team: 0, s }, shape);
+            return c.getImageData(0, 0, w, h).data;
+          });
+          for (const next of held.slice(1))
+            moved[shape] += next.reduce((n, v, k) => n + (v !== held[0][k]), 0);
+        }
       }
-      return { swings, moved };
+      return { swings, moved, unseen: pictures.filter((name) => !shown.has(name)) };
     });
     for (const [shape, n] of Object.entries(steady.swings))
       assert.ok(n <= 3, `${shape} brightens or darkens ${n} times in a second`);
+    assert.deepEqual(steady.unseen, [], "every picture was tried");
     for (const [shape, n] of Object.entries(steady.moved))
       assert.equal(n, 0, shape + " moves with reduced motion");
     const light = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;

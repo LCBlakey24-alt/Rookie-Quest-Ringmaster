@@ -14,6 +14,7 @@ import { crowd, denTier, dens, fence, standingRoom } from "./den-plan.mjs";
 import { spectators, staff, standers } from "./ringside-crowd.mjs";
 import { ramp } from "./ringside-footwork.mjs";
 import { brandOf } from "./show-brands.mjs";
+import { matchGraphics } from "./match-graphics.mjs";
 import { halos, surface } from "./ringside-venue.mjs";
 
 const tau = Math.PI * 2;
@@ -1496,6 +1497,7 @@ export function den(scene, show, room) {
   const flames = plan.fires ? fires(scene, plan.fires) : null;
   const rest = new T.Color(...plan.tone).multiplyScalar(0.34),
     tinted = new T.Color();
+  let art = null;
   return {
     tier: denTier,
     brand,
@@ -1510,7 +1512,15 @@ export function den(scene, show, room) {
     screenTop: room.screenTop,
     screens: [],
     faces: [],
-    load: async () => () => {},
+    // There is nothing down here to show them on, but the cards before and after
+    // the match are the same as anywhere.
+    art: () => art,
+    load: async (match, shoot) => {
+      const next = await matchGraphics(show, match, { shoot, motion });
+      return () => {
+        art = next;
+      };
+    },
     display: () => new T.MeshBasicMaterial({ color: 0x0a0d12 }),
     dimmed(full) {
       audience.level.value = full ? 1 : 0.58;

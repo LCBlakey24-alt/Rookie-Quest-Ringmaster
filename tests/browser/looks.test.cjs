@@ -30,7 +30,7 @@ function studio() {
   return context.window;
 }
 
-test("draft wrestlers keep the swatches on their portraits and a reproducible build across reloads", () => {
+test("draft wrestlers keep the skin on their portraits and a reproducible build across reloads", () => {
   const { RingsideArt: A, RingmasterState: S } = studio();
   const fresh = studio().RingsideArt;
   const looks = directory.slice(44).map(({ id, style }) => {
@@ -39,13 +39,14 @@ test("draft wrestlers keep the swatches on their portraits and a reproducible bu
     assert.equal(look.style, style);
     assert.ok(S.studioAttire.includes(look.attire));
     assert.ok(A.haircuts.includes(look.hair));
-    for (const field of ["skin", "gear", "accent"]) assert.match(look[field], /^#[a-f0-9]{6}$/i);
+    for (const field of ["skin", "gear", "second", "accent"]) assert.match(look[field], /^#[a-f0-9]{6}$/i);
     if (style === "Lucha libre") assert.equal(look.hair, "Mask");
     return look;
   });
   assert.equal(looks[0].skin, "#cb956d"); // RM045, first illustrated draft
-  assert.equal(looks[0].gear, "#354c66");
-  assert.equal(looks[0].accent, "#e6bd6a");
+  // Their shirt there is navy. The gear is a blue with gold.
+  assert.equal(looks[0].gear, "#16337f");
+  assert.equal(looks[0].second, "#d9ae4f");
   for (const look of looks) {
     // Whoever has a beard on the portrait has the body that can show it.
     if (look.beard === "Full") assert.equal(look.frame, "male");
@@ -53,8 +54,10 @@ test("draft wrestlers keep the swatches on their portraits and a reproducible bu
   }
   for (const [field, count] of Object.entries({
     skin: 6,
-    gear: 5,
-    accent: 4,
+    print: 14,
+    badge: 36,
+    letters: 23,
+    lettering: 3,
     pattern: 3,
     frame: 2,
     build: 3,
@@ -66,7 +69,8 @@ test("draft wrestlers keep the swatches on their portraits and a reproducible bu
   }))
     assert.equal(new Set(looks.map((look) => look[field])).size, count, field);
   const kits = looks.map(({ style, ...kit }) => JSON.stringify(kit));
-  assert.ok(new Set(kits).size > 900, "visually distinct draft combinations before facial sculpting");
+  assert.ok(new Set(looks.map((look) => look.gear + look.second)).size > 35, "pairs of colours");
+  assert.ok(new Set(kits).size > 940, "visually distinct draft combinations before facial sculpting");
   for (const [style, build] of [
     ["High flyer", "Lean"],
     ["Powerhouse", "Heavy"],
@@ -127,6 +131,13 @@ for (const mode of ["gm", "booker"]) {
         { cut: "Bald" }, // Not under a mask.
         { hair: "Long", cut: "Buzz cut" },
         { hair: "Long", cut: null },
+        { second: "blue" },
+        { second: null },
+        { print: "constructor" }, // Only what is on the list.
+        { print: ["flames"] },
+        { badge: "../mug" },
+        { lettering: "<b>" },
+        { letters: "toString" },
       ])
         await assert.rejects(C.sign({ ...design, ...bad }), /Invalid Creation Studio/, JSON.stringify(bad));
       assert.equal(S.getCampaignState().cash, 150000);
@@ -136,6 +147,12 @@ for (const mode of ["gm", "booker"]) {
         cut: "Braids",
         hairColour: "#aa3311",
         beard: "None",
+        second: "#121019",
+        accent: "#f2efe8",
+        print: "flames",
+        badge: "wolf",
+        lettering: "Name",
+        letters: "ZA",
       };
       const created = await C.sign({ ...design, hair: "Long", attire: "Fringe", ...dressed });
       assert.equal(S.getCampaignState().cash, 132500);

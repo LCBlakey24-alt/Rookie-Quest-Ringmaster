@@ -5,7 +5,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { skirt } from "./ringside-apron.mjs";
 import { postScreen } from "./ringside-ledring.mjs";
-import { designFor, entranceColour } from "./ringside-stagefx.mjs";
+import { matchGraphics } from "./match-graphics.mjs";
 import { panel, printSponsor } from "./ring-art.mjs";
 import { graphics } from "./show-graphics.mjs";
 import { takenBy } from "./show-reel.mjs";
@@ -29,29 +29,6 @@ export const shapes = {
 export const running = 0.42;
 // Pictures move on this many times a second, whatever the display does.
 export const rate = 30;
-
-// Where a wrestler's picture sits: a photo of their own, or one cell of the
-// directory's ten by ten sheets. Never holds a match up: a picture that is
-// missing or slow leaves the name and colours on the screen without it.
-export async function portraitOf(uid, wait = 2500) {
-  const talent = globalThis.window?.RingmasterTalent;
-  const spot = uid && talent?.portrait(uid);
-  if (!spot?.sheet || typeof Image === "undefined") return null;
-  const img = new Image();
-  const loaded = new Promise((resolve) => {
-    img.onload = () => resolve(img.naturalWidth > 0);
-    img.onerror = () => resolve(false);
-    setTimeout(() => resolve(false), wait);
-  });
-  img.src = spot.sheet;
-  if (!(await loaded)) return null;
-  const { naturalWidth: width, naturalHeight: height } = img;
-  if (spot.photo) return { img, x: 0, y: 0, width, height };
-  const cell = (talent.numberOf(uid) - 1) % 100;
-  const w = width / 10,
-    h = height / 10;
-  return { img, x: (cell % 10) * w, y: Math.floor(cell / 10) * h, width: w, height: h, drawn: true };
-}
 
 // One screen surface, `size` metres across and up at `level` of full
 // brightness. A `ribbon` is a row of instances, each with the metres of the
@@ -175,6 +152,10 @@ export function videoFeed(show, { motion = false } = {}) {
   return {
     screen,
     side,
+    // What the match on air is drawn from, for the captions on the television picture.
+    get art() {
+      return art;
+    },
     // Where the running names are at this moment of the show.
     move(t) {
       for (const { run, lap } of sides.values()) if (lap) run.value.x = (((t / lap) % 1) + 1) % 1;
@@ -185,17 +166,7 @@ export function videoFeed(show, { motion = false } = {}) {
     // Resolves to the function that puts the new match on air. A newer match
     // may have finished loading first; the caller decides which one goes up.
     async load(match, shoot) {
-      const portraits = await Promise.all(
-        match.teams.map((team) => Promise.all(team.map((member) => portraitOf(member.uid)))),
-      );
-      const photos = shoot ? await shoot() : [];
-      const next = graphics(show, match, {
-        photos,
-        portraits,
-        colours: match.teams.map((team) => entranceColour(team, show.colour)),
-        design: designFor,
-        motion,
-      });
+      const next = await matchGraphics(show, match, { shoot, motion });
       return () => {
         art = next;
         last = "";

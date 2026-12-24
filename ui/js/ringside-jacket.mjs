@@ -8,6 +8,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { castLayer, gelLight, keyLight } from "./ringside-keylight.mjs";
 import { fleshUniforms, rigJoint } from "./ringside-flesh.mjs";
+import { coatBack } from "./ringside-marks.mjs";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x, a, b) => {
@@ -921,8 +922,8 @@ const fragmentShader = `
 uniform sampler2D surfaceTile;
 uniform vec3 colour, trim, lining, stage;
 uniform vec4 gel;
-uniform float fabric, cut;
-uniform sampler2D shadowMap;
+uniform float fabric, cut, backed;
+uniform sampler2D shadowMap, back;
 uniform mat4 toLight;
 varying vec3 n, world, flat3;
 varying vec4 part;
@@ -984,6 +985,13 @@ void main(){
     if(cut==1.&&kind!=1.)shiny=line(edge-.005,.0028)*(.62+.38*sin(1300.*(y-(kind==3.?along:0.)))*(1.-smoothstep(.3,1.2,fwidth(y*1300.))));
   }
   c=mix(c,trim*(.9+.12*tile.a),clamp(border,0.,1.));
+  if(backed>0.&&kind==0.&&sleeve<.01&&flat3.z<ARMZ-.02){
+    // Their name and logo, sewn on between the shoulders.
+    vec2 at=vec2(.5-flat3.x/BACK,1.+(y-YOKE+.03)/BACK), run=flat3.xy/BACK;
+    vec2 off=abs(at-.5);
+    vec4 sewn=textureGrad(back,at,dFdx(run),dFdy(run))*step(max(off.x,off.y),.5);
+    c=c*(1.-sewn.a)+sewn.rgb;
+  }
   if(!front||kind==2.)c=lining*(.62+.1*tile.a);
   c=mix(c,vec3(.62,.63,.66),shiny);
 
@@ -1056,6 +1064,7 @@ export function wearJacket(actor, wear, belted = false) {
     CUFF: f(1 + (cut.sleeve || 0)),
     HEM: f(cut.skirt),
     YOKE: f(shoulder.y - 0.03),
+    BACK: f(eyeLine.value > 0.8 ? 0.26 : 0.32),
     SHOULDER: f(shoulder.x),
     ARMZ: f(shoulder.z),
     SLEEVEY: f(shoulder.y + 0.035),
@@ -1063,7 +1072,10 @@ export function wearJacket(actor, wear, belted = false) {
     TRIM: f(wear.cut === "robe" ? 0.034 : 0.014),
     ARMPIT: `vec3(${f(shoulder.x - 0.035)},${f(shoulder.y - 0.11)},${f(shoulder.z)})`,
   };
+  const back = coatBack(actor.printed, wear.colour);
   const uniforms = {
+    back: { value: back },
+    backed: { value: Number(Boolean(back)) },
     stage,
     gel,
     shadowMap,
@@ -1102,6 +1114,7 @@ export function wearJacket(actor, wear, belted = false) {
     dispose() {
       // The upper part is shared. Only the loose cloth belongs to one wearer.
       loose.geometry.dispose();
+      back?.dispose();
       for (const mesh of meshes) {
         mesh.userData.lit.dispose();
         mesh.userData.cast.dispose();

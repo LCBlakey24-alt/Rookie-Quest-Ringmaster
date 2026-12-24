@@ -1736,6 +1736,7 @@ export function venue(scene, show) {
     screens: feed.shapes,
     // Prepares a match's graphics. `shoot` photographs the wrestlers. Resolves
     // to the function that puts it all on the screens.
+    art: () => feed.art,
     load: async (match, shoot) => {
       const screens = await feed.load(match, shoot);
       return () => {

@@ -71,11 +71,12 @@ async function setup(t, { fail = [] } = {}) {
   };
   t.after(() => ["document", "Image", "window"].forEach((key) => delete globalThis[key]));
   const video = await import("../../ui/js/ringside-video.mjs");
+  const match = await import("../../ui/js/match-graphics.mjs");
   const fx = await import("../../ui/js/ringside-stagefx.mjs");
   const reel = await import("../../ui/js/show-reel.mjs");
   const graphics = await import("../../ui/js/show-graphics.mjs");
   const T = await import("../../ui/vendor/three/three.module.min.js");
-  return { ...video, ...fx, ...reel, ...graphics, T, jobs };
+  return { ...video, ...match, ...fx, ...reel, ...graphics, T, jobs };
 }
 // Every word that has gone onto a canvas, however many canvases it came through.
 function words(canvas, seen = new Set()) {
@@ -356,4 +357,32 @@ test("tag partners share a screen, and a missing or slow picture never stops the
   assert.deepEqual(showLines("No Safe Harbor"), ["NO SAFE", "HARBOR"]);
   assert.deepEqual(showLines("BIG CITY SLAM"), ["BIG CITY", "SLAM"]);
   assert.deepEqual(showLines("Kuro"), ["", "KURO"]);
+});
+
+test("the caption names whoever is walking out, in time with them, and nobody else", async (t) => {
+  const { matchGraphics } = await setup(t);
+  const { strap } = await import("../../ui/js/show-strap.mjs");
+  const m = { teams: [[brick], [kit, { ...kit, name: "Ada Vane" }]], winner: 0 };
+  const line = "MAKING THEIR WAY TO THE RING";
+  const caption = (art, team, s) => {
+    const canvas = document.createElement("canvas");
+    const done = strap(canvas.getContext("2d"), art.kit, team, { s, length: 7, line });
+    return { done, text: words(canvas).join(" ") };
+  };
+  const art = await matchGraphics(night, m, { motion: true });
+  const one = caption(art, 0, 3),
+    two = caption(art, 1, 3);
+  assert.ok(one.done && two.done);
+  assert.match(one.text, /BRICK HOLLOW/);
+  assert.match(one.text, /MAKING THEIR WAY TO THE RING/);
+  assert.doesNotMatch(one.text, /SABLE|Powerhouse/i);
+  assert.match(two.text, /SABLE/);
+  assert.match(two.text, /VANE/);
+  assert.doesNotMatch(two.text, /HOLLOW/);
+  // It slides in and is gone before the next picture. Without motion it is simply there.
+  assert.equal(caption(art, 0, 0.1).text, "");
+  assert.equal(caption(art, 0, 6.95).text, "");
+  const still = await matchGraphics(night, m, { motion: false });
+  for (const s of [0, 6.95]) assert.match(caption(still, 0, s).text, /BRICK HOLLOW/);
+  assert.equal(caption(art, 2, 3).done, false, "nobody there");
 });

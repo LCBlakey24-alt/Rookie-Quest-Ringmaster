@@ -104,6 +104,207 @@
     RM043: ["Singlet", "#1f1918", "Stubble"],
     RM044: ["Tights", "#1c1717", "None"],
   };
+  // The rest of what they wear in those photos: the second colour and the trim,
+  // then the print and the logo, which are their own.
+  const black = "#121019",
+    chalk = "#ece8df",
+    silver = "#a9b0bb",
+    gold = "#d9ae4f";
+  const schemed = {
+    RM001: ["#a51d22", "#dd2b28", "flames", "phoenix"],
+    RM002: [black, "#c9ccd2", "split", "claws"],
+    RM003: ["#6d5a34", gold, "", "tower"],
+    RM004: [gold, gold, "", "crest"],
+    RM005: ["#25262c", "#f4b534", "tears", "fist"],
+    RM006: [chalk, "#f7e4d7", "", "stars"],
+    RM007: ["#6b3a26", "#a8623b", "splatter", "anchor"],
+    RM008: ["#eb9036", "#eb9036", "tiger", "sun"],
+    RM009: [gold, "#f3d489", "shards", "bolt"],
+    RM010: [black, silver, "split", "chain"],
+    RM011: [chalk, "#0d7a78", "waves", "wave"],
+    RM012: [black, gold, "fade", "crown"],
+    RM013: [chalk, "#1c8280", "tiger", "raven"],
+    RM014: [chalk, "#0f6f74", "shards", "wings"],
+    RM015: [chalk, "#ffffff", "hoops", "star"],
+    RM016: [black, "#d6dae1", "split", "blades"],
+    RM017: [gold, "#f0d58b", "", "serpent"],
+    RM018: [black, "#e9ebee", "shards", "eye"],
+    RM019: [chalk, "#157f7c", "waves", "shark"],
+    RM020: [gold, "#e7c57c", "fade", "rose"],
+    RM021: [chalk, gold, "shards", "gem"],
+    RM022: [black, gold, "sash", "hammer"],
+    RM023: [gold, "#ecd08c", "fade", "eagle"],
+    RM024: ["#4b2a17", gold, "diamonds", "diamond"],
+    RM025: [black, gold, "tears", "wolf"],
+    RM026: [chalk, "#ffffff", "halves", "target"],
+    RM027: [black, gold, "flames", "flame"],
+    RM028: [black, "#dfe3ea", "stars", "star"],
+    RM029: ["#25262c", "#e6a627", "halves", "bolt"],
+    RM030: ["#25232b", "#d8c9b4", "fade", "sun"],
+    RM031: [gold, "#ecd08c", "split", "crest"],
+    RM032: [chalk, "#ffffff", "hoops", "wave"],
+    RM033: [black, "#e24b52", "tiger", "skull"],
+    RM034: [chalk, gold, "", "crown"],
+    RM035: ["#25262c", "#ebae35", "sash", "horseshoe"],
+    RM036: [chalk, "#ffffff", "hoops", "wings"],
+    RM037: [chalk, "#0f7d80", "tears", "moon"],
+    RM038: [gold, "#ecd08c", "waves", "serpent"],
+    RM039: [chalk, gold, "halves", "gem"],
+    RM040: [chalk, "#0f8b86", "diamonds", "diamond"],
+    RM041: [gold, "#ecd08c", "stars", "phoenix"],
+    RM042: [black, "#f2d795", "", "crown"],
+    RM043: [black, "#dfe3ea", "split", "wolf"],
+    RM044: [gold, "#ecd08c", "tears", "spade"],
+  };
+  // Pairs of colours for everybody else, in families that go with the shirt they
+  // wear in their portrait: main colour, second colour, trim.
+  const families = [
+    [
+      ["#1d49b8", chalk, "#ffffff"],
+      ["#16337f", gold, "#f0d58b"],
+      [black, "#2463e0", "#7fb0ff"],
+      ["#2f7fe0", black, chalk],
+      ["#1a3f9c", "#c62a33", chalk],
+      [chalk, "#1f4fc0", "#16337f"],
+      ["#1b2f5e", silver, "#e6eaf0"],
+      ["#38a5d8", "#17264f", chalk],
+    ],
+    [
+      ["#5a3bc4", black, "#b9a4ff"],
+      ["#3b2f8f", gold, "#f0d58b"],
+      [black, "#6a44d8", "#c7b6ff"],
+      ["#7a5bd6", chalk, "#ffffff"],
+      ["#2f2a63", "#c62a8c", "#ff9ad6"],
+      [chalk, "#4a37a8", black],
+      ["#4639a0", "#2bb5b0", chalk],
+      ["#6b6f86", black, silver],
+    ],
+    [
+      ["#c2297f", black, "#ff9ad0"],
+      ["#6d2375", gold, "#f0d58b"],
+      ["#e0609f", chalk, "#ffffff"],
+      [black, "#d62f84", "#ffa3cf"],
+      ["#7a2f86", silver, "#eee6f2"],
+      ["#5b1f63", "#57b36a", "#c9f0cf"],
+      [chalk, "#a92c7a", "#5b1f63"],
+      ["#8d3560", "#f0a24a", chalk],
+    ],
+    [
+      ["#c0232b", black, chalk],
+      [black, "#c8242c", "#ff7a70"],
+      ["#d65a1e", black, "#ffd0a0"],
+      ["#a81e2a", gold, "#f0d58b"],
+      [chalk, "#c0232b", black],
+      ["#c92f35", chalk, "#ffffff"],
+      ["#a9562c", "#1c2b4c", "#f0c9a0"],
+      ["#e07a1f", "#6b1f1f", "#ffd98a"],
+    ],
+    [
+      ["#12807a", chalk, "#ffffff"],
+      ["#0f6b46", gold, "#f0d58b"],
+      ["#2f9e4f", black, "#c5f2ce"],
+      [black, "#23a35c", "#9ff0bb"],
+      ["#8cc63a", black, chalk],
+      [chalk, "#12807a", "#0c4a4a"],
+      ["#17a7a0", "#c2297f", chalk],
+      ["#3f5a34", "#c9b27a", black],
+    ],
+  ];
+  // How the second colour is laid over the first, and the logo they wear.
+  // ringside-wear.mjs has the prints and wrestler-badges.mjs the logos.
+  const prints = [
+    "",
+    "halves",
+    "split",
+    "fade",
+    "flames",
+    "tiger",
+    "splatter",
+    "sash",
+    "hoops",
+    "diamonds",
+    "shards",
+    "tears",
+    "waves",
+    "stars",
+  ];
+  const logos = [
+    "bolt",
+    "crown",
+    "wings",
+    "claws",
+    "flame",
+    "skull",
+    "wolf",
+    "eagle",
+    "spade",
+    "heart",
+    "anchor",
+    "blades",
+    "sun",
+    "moon",
+    "star",
+    "stars",
+    "target",
+    "mountain",
+    "wave",
+    "serpent",
+    "spider",
+    "hammer",
+    "fist",
+    "diamond",
+    "rose",
+    "phoenix",
+    "mask",
+    "eye",
+    "tower",
+    "hourglass",
+    "chain",
+    "raven",
+    "shark",
+    "gem",
+    "horseshoe",
+    "crest",
+  ];
+  // What is printed on the gear besides the colours, and whose lettering it is in
+  // (show-brands.mjs). Most people wear their name.
+  const lettering = ["Name", "Initials", "Logo", "Plain"];
+  const letters = [
+    "US",
+    "CA",
+    "MX",
+    "BR",
+    "AR",
+    "GB",
+    "DE",
+    "FR",
+    "ES",
+    "IT",
+    "JP",
+    "KR",
+    "CN",
+    "IN",
+    "AU",
+    "NZ",
+    "ZA",
+    "EG",
+    "NG",
+    "LGW",
+    "DEW",
+    "RYW",
+    "OBW",
+  ];
+  const written = (n) => ({
+    lettering: ["Name", "Name", "Name", "Initials", "Logo"][n % 5],
+    letters: letters[(n >>> 3) % letters.length],
+    layout: (n >>> 9) % 3,
+  });
+  // A number for an ID that has nothing to do with the one next to it.
+  function scrambled(id) {
+    let h = 2166136261;
+    for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  }
   // What each style tends to wrestle in, out of ten.
   function wearFor(style, frame, roll) {
     if (frame === "female") return roll < 5 ? "Singlet" : "Top and tights";
@@ -132,6 +333,7 @@
     if (Object.hasOwn(photographed, id)) {
       const [s, gear, hair, build, style = role] = photographed[id];
       const [wear, hairColour, beard, brow = hairColour, paint, paintColour] = styled[id];
+      const [second, accent, print, badge] = schemed[id];
       return {
         skin: skins[s],
         gear,
@@ -145,22 +347,33 @@
         beard,
         brow,
         paint: paint && [paint, paintColour],
+        second,
+        accent,
+        print,
+        badge,
+        ...written(scrambled(id + " kit")),
       };
     }
     // Consecutive casting IDs used to share nearly every feature. Mix the ID
     // before choosing the body and hair, without touching the match simulation.
-    let h = 2166136261;
-    for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+    const h = scrambled(id);
     const draft = portraitPalette(id);
     // A bearded portrait gets the body that can carry the beard into the ring.
     const frame = !draft?.bearded && h % 5 < 2 ? "female" : "male";
     // A second mix, so these choices do not follow the ones above.
     const kit = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    const own = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
+    const family = families[draft ? draft.shirt : (h >>> 6) % families.length];
+    const [gear, second, accent] = family[(own >>> 4) % family.length];
     return {
       skin: draft?.skin || skins[h % skins.length],
-      gear: draft?.gear || colours[(h >>> 6) % colours.length],
-      accent: draft?.accent || white,
+      gear,
+      second,
+      accent,
+      // Three in ten keep to panels.
+      print: (own >>> 9) % 10 < 3 ? "" : prints[1 + ((own >>> 14) % (prints.length - 1))],
+      badge: logos[(own >>> 20) % logos.length],
+      ...written(scrambled(id + " kit")),
       pattern: (h >>> 10) % 3,
       frame,
       hair: /lucha/i.test(role) ? "Mask" : haircuts[(h >>> 24) % haircuts.length],
@@ -234,9 +447,10 @@
     if (!/^RM[0-9]{3,4}$/.test(id)) return;
     const offset = (Number(id.slice(2)) - 45) * 3;
     if (offset < 0 || offset >= draftCodes.length) return;
-    const [skin, gear, accent] = draftPalette.map((palette, i) => palette[draftCodes[offset + i]]);
+    const skin = draftPalette[0][draftCodes[offset]];
     const code = parseInt(draftHair[offset / 3], 12);
-    return { skin, gear, accent, hairColour: hairTones[code % 6], bearded: code > 5 };
+    const shirt = Number(draftCodes[offset + 1]);
+    return { skin, shirt, hairColour: hairTones[code % 6], bearded: code > 5 };
   }
   function shade(hex, v) {
     const n = parseInt(hex.slice(1), 16);
@@ -505,6 +719,12 @@
     arm(-1, pose.near || [8, -80]);
     c.restore();
   }
+  // The colour that stands for somebody on a dark card: their gear, or the other
+  // colour on it when that is black.
+  const shows = (hex) =>
+    /^#[0-9a-f]{6}$/i.test(hex ?? "") &&
+    Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) > 84;
+  const tint = (look) => [look.gear, look.second, look.accent].find(shows) ?? look.gear;
   window.RingsideArt = Object.freeze({
     wears,
     beards,
@@ -512,9 +732,14 @@
     appearance,
     attireFor,
     colours,
+    prints,
+    logos,
+    lettering,
+    letters,
     skins,
     haircuts,
     paint,
     shade,
+    tint,
   });
 })();

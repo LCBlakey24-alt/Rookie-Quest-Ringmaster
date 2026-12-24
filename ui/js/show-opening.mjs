@@ -24,7 +24,6 @@ import {
   css,
   css6,
   backdrop,
-  designs,
   figure,
   foot,
   letterer,
@@ -37,9 +36,12 @@ import {
   runners,
   set,
   sheen,
+  worldFor,
 } from "./show-graphics.mjs";
-import { brandOf } from "./show-brands.mjs";
+import { designFor, entranceColour } from "./entrance-colours.mjs";
+import { brandOf, lettering } from "./show-brands.mjs";
 import { smooth, wipe } from "./show-reel.mjs";
+import { ground, sideOf, stamp } from "./wrestler-reels.mjs";
 export { loadBrand } from "./show-brands.mjs";
 
 const mix = (a, b, u) => a + (b - a) * u;
@@ -128,9 +130,26 @@ export function opening(
   const plan = motion ? pyroPlan(size, stage, rgb) : [];
   const flat = sparks(plan, 0.35),
     soft = glows(plan);
-  const colourOf = (star) => rgbOf(star.look?.gear, show.colour);
-  const designOf = (star) =>
-    designs[[...String(star.uid || star.name)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % designs.length];
+  const colourOf = (star) => entranceColour([star], show.colour);
+  // The colours, the logo and the lettering of whoever leads a side, as on the
+  // screens in the arena. The lettering may still be on its way.
+  const dressed = new Map();
+  function sideFor(star) {
+    const id = star.uid || star.name;
+    if (dressed.has(id)) return dressed.get(id);
+    const as = (face) =>
+      sideOf([star], {
+        rgb: colourOf(star),
+        design: worldFor(star.look, designFor(star)),
+        letters: [face],
+        words: kit.words,
+      });
+    dressed.set(id, as(null));
+    if (star.look?.letters) lettering(star.look.letters).then((face) => dressed.set(id, as(face)));
+    return dressed.get(id);
+  }
+  for (const star of [...stars, ...(matches.at(-1)?.sides ?? []).map(([star]) => star)])
+    if (star) sideFor(star);
 
   // Pictures ----------------------------------------------------------------
 
@@ -220,14 +239,24 @@ export function opening(
   }
 
   function starPicture(c, w, h, star, i, s) {
-    const tint = colourOf(star),
+    const side = sideFor(star),
+      { rgb: tint, light } = side,
       left = i % 2 === 0,
       { full, face: one } = pictureOf(star);
-    backdrop(c, w, h, tint, designOf(star), s + i * 1.7);
+    ground(c, w, h, side, s + i * 1.7);
     const [first, last] = [star.name.split(/\s+/).slice(0, -1).join(" "), star.name.split(/\s+/).at(-1)].map(
       (v) => v.toUpperCase(),
     );
-    runners(c, w, h, kit, last, css(pale(tint, 0.3)), s + i, 3, 0.3);
+    runners(c, w, h, side, last, css(light), s + i, 3, 0.3);
+    const land = 1.12 - 0.12 * smooth(s, 0, 0.35);
+    stamp(
+      c,
+      side.logo?.(css6(light)),
+      w * (left ? 0.74 : 0.26),
+      h * 0.33,
+      h * 0.52 * land,
+      smooth(s, 0, 0.25),
+    );
     // They come in fast from their own side, then keep creeping.
     const enter = 1 - (1 - clamp(s / 0.4)) ** 3;
     const x = w * (left ? mix(0.02, 0.29 + 0.012 * s, enter) : mix(0.98, 0.71 - 0.012 * s, enter));
@@ -261,8 +290,8 @@ export function opening(
       slide = (1 - smooth(s, 0.1, 0.45)) * w * (left ? 0.2 : -0.2);
     const seen = smooth(s, 0.1, 0.4);
     if (first)
-      set(c, kit.words(first), w * at + slide, h * 0.63, h * 0.055, { align, most: w * 0.45, alpha: seen });
-    set(c, kit.words(last, "metal", css6(pale(tint, 0.4))), w * at + slide, h * 0.715, h * 0.145, {
+      set(c, side.words(first), w * at + slide, h * 0.63, h * 0.055, { align, most: w * 0.45, alpha: seen });
+    set(c, side.words(last, "metal", css6(pale(light, 0.2))), w * at + slide, h * 0.715, h * 0.145, {
       align,
       most: w * 0.54,
       alpha: seen,
@@ -271,7 +300,7 @@ export function opening(
 
   // The name of the show arrives with a burst of sparks behind it.
   function namePicture(c, w, h, s) {
-    backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, true, second);
+    backdrop(c, w, h, rgb, special ? "shafts" : "arches", s, { house: true, second });
     const land = 0.34;
     if (motion && s > land) {
       c.save();
@@ -340,7 +369,7 @@ export function opening(
   function titles(c, w, h, t) {
     // Without motion the name of the show stands for the whole sequence.
     if (!motion) {
-      backdrop(c, w, h, rgb, special ? "shafts" : "arches", 1, true, second);
+      backdrop(c, w, h, rgb, special ? "shafts" : "arches", 1, { house: true, second });
       return title(c, w, h, 0.6, 0.34);
     }
     const { night, each, name: from } = times;
@@ -541,7 +570,9 @@ export function opening(
       );
       c.clip();
       c.translate(x, y);
-      backdrop(c, w, h, colourOf(side[0]), designOf(side[0]), motion ? 0.6 * s + 3 * k : k);
+      const own = sideFor(side[0]);
+      ground(c, w, h, own, motion ? 0.6 * s + 3 * k : k);
+      stamp(c, own.logo?.(css6(own.light)), w * (k ? 0.75 : 0.25), h * 0.36, h * 0.66, 0.5);
       c.translate(-x, -y);
       side.slice(0, 2).forEach((star, i) => {
         const pair = Math.min(2, side.length),
@@ -565,7 +596,7 @@ export function opening(
     }
     set(c, kit.words("VS", "metal", metal), x + w / 2, y + h * 0.4, h * 0.13);
     ends.forEach((side, k) =>
-      set(c, kit.words(sideName(side)), x + w * (k ? 0.75 : 0.25), y + h * 0.73, h * 0.055, {
+      set(c, sideFor(side[0]).words(sideName(side)), x + w * (k ? 0.75 : 0.25), y + h * 0.73, h * 0.055, {
         most: w * 0.45,
       }),
     );

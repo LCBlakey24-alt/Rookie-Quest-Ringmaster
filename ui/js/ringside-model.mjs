@@ -15,12 +15,14 @@ import { hairFall, hairUniforms, hairVertex } from "./ringside-hair.mjs";
 import {
   bootFragment,
   clothFragment,
+  prints,
   raisedFragment,
   wears,
   wearUniforms,
   wearVertex,
 } from "./ringside-wear.mjs";
 import { dressUp, waistline } from "./ringside-outfit.mjs";
+import { marksFragment, markSheet } from "./ringside-marks.mjs";
 import { blend, carry, faceFor, follow, hairFor, heads, unpackHeads } from "./ringside-face.mjs";
 import { cover, grow, scalp, strandPicture, styles } from "./ringside-locks.mjs";
 
@@ -332,9 +334,12 @@ vec3 relief(vec3 N, vec2 slope) {
 #endif
 ${raisedFragment}
 #if defined(BOOTS) || defined(CLOTH)
+// The other colour of the gear. Without one it is near black.
+uniform vec3 second;
 ${bootFragment}
 #endif
 #ifdef CLOTH
+${marksFragment}
 ${clothFragment}
 #endif
 void main(){
@@ -902,6 +907,13 @@ export async function wrestler(actor) {
     mask: a.hair === "Mask",
     costume,
   };
+  const printed = await markSheet(
+    { ...a, gear: primary, accent, ...(a.official && { lettering: "Plain" }) },
+    actor.name,
+    wears[wear],
+    model === "female",
+    kit.kind > 0 || wear !== 0,
+  );
   const lashes = model === "male" ? "eyelashes01" : "eyelashes02";
   const parts = ["", "low-poly", lashes, ...(kit.mask ? [] : [browShape]), ...(hair ? [hair] : [])];
   // Cuts that reach past the nape and hang on their own.
@@ -971,6 +983,10 @@ export async function wrestler(actor) {
         albedo: map,
         surfaceTile,
         primary: rgb(primary),
+        second: a.second ? rgb(a.second) : new T.Vector3(0.055, 0.061, 0.082),
+        pattern: a.official ? 0 : 1 + prints.indexOf(a.print),
+        marks: printed.map,
+        marked: Number(printed.marks.length > 0),
         accent: rgb(accent),
         tape: rgb(tape),
         complexion: new T.Vector3(...tint),
@@ -1117,6 +1133,8 @@ export async function wrestler(actor) {
     setDetail: detail.set,
     body,
     rig: { scale: body.scale, joints: pivots, bones: palette },
+    // What is printed on the gear, for the coat that goes over it.
+    printed,
     // What the skin and everything sewn to it is drawn on.
     drawn,
     joint(index, out = new T.Vector3()) {
@@ -1141,6 +1159,7 @@ export async function wrestler(actor) {
       // The body itself is let go below, at both distances.
       if (!sculpted) for (const { geometry } of meshes.slice(1)) geometry.dispose();
       detail.dispose();
+      printed.dispose();
       for (const part of body.children) {
         part.userData.lit.dispose();
         part.userData.cast.dispose();
@@ -1206,15 +1225,15 @@ export function studioCamera() {
   camera.position.set(0.03, 1.15, 3.94);
   camera.lookAt(0, 0.94, 0);
   const preview = stance();
-  return async (look, current) => {
-    const actor = await wrestler({ look });
+  return async (look, current, turned = false) => {
+    const actor = await wrestler({ look, name: look.name });
     if (!current()) {
       actor.dispose();
       return;
     }
     actor.setDetail(true);
     actor.update(preview, 0);
-    actor.body.rotation.y = 0.32;
+    actor.body.rotation.y = 0.32 + (turned ? Math.PI : 0);
     scene.add(actor.body);
     renderer.render(scene, camera);
     scene.remove(actor.body);

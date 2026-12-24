@@ -748,6 +748,28 @@
     female: Object.freeze(["Singlet", "Top and tights"]),
   });
   const studioBeards = Object.freeze(["None", "Stubble", "Full"]);
+  // The gear's second colour is laid on in one of these prints, and a name or a
+  // logo goes on top in one of the lettering styles. Each is saved by its key.
+  // Designs from before these were choices have none, and nothing on their gear.
+  const studioPrints = Object.freeze({
+    "": "Panels", halves: "Two halves", split: "Quarters", fade: "Colour fade", flames: "Flames",
+    tiger: "Tiger stripes", splatter: "Paint splatter", sash: "Broad sash", hoops: "Hoops", diamonds: "Diamonds",
+    shards: "Broken glass", tears: "Claw marks", waves: "Waves", stars: "Stars",
+  });
+  const studioLogos = Object.freeze({
+    bolt: "Lightning bolt", crown: "Crown", wings: "Wings", claws: "Claws", flame: "Flame", skull: "Skull",
+    wolf: "Wolf", eagle: "Eagle", spade: "Spade", heart: "Locked heart", anchor: "Anchor", blades: "Crossed blades",
+    sun: "Sun", moon: "Moon", star: "Star", stars: "Three stars", target: "Target", mountain: "Mountain",
+    wave: "Wave", serpent: "Serpent", spider: "Spider", hammer: "Hammer", fist: "Fist", diamond: "Diamond",
+    rose: "Rose", phoenix: "Phoenix", mask: "Mask", eye: "Eye", tower: "Tower", hourglass: "Hourglass",
+    chain: "Chain", raven: "Raven", shark: "Shark fin", gem: "Bright star", horseshoe: "Horseshoe", crest: "Shield",
+  });
+  const studioLettering = Object.freeze(["Name", "Initials", "Logo", "Plain"]);
+  const studioLetters = Object.freeze({
+    US: "Square", CA: "Tall", MX: "Comic", BR: "Rounded", AR: "Wide", GB: "Slab", DE: "Army stencil", FR: "Poster",
+    ES: "Slanted", IT: "Heavy", JP: "Racing", KR: "Neon", CN: "Angular", IN: "Broad", AU: "Cut stencil", NZ: "Narrow",
+    ZA: "Power", EG: "Grand", NG: "Chunky", LGW: "Crate", DEW: "Brush", RYW: "Marker", OBW: "Western",
+  });
   // The faces and haircuts of the ring model, named as in ringside-face.mjs.
   // Designs signed before these were choices keep the ones their ID gives them.
   const studioFaces = Object.freeze({
@@ -788,6 +810,7 @@
     if (JSON.stringify(data).length > studioLimit)
       throw Error("Creation storage is full. Try a smaller image or use the built-in art.");
     const colour = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    const listed = (list, key) => typeof key === "string" && Object.hasOwn(list, key);
     const unique = (list) => Array.isArray(list) && new Set(list.map((x) => x?.id)).size === list.length;
     const photos = new Set();
     function available(key) {
@@ -811,6 +834,11 @@
           !colour(w.gear) ||
           (w.attire !== undefined && !studioAttire.includes(w.attire)) ||
           (w.accent !== undefined && !colour(w.accent)) ||
+          (w.second !== undefined && !colour(w.second)) ||
+          (w.print !== undefined && !listed(studioPrints, w.print)) ||
+          (w.badge !== undefined && !listed(studioLogos, w.badge)) ||
+          (w.lettering !== undefined && !studioLettering.includes(w.lettering)) ||
+          (w.letters !== undefined && !listed(studioLetters, w.letters)) ||
           (w.wear !== undefined && !studioWear[w.frame === "female" ? "female" : "male"].includes(w.wear)) ||
           (w.beard !== undefined && !studioBeards.includes(w.beard)) ||
           (w.beard !== undefined && w.beard !== "None" && w.frame === "female") ||
@@ -1216,7 +1244,7 @@
     validateSave,
     stageDesignProblem,
     stagePicture,
-    studio, setTheme, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, studioFaces, studioCuts, scheduledShow, showArtwork,
+    studio, setTheme, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, studioPrints, studioLogos, studioLettering, studioLetters, studioFaces, studioCuts, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,
     PRODUCTION_MODULES,
