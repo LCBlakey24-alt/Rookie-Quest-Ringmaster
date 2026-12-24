@@ -10,7 +10,7 @@ import { contactShadows } from "./ringside-shadows.mjs";
 import { broadcastFocus } from "./ringside-focus.mjs";
 import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
-import { ringsideLens } from "./ringside-lens.mjs";
+import { floorLens, ringsideLens } from "./ringside-lens.mjs";
 import { broadcastShot } from "./ringside-broadcast.mjs";
 import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
 import { loadBrand } from "./show-brands.mjs";
@@ -42,6 +42,7 @@ import { photograph } from "./ringside-photos.mjs";
 import { rgbOf } from "./show-graphics.mjs";
 import { programme } from "./show-reel.mjs";
 import { chargeCorner, chargeTimes, isCharge } from "./ringside-charge.mjs";
+import { downTime } from "./ringside-down.mjs";
 import { chaseRopes, isChase } from "./ringside-chase.mjs";
 import { clearView } from "./ringside-clearview.mjs";
 
@@ -932,12 +933,24 @@ export function arena(show) {
         camera.position.set(...view.from);
         camera.lookAt(...view.aim);
       }
+      if (directed && beat?.down) {
+        camera.near = 0.075;
+        camera.updateProjectionMatrix();
+        if (floorLens(camera, [cast[active], cast[active + partnerCount]], sample, mode === "impact"))
+          screen.dataset.shot = "floor";
+      }
       // Get below the top rope for a clear view of where the back lands.
       // Keep the camera still during the first bounce so the dip is visible.
       if (screen.dataset.angle === "mat" && beat?.landing != null) {
         const dt = (sample.u - beat.landing) * beat.length;
         // A pin stays down for the count. Stay down with it until they rise.
-        const rise = beat.attempt ? ease(sample.u, 0.68, 0.86) : ease(dt, 0.64, 1.64);
+        // The same goes for somebody who stays where they fell.
+        const up = beat.down && Math.max(...beat.down.sides.map((s) => s?.up ?? 0));
+        const rise = beat.attempt
+          ? ease(sample.u, 0.68, 0.86)
+          : up
+            ? ease(downTime(sample), up + 0.2, up + 1.3)
+            : ease(dt, 0.64, 1.64);
         const follow = ease(dt, -0.245, 0.16) * (1 - rise);
         const arch = beat.key === "suplex";
         const lift = ["suplex", "powerbomb", "chokeslam"].includes(beat.key)
@@ -949,13 +962,17 @@ export function arena(show) {
         const high = when
           ? ease(s, when.up - 0.5, when.up + 0.1) * (1 - ease(s, when.land, when.land + 0.9))
           : 0;
+        // Room for the one on their feet over the one who stays down.
+        const over = up ? ease(dt, 0.7, 1.9) * (1 - rise) : 0;
         const range =
           (beat.key === "dropkick" ? 4.15 + 0.36 * follow : 3.75) +
           1.35 * high +
+          0.95 * over +
           (arch ? 2.19 : 1.28) * lift -
           (arch ? -0.16 : 0.31) * follow;
         const centre = (action[0].x + action[1].x) * 0.5;
-        const aim = 1.01 + 0.45 * high + lift * (arch ? 0.48 : 0.22) - follow * (arch ? 0.61 : 0.477);
+        const aim =
+          1.01 + 0.45 * high + 0.24 * over + lift * (arch ? 0.48 : 0.22) - follow * (arch ? 0.61 : 0.477);
         camera.near = Math.max(1.07, range - 2.09);
         camera.updateProjectionMatrix();
         camera.position.set(centre + (beat.offense ? -1 : 1) * 0.58, 1.31 - follow * 0.44, range);

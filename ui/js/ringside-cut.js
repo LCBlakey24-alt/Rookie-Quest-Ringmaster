@@ -3,7 +3,9 @@
 (() => {
   const limit = 88;
   const epsilon = 1e-7;
-  const end = (beat) => beat.start + beat.length;
+  // With the time somebody spends on the mat.
+  const lasts = (beat) => beat.length + (beat.down?.hold ?? 0);
+  const end = (beat) => beat.start + lasts(beat);
 
   function highlights(beats, budget, full, opening) {
     // Post-match analysis refers to these moments by time since the bell.
@@ -12,7 +14,7 @@
     const selected = [...new Set(moments.map((event) => full.at(opening + event.at).beat))].filter(
       (b) => b?.key,
     );
-    for (const beat of selected) budget -= beat.length;
+    for (const beat of selected) budget -= lasts(beat);
     const lead = (beat) => beat.ai?.lead ?? beat.offense;
     const swing = (beat) => beat.ai?.swing ?? beat.key === "counter";
     // Prefer high crowd reactions and a follow-up that pays off a turnover.
@@ -38,7 +40,7 @@
       let best,
         score = -Infinity;
       for (const beat of beats) {
-        if (beat.length > budget || selected.includes(beat) || !wanted(beat)) continue;
+        if (lasts(beat) > budget || selected.includes(beat) || !wanted(beat)) continue;
         const points = value(beat);
         if (points > score) {
           best = beat;
@@ -47,7 +49,7 @@
       }
       if (!best) return false;
       selected.push(best);
-      budget -= best.length;
+      budget -= lasts(best);
       return true;
     }
     // Keep the entire attempt, including the escape. Never add a rope break

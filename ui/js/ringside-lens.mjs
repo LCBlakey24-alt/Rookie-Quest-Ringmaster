@@ -4,6 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { ring } from "./ring-plan.mjs";
 import { chargeCorner, chargeTimes, isCharge } from "./ringside-charge.mjs";
 import { chaseRopes, chaseTimes, isChase } from "./ringside-chase.mjs";
+import { downTime, isDown } from "./ringside-down.mjs";
 
 const { lerp: mix } = T.MathUtils;
 
@@ -46,6 +47,47 @@ export function framePair(camera, aim, yaw, pitch, distance, points) {
 function landmark(actor, index) {
   const { body } = actor;
   return actor.joint(index).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position);
+}
+
+// Down to somebody who stays on the mat, with the other one in the picture, and up
+// again as they get to their feet. It takes over from whichever shot was on.
+export function floorLens(camera, actors, sample, impact) {
+  const { beat } = sample;
+  if (!isDown(beat)) return false;
+  const { hinge, hold, sides } = beat.down;
+  const t = downTime(sample);
+  const fell = beat.landing * beat.length;
+  const up = Math.max(...sides.map((s) => s?.up ?? 0));
+  const there =
+    ease(t, fell + 0.75, fell + 1.9) * (1 - ease(t, up + 0.35, Math.min(up + 1.7, hinge + hold + 0.5)));
+  const blend = there * ease(up - fell, 1.3, 2.3);
+  if (!blend) return false;
+  const eye = camera.position.clone(),
+    look = camera.quaternion.clone();
+  const lies = 1 - beat.offense;
+  const [low, high] = [actors[lies], actors[1 - lies]];
+  const [hips, head] = [low.body.position, landmark(low, 4)];
+  // Broadside to the body, from this side of the ring.
+  const along = head.clone().sub(hips).setY(0);
+  const side = Math.sign(along.x) || 1;
+  const broad = Math.atan2(-along.z * side, Math.max(0.12, along.x * side));
+  const yaw = T.MathUtils.clamp(broad, -0.62, 0.62) * (impact ? 1 : 0.8);
+  const body = hips.clone().lerp(head, 0.35);
+  const aim = body
+    .clone()
+    .lerp(high.body.position, 0.36)
+    .setY(impact ? 0.66 : 0.78);
+  const points = [
+    { point: head, radius: 0.2 },
+    { point: hips, radius: 0.24 },
+    { point: hips.clone().sub(along.setLength(0.72)).setY(0.12), radius: 0.12 },
+    { point: landmark(high, 4), radius: 0.2 },
+    { point: high.body.position.clone().setY(0.3), radius: 0.2 },
+  ];
+  framePair(camera, aim, yaw, impact ? 0.13 : 0.24, impact ? 2.7 : 3.5, points);
+  camera.position.lerp(eye, 1 - blend);
+  camera.quaternion.slerp(look, 1 - blend);
+  return blend > 0.5;
 }
 
 // Direct the camera over the attacker's shoulder on punches, around

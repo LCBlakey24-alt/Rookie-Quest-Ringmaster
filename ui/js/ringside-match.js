@@ -670,6 +670,55 @@
       return { key, offense, fatigue };
     };
   }
+  // From the fifth book a hard landing keeps somebody down. The exchange stops
+  // its clock when the other one is back on their feet, for as long as it takes.
+  // Everything here is seconds from the start of the exchange.
+  const mat = { still: 0.32, settle: 0.15 };
+  function grounded(m, turn, { wait, slow, hurt }, { index, member, total, landing, form, edge }) {
+    const { key, offense } = turn;
+    const fell = landing * total,
+      hinge = (1 - edge) * total;
+    const from = fell + mat.still;
+    const hold = Math.max(...wait.map((w, side) => w + slow[side]));
+    // A sit-out leaves them on their knees with the head on the mat.
+    const flat = form !== "driver";
+    const victim = 1 - offense;
+    // Somebody who went down with them has no breath for anything else.
+    const idle =
+      !wait[offense] &&
+      window.RingsideAI.meanwhile(m, turn, {
+        index,
+        member,
+        from: hinge,
+        to: from + wait[victim],
+        end: hinge + hold,
+        flat,
+      });
+    const sides = wait.map((w, side) => {
+      if (!w) return null;
+      const up = from + w;
+      // Up on an elbow, and it goes from under them again.
+      const tries = [];
+      const count = flat && !(side === victim && idle?.stomps) ? (w > 5.2 ? 2 : w > 2.7 ? 1 : 0) : 0;
+      for (let n = 0; n < count; n++)
+        tries.push({
+          at: from + w * (count > 1 ? [0.3, 0.62][n] : 0.42),
+          reach: (count > 1 && !n ? 0.52 : 0.7) * (key === "rebound" ? 0.6 : key === "powerbomb" && !form ? 1 : 0.94),
+          lift: 0.95,
+          held: 0.32,
+          drop: 0.44,
+        });
+      const rest = from + Math.min(mat.settle, w / 2);
+      return { from, rest, up, done: hinge + w + slow[side], tries, hurt: hurt[side] };
+    });
+    return { hold, hinge, sides, idle: idle || null, seed: Math.floor(997 * fell + 31 * index) };
+  }
+  // Seconds of the exchange still to come out of the pause at this point of it.
+  const paused = (beat, local) =>
+    beat.down ? Math.max(0, Math.min(beat.down.hold, local - beat.down.hinge)) : 0;
+  // When an exchange is over, with the time on the mat.
+  const over = (beat) => beat.start + beat.length + (beat.down?.hold ?? 0);
+
   function program(m, full = false) {
     const running = full ? m.minutes * 60 : bell - 1.5;
     const extra = running - (bell - 1.5),
@@ -716,18 +765,40 @@
       add(walk + 4.65, "Tie-up");
       add(walk + 7, "Jab and cross");
       const pace = m.context && m.effort === "push" ? 8.2 : m.context && m.effort === "conserve" ? 9 : 8.6;
-      const count = Math.max(4, Math.round(extra / pace));
-      const slot = extra / count;
-      const middle = Math.ceil(count * 0.5);
-      swap += middle * slot;
+      let count = Math.max(4, Math.round(extra / pace));
+      let slot = extra / count;
+      let middle = Math.ceil(count * 0.5);
       // New shows use the frozen roster from the night. Older reports
       // and the animation audit retain their original seeded programme.
-      const plan = m.context && window.RingsideAI.plan(m, count, middle, slot);
+      let plan = m.context && window.RingsideAI.plan(m, count, middle, slot);
+      // The fifth book makes room for the time they spend on the mat: fewer
+      // exchanges, and each of them as long as it always was.
+      let floored = null;
+      const late = [0];
+      if (m.context?.moves >= 5) {
+        const total = () => floored.reduce((sum, x) => sum + (x ? Math.max(...x.wait.map((w, s) => w + x.slow[s])) : 0), 0);
+        for (let pass = 0; ; pass++) {
+          floored = window.RingsideAI.punishment(m, plan, middle);
+          const fit = Math.max(4, Math.round((extra - total()) / pace));
+          if (fit === count || pass > 5) break;
+          count = fit;
+          middle = Math.ceil(count * 0.5);
+          plan = window.RingsideAI.plan(m, count, middle, extra / count);
+        }
+        const share = Math.max(0.6, Math.min(1.4, (extra - count * pace) / (total() || 1)));
+        for (const x of floored)
+          if (x) for (const list of [x.wait, x.slow]) list.forEach((n, side) => (list[side] = n * share));
+        slot = (extra - total()) / count;
+        for (const x of floored)
+          late.push(late.at(-1) + (x ? Math.max(...x.wait.map((w, s) => w + x.slow[s])) : 0));
+      }
+      swap += middle * slot + (late[middle] ?? 0);
       const legacy = !plan && legacyProgram(m, count, pick);
       for (let i = 0; i < count; i++) {
         const anchor = i < middle ? 11.56 : 14.95;
-        if (i === middle) add(walk + 11.92 + i * slot, m.tags ? "Tag exchange" : "Circling");
-        const start = walk + anchor + i * slot;
+        const wait = late[i] ?? 0;
+        if (i === middle) add(walk + 11.92 + i * slot + wait, m.tags ? "Tag exchange" : "Circling");
+        const start = walk + anchor + i * slot + wait;
         const progress = i / count;
         const active = m.tags && i >= middle ? 1 : 0;
         const turn = plan ? plan[i] : legacy(i, active, progress);
@@ -917,6 +988,19 @@
         if (script?.charge) variant = (offense ? -1 : 1) * (script.charge.way === "crash" ? -1 : 1);
         const title = formTitles[form] || titles[key];
         add(start, title);
+        // How long it keeps them down, and what the other one does about it.
+        const edge = script?.knots ? 1 / total : 0.12;
+        const down =
+          floored?.[i] && grounded(m, turn, floored[i], { index: i, member: active, total, landing, form, edge });
+        if (down) {
+          for (const at of down.idle?.stomps ?? []) {
+            cue(start + at, "strike", { gain: 0.85 });
+            cue(start + at + 0.08, "crowd", { heat: Math.min(1, 0.35 + ai.heat * 0.6) });
+          }
+          for (const side of down.sides)
+            for (const n of side?.tries ?? []) cue(start + n.at + n.lift + n.held + n.drop, "thud", { gain: 0.3 });
+          if (down.idle?.act === "taunt") cue(start + down.idle.from + 0.9, "crowd", { heat: 0.72 });
+        }
         append(start, total, anchor, {
           key,
           offense,
@@ -928,6 +1012,7 @@
           variant,
           title,
           ...(form && { form }),
+          ...(down && { down }),
           // A shorter fade at both ends: there is a long way to go.
           ...(script && { ...script, ...(script.knots && { edge: 1 / total }) }),
         });
@@ -965,7 +1050,10 @@
         else hi = j;
       }
       const span = spans[lo - 1];
-      const local = span ? Math.max(0, time - span.start) : 0;
+      const real = span ? Math.max(0, time - span.start) : 0;
+      // The clock of the exchange stands still while somebody is on the mat.
+      const held = span ? paused(span, real) : 0;
+      const local = real - held;
       const beat = span && local < span.length - 1e-9 ? span : null;
       // Stabilize exact cue boundaries after subtracting a long match clock.
       const t = Math.round((span ? span.t + Math.max(0, local - span.length) : time) * 1e8) / 1e8;
@@ -994,7 +1082,10 @@
         event = "";
         if (beat.key === "dropkick") {
           if (u < beat.hits[0][0]) label = beat.title;
-          else if (u >= beat.landing) say(u < 0.73 ? "Both wrestlers down" : "Back to their feet");
+          else if (beat.down) {
+            // Until the first of them starts to get up.
+            if (u >= beat.landing) say(real < Math.min(...beat.down.sides.map((s) => s.up)) ? "Both wrestlers down" : "");
+          } else if (u >= beat.landing) say(u < 0.73 ? "Both wrestlers down" : "Back to their feet");
         }
         // A fight at ringside is long: each blow is named for a moment, then
         // the count takes over.
@@ -1027,7 +1118,7 @@
       const style = attempt?.coverStyle ?? (pin(m) && !(attempt && beat.form) ? coverStyle(m) : undefined);
       // Back-to-back exchanges hand over to one another. The opening, tag
       // and finish keep their own settled stance on either side.
-      const joined = (a, b) => (a?.key && b?.key && Math.abs(a.start + a.length - b.start) < 1e-6 ? 1 : 0);
+      const joined = (a, b) => (a?.key && b?.key && Math.abs(over(a) - b.start) < 1e-6 ? 1 : 0);
       const frame = {
         t,
         time,
@@ -1042,6 +1133,7 @@
         elapsed: roundClock(time),
         running,
         full,
+        ...(beat?.down && { held }),
       };
       if (m.tags) frame.since = time - swap;
       if (beats) frame.desk = window.RingsideAI.desk(m, beats, frame);

@@ -116,7 +116,7 @@ function layout(beat) {
       ? [
           ...hold,
           [T.first, 0, -0.4, 0],
-          [T.pass - 0.1, 0.02, -0.4, 0],
+          [T.pass - 0.1, 0.02, -0.425, 0],
           [T.pass + 0.3, 0, -0.4, 14],
           [T.second - 0.05, 0.02, -0.4, 150],
           [T.second + 0.35, 0.17, -0.4, 180],
@@ -322,7 +322,7 @@ function leapFrog(p, plan, t, scale) {
   const air = Math.max(0, 1 - (by / 0.29) ** 2);
   const up = 0.43 * air + 0.05 * span(by, -0.42, -0.27, 0.27, 0.38);
   p.y += up;
-  const split = span(by, -0.23, -0.05, 0.05, 0.23);
+  const split = span(by, -0.28, -0.1, 0.05, 0.23);
   for (const i of [0, 1]) {
     const d = i ? -1 : 1;
     p.feet[i].lerp(v((d * 0.74) / scale.x, -0.3, 0.16), split);

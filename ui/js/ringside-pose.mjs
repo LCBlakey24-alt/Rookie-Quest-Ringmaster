@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3, Euler } from "../vendor/three/three.module.min.js";
 import { chargeCorner, chargePose, isCharge } from "./ringside-charge.mjs";
+import { later } from "./ringside-down.mjs";
 import { chasePose, chaseRopes, isChase } from "./ringside-chase.mjs";
 import { clothesline, linePath, runShare, runUp } from "./ringside-clothesline.mjs";
 import { travel } from "./ringside-movement.mjs";
@@ -1868,7 +1869,7 @@ export function officialRoute(sec, clock, t, sample, sign, decision) {
     aim = lane * w;
   }
   if (beat?.key) {
-    const r = sample.u + (sec - clock) / beat.length;
+    const r = sample.u + later(sample, sec - clock) / beat.length;
     if (beat.attempt?.counts) {
       // Stay clear of a sunset flip until the opponent is down.
       const wait = beat.attempt.impact - 0.255;
@@ -2092,7 +2093,7 @@ function kickLean(b, p) {
   }
   return upright * Math.min(leanCap, lean);
 }
-function hinge(a, target, pole, u, l, reach, leg, floor, sign, limit) {
+function hinge(a, target, pole, u, l, reach, leg, floor, sign, limit, lying) {
   const axis = target.clone();
   axis.y = Math.max(axis.y, floor + (leg ? 0.043 : 0.055));
   axis.sub(a);
@@ -2115,11 +2116,25 @@ function hinge(a, target, pole, u, l, reach, leg, floor, sign, limit) {
     const up = v(0, 1, 0).addScaledVector(axis, -axis.y);
     const side = v(axis.z, 0, -axis.x).normalize();
     const c = Math.min(1, clear / Math.max(1e-7, radius * up.length()));
-    if (side.x * sign < 0) side.negate();
-    perp
-      .copy(up.normalize())
-      .multiplyScalar(c)
-      .addScaledVector(side, Math.sqrt(1 - c * c));
+    up.normalize();
+    const around = (angle) =>
+      up.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle));
+    const rest = Math.acos(Math.max(-1, c));
+    const outward = side.x * sign < 0 ? -rest : rest;
+    if (lying) {
+      // Somebody flat on the mat has room on both sides of the arm. It lies on the
+      // side it is on already, and goes over the top to get to the other one.
+      const angle = Math.atan2(perp.dot(side), perp.dot(up));
+      const over = smooth(Math.abs(angle), rest + 0.35 * (Math.PI - rest), Math.PI);
+      const turn = Math.sign(angle) * rest * (1 - over);
+      perp.copy(around(outward + (turn - outward) * lying));
+    } else {
+      if (side.x * sign < 0) side.negate();
+      perp
+        .copy(up)
+        .multiplyScalar(c)
+        .addScaledVector(side, Math.sqrt(1 - c * c));
+    }
   }
   // The same circle holds every anatomical choice too: turning the bend
   // about the limb keeps the hand or foot exactly on its target.
@@ -2370,6 +2385,7 @@ export function poseRig(m, b, p, torsoOnly = false, legsOnly = false) {
           floor,
           d,
           turnLimit,
+          p.floored ?? 0,
         );
       let [mid, tip, perp, axis] = solve();
       if (!leg) {

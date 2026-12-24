@@ -923,7 +923,7 @@ Three more slams share the powerbomb's place in a match. All are authored keyfra
 | `moves: 2` | Pop-up, driver, cutter | Classic, spinebuster, cutter |
 | `moves: 3` and later | As book 2 | As book 2 |
 
-The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows), the [rope runs](#rope-runs) and the [charges into the corner](#into-the-corner). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
+The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows), the [rope runs](#rope-runs), the [charges into the corner](#into-the-corner) and the [time on the mat](#time-on-the-mat). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. The length of the match, the finish, the results and saves are the same in every book; the chapter title, caption and picture are what change. In the first four books each chapter also starts at the same time. The fifth moves the chapters in between, because a wrestler who stays down takes their time out of the match. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
 **Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
@@ -1017,6 +1017,30 @@ About two in five of the runs under move book 5 go to the corner and not the rop
 `ringside-charge.mjs` has the routes, the footfalls and the poses. `tests/browser/ringside-charge.test.cjs` checks which matches show it, that both bodies are heard in the pads, and in 16, 18 and 20 feet that no planted boot slides, that backs and shoulders meet the pads and do not go through them, that boots and hands are on the ropes for the climb, that no two parts of the bodies overlap by more than 8 cm, that the referee is out of the way and that a seek gives the same picture.
 
 Known limits. In the splash the bodies press up to 14 cm into each other for a moment, mostly thigh against shin. The whip is never reversed, every charge is a splash, and nobody stays in the corner for more. It was checked in headless software WebGL, not on a graphics card.
+
+### Time on the mat
+
+A wrestler used to be back on their feet about two seconds after every big landing, whether it was the first of the night or the twentieth. Now the damage they have taken decides how long they lie there and how hard it is to get up. In **Full match**, open **Moves / practice**, pick a chokeslam early under **Timeline** and one late in the match, and watch both on **Broadcast**.
+
+| Moment | What to look for |
+| --- | --- |
+| **The landing** | The move is authored until the bodies touch the mat. From there [landing physics](#landing-physics) has the one who falls: the body bounces, the arms and legs are thrown and drop. The harder the move and the more damage before it, the looser they are. |
+| **Lying there** | The chest heaves, the head rolls, a knee comes up and sinks again, a hand goes to the ribs or the head. |
+| **Not yet** | Somebody badly hurt pushes up on one arm, holds it for a moment and drops back. It happens once or twice before they make it. |
+| **Getting up** | Slower the more they have taken. |
+| **The other one** | Puts up to four boots in, walks round them, plays to the crowd or stands bent over getting their own breath back. After a dropkick, a driver or a cutter both of them are down, and whoever is hurt less is up first. |
+
+**How long.** Each fall adds to a count of punishment, and so does lost energy. Over 59 simulated matches, about 17 falls each, the one who took the move was flat for between 1.1 and 8.7 seconds. The middle value was 2.2 seconds in the first third of a match, 3.7 in the second and 4.8 in the last. About half of the falls had one failed try to get up, and one in twelve had two.
+
+**It costs the match nothing.** The clock of the exchange stands still while they lie there, and the exchanges around it give up the time. The match is as long as it was, the finish comes at the same second and the result is the one that was booked. **TV cut** keeps each of its exchanges whole, with the time on the mat in it.
+
+**Which falls.** Clotheslines, suplexes, chokeslams, dropkicks and every throw in the powerbomb's place, in shows booked under move book 5 or later and in **World shows**. Pin attempts and the fight at ringside keep their own timing. The commentary says who is down, who tries, who puts the boots in and who gets up. Archived reports get up as fast as they did.
+
+**Cameras.** Broadcast and Impact come down and closer while somebody lies there. Ringside pulls back so that the one standing keeps their head in the picture.
+
+`ringside-down.mjs` has the poses and each wrestler's own clock, `ringside-match.js` finds the time and `ringside-ai.js` decides how long and what the other one does. `tests/browser/ringside-down.test.cjs` checks that more damage means longer down, slower up and more failed tries; that older books, the length of the match and the finish are unchanged; the commentary; the TV cut; and in 16, 18 and 20 feet that no limb jumps, the body lies on the mat, nobody leaves the ring, no two parts of the bodies overlap by more than 8 cm, the boots land and do not sink in, no planted boot slides, and that any moment gives the same picture when you come back to it.
+
+Known limits. In the first 1.3 seconds after a back-to-back driver a shin and an arm press up to 10 cm into each other. A boot goes up to 9 cm into the body it lands on, and may stop up to 22 cm short on a small opponent. The physics lasts about a second; after that the lying wrestler moves on authored poses. The referee does not count when both are down. Nobody drops an elbow on somebody lying there or drags them up by the head yet. It was checked in headless software WebGL, not on a graphics card.
 
 ### Fight at ringside
 

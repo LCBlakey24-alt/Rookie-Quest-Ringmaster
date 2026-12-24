@@ -10,7 +10,7 @@ import { lineContact } from "./ringside-clothesline.mjs";
 import { fitPinSupport } from "./ringside-canvas.mjs";
 import { fitCover } from "./ringside-pins.mjs";
 import { gripSurface } from "./ringside-hands.mjs";
-import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
+import { positions, exchange, poseRig, popFree, stance } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { pressContact, pressHold } from "./ringside-press.mjs";
@@ -21,6 +21,7 @@ import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { isOutside, outsideContact } from "./ringside-outside.mjs";
 import { landBlow } from "./ringside-brawl.mjs";
+import { isDown, onTheMat, ownFrame, partLegs } from "./ringside-down.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
 const up = new Vector3(0, 1, 0);
@@ -386,6 +387,7 @@ export function activePoses(m, tracks, rigs, frame, M, member = 0, crew) {
   const sample = (f) => pairedPose(m, tracks, rigs, f, M, member);
   const poses = sample(frame);
   reactToImpact(poses, rigs, m, frame, M, sample);
+  partLegs(poses, frame);
   fitCover(poses, rigs, frame, m, M, body);
   fitSubmission(poses, rigs, frame, m, M, body);
   fitPinSupport(poses, rigs, frame, m, M);
@@ -462,7 +464,14 @@ function pairedPose(m, tracks, rigs, frame, M, member) {
   const sample = (f) =>
     pair.map((scale, side) => {
       const rest = positions(m, side, tracks[side], f.t, M, member, scale);
-      return f.beat?.key ? exchange(rest, side, { ...f, pair }, M, scale) : rest;
+      if (!f.beat?.key) return rest;
+      const p = exchange(rest, side, { ...ownFrame(f, side), pair }, M, scale);
+      if (isDown(f.beat)) {
+        const pose = (who, at) =>
+          exchange(stance(), who, { ...f, pair, still: true, u: at / f.beat.length }, M, pair[who]);
+        onTheMat(p, side, f, { pair, rigs, pose });
+      }
+      return p;
     });
   const poses = sample(frame);
   contact(poses, rigs, frame, m, M, sample);

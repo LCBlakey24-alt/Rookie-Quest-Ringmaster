@@ -56,7 +56,7 @@
   const ropes = /cage|hardcore|no dq/i;
   const special = /ladder|battle royal|squash/i;
 
-  function chooseMove(actor, opponent, chaining, recent, progress, intensity, random, book) {
+  function chooseMove(actor, opponent, chaining, recent, progress, intensity, random, book, last) {
     const previous = recent.at(-1);
     const { kind, energy } = actor;
     const options = [];
@@ -65,6 +65,8 @@
       if (key === previous || (heavy(previous) && heavy(key))) continue;
       // Make the early fight for control look different from the closing stretch.
       if (progress < 0.14 && lifts.includes(key)) continue;
+      // A run leaves them on the wrong side of the ring for what comes after.
+      if (book >= 5 && last && key === "rebound") continue;
       let w = move.styles.includes(kind) ? 4.8 : 1;
       // Running the ropes is what flyers do, once the fifth book has the moves.
       if (book >= 5 && key === "rebound" && kind === "air") w = 4.8;
@@ -224,6 +226,7 @@
           intensity,
           random,
           m.context.moves,
+          i === middle - 1 || i === count - 1,
         );
       }
       if (key === "dropkick") airborne = false;
@@ -463,6 +466,69 @@
     return { way, seed: seed % 9973 };
   }
 
+  // --- time on the mat, from the fifth book ------------------------------------
+  // How hard each move is to get up from, for the attacker and for the opponent.
+  const falls = {
+    powerbomb: [0, 1],
+    chokeslam: [0, 0.95],
+    suplex: [0.4, 0.85],
+    rebound: [0, 0.76],
+    dropkick: [0.34, 0.74],
+  };
+  const heavyHands = new Set(["body", "flurry", "knee", "outside"]);
+  // Everything a wrestler has taken adds up: what the match has drained out of
+  // them, and the punishment of the last few minutes on top. The more of it, the
+  // longer they stay where they fell and the harder it is to get up. Returns for
+  // each exchange the seconds both of them need, or null where nobody goes down.
+  function punishment(m, beats, middle) {
+    let toll = [0, 0];
+    return beats.map((turn, i) => {
+      // Two fresh wrestlers after the tag.
+      if (m.tags && i === middle) toll = [0, 0];
+      if (!turn) return null;
+      const { key, offense, ai } = turn;
+      const fall = falls[key];
+      const hurt = sides.map((side) => limit(0.72 * (1 - ai.energy[side]) + 0.5 * toll[side]));
+      const level = sides.map((side) => fall?.[side === offense ? 0 : 1] ?? 0);
+      const beaten = 1 - ai.lead;
+      toll = toll.map(
+        (n, side) => 0.93 * n + 0.17 * level[side] + (side === beaten && heavyHands.has(key) ? 0.06 : 0),
+      );
+      if (!fall) return null;
+      return {
+        hurt,
+        wait: level.map((n, side) => n && n * (0.6 + 11.5 * hurt[side] ** 1.6)),
+        slow: level.map((n, side) => n && 0.2 + 1.9 * hurt[side]),
+      };
+    });
+  }
+
+  // What the other one does with the time. They put the boots in, play to the
+  // crowd, catch their breath or walk round and wait. `from` is when they are back
+  // on their feet and `to` when the one on the mat starts to get up.
+  function meanwhile(m, { offense, ai }, { index, member, from, to, end, flat }) {
+    const free = to - from;
+    if (free < 1.2) return null;
+    let seed = 2166136261;
+    for (const ch of ["mat", m.context.week, m.index, index, ...m.teams.flat().map((a) => a.uid)].join("|"))
+      seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    random();
+    const kind = discipline(m.context.workers[offense * m.teams[offense].length + member].style);
+    const rough = { brawl: 0.8, power: 0.62, strike: 0.66, tag: 0.5, mat: 0.4, mixed: 0.5 }[kind] ?? 0.3;
+    const draw = random();
+    if (flat && draw < rough) {
+      // Round to the side first, then one boot after another, and clear of them
+      // again before they are up.
+      const stomps = [];
+      const last = Math.min(to - 0.6, end - 1.75);
+      for (let t = from + 1.85; t < last && stomps.length < 4; t += 0.74 + 0.16 * random()) stomps.push(t);
+      if (stomps.length) return { act: "stomp", from, stomps, seed: seed % 9973 };
+    }
+    const act = ai.energy[offense] < 0.38 ? "breathe" : draw > 0.62 && free > 1.5 ? "taunt" : "stalk";
+    return { act, from, seed: seed % 9973 };
+  }
+
   // The first part of a reversal belongs to the original attacker. Keep
   // the desk, chapter times and control statistics on the same switch.
   function turnover(b) {
@@ -517,7 +583,7 @@
   }
   // One line of commentary. The report and the cards name each move. With
   // `named` off, for words written over the 3D picture, no line does.
-  function call(m, b, fraction, named = true) {
+  function call(m, b, fraction, named = true, at = fraction * b.length) {
     const u = fraction + 1e-9;
     const { key, offense, ai } = b;
     const pair = participant(m, b);
@@ -572,6 +638,34 @@
       return b.count
         ? "Both are back in before the count of ten."
         : who + " brings the fight back into the ring.";
+    }
+    // Somebody stays down. What the other one does about it, and how they get up.
+    if (b.down && at > b.landing * b.length + 1.7) {
+      const { sides: floor, idle } = b.down;
+      const s = floor[1 - offense];
+      const first = Math.min(...floor.map((x) => x?.up ?? Infinity));
+      const last = s.tries.findLast((n) => at >= n.at + 0.25);
+      // Slowly at first, so not until they are off the mat.
+      if (at >= s.up + 0.4 * (s.done - s.up))
+        return s.up - s.from > 4 ? `${rival} finally gets back up.` : `${rival} is getting back up.`;
+      if (idle?.stomps && at >= idle.stomps[0] - 0.6) return `${who} puts the boots in!`;
+      if (last && at < last.at + last.lift + last.held) return `${rival} tries to get up.`;
+      if (last && at < last.at + last.lift + last.held + 2)
+        return `${rival} can’t do it, and goes back down.`;
+      if (floor[offense])
+        return at < first
+          ? "Both of them are down."
+          : at < floor[offense].done
+            ? `${who} is stirring first.`
+            : `${who} is up first.`;
+      if (idle && at >= idle.from + 0.3)
+        return {
+          taunt: `${who} plays to the crowd.`,
+          breathe: `${who} has to stop for breath.`,
+          stalk: `${who} walks round and waits for ${rival}.`,
+          stomp: `${who} is not finished with ${rival}.`,
+        }[idle.act];
+      if (s.up - at > 1.2) return `${rival} is still on the mat.`;
     }
     if (b.chase) {
       const t = (u - b.hits[0][0]) * b.length,
@@ -742,13 +836,20 @@
     };
   }
 
-  function desk(m, beats, { beat: b, u, t }) {
+  function desk(m, beats, { beat: b, u, t, held = 0 }) {
     const M = window.RingsideMatch;
     if (t < 1.5 || t >= M.bell || b?.walk != null) return;
     if (b?.ai) {
       const lead = u + 1e-9 < turnover(b) ? b.offense : b.ai.lead;
       const energy = percent(b.ai.energy.map((n, i) => n + (b.ai.after[i] - n) * u));
-      return { lead, energy, line: call(m, b, u), view: call(m, b, u, false), phase: b.ai.phase };
+      const at = u * b.length + held;
+      return {
+        lead,
+        energy,
+        line: call(m, b, u, true, at),
+        view: call(m, b, u, false, at),
+        phase: b.ai.phase,
+      };
     }
     const first = beats[0],
       last = beats.at(-1);
@@ -822,5 +923,16 @@
     }
     return { lead, energy: percent(last.ai.after), line, view: view ?? line, phase: "Closing" };
   }
-  window.RingsideAI = Object.freeze({ context, plan, trade, chase, charge, blows, summary, desk });
+  window.RingsideAI = Object.freeze({
+    context,
+    plan,
+    trade,
+    chase,
+    charge,
+    punishment,
+    meanwhile,
+    blows,
+    summary,
+    desk,
+  });
 })();
