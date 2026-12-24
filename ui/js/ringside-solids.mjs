@@ -17,11 +17,18 @@ export const finishes = [
   "crystal",
   "brick",
   "bulbs",
+  // A wall of screens behind the scenery, with the show's own artwork on it.
+  "backing",
 ];
 
 export const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((n) => n / 255);
 // The same spread of tones every time, so stones and planks are not all alike.
 const spread = (i) => (i * 0.61803) % 1;
+
+// Added to a piece's finish when it is built of screens.
+const screened = 32;
+// Lights stay lights, whatever they are fixed to.
+const lights = new Set(["tube", "bulbs"]);
 
 const vertexShader = `
 attribute vec3 tone;
@@ -91,6 +98,11 @@ float art(vec2 p){
 const fragmentShader = `
 uniform vec3 tint, other, rest, air;
 uniform float wash, time, design, haze, fold;
+#ifdef SCREENS
+uniform sampler2D film, home;
+uniform vec4 span;
+uniform float taken;
+#endif
 varying vec3 paint, facing, turned, at, look;
 varying vec2 m;
 varying vec4 k;
@@ -109,6 +121,10 @@ float joint(vec2 cell, vec2 size, float wide, float px){
 }
 void main(){
   float finish=floor(k.x+.5), glow=k.y, own=k.z, seed=k.w;
+  #ifdef SCREENS
+  float panel=step(${screened - 0.5},finish);
+  finish-=${screened}.*panel;
+  #endif
   // A show with a second colour has it at both ends of the stage.
   vec3 tone=mix(tint,other,smoothstep(3.,5.6,abs(at.x)));
   vec3 c=paint;
@@ -161,6 +177,10 @@ void main(){
     float picture=art(vec2(at.x,at.y)*.62);
     vec3 hue=mix(c,tone,wash);
     c=hue*(.16+.72*picture)*(.5+.5*wash)+.12*hue*hue*picture;
+    #ifdef SCREENS
+    // Scenery made of screens keeps its colours up between entrances too.
+    c=mix(c,hue*(.52+.85*picture)+.12*hue*hue*picture,panel);
+    #endif
     c*=mix(1.,.7+.55*smoothstep(.6,.25,length((m-lamp)/.03)),close);
     c*=1.-.35*joint(m/.5,vec2(.5),.006,px)*(1.-smoothstep(.03,.12,px));
     glow=1.; own=0.;
@@ -188,7 +208,8 @@ void main(){
     c=mix(c*.6,mix(c,vec3(1.,.93,.78),.55)*run,mix(.33,on,keep));
     glow=max(glow,mix(.33,on,keep));
   }else{
-    c*=.93+.14*mottle(m*3.+seed*5.);
+    // Wear in the paint, which light from inside washes out.
+    c*=mix(.93+.14*mottle(m*3.+seed*5.),1.,min(1.,glow*1.3));
   }
   // Light from the lamps at the front of the stage, stronger low down, from the
   // house above, and along the edges from behind.
@@ -204,6 +225,30 @@ void main(){
   vec3 self=mix(c,mix(c,tone,wash),own)*(.6+.4*wash);
   if(finish>=5.&&finish!=6.&&finish!=10.) self=c;
   shown=mix(shown,self,clamp(glow,0.,1.));
+  #ifdef SCREENS
+  if(panel>.5){
+    // The piece as a picture of itself, with a broad light drifting over it.
+    float drift=.5+.5*sin(.62*at.x+.44*at.y-.55*time);
+    vec3 picture=c*(.66+.4*drift)+.1*c*c;
+    // During an entrance one picture covers every piece, each a window on it.
+    // It opens out from the doorway.
+    vec2 q=(at.xy-span.xy)/span.zw;
+    float away=length(vec2((q.x-.5)*1.5,q.y-.16));
+    float over=smoothstep(0.,.42,taken*1.42-away);
+    vec3 theirs=texture2D(film,clamp(q,0.,1.)).rgb;
+    // The wall behind stays darker than what stands in front of it.
+    if(finish==12.) picture=texture2D(home,clamp(q,0.,1.)).rgb*(.42+.26*drift), theirs*=.42;
+    picture=mix(picture,theirs,over);
+    // Close to it breaks up into lamps, and into cabinets half a metre across.
+    vec2 cell=m/.028;
+    float dot2=dot(fract(cell)-.5,fract(cell)-.5);
+    picture*=mix(1.1-1.05*dot2,1.,smoothstep(.22,.6,px/.028));
+    picture*=1.-.3*joint(m/.5,vec2(.5),.008,px)*(1.-smoothstep(.04,.14,px));
+    // The sides and the top are plain black casing.
+    shown=mix(vec3(.022,.026,.036)+.05*lamps*foot*foot,picture,smoothstep(.12,.34,n.z));
+    glow=1.;
+  }
+  #endif
   float thick=1.-exp(-haze*haze*deep*deep*mix(1.,.3,clamp(glow,0.,1.)));
   shown=mix(shown,air,thick);
   gl_FragColor=vec4(min(shown,vec3(.97)),.5);
@@ -222,14 +267,22 @@ export function stageLight(scene, look) {
     wash: { value: 0 },
     time: { value: 0 },
     design: { value: 0 },
+    // For scenery built of screens: the show's own artwork, the picture that
+    // takes it all over, where they lie on the stage, and how far the second has
+    // come.
+    home: { value: null },
+    film: { value: null },
+    span: { value: new T.Vector4(-9, 0, 18, 10) },
+    taken: { value: 0 },
   };
 }
 
 // The one material of everything on a stage. A piece that turns carries its own
 // place in `local`, so the light stays put.
-export function stageMaterial(light, local, fold = 0.4) {
+export function stageMaterial(light, local, fold = 0.4, screens = false) {
   const material = new T.ShaderMaterial({
     uniforms: { ...light, local: { value: local }, fold: { value: fold } },
+    defines: screens ? { SCREENS: 1 } : {},
     vertexShader,
     fragmentShader,
   });
@@ -238,7 +291,10 @@ export function stageMaterial(light, local, fold = 0.4) {
 }
 
 // `flare` puts a lamp's halo in the hall, given in the piece's own axes.
-export function solids(light, flare = () => {}) {
+// `screens` says which pieces are built of screens instead of being painted:
+// a test of the middle of the piece, in the piece's own axes. One marked `real`
+// never is.
+export function solids(light, flare = () => {}, screens = null) {
   const position = [],
     normal = [],
     uv = [],
@@ -253,16 +309,21 @@ export function solids(light, flare = () => {}) {
     n = new T.Vector3(),
     one = new T.Vector3(1, 1, 1);
   let piece = 0,
-    fold = 0.4;
+    fold = 0.4,
+    lit = false;
   const twist = new T.Matrix3();
 
   // Add faces given in the piece's own axes. `m` is the finish's place, in metres.
-  function put(faces, matrix, colour, { finish = "plain", glow = 0, tinted = 0, seed } = {}) {
+  function put(faces, matrix, colour, { finish = "plain", glow = 0, tinted = 0, seed, real = false } = {}) {
     const full = frames.at(-1).clone().multiply(matrix);
     twist.getNormalMatrix(full);
     const [r, g, b] = rgb(colour);
-    const which = finishes.indexOf(finish);
+    let which = finishes.indexOf(finish);
     if (which < 0) throw Error("No finish called " + finish);
+    if (screens && !real && !lights.has(finish) && screens(p.setFromMatrixPosition(full))) {
+      which += screened;
+      lit = true;
+    }
     const grain = seed ?? spread(++piece);
     for (const { points, normals, places, triangles } of faces) {
       const from = position.length / 3;
@@ -442,6 +503,7 @@ export function solids(light, flare = () => {}) {
       );
     },
     // A flat shape cut from a sheet, facing the ring: [x, y] corners in order.
+    // One that is `bare` has only its front, for what is laid on another.
     plate(outline, z, depth, colour, o = {}) {
       const flat = outline.map(([x, y]) => new T.Vector2(x, y));
       if (T.ShapeUtils.isClockWise(flat)) flat.reverse();
@@ -458,7 +520,7 @@ export function solids(light, flare = () => {}) {
         triangles: cut,
       };
       const faces = [front];
-      for (const ring of [flat, ...holes])
+      for (const ring of o.bare ? [] : [flat, ...holes])
         ring.forEach((a, i) => {
           const b = ring[(i + 1) % ring.length],
             run = a.distanceTo(b);
@@ -529,7 +591,9 @@ export function solids(light, flare = () => {}) {
       put([face], place(x, y, z, o), colour, o);
     },
     // Four chords and their braces between two points. `size` is how deep it is.
-    truss(a, b, size, colour, o = {}) {
+    // Whatever the scenery is made of, what holds it up is metal.
+    truss(a, b, size, colour, more = {}) {
+      const o = { real: true, ...more };
       const from = new T.Vector3(...a),
         to = new T.Vector3(...b);
       const along = to.clone().sub(from),
@@ -583,7 +647,7 @@ export function solids(light, flare = () => {}) {
       geometry.setAttribute("kind", new T.Float32BufferAttribute(kind, 4));
       geometry.setIndex(index);
       const mesh = new T.Mesh(geometry);
-      mesh.material = stageMaterial(light, mesh.matrix, fold);
+      mesh.material = stageMaterial(light, mesh.matrix, fold, lit);
       mesh.name = name;
       return mesh;
     },

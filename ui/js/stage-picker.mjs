@@ -18,10 +18,18 @@ export function stagePicker(root, { layout, designs, arena, save }) {
   const card = (data, name, note, picture) =>
     `<button type="button" ${data} title="${text(note)}">${picture ? `<img src="${text(picture)}" width="480" height="270" loading="lazy" alt="">` : ""}<span>${text(name)}</span></button>`;
   root.innerHTML = `<legend>Stage, ramp and lights</legend>
-<div class="stage-now"><img id="stageArt" width="480" height="270" alt=""><div><b id="stageName"></b><p class="small" id="stageNote" aria-live="polite"></p><p class="small">The picture shows an arena. Each stage is built to fit the building you book. For 3D matches, at no cost. Later shows keep it until you change it.</p></div></div>
-<details class="stage-list"><summary>Choose from ${STAGES.length} stages</summary><div class="stage-grid">${STAGES.map(
-    ({ id, name, note }) => card(`data-stage="${id}"`, name, note, art(id)),
-  ).join("")}</div></details>
+<div class="stage-now"><img id="stageArt" width="480" height="270" alt=""><div><b id="stageName"></b><p class="small" id="stageNote" aria-live="polite"></p><p class="small">Each stage is built to fit the building you book, in your show's two colours. For 3D matches, at no cost. Scenery is painted unless you bring screen-built scenery from Production &amp; Sponsors. Later shows keep the stage until you change it.</p></div></div>
+${[
+  ["Choose from", STAGES.filter(({ group }) => group !== "event"), "stages"],
+  ["Or one of the", STAGES.filter(({ group }) => group === "event"), "built for the world's big events"],
+]
+  .map(
+    ([before, list, after]) =>
+      `<details class="stage-list"><summary>${before} ${list.length} ${after}</summary><div class="stage-grid">${list
+        .map(({ id, name, note }) => card(`data-stage="${id}"`, name, note, art(id)))
+        .join("")}</div></details>`,
+  )
+  .join("")}
 <div class="stage-own"><p><b>Your own stages</b> <a id="stageBuilder" href="stage_builder.html">Build a stage →</a></p>${
     own.length
       ? `<div class="stage-grid">${own.map(({ id, name, art: picture }) => card(`data-design="${id}"`, name, "Made in the stage builder", picture)).join("")}</div>`

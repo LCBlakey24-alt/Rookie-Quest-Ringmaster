@@ -15,7 +15,9 @@ import { stagePlan } from "./stage-plan.mjs";
 import { solids, stageLight } from "./ringside-solids.mjs";
 import { kitSet, lampRig } from "./ringside-kit.mjs";
 import { buildStage } from "./ringside-stages.mjs";
+import { crestSize } from "./event-stages.mjs";
 import { fitted } from "./stage-tools.mjs";
+import { takenBy } from "./show-reel.mjs";
 import { litFloor, stageParts } from "./ringside-stageparts.mjs";
 import { squaresFloor, videoFloor } from "./ringside-ramplights.mjs";
 import { hallFor, lookFor, tierOf } from "./ringside-rooms.mjs";
@@ -540,7 +542,7 @@ export function roomFor(show) {
   const tier = tierOf(show);
   const { rows: deep, floor = 0, wings, rig, trim, open: outdoors = false } = rooms[tier];
   // The rows follow the barricade's shape, and move out with it.
-  const kind = barricadeFor(show, tier),
+  const kind = barricadeFor(show),
     wall = wallFor(show),
     out = wall - usualWall;
   const shape = barricade(kind, wall);
@@ -995,8 +997,15 @@ function raisedWalk(scene, room, set, light, feed) {
 // or as tall as the roof allows, that can carry an entrance picture whole.
 export function screenFor(room, hired) {
   const width = room.portalWidth;
-  if (!hired) return { hired, width, height: width * 0.436 };
-  const height = Math.min((width * 9) / 16, room.roof - screenBase - 0.25);
+  // A big event has its emblem there, and its screens to either side.
+  if (room.design.crest) {
+    const size = 2 * crestSize(room.outdoors ? 60 : room.roof - Math.max(0, room.rise) - 0.3, room.stageWidth / 2);
+    return { hired, crest: true, width: size, height: size };
+  }
+  // Some stages keep it smaller, for what goes round it.
+  const share = room.design.share ?? 1;
+  if (!hired) return { hired, width: width * share, height: width * 0.436 * share };
+  const height = Math.min((width * 9) / 16, room.roof - screenBase - 0.25) * share;
   return { hired, width: (height * 16) / 9, height };
 }
 
@@ -1010,6 +1019,7 @@ function entrance(scene, room, set, show, screen, feed) {
   box(0, 3.57, -16.41, 4.26, 0.054, 0.043, accent);
   const { width, height } = screen;
   const centre = screenBase + height / 2;
+  if (!screen.crest) {
   box(0, centre, -16.93, width + 0.19, height + 0.15, 0.48, 0x070915);
   const map = feed.screen(screen.hired ? "wall" : "strip");
   mesh(
@@ -1028,6 +1038,7 @@ function entrance(scene, room, set, show, screen, feed) {
     }
     for (const y of [screenBase - 0.05, screenBase + height + 0.05])
       box(0, y, -16.68, width + 0.19, 0.07, 0.09, y > centre ? accent : steel);
+  }
   }
   if (room.design.id === "house") stageSet(set, room, screen);
   for (const d of [-1, 1]) {
@@ -1443,6 +1454,7 @@ export function stagePlaces(room, screen) {
       wide: room.stageWidth / 2,
       portal: room.portalWidth / 2,
       screen: screen.width / 2,
+      hired: screen.hired,
       top,
       high: Math.min(room.outdoors ? 60 : room.roof - Math.max(0, room.rise) - 0.3, top + 3.2),
       ground: -1.03 - room.rise,
@@ -1458,15 +1470,37 @@ export function stagePlaces(room, screen) {
 
 // Draws a ready-made stage or one of your own, and whatever hangs over the ring.
 // `scenes` has the group each goes in. Gives back what to call for every frame.
-function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}) {
+// `built` says how much of the scenery is screens cut to shape: "all", only the
+// "crest" over the doorway, or none.
+function readyStage(scenes, room, light, screen, standing, feed, flare = () => {}, second, built = null, letters = "") {
   const { design, trim } = room;
   if (design.id === "house") return null;
   const places = stagePlaces(room, screen);
-  const colours = { trim, accent: parseInt(String(room.accent).replace("#", ""), 16) || 0xd4af37 };
+  const number = (colour, other) => parseInt(String(colour).replace("#", ""), 16) || other;
+  const accent = number(room.accent, 0xd4af37);
+  // The show's two colours, for what is painted in them.
+  const colours = { trim, accent, a: accent, b: number(second, trim) };
   // The builder shows a design as it stands, with whatever is wrong with it.
   const all = design.build ? (design.exact ? design.build.pieces : fitted(design.build, places)) : null;
   const draw = (stage, place, name, pieces) => {
-    const kit = solids(light, flare);
+    const screened = stage === scenes.ring ? null : built;
+    // Which pieces are, by the middle of each. `at` is where its mesh stands.
+    const screens = (at = [0, 0, 0]) =>
+      screened === "crest"
+        ? ({ x, y }) => y + at[1] > 3.8 && Math.abs(x + at[0]) < 0.6 * place.screen
+        : screened && (() => true);
+    if (screened) {
+      const across = 2 * place.wide + 2;
+      light.film.value = feed.screen("stage");
+      light.home.value = feed.screen("home");
+      const up = (across * 9) / 16;
+      light.span.value.set(-across / 2, 0.27, across, up);
+      if (!design.crest) {
+        const head = Math.min(place.high, place.top + 0.7) - design.faces;
+        feed.stand(Math.max(0.04, 1.03 - (head - 0.27) / up));
+      }
+    }
+    const kit = solids(light, flare, screens());
     const equipment = kitSet(light),
       lamps = lampRig(light);
     const animate = buildStage(
@@ -1475,6 +1509,8 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
       {
         ...place,
         ...colours,
+        built: screened,
+        letters,
         kit: equipment,
         lamps,
         standing,
@@ -1492,7 +1528,7 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
         },
         // Everything built round one hub, as separate meshes that turn together.
         wheel(at, build) {
-          const part = solids(light),
+          const part = solids(light, undefined, screens(at)),
             more = kitSet(light);
           build(part, more);
           const turning = [part.mesh("Wheel"), ...(more.count() ? more.meshes("Wheel equipment") : [])];
@@ -1501,8 +1537,8 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
           return turning;
         },
       },
-      (part, build) => {
-        const shape = solids(light);
+      (part, build, at) => {
+        const shape = solids(light, undefined, screens(at));
         build(shape);
         const mesh = shape.mesh(part);
         stage.add(mesh);
@@ -1562,6 +1598,11 @@ export function venue(scene, show) {
   // A stage of your own stands in groups of its own, so that the Arena Workshop
   // can draw it again after every change.
   const own = { stage: new T.Group(), ring: new T.Group() };
+  const built = productionModules.includes("led-scenery")
+    ? "all"
+    : productionModules.includes("led-crest")
+      ? "crest"
+      : null;
   if (room.design.build) {
     stage.add(own.stage);
     scene.add(own.ring);
@@ -1569,7 +1610,7 @@ export function venue(scene, show) {
   let parts = readyStage(room.design.build ? own : { stage, ring: scene }, room, light, main, standing, feed, (x, y, z, size) => {
     spot.set(x, y, z).add(stage.position);
     set.flare(spot.x, spot.y, spot.z, size);
-  });
+  }, show.second, built, brand.short);
   const dressing = stageParts({
     scene,
     stage,
@@ -1619,7 +1660,7 @@ export function venue(scene, show) {
       lot.clear();
     }
     const design = { ...room.design, id: "custom", build, exact: true };
-    parts = build ? readyStage(own, { ...room, design }, light, main, standing, feed) : null;
+    parts = build ? readyStage(own, { ...room, design }, light, main, standing, feed, undefined, show.second, built) : null;
   };
   return {
     tier,
@@ -1675,6 +1716,7 @@ export function venue(scene, show) {
       if (tint) light.other.value.setRGB(...(fx.second ?? tint));
       if (fx.design) light.design.value = designs.indexOf(fx.design);
       light.wash.value = tint ? fx.wash : 0;
+      light.taken.value = takenBy(reel);
       light.time.value = t;
       parts?.(t, fx, motion);
       dressing(t, fx, motion);

@@ -21,6 +21,7 @@ const square = (half) => [
 export const wall = 6.28;
 export const apronEdge = 2.68;
 const shapes = {
+  square: (out) => ({ core: square(out - 2.2), depth: out - 2.2 }),
   circle: () => ({ core: [[0, 0]], depth: 0 }),
   // Flat sides facing the ramp and the far stand, with a corner left and right.
   hexagon: (out) => ({
@@ -34,11 +35,10 @@ const shapes = {
     ].map((at) => at.map((n) => n * out)),
     depth: out,
   }),
-  square: (out) => ({ core: square(out - 2.2), depth: out - 2.2 }),
 };
 export const barricadeShapes = Object.keys(shapes);
-export const barricade = (kind, out = wall) => (shapes[kind] ?? shapes.circle)(out);
-export const barricadeNames = { circle: "Circle", hexagon: "Hexagon", square: "Rounded square" };
+export const barricade = (kind, out = wall) => (shapes[kind] ?? shapes.square)(out);
+export const barricadeNames = { square: "Rounded square", circle: "Circle", hexagon: "Hexagon" };
 
 // The straight sides and the corners between them, in order of heading.
 export function parts({ core }) {
@@ -227,18 +227,10 @@ export function crossing(shape, distance, x) {
   return near;
 }
 
-// The barricade a show has booked, or the one its hall comes with.
-const standard = {
-  school: "square",
-  hall: "hexagon",
-  fieldhouse: "circle",
-  theatre: "circle",
-  arena: "hexagon",
-  stadium: "square",
-};
-export function barricadeFor(show, tier) {
+// The barricade a show has booked. Until it books one it follows the ring.
+export function barricadeFor(show) {
   const booked = show?.arena?.barricade;
-  return barricadeShapes.includes(booked) ? booked : (standard[tier] ?? "circle");
+  return barricadeShapes.includes(booked) ? booked : "square";
 }
 
 // The space at ringside, in metres from the apron to the barricade.

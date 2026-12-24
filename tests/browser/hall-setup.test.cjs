@@ -12,9 +12,10 @@ test("the booking page and the 3D hall agree on every shape, room and distance",
   const { step, ...range } = plain(layout.SPACE);
   assert.deepEqual(range, space);
   assert.equal(step, 0.1);
-  for (const tier of [...Object.keys(layout.STANDARD), "somewhere"]) {
+  for (const tier of [...Object.keys(layout.HALLS), "somewhere"]) {
     const usual = layout.complete({}, tier);
-    assert.equal(usual.barricade, barricadeFor({}, tier), tier);
+    assert.equal(usual.barricade, "square", tier);
+    assert.equal(barricadeFor({}), "square");
     assert.ok(Math.abs(wallFor({ arena: usual }) - apronEdge - usual.ringside) < 1e-9);
   }
 });
@@ -24,17 +25,17 @@ test("a set-up belongs to its date, and later dates keep it until it changes", (
   const at = (week) => plain(calendar.dateFor(week).arena);
   const usual = at(1);
   const hall = usual.hall;
-  calendar.setPlan(3, { arena: { barricade: "square" } });
+  calendar.setPlan(3, { arena: { barricade: "circle" } });
   calendar.setPlan(3, { arena: { ringside: 4.4 } });
-  assert.deepEqual(at(3), { barricade: "square", ringside: 4.4, hall }, "one part changes without the other");
+  assert.deepEqual(at(3), { barricade: "circle", ringside: 4.4, hall }, "one part changes without the other");
   assert.deepEqual(at(2), usual, "earlier dates are untouched");
   assert.deepEqual(at(5), at(3));
   // Changing the venue or the price keeps the set-up.
   calendar.setPlan(5, { venue: "hall", price: "premium" });
   assert.deepEqual(at(5), { ...at(3), hall: "timber" }, "in the usual building of that size");
   calendar.setPlan(4, { arena: { ringside: 3 } });
-  assert.deepEqual(at(5), { barricade: "square", ringside: 3, hall: "timber" });
-  assert.deepEqual(at(3), { barricade: "square", ringside: 4.4, hall });
+  assert.deepEqual(at(5), { barricade: "circle", ringside: 3, hall: "timber" });
+  assert.deepEqual(at(3), { barricade: "circle", ringside: 4.4, hall });
 });
 
 test("each size of venue remembers the building you like, and a building belongs to its size", () => {

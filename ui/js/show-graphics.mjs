@@ -269,6 +269,111 @@ function logo(c, kit, x, y, size) {
   }
 }
 
+// The mark that stands at the ends of a board and between its messages: the
+// event's emblem, or else the company's logo.
+function mark(c, kit, x, y, size) {
+  if (kit.brand.event) kit.brand.event.mark(c, x, y, size);
+  else logo(c, kit, x, y, size);
+}
+// The name of an event is in its own lettering and everything else is in the
+// company's.
+const say = (kit, text, look, colour) =>
+  kit.titles && text === kit.show.name
+    ? kit.titles(
+        kit.brand.event.text,
+        look,
+        look === "metal" || colour === cream ? kit.brand.event.metal : colour,
+      )
+    : kit.words(text, look, colour);
+
+// An event's title set in rows to fill a box, as on a poster.
+export function lockup(c, kit, [x, y, w, h], { one = false, alpha = 1 } = {}) {
+  const { event } = kit.brand;
+  const rows = (one ? [{ text: event.text }] : event.rows).map(({ text, small }) => ({
+    small,
+    words: kit.titles(text, "metal", event.metal),
+  }));
+  const large = rows.filter(({ small }) => !small),
+    reach = ({ words }) => (w * words.cap) / words.run;
+  // Every large row is as wide as the box, up to half as tall again as the least.
+  const least = Math.min(...large.map(reach));
+  const tall = rows.map((row) => (row.small ? least * 0.36 : Math.min(reach(row), least * 1.5)));
+  const gap = least * 0.24;
+  const whole = tall.reduce((n, v) => n + v, 0) + gap * (rows.length - 1);
+  const scale = Math.min(1, h / whole);
+  let top = y + (h - whole * scale) / 2;
+  rows.forEach(({ words }, i) => {
+    set(c, words, x + w / 2, top, tall[i] * scale, { most: w, alpha });
+    top += (tall[i] + gap) * scale;
+  });
+}
+
+// The title card of an event, in one of four layouts. It keeps its emblem large.
+function eventTitle(c, w, h, kit, { s }) {
+  const { brand, show } = kit,
+    { event } = brand;
+  const sway = kit.motion ? Math.sin(0.45 * s) : 0;
+  cloth(c, w, h, kit, s, { u: Math.min(w, h) * 0.46, strength: 0.62 });
+  // The light is behind the emblem, and the edges fall away.
+  const glow = (x, y, r) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, css(show.rgb, 0.9, 0.6));
+    g.addColorStop(1, css(show.rgb, 0.5, 0));
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  };
+  const shade = (x, y, wide, tall, depth) => {
+    c.save();
+    c.translate(x, y);
+    c.scale(wide, tall);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(3, 6, 14, ${depth})`);
+    g.addColorStop(0.6, `rgba(3, 6, 14, ${depth * 0.82})`);
+    g.addColorStop(1, "rgba(3, 6, 14, 0)");
+    c.fillStyle = g;
+    c.fillRect(-1, -1, 2, 2);
+    c.restore();
+  };
+  const small = css6(pale(show.rgb, 0.6));
+  if (h > w) {
+    glow(w / 2, h * 0.28, w * 0.8);
+    shade(w / 2, h * 0.66, w * 0.75, h * 0.24, 0.9);
+    event.mark(c, w / 2, h * (0.28 + 0.004 * sway), Math.min(w * 0.86, h * 0.46));
+    lockup(c, kit, [w * 0.08, h * 0.52, w * 0.84, h * 0.28]);
+    set(c, kit.words(kit.company), w / 2, h * 0.035, h * 0.028, { most: w * 0.9 });
+    set(c, kit.words("LIVE TONIGHT", "solid", small), w / 2, h * 0.88, h * 0.042, { most: w * 0.8 });
+    return;
+  }
+  const rule = () => {
+    set(c, kit.words(kit.company), w / 2, h * 0.06, h * 0.055, { most: w * 0.8 });
+    set(c, kit.words("LIVE TONIGHT", "solid", small), w / 2, h * 0.885, h * 0.06, { most: w * 0.6 });
+  };
+  const y = h * (0.5 + 0.006 * sway);
+  if (event.card === "behind") {
+    glow(w / 2, h / 2, h * 0.9);
+    event.mark(c, w / 2, y, h * (1.18 + 0.01 * sway));
+    shade(w / 2, h / 2, w * 0.62, h * 0.42, 0.8);
+    lockup(c, kit, [w * 0.12, h * 0.2, w * 0.76, h * 0.6]);
+  } else if (event.card === "twin") {
+    for (const x of [0.15, 0.85]) glow(w * x, h / 2, h * 0.5);
+    shade(w / 2, h / 2, w * 0.34, h * 0.52, 0.85);
+    for (const x of [0.15, 0.85]) event.mark(c, w * x, y, Math.min(h * 0.6, w * 0.27), { flip: x > 0.5 });
+    lockup(c, kit, [w * 0.3, h * 0.2, w * 0.4, h * 0.6]);
+  } else if (event.card === "crest") {
+    glow(w / 2, h * 0.36, h * 0.7);
+    shade(w / 2, h * 0.75, w * 0.6, h * 0.2, 0.9);
+    event.mark(c, w / 2, h * (0.385 + 0.005 * sway), h * 0.5);
+    lockup(c, kit, [w * 0.1, h * 0.665, w * 0.8, h * 0.17], { one: true });
+  } else {
+    glow(w * 0.27, h / 2, h * 0.75);
+    shade(w * 0.71, h / 2, w * 0.36, h * 0.5, 0.88);
+    event.mark(c, w * 0.27, y, Math.min(h * 0.76, w * 0.42));
+    lockup(c, kit, [w * 0.49, h * 0.19, w * 0.44, h * 0.62]);
+  }
+  rule();
+  sheen(c, w, h, s, 5);
+}
+
 // Darken the foot of a picture, where the words go.
 export function foot(c, w, h, from = 0.5, depth = 0.86) {
   const g = c.createLinearGradient(0, h * from, 0, h);
@@ -625,7 +730,80 @@ function entrancePackage(c, w, h, kit, { team, s }) {
 
 // Cards ---------------------------------------------------------------------
 
+// One picture over the whole stage, for scenery built of screens. An emblem over
+// the door is the middle of it, so that is where they stand. Where there is a
+// screen over the door they stand on both sides of it instead, with their heads
+// at `beside` of the height. The rest of the scenery is cut into odd shapes, so
+// it gets their name in rows as tall as a person and nothing that has to be read
+// whole.
+function scene(c, w, h, kit, { card, team, s, beside }) {
+  const side = kit.sides[team],
+    { rgb, folk } = side,
+    won = card === "winner";
+  const { shot, since, shown } = won
+    ? { shot: cuts.length - 1, since: s, shown: 1 }
+    : pictureAt(s, kit.motion);
+  const run = kit.motion ? s : 1;
+  backdrop(c, w, h, rgb, side.design, run);
+  // Their own light behind them, brightest in the middle.
+  const light = c.createRadialGradient(w / 2, h * 0.36, h * 0.05, w / 2, h * 0.4, w * 0.56);
+  light.addColorStop(0, css(pale(rgb, 0.3), 1, 0.7));
+  light.addColorStop(0.45, css(rgb, 0.8, 0.4));
+  light.addColorStop(1, css(rgb, 0.5, 0));
+  c.fillStyle = light;
+  c.fillRect(0, 0, w, h);
+  const news = won ? kit.news || (folk.length > 1 ? "WINNERS" : "WINNER") : "";
+  runners(
+    c,
+    w,
+    h,
+    kit,
+    [...folk.map((m) => m.last), ...(news ? [news] : [])].join("  "),
+    css(pale(won ? kit.show.rgb : rgb, 0.62)),
+    run * 0.7,
+    4,
+    0.6,
+  );
+  const pose = (k) => ["hero", "close", "flex", "hero", "side", "flex", "hero"][k];
+  // One picture of them fades into the next.
+  const cast = beside != null && folk.length === 1 ? [folk[0], folk[0]] : folk;
+  const draw = (k, since, alpha) =>
+    cast.forEach((member, i) => {
+      const x = w * (beside != null ? 0.155 + 0.69 * i : folk.length > 1 ? 0.4 + 0.2 * i : 0.5),
+        name = won ? "flex" : pose(k),
+        near = name === "close";
+      const picture = member.shots[name],
+        push = 1 + 0.02 * Math.min(since, 6),
+        size = h * (beside != null ? 0.76 : folk.length > 1 ? 0.62 : near ? 0.94 : 0.76) * push,
+        // Raised hands go up past the head, which stays where it is.
+        top = h * (beside ?? 0.03) - (beside != null && name === "flex" ? 0.14 * size : 0);
+      // Hung by the head, which keeps clear of the top of the shape.
+      if (picture) {
+        const lit = !won && k === 0 ? smooth(since, 0.3, 0.9) : 1;
+        if (lit < 1) figure(c, member.dark(name), x, top + size, size, { alpha, flip: i > 0 });
+        figure(c, picture, x, top + size, size, { alpha: alpha * lit, flip: i > 0 });
+      } else if (alpha > 0.5)
+        photograph(c, member, x, top + h * 0.33, h * (beside != null ? 0.4 : 0.46), 0, rgb, push);
+    });
+  if (shown < 1) draw(shot - 1, cuts[shot] - cuts[shot - 1] + since, 1 - shown);
+  draw(shot, kit.motion ? since : 1, shown);
+  // From the belt down their colour closes over them, and their name goes by on
+  // both sides of the doorway.
+  const belt = h * Math.max(0.5, (beside ?? 0) + 0.31);
+  const floor = c.createLinearGradient(0, belt, 0, belt + h * 0.13);
+  floor.addColorStop(0, css(rgb, 0.24, 0));
+  floor.addColorStop(1, css(rgb, 0.24, 1));
+  c.fillStyle = floor;
+  c.fillRect(0, belt, w, h - belt);
+  c.save();
+  c.translate(0, h * 0.67);
+  const names = [news, ...folk.map((m) => m.last)].filter(Boolean).join("  ");
+  runners(c, w, h * 0.33, kit, names, css6(pale(won ? kit.show.rgb : rgb, 0.55)), run * 0.7, 3, 0.95);
+  c.restore();
+}
+
 function title(c, w, h, kit, { s }) {
+  if (kit.brand.event) return eventTitle(c, w, h, kit, { s });
   const { rgb, second, name, lines, special } = kit.show;
   cloth(c, w, h, kit, s, { u: Math.min(w, h) * 0.34, strength: 0.75 });
   const metal = special ? "#e8c25a" : css6(pale(rgb, 0.4));
@@ -918,7 +1096,7 @@ export function ribbon(c, w, h, kit, card) {
   const words = list.map((one) =>
     one.shots
       ? { face: one.two("close"), run: 1.3 * h, cap: size }
-      : kit.words(one, "solid", line++ % 2 ? css6(pale(rgb, 0.55)) : cream),
+      : say(kit, one, "solid", line++ % 2 ? css6(pale(rgb, 0.55)) : cream),
   );
   const space = h * 1.25;
   const natural = words.reduce((n, one) => n + (one.run * size) / one.cap + space, 0);
@@ -936,7 +1114,7 @@ export function ribbon(c, w, h, kit, card) {
       else set(c, one, x, h * 0.24, size, { align: 0, most: long + 0.01 });
       // The company's mark stands between one message and the next.
       const at = x + long + (space * fit + spare) / 2;
-      if (kit.brand.logo) logo(c, kit, at, h * 0.5, h * 0.82);
+      if (kit.brand.logo || kit.brand.event) mark(c, kit, at, h * 0.5, h * 0.82);
       else {
         c.fillStyle = css(pale(rgb, 0.35));
         c.fillRect(at - h * 0.03, h * 0.26, h * 0.06, h * 0.5);
@@ -961,7 +1139,7 @@ export function board(c, w, h, kit, card) {
   [k, k + 1].forEach((n, i) => {
     if (i > lift * 4) return;
     const tone = (n % list.length) % 2 ? css6(pale(rgb, 0.55)) : cream;
-    set(c, kit.words(list[n % list.length], "solid", tone), w / 2, h * (0.21 + i - lift), h * 0.58, {
+    set(c, say(kit, list[n % list.length], "solid", tone), w / 2, h * (0.21 + i - lift), h * 0.58, {
       most: w * 0.88,
     });
   });
@@ -1026,11 +1204,11 @@ export function side(c, w, h, kit, card) {
     }
   } else {
     const [name] = lines(kit, card);
-    const mark = card.card === "sponsor" ? css6(pale(rgb, 0.45)) : gold;
-    set(c, kit.words(name, "metal", mark), w / 2, h * 0.17, h * 0.42, { most: w * 0.66 });
+    const metal = card.card === "sponsor" ? css6(pale(rgb, 0.45)) : gold;
+    set(c, say(kit, name, "metal", metal), w / 2, h * 0.17, h * 0.42, { most: w * 0.66 });
     const under = card.card === "sponsor" && kit.show.sponsor ? "RING SPONSOR" : "LIVE TONIGHT";
     set(c, kit.words(under), w / 2, h * 0.7, h * 0.12, { most: w * 0.4 });
-    for (const x of [h * 0.72, w - h * 0.72]) logo(c, kit, x, h * 0.5, h * 0.86);
+    for (const x of [h * 0.72, w - h * 0.72]) mark(c, kit, x, h * 0.5, h * 0.86);
   }
   edges(c, w, h, pale(rgb, 0.3));
 }
@@ -1047,6 +1225,7 @@ export function graphics(
   const kit = {
     words,
     brand,
+    titles: brand.event ? letterer(brand.event.face) : null,
     // Over the title: whose show it is, or what it is when that is all there is.
     company: (show.promotion && show.promotion !== show.name
       ? brand.name
@@ -1077,7 +1256,8 @@ export function graphics(
     card.card === "title" || card.card === "noise" || kit.sides.length ? card : { ...card, card: "title" };
   function paint(c, w, h, card) {
     const one = ready(card);
-    if (w > 9 * h) ribbon(c, w, h, kit, one);
+    if (one.whole) kit.sides[one.team] ? scene(c, w, h, kit, one) : home(c, w, h);
+    else if (w > 9 * h) ribbon(c, w, h, kit, one);
     else if (w > 5.8 * h) side(c, w, h, kit, one);
     else if (w > 2.6 * h) board(c, w, h, kit, one);
     else cards[one.card](c, w, h, kit, one);
@@ -1097,5 +1277,7 @@ export function graphics(
     c.drawImage(kit.spare, 0, 0);
     c.globalAlpha = 1;
   }
-  return { kit, draw, paint };
+  // The show's own artwork, with nothing written on it.
+  const home = (c, w, h) => cloth(c, w, h, kit, 0, { u: h * 0.2, strength: 1 });
+  return { kit, draw, paint, home };
 }

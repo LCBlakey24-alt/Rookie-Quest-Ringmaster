@@ -103,7 +103,7 @@ const shots = process.env.COMPANY_SCREENSHOTS;
       mat: "white border",
       brand: "GB",
       barrier: "screens",
-      modules: "stage-lamps,main-screen,led-apron,led-posts,led-barricade",
+      modules: "stage-lamps,main-screen,led-apron,led-posts,led-barricade,led-scenery",
     };
     await go(report);
     assert.match(await page.innerText("body"), /RBW Ruckus/);

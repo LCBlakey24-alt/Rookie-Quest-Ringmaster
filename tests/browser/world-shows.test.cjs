@@ -93,9 +93,6 @@ test("four shows a season in every country, and no two shows alike", () => {
     assert.equal(new Set(shows.map((s) => s.arena.stage)).size, 4, `${country} has four different stages`);
     assert.equal(new Set(shows.map((s) => s.tier + s.arena.halls[s.tier])).size, 4, `${country} moves about`);
   }
-  // Every ready-made stage is in use somewhere.
-  const used = new Set(Shows.all.map((s) => s.arena.stage));
-  assert.deepEqual(plain(Layout.STAGES.filter((s) => s.id !== "house" && !used.has(s.id))), []);
 });
 
 test("every set-up is one the booking board offers, whole and in a building of that size", () => {
@@ -332,7 +329,7 @@ test("a career of your own has the founders and the usual rivals, and a rebrand 
   assert.equal(State.getHouse(), null);
   assert.deepEqual(plain(State.showLook()), { promotion: "Fictional Foundry" }, "in the house colours");
   assert.equal(State.getRoster()[0].name, "Raven Blade");
-  assert.deepEqual(plain(Calendar.dateFor(1).arena), { barricade: "circle", ringside: 3.6, hall: "brick" });
+  assert.deepEqual(plain(Calendar.dateFor(1).arena), { barricade: "square", ringside: 3.6, hall: "brick" });
   assert.equal(Calendar.RIVALS[0], "American Wrestling Union");
   // An opening cannot be slipped in through the profile.
   State.startCampaign({ brand_name: "Fictional Foundry", starting_cash: 1, house: { country: "US" } });

@@ -552,7 +552,7 @@
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           const saved=State.studio().shows.find(s=>s.id===report.showDesign);
-          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...State.showLook(saved),week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),arena:report.calendar?.arena,archive:true}});
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...State.showLook(saved,report.showName),week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),arena:report.calendar?.arena,archive:true}});
           RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
@@ -1110,7 +1110,7 @@
           skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
-        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...State.showLook(customShow),name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),arena:showDate.arena},stopReveal});
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...State.showLook(customShow,showName),name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),arena:showDate.arena},stopReveal});
         RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);

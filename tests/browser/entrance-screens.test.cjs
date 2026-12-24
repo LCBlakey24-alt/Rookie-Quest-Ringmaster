@@ -169,11 +169,13 @@ test("each screen is painted in its own shape with the right names, and never th
     { ...night, ringSponsor: { name: "Ironjaw Tools", colour: "#b3261e" } },
     { motion: true },
   );
-  const maps = Object.fromEntries(Object.keys(shapes).map((shape) => [shape, feed.screen(shape)]));
+  // The two pictures for scenery made of screens have a test of their own.
+  const boards = Object.keys(shapes).filter((shape) => !["stage", "home"].includes(shape));
+  const maps = Object.fromEntries(boards.map((shape) => [shape, feed.screen(shape)]));
   maps.board = feed.screen(4.4);
   assert.equal(feed.screen(4.45), maps.board, "boards of nearly one shape share a picture");
   assert.equal(feed.screen("wall"), maps.wall);
-  for (const [shape, [width, height]] of Object.entries(shapes))
+  for (const [shape, [width, height]] of boards.map((shape) => [shape, shapes[shape]]))
     assert.deepEqual([maps[shape].image.width, maps[shape].image.height], [width, height]);
   assert.equal(shapes.wall[0] / shapes.wall[1], 16 / 9);
   assert.equal(shapes.banner[0] / shapes.banner[1], 9 / 16);
@@ -225,6 +227,66 @@ test("each screen is painted in its own shape with the right names, and never th
   assert.ok(photos.length > 10);
   for (const { at } of photos)
     if (at.length === 8) assert.ok(Math.abs(at[2] / at[6] - at[3] / at[7]) < 1e-9, "same scale both ways");
+});
+
+test("scenery made of screens shows the event until an entrance, or the result, takes it over", async (t) => {
+  const { videoFeed, programme, takenBy, opening, finishTiming, jobs } = await setup(t);
+  const { bell } = finishTiming;
+  const m = { teams: [[brick], [kit]], winner: 1 };
+  for (const side of [0, 1]) {
+    // It opens out in a second or so and is gone before the next one starts.
+    let last = 0;
+    for (const s of between(0, 7, 1 / 60)) {
+      const taken = takenBy(programme(m, walking(s, side), 0, { bell }));
+      assert.ok(taken >= 0 && taken <= 1 && Math.abs(taken - last) < 0.06, `slowly at ${s}`);
+      if (s > opening && s < 6.2) assert.equal(taken, 1, "all of it at " + s);
+      last = taken;
+    }
+    assert.equal(last, 0);
+  }
+  for (const clock of between(16, 120, 0.25))
+    assert.equal(takenBy(programme(m, { beat: { key: "suplex" }, time: clock }, 20, { bell })), 0);
+  assert.equal(takenBy(programme(m, { time: 90 }, bell, { bell })), 0);
+  assert.equal(takenBy(programme(m, { time: 93 }, bell + 3, { bell })), 1);
+  assert.equal(takenBy(undefined), 0);
+
+  const feed = videoFeed(night, { motion: true });
+  const stage = feed.screen("stage"),
+    home = feed.screen("home");
+  const at = (sample, t0 = 0) => {
+    written.delete(stage.image);
+    jobs.length = 0;
+    const before = [stage.version, home.version];
+    feed.animate(programme(m, sample, t0, { bell }));
+    return [stage.version - before[0], home.version - before[1]];
+  };
+  // Before the match is on air there is nobody to show.
+  assert.deepEqual(at(walking(3)), [1, 1]);
+  assert.deepEqual(words(stage.image), []);
+  (await feed.load(m))();
+  assert.deepEqual(at(walking(4)), [1, 1]);
+  assert.match(words(stage.image).join(" "), /HOLLOW/);
+  assert.doesNotMatch(words(stage.image).join(" "), /SABLE/);
+  // The event's own artwork is painted once and has nothing written on it.
+  assert.deepEqual(at(walking(5)), [1, 0]);
+  assert.deepEqual(words(home.image), []);
+  // Nothing is painted that nobody can see.
+  assert.deepEqual(at({ beat: { key: "suplex" }, u: 0.5, time: 40 }, 20), [0, 0]);
+  at({ time: 93 }, bell + 3);
+  assert.match(words(stage.image).join(" "), /SABLE[^]*WINNER|WINNER[^]*SABLE/);
+  // Beside a screen over the door there is one of them at each end of the stage,
+  // the same after a seek.
+  const middles = () => {
+    at(walking(4.5));
+    return jobs.filter(({ canvas }) => canvas === stage.image).map(({ at: spot }) => JSON.stringify(spot));
+  };
+  const middle = middles();
+  feed.stand(0.1);
+  at(walking(2));
+  const beside = middles();
+  assert.notDeepEqual(beside, middle);
+  at(walking(1));
+  assert.deepEqual(middles(), beside);
 });
 
 test("a paused match paints nothing and a seek paints the same picture", async (t) => {

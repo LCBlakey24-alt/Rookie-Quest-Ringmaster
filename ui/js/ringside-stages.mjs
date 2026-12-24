@@ -11,12 +11,16 @@
 //   screen  half the width of the main screen, and `top` its upper edge
 //   high    how tall a set may stand here
 //   trim    the room's light colour, and `accent` the show's
+//   built   "all" when the scenery is made of screens, "crest" for the middle
+//   letters the company's initials
 //   turning(name, at, build, move) for a part that moves with the clock
 import { concerts } from "./ringside-concerts.mjs";
 import { aimAt, lampAt } from "./lamp-plan.mjs";
 import { assemble } from "./ringside-build.mjs";
 import { plus } from "./stage-build.mjs";
+import { classics } from "./stage-classics.mjs";
 import { ideas } from "./stage-ideas.mjs";
+import { dress, eventSets, rig } from "./event-stages.mjs";
 
 const deck = 0.27,
   header = 3.41;
@@ -1527,10 +1531,22 @@ export const stages = {
 
   // Concert stages, from the modular equipment.
   ...concerts,
+  ...classics,
 
   // Lists of pieces that can be taken apart in the Arena Workshop.
   ...Object.fromEntries(
     Object.entries(ideas).map(([id, idea]) => [id, (kit, place) => assemble(kit, place, idea(place))]),
+  ),
+
+  // One for each big event, with its emblem where the main screen would be.
+  ...Object.fromEntries(
+    Object.entries(eventSets).map(([id, plan]) => [
+      id,
+      (kit, place) => {
+        assemble(kit, place, rig(place, plan));
+        dress(kit, place, id);
+      },
+    ]),
   ),
 };
 // Build a ready-made stage. Returns the update for the parts that move.
@@ -1539,10 +1555,12 @@ const turnTo = (from, to, share) => from + Math.atan2(Math.sin(to - from), Math.
 
 export function buildStage(kit, id, place, part, pieces) {
   const moving = [];
-  const turning = (name, at, build, spin, shift) => {
-    const mesh = part(name, build);
+  // `spin` rolls a part over, `face` turns it about the vertical and `shift` moves
+  // it, each by the clock. `shift` is also told how far an entrance has come on.
+  const turning = (name, at, build, spin, shift, face) => {
+    const mesh = part(name, build, at);
     mesh.position.set(...at);
-    moving.push({ mesh, at, spin, shift });
+    moving.push({ mesh, at, spin, shift, face });
   };
   // The same for a wheel put together from the kit, `rate` radians a second.
   const wheel = (at, rate, build) => {
@@ -1568,11 +1586,13 @@ export function buildStage(kit, id, place, part, pieces) {
       }
       lamps.set(i, now);
     });
-    for (const { mesh, at, spin, shift } of moving) {
+    const open = motion ? (cue.wash ?? 0) : 0;
+    for (const { mesh, at, spin, shift, face } of moving) {
       if (spin) mesh.rotation.z = spin(t);
+      if (face) mesh.rotation.y = face(t);
       if (!shift) continue;
-      const [x, y] = shift(t);
-      mesh.position.set(at[0] + x, at[1] + y, at[2]);
+      const [x, y, z = 0] = shift(t, open);
+      mesh.position.set(at[0] + x, at[1] + y, at[2] + z);
     }
   };
 }

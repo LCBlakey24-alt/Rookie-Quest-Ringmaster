@@ -4,7 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
-import { lookFor, tierOf } from "./ringside-rooms.mjs";
+import { lookFor } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { blend, ringLook } from "./ring-looks.mjs";
 import {
@@ -547,7 +547,7 @@ export function ringKit(show, levels) {
   };
   const look = lookFor(show),
     wall = wallFor(show),
-    shape = barricade(barricadeFor(show, tierOf(show)), wall);
+    shape = barricade(barricadeFor(show), wall);
   const name = show.name.toUpperCase();
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   const design = { name, accent, second: show.second, brand: brandOf(show) };

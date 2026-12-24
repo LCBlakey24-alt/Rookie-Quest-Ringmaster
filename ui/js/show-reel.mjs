@@ -62,6 +62,16 @@ function looped(clock, sponsor) {
   };
 }
 
+// Scenery built of screens shows itself until somebody's entrance, or the
+// result, takes it over: how far that has come, from 0 to 1. It opens out from
+// the doorway in this long, and fades back with the other screens.
+export const opening = 1.3;
+export function takenBy(reel) {
+  const card = reel?.over;
+  if (card?.card !== "package" && card?.card !== "winner") return 0;
+  return Math.min(smooth(card.s, 0, opening), reel.weight);
+}
+
 const whole = (card) => ({ under: card, over: null, weight: 0 });
 
 // `clock` is playback time and `t` the time in the match's own programme.
