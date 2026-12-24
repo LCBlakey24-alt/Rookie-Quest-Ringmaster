@@ -64,7 +64,7 @@ function persist(){fs.writeFileSync(path.join(out,"geometry.json"),JSON.stringif
      await shot("spectator-cards",true);
      await page.locator("#matchView").click();
      await page.locator("#risk3D").click();
-     await page.waitForSelector("#ringside[open] canvas[data-scene="3d"]",{timeout:30000});
+     await page.waitForSelector("#ringside[open] canvas[data-scene='3d']",{timeout:30000});
      if(await page.locator("#togglePlay").textContent()==="Pause")await page.locator("#togglePlay").click();
      await page.selectOption("#length","full");
      if(await page.locator("#angle").isVisible())await page.selectOption("#angle","broadcast");
