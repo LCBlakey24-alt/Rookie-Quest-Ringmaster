@@ -552,7 +552,7 @@
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           const saved=State.studio().shows.find(s=>s.id===report.showDesign);
-          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...saved,week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),arena:report.calendar?.arena,archive:true}});
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...State.showLook(saved),week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),arena:report.calendar?.arena,archive:true}});
           RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
@@ -628,7 +628,8 @@
           stories = State.getStories();
         const edition=card[0]?.eventFormat==="Pay-per-view" && RingmasterWorld.promotions.find(p=>p.country===card[0].ppvEdition);
         const customShow=State.scheduledShow(showDate);
-        const showName=customShow?.name || (edition?edition.event:(profile?.show_name || profile?.brand_name || "Weekly show"));
+        const house=State.getHouse();
+        const showName=customShow?.name || (edition?(house?.country===edition.country?showDate.event:edition.event):(profile?.show_name || profile?.brand_name || "Weekly show"));
         const preShowIntel = State.getPreShowIntel();
         // Old saves can still have a reaction flag after the segment was cut.
         if (preShowIntel?.reacted && !card.some((s) => s.intelReaction))
@@ -1109,7 +1110,7 @@
           skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
-        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...customShow,name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),arena:showDate.arena},stopReveal});
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...State.showLook(customShow),name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),arena:showDate.arena},stopReveal});
         RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);

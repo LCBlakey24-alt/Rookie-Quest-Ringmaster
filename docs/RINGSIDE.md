@@ -207,6 +207,8 @@ On the booking board, **Building and ringside** sets up the floor for a date. A 
 - **Barricade.** A circle, a hexagon or a rounded square. Every shape has a gap for the ramp, with a rail down each side of it, and posts where its panels meet. The seats, floor and grandstands follow the shape.
 - **Space.** From 2.8 to 5 metres between the ring and the barricade, in steps of 10 cm. The usual gap is 3.6 metres. The desks, seats, cameras and the [fight at ringside](#fight-at-ringside) move with it.
 
+- **Ring.** Eighteen looks for the canvas, ropes, pads and posts, from **Usual ring** to **Red earth** and **Night club**, in the show's colours. The canvas stays a middling tone in every one, so wrestlers and ropes are easy to see against it. `ui/js/ringside-ringlook.mjs` draws them.
+
 Until something is chosen, the community hall and the arena have a hexagon and the home arena and civic centre a circle. A choice stays for later dates until it is changed. It is free, and changes no ticket sales, ratings or results. It is saved with the show, so an old show replays with the layout it had. Shows held before this change have no layout saved and replay with their venue's usual one, including the turned hall.
 
 The commentary desk seats three at the usual gap. In the narrowest circle there is only room for one commentator, and in the narrowest hexagon there is no commentary desk.

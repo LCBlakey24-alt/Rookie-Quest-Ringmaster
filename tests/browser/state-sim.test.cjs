@@ -653,6 +653,33 @@ test("every rival runs its own show each week, and the same career and week alwa
   other.S.startCampaign({ ...profile, brand_name: "Somewhere Else" });
   assert.notEqual(JSON.stringify(other.W.read().rivals), JSON.stringify(W.read().rivals));
 });
+test("a career from before the rivals were renamed keeps them: same ids, popularity, wrestlers, dates and shows under the new names", () => {
+  const { S, W, C, data } = setup();
+  S.startCampaign({ brand_name: "Old Save Wrestling", show_name: "Old Save Live", mode: "booker", starting_cash: 500000 });
+  const old = ["Beacon State Championship", "Black Hour Wrestling", "Lucha Obsidiana", "Kod\u014d Strong Pro"],
+    now = ["American Wrestling Union", "Royal British Wrestling", "Lucha Nacional Mexicana", "Japan Ring Wrestling"];
+  assert.deepEqual([...C.RIVALS], now);
+  assert.deepEqual(old.map(C.rivalName), now);
+  assert.equal(C.rivalName("Someone Else"), "Someone Else");
+  // What the version with the old names drew for this brand.
+  const world = W.read();
+  assert.deepEqual([...world.rivals.map((r) => r.id)], ["beacon-state-championship", "black-hour-wrestling", "lucha-obsidiana", "kodo-strong-pro"]);
+  assert.deepEqual([...world.rivals.map((r) => r.popularity)], [56, 52, 61, 71]);
+  assert.deepEqual([...world.rivals.map((r) => r.roster[0])], ["RM100", "RM124", "RM148", "RM172"]);
+  assert.deepEqual([...W.preview(1, 80).shows.map((s) => s.rating)], [69, 73, 76, 86]);
+  assert.equal(C.dateFor(11).rival, "Royal British Wrestling");
+  // A world saved with the old names in it.
+  data.set("ringmaster_world", JSON.stringify({
+    rivals: world.rivals.map((r, i) => ({ ...r, name: old[i], popularity: 60 + i, shows: 3 })),
+    folded: [{ id: "black-hour-wrestling", name: old[1], week: 2 }],
+  }));
+  const loaded = W.read();
+  assert.ok(loaded.rivals.every((r) => now.includes(r.name) && r.shows === 3));
+  assert.equal(loaded.rivals.find((r) => r.id === "kodo-strong-pro").popularity, 63);
+  assert.deepEqual([...W.folded().map((f) => f.name)], ["Royal British Wrestling"]);
+  assert.notEqual(C.dateFor(11).rival, "Royal British Wrestling", "a company that closed runs no show");
+  assert.equal(W.rival(old[3]).name, "Japan Ring Wrestling", "an old name still finds the company");
+});
 test("a clash night is won, lost or drawn on the two saved scores and moves popularity both ways; a quiet week moves nothing of yours", () => {
   const { W, C, clashWeek, quietWeek } = worldCareer();
   const rival = C.dateFor(clashWeek).rival,

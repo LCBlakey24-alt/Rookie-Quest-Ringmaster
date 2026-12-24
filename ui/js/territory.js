@@ -32,16 +32,19 @@
 
   // Which wrestlers each rival opened the career with: a fixed draw from the
   // featured group, never the founders, never the same wrestler twice.
+  // A ready-made company's career has its rivals' wrestlers written down.
   let drawn = { brand: null, rosters: null };
   function openingRosters() {
+    const house = State.getHouse();
+    if (house) return Object.fromEntries(house.rivals.map(({ name, roster }) => [slug(name), roster]));
     if (drawn.brand === seed()) return drawn.rosters;
     const order = [];
     for (let n = Talent.FOUNDER_COUNT + 1; n <= Talent.FOUNDER_COUNT + Talent.FEATURED_SIZE; n++)
       order.push([Sim.seededValue(`${seed()}/pool/${n}`, 0, 99999), n]);
     order.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const rosters = {};
-    Calendar.RIVALS.forEach((name, i) => {
-      rosters[slug(name)] = order.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE).map(([, n]) => Talent.idAt(n));
+    Calendar.COMPANIES.forEach(({ key }, i) => {
+      rosters[slug(key)] = order.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE).map(([, n]) => Talent.idAt(n));
     });
     drawn = { brand: seed(), rosters };
     return rosters;
@@ -49,10 +52,10 @@
 
   // A career's rivals as they stand before any show has been run.
   function opening() {
-    return Calendar.RIVALS.map((name) => ({
-      id: slug(name),
+    return Calendar.COMPANIES.map(({ key, name }) => ({
+      id: slug(key),
       name,
-      popularity: Sim.seededValue(`${seed()}/world/${name}`, 45, 72),
+      popularity: Sim.seededValue(`${seed()}/world/${key}`, 45, 72),
       shows: 0,
       lastShow: null,
     }));
@@ -63,13 +66,14 @@
       known = Array.isArray(saved?.rivals) ? saved.rivals : [],
       departed = Array.isArray(saved?.departed) ? saved.departed : [],
       joined = Array.isArray(saved?.joined) ? saved.joined : [],
-      folded = Array.isArray(saved?.folded) ? saved.folded : [],
+      folded = (Array.isArray(saved?.folded) ? saved.folded : []).map((f) => ({ ...f, name: Calendar.rivalName(f.name) })),
       rosters = openingRosters();
     return {
       rivals: opening()
         .map((fresh) => ({
           ...fresh,
           ...(known.find((r) => r.id === fresh.id) || {}),
+          name: fresh.name,
           // Who it opened with, less anyone who left, plus anyone it has signed from you since.
           roster: [
             ...rosters[fresh.id].filter((id) => !departed.includes(id) && !joined.some((j) => j.id === id)),
@@ -169,7 +173,7 @@
   }
 
   // The strongest promotion still open, which courts your wrestlers and counters your big nights.
-  const strongest = (world = read()) => world.rivals.slice().sort((a, b) => b.popularity - a.popularity || a.name.localeCompare(b.name))[0] || null;
+  const strongest = (world = read()) => world.rivals.slice().sort((a, b) => b.popularity - a.popularity || a.id.localeCompare(b.id))[0] || null;
 
   // Who a rival is courting right now: a wrestler of yours whose contract ends within
   // COURT.withinWeeks, who is unhappy or a big name, and who holds no title. Pure.
@@ -212,7 +216,7 @@
       { id: "you", name: brand(), you: true, popularity: campaign.popularity, shows: State.getLifetimeShowCount(), roster: State.getRoster().map((w) => Talent.idOf(w)).filter(Boolean), lastShow: mine ? { week: Number(mine.week), rating: Number(mine.overall) } : null },
       ...world.rivals.map((r) => ({ ...r, you: false })),
     ]
-      .sort((a, b) => b.popularity - a.popularity || (a.you ? -1 : b.you ? 1 : a.name.localeCompare(b.name)))
+      .sort((a, b) => b.popularity - a.popularity || (a.you ? -1 : b.you ? 1 : a.id.localeCompare(b.id)))
       .map((row, i) => ({ ...row, rank: i + 1 }));
   }
 
@@ -242,7 +246,7 @@
     courted,
     poach,
     folded: () => read().folded,
-    rival: (name) => read().rivals.find((r) => r.name === name) || null,
+    rival: (name) => read().rivals.find((r) => r.name === Calendar.rivalName(name)) || null,
     preview,
     commit,
     standings,

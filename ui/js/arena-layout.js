@@ -53,6 +53,29 @@
       option("stands", "Football ground", "Four separate stands and a pylon in each corner"),
     ]),
   });
+  // The ring itself: its canvas and what is printed on it, the ropes, the pads
+  // and the posts. A style uses the show's own colours; ringside-ringlook.mjs
+  // draws it.
+  const RINGS = Object.freeze([
+    option("house", "Usual ring", "Blue-grey canvas, a cream rope between two in the show's colour"),
+    option("tricolour", "Tricolour", "A star on white canvas and three ropes in three colours"),
+    option("sun", "Rising disc", "One great disc on white canvas, cream ropes and black posts"),
+    option("velvet", "Velvet", "Canvas dyed in the show's colour, with every rope in the second"),
+    option("steel", "Steelworks", "Grey canvas, steel ropes and bare metal posts"),
+    option("festival", "Festival", "Rays from the middle of the ring to the ropes"),
+    option("tide", "Tide", "Waves across the canvas from side to side"),
+    option("frost", "Frost", "Ice-blue canvas, six-sided crystals and white posts"),
+    option("sash", "Sashes", "Two broad bands crossing in the middle"),
+    option("halves", "Two halves", "One colour on each side of the ring"),
+    option("night", "Night club", "Dark canvas with a target in both colours"),
+    option("lattice", "Lattice", "A double border with square corners on old cream canvas"),
+    option("earth", "Red earth", "Clay-coloured canvas, rope of plain hemp and timber posts"),
+    option("linen", "Linen", "Unbleached canvas with crossed sashes and black posts"),
+    option("blackout", "Blackout", "Charcoal canvas and black ropes, with one in the show's colour"),
+    option("chequers", "Chequers", "A chequered border all the way round"),
+    option("stripes", "Stripes", "Broad stripes across the canvas"),
+    option("champion", "Championship", "Ivory canvas, black posts and three gold ropes"),
+  ]);
   // What stands at the end of the walk. Each ready-made stage comes with its own
   // ramp, floor and lights, and any of those can be changed. All of them are our
   // own designs.
@@ -368,6 +391,7 @@
     const out = {};
     if (!choice || typeof choice !== "object") return out;
     if (known(BARRICADES, choice.barricade)) out.barricade = choice.barricade;
+    if (known(RINGS, choice.ring)) out.ring = choice.ring;
     if (typeof choice.ringside === "number" && Number.isFinite(choice.ringside))
       out.ringside = Math.round(Math.max(SPACE.least, Math.min(SPACE.most, choice.ringside)) * 10) / 10;
     // A building is chosen for its size of venue, so going back to a smaller one
@@ -408,6 +432,7 @@
       return "Choose a barricade on the list.";
     if (choice.ringside !== undefined && !(choice.ringside >= SPACE.least && choice.ringside <= SPACE.most))
       return `Leave between ${SPACE.least} and ${SPACE.most} metres at ringside.`;
+    if (choice.ring !== undefined && !known(RINGS, choice.ring)) return "Choose a ring on the list.";
     if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
     if (choice.stage !== undefined && !known(STAGES, choice.stage) && !ownStage(choice))
       return "Choose a stage on the list.";
@@ -467,6 +492,7 @@
 
   window.RingmasterArenaLayout = Object.freeze({
     BARRICADES,
+    RINGS,
     SPACE,
     STANDARD,
     HALLS,

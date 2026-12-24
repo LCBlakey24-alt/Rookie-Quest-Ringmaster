@@ -31,7 +31,7 @@
     `Week ${week}  /  ${S.getCareerMode() === "gm" ? "General Manager" : "Promoter"}  /  ${S.getBrandProfile()?.brand_name || "Ringmaster"}`;
   function showAt(target) {
     const date = RingmasterCalendar.dateFor(target);
-    return S.scheduledShow(date)?.name || (date.finale ? "Season finale" : date.type);
+    return S.scheduledShow(date)?.name || date.event || (date.finale ? "Season finale" : date.type);
   }
 
   function portrait(w) {

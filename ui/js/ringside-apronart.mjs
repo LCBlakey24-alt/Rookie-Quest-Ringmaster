@@ -395,11 +395,15 @@ function welts(c, w, h, accent) {
   }
 }
 
-export function printPromotion(c, w, h, { name, accent }) {
+// `second` is the promotion's other colour. The cloth is then a dark shade of
+// the first, instead of navy, and the trim is in the second.
+export function printPromotion(c, w, h, { name, accent, second }) {
+  const cloth = second
+    ? [0.12, 0.4, 0.22].map((v) => mix("#04070f", accent, v))
+    : ["#050c18", "#1d3051", navy];
   const fill = c.createLinearGradient(0, 0, 0, h);
-  fill.addColorStop(0, "#050c18");
-  fill.addColorStop(0.35, "#1d3051");
-  fill.addColorStop(1, navy);
+  [0, 0.35, 1].forEach((at, i) => fill.addColorStop(at, cloth[i]));
+  accent = second ?? accent;
   c.fillStyle = fill;
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < 2; i++) {

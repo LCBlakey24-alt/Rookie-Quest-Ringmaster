@@ -225,8 +225,16 @@ export function stageParts({
   if (on("struts", "ramp")) {
     const gates = outdoors ? row(edge + 1, reach(0.62), 3.6) : row(edge + 0.95, edge + 5.35, 2.2);
     gates.forEach((z, i) => {
-      // Under the line of sight from the far side of the ring to the screen.
-      const head = min(height(z) + (outdoors ? 4 : 3.95 + 0.42 * i), roof - 0.5);
+      // Room to walk under, and no higher than the line of sight from the far
+      // side of the ring to the foot of the screen. Where there isn't room for
+      // both, the pillars stand without a bar across.
+      // The stage, and so its screen, may be down on the floor.
+      const foot = screenBase + room.rise,
+        sight = foot + ((2.3 - foot) * (z + 16.7)) / (room.run + 3 + 16.7);
+      const least = height(z) + 3.12,
+        most = min(sight - 0.2, roof - 0.5),
+        open = most < least;
+      const head = open ? least + 0.5 : min(height(z) + (outdoors ? 4 : 3.95 + 0.42 * i), most);
       for (const d of sides) {
         beside.truss([d * 2.24, floor, z], [d * 2.24, head, z], 0.26, alloy, { finish: "steel" });
         beside.box(d * 2.22, floor + 0.05, z, 0.34, 0.1, 0.5, dark, { finish: "steel" });
@@ -236,6 +244,7 @@ export function stageParts({
           seg: 8,
         });
       }
+      if (open) return;
       beside.truss([-2.37, head, z], [2.37, head, z], 0.26, alloy, { finish: "steel" });
       beside.beam([-2.05, head - 0.17, z], [2.05, head - 0.17, z], 0.045, trim, {
         finish: "tube",

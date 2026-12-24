@@ -89,7 +89,7 @@ float art(vec2 p){
 // Drawn with alpha at a half, the feed's mark for a surface with its own light:
 // the light worked out here already allows for the house lights being down.
 const fragmentShader = `
-uniform vec3 tint, rest, air;
+uniform vec3 tint, other, rest, air;
 uniform float wash, time, design, haze, fold;
 varying vec3 paint, facing, turned, at, look;
 varying vec2 m;
@@ -109,6 +109,8 @@ float joint(vec2 cell, vec2 size, float wide, float px){
 }
 void main(){
   float finish=floor(k.x+.5), glow=k.y, own=k.z, seed=k.w;
+  // A show with a second colour has it at both ends of the stage.
+  vec3 tone=mix(tint,other,smoothstep(3.,5.6,abs(at.x)));
   vec3 c=paint;
   vec3 n=normalize(facing), v=normalize(look), w=normalize(turned);
   float px=max(fwidth(m.x),fwidth(m.y));
@@ -157,13 +159,13 @@ void main(){
     vec2 lamp=(floor(m/.03)+.5)*.03;
     float close=1.-smoothstep(.2,.55,px/.03);
     float picture=art(vec2(at.x,at.y)*.62);
-    vec3 hue=mix(c,tint,wash);
+    vec3 hue=mix(c,tone,wash);
     c=hue*(.16+.72*picture)*(.5+.5*wash)+.12*hue*hue*picture;
     c*=mix(1.,.7+.55*smoothstep(.6,.25,length((m-lamp)/.03)),close);
     c*=1.-.35*joint(m/.5,vec2(.5),.006,px)*(1.-smoothstep(.03,.12,px));
     glow=1.; own=0.;
   }else if(finish==8.){ // Light tubes, white along the middle
-    vec3 hue=mix(c,mix(c,tint,wash),own);
+    vec3 hue=mix(c,mix(c,tone,wash),own);
     c=hue*(.5+.5*square)+vec3(.55)*pow(square,5.);
     // A slow change of its own: 2 breathes, 3 and 4 run along it, 5 passes from
     // one tube to the next across the stage.
@@ -174,7 +176,7 @@ void main(){
     c*=.52+.48*wash;
     glow=1.; own=0.;
   }else if(finish==9.){ // Crystal: bright edges, light inside
-    vec3 hue=mix(c,mix(c,tint,.85*wash),own);
+    vec3 hue=mix(c,mix(c,tone,.85*wash),own);
     float edge=pow(1.-square,2.2);
     float facet=.55+.45*dot(n,normalize(vec3(.35*sign(at.x+.01),.5,.8)));
     c=hue*(.2+.5*facet+.35*mottle(m*1.2+seed*7.))*(.55+.45*wash)+(hue*.5+.4)*edge*(.5+.5*wash);
@@ -193,13 +195,13 @@ void main(){
   float low=exp(-.17*max(0.,at.y));
   float foot=.5+.5*dot(n,normalize(vec3(0.,-.32,.95)));
   float pools=.8+.2*cos(at.x*1.7+.7);
-  vec3 lamps=mix(rest*.62,tint*1.05+.1,wash);
+  vec3 lamps=mix(rest*.62,tone*1.05+.1,wash);
   vec3 lit=rest*(.17+.3*max(n.z,0.)+.24*max(n.y,0.)+.06*abs(n.x));
   lit+=lamps*foot*foot*(.24+.6*low)*pools*(.62+.38*wash);
-  lit+=mix(rest*.2,tint*.5,wash)*max(dot(n,normalize(vec3(sign(at.x+.001)*.45,.6,-.55))),0.);
+  lit+=mix(rest*.2,tone*.5,wash)*max(dot(n,normalize(vec3(sign(at.x+.001)*.45,.6,-.55))),0.);
   vec3 shown=c*lit;
   if(shine>0.) shown+=shine*lamps*.35*pow(max(dot(reflect(-v,w),normalize(vec3(0.,-.1,1.))),0.),6.);
-  vec3 self=mix(c,mix(c,tint,wash),own)*(.6+.4*wash);
+  vec3 self=mix(c,mix(c,tone,wash),own)*(.6+.4*wash);
   if(finish>=5.&&finish!=6.&&finish!=10.) self=c;
   shown=mix(shown,self,clamp(glow,0.,1.));
   float thick=1.-exp(-haze*haze*deep*deep*mix(1.,.3,clamp(glow,0.,1.)));
@@ -213,6 +215,7 @@ export function stageLight(scene, look) {
   const air = new T.Color(look.air[1]).convertLinearToSRGB();
   return {
     tint: { value: new T.Color(...look.lamp) },
+    other: { value: new T.Color(...look.lamp) },
     rest: { value: lamp },
     air: { value: air },
     haze: { value: 0.62 * (scene.fog?.density ?? 0.02) },

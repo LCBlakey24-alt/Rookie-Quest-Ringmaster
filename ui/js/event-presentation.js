@@ -5,7 +5,9 @@ function configureEventArt(firstSegment, profile, onChange) {
   const ppv = get("ppvEdition");
   const root = "../assets/world/";
   RingmasterWorld.arenas.forEach(a => venue.add(new Option(a.name,a.id)));
-  RingmasterWorld.promotions.forEach(p => ppv.add(new Option(p.event+" · "+p.name,p.country)));
+  // Your own company's event is the one this month's date has, not only the season finale.
+  const tonight = RingmasterCalendar.dateFor(RingmasterState.getWeek()).event, own = RingmasterState.getHouse()?.country;
+  RingmasterWorld.promotions.forEach(p => ppv.add(new Option((p.country===own && tonight || p.event)+" · "+p.name,p.country)));
   venue.disabled=true;
   ppv.value=firstSegment?.ppvEdition || profile?.country || "US";
   if(ppv.selectedIndex<0)ppv.selectedIndex=0;
@@ -16,8 +18,8 @@ function configureEventArt(firstSegment, profile, onChange) {
     const promotion=RingmasterWorld.promotions[ppv.selectedIndex];
     get("arenaArt").src=root+arena.image;
     get("arenaArt").alt=arena.name;
-    get("ppvArt").src=root+promotion.poster;
-    get("ppvArt").alt=promotion.event+" event poster";
+    get("ppvArt").src=root+promotion.logo;
+    get("ppvArt").alt=promotion.name+" logo";
     get("ppvOptions").hidden=format.value!=="Pay-per-view";
     return tier;
   }

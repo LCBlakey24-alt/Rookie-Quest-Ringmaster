@@ -135,7 +135,20 @@
   });
   const SELL_OUT = 0.95,
     HALF_EMPTY = 0.5;
-  const RIVALS = ["Beacon State Championship", "Black Hour Wrestling", "Lucha Obsidiana", "Kodō Strong Pro"];
+  // The four companies you compete with. A company's `key` is the name it had first: saved careers
+  // and every seeded draw go by it, so it never changes when the name on show does.
+  const COMPANIES = Object.freeze(
+    [
+      ["Beacon State Championship", "American Wrestling Union"],
+      ["Black Hour Wrestling", "Royal British Wrestling"],
+      ["Lucha Obsidiana", "Lucha Nacional Mexicana"],
+      ["Kodō Strong Pro", "Japan Ring Wrestling"],
+    ].map(([key, name]) => Object.freeze({ key, name })),
+  );
+  // A ready-made company has rivals of its own, written into its career when it started.
+  const companies = () => State.getHouse()?.rivals.map(({ name }) => ({ key: name, name })) ?? COMPANIES,
+    rivals = () => companies().map((company) => company.name),
+    rivalName = (name) => COMPANIES.find((company) => company.key === name)?.name ?? name;
   const TIRED = 60,
     WEEKLY_RECOVERY = 8;
 
@@ -169,14 +182,25 @@
 
   // How the hall is set up on a date: what was chosen for it, or else what the
   // promotion last chose for an earlier one.
-  function arenaChoice(week) {
+  // A ready-made company comes with a set-up for its weekly show and one for
+  // each month's special event. A change to one of them leaves the others alone.
+  function arenaChoice(week, special = specialWeek(monthOf(week)) === week) {
     const { plans } = read(),
-      own = (at) => Object.keys(Layout.clean(plans[at]?.arena)).length > 0;
+      house = State.getHouse(),
+      kind = house && showKind(week, special),
+      own = (at) => Object.keys(Layout.clean(plans[at]?.arena)).length > 0,
+      same = (at) => !house || at === week || showKind(at) === kind;
     const from = Object.keys(plans)
       .map(Number)
-      .filter((at) => at <= week && own(at))
+      .filter((at) => at <= week && own(at) && same(at))
       .sort((a, b) => b - a)[0];
-    return from === undefined ? {} : Layout.clean(plans[from].arena);
+    return from === undefined ? Layout.clean(house?.shows[kind].arena) : Layout.clean(plans[from].arena);
+  }
+  // Which of a company's four shows a date is. The season's last special event is the finale.
+  function showKind(week, special = specialWeek(monthOf(week)) === week) {
+    const months = WEEKS_PER_SEASON / WEEKS_PER_MONTH,
+      month = (monthOf(week) - 1) % months;
+    return !special ? "weekly" : month === months - 1 ? "finale" : month ? "second" : "first";
   }
 
   function planProblem(week, plan) {
@@ -205,8 +229,8 @@
   }
 
   // How much of your crowd a rival takes: a quarter between equals, more if they are the bigger name.
-  function rivalPull(rivalName, campaign) {
-    const rival = rivalName && window.RingmasterTerritory ? window.RingmasterTerritory.rival(rivalName) : null;
+  function rivalPull(name, campaign) {
+    const rival = name && window.RingmasterTerritory ? window.RingmasterTerritory.rival(name) : null;
     if (!rival) return 0.25;
     return Math.max(0.1, Math.min(0.4, 0.25 + (rival.popularity - Number(campaign.popularity || 0)) * 0.005));
   }
@@ -216,9 +240,9 @@
   // A special event confirmed with a counter-programming rival moves that rival's date onto it.
   function rivalDate(month) {
     const seed = `${State.getTerritorySeed()}/rival/${month}`,
-      counter = read().specials[month]?.counter;
+      counter = rivalName(read().specials[month]?.counter);
     const folded = window.RingmasterTerritory ? window.RingmasterTerritory.folded().map((f) => f.name) : [],
-      open = RIVALS.filter((name) => !folded.includes(name));
+      open = rivals().filter((name) => !folded.includes(name));
     if (counter && open.includes(counter) && specialWeek(month)) return { week: specialWeek(month), name: counter, counter: true };
     if (!open.length) return { week: 0, name: "", counter: false };
     return {
@@ -256,7 +280,9 @@
       venue: venue.name,
       venueId: venue.id,
       venueTier: venue.venueTier,
-      arena: Layout.complete(arenaChoice(week), venue.venueTier),
+      arena: Layout.complete(arenaChoice(week, special), venue.venueTier),
+      // A ready-made company's own name for the event.
+      ...(special && State.getHouse() ? { event: State.getHouse().shows[showKind(week, special)].name } : {}),
       capacity: venue.capacity,
       ticket: Math.round(venue.ticket * price.ticket),
       priceId: price.id,
@@ -420,7 +446,13 @@
     FINALE_DRAW,
     seasonOf,
     isFinale,
-    RIVALS: Object.freeze(RIVALS.slice()),
+    get RIVALS() {
+      return rivals();
+    },
+    get COMPANIES() {
+      return companies();
+    },
+    rivalName,
     counterRival,
     WEEKLY,
     SPECIAL,

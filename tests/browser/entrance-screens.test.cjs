@@ -260,7 +260,7 @@ test("a paused match paints nothing and a seek paints the same picture", async (
 });
 
 test("tag partners share a screen, and a missing or slow picture never stops the match", async (t) => {
-  const { videoFeed, portraitOf, nameLines, programme } = await setup(t, {
+  const { videoFeed, portraitOf, nameLines, showLines, programme } = await setup(t, {
     fail: [{ src: "RM004" }, { src: "page-1", never: true }],
   });
   assert.equal(await portraitOf("RM004"), null, "a broken picture");
@@ -280,4 +280,10 @@ test("tag partners share a screen, and a missing or slow picture never stops the
   assert.deepEqual(nameLines("The Iron Duke"), ["THE IRON", "DUKE"]);
   assert.deepEqual(nameLines("Kuro"), ["", "KURO"]);
   assert.deepEqual(nameLines(undefined), ["", ""]);
+  // A show with the company's initials in front keeps the rest of its name together.
+  assert.deepEqual(showLines("LNM En Llamas"), ["LNM", "EN LLAMAS"]);
+  assert.deepEqual(showLines("AWU Uproar"), ["AWU", "UPROAR"]);
+  assert.deepEqual(showLines("No Safe Harbor"), ["NO SAFE", "HARBOR"]);
+  assert.deepEqual(showLines("BIG CITY SLAM"), ["BIG CITY", "SLAM"]);
+  assert.deepEqual(showLines("Kuro"), ["", "KURO"]);
 });

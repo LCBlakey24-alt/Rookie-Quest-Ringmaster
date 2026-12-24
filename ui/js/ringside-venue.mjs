@@ -1347,6 +1347,8 @@ function truss(scene, room, set, screen) {
   const beams = [];
   const cone = new T.ConeGeometry(1.64, 10, 14, 1, true);
   const haze = shaft({ tint: { value: new T.Color(0.41, 0.68, 1) }, glow: { value: 0.304 } });
+  // Every other beam can take a second colour.
+  const every = shaft({ tint: { value: new T.Color(0.41, 0.68, 1) }, glow: haze.uniforms.glow });
   const sectors = 10 + 2 * wings,
     ringRadius = 6.1 + wings * 0.86;
   const width = ringRadius * 2 * Math.tan(Math.PI / sectors);
@@ -1394,11 +1396,11 @@ function truss(scene, room, set, screen) {
       const pivot = new T.Group();
       pivot.position.set(x * (ringRadius - 0.39), rig - 1.07, z * (ringRadius - 0.39));
       scene.add(pivot);
-      mesh(pivot, cone, haze, 0, -5, 0);
+      mesh(pivot, cone, beams.length % 2 ? every : haze, 0, -5, 0);
       beams.push([pivot, a]);
     }
   }
-  return { beams, haze: haze.uniforms };
+  return { beams, haze: haze.uniforms, others: every.uniforms };
 }
 
 // The room there is for a ready-made stage or one of your own: the width of the
@@ -1550,7 +1552,7 @@ export function venue(scene, show) {
   });
   const doorway = portal(stage, look, cloths[look.cloth], show.colour);
   const lamps = supplementalProduction(scene, stage, room, show, productionModules, audience, feed);
-  const { beams, haze: beam } = truss(scene, room, set, main);
+  const { beams, haze: beam, others } = truss(scene, room, set, main);
   ringside(scene, set, audience, room);
   if (!ceiling(scene, room, set, { surface, board })) feature(scene, room, set);
   roofing(scene, room, set, { surface });
@@ -1624,10 +1626,13 @@ export function venue(scene, show) {
       glow.wash.value = tint ? fx.wash : 0;
       beam.tint.value.copy(blue);
       if (tint) beam.tint.value.lerp(lamp.setRGB(...tint), fx.wash);
+      others.tint.value.copy(blue);
+      if (tint) others.tint.value.lerp(lamp.setRGB(...(fx.second ?? tint)), fx.wash);
       beam.glow.value = 0.304 * (1 + 0.35 * fx.haze);
       if (reel) feed.animate(reel);
       if (!motion) t = 0;
       if (tint) light.tint.value.setRGB(...tint);
+      if (tint) light.other.value.setRGB(...(fx.second ?? tint));
       if (fx.design) light.design.value = designs.indexOf(fx.design);
       light.wash.value = tint ? fx.wash : 0;
       light.time.value = t;

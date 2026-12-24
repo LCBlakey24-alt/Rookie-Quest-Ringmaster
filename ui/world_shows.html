@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>World shows · Ringmaster</title>
+    <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/ringside.css" />
+    <link rel="stylesheet" href="css/world-shows.css" />
+    <link rel="icon" href="../assets/branding/favicon.svg" />
+    <script src="js/ringmaster-shell.js" defer></script>
+  </head>
+  <body>
+    <main class="wrap world">
+      <section id="companies" aria-labelledby="worldTitle">
+        <header class="world-top">
+          <h1 id="worldTitle">Shows around the world</h1>
+          <p>
+            Twenty companies, each with a weekly show and three special events a season. Choose one to see its
+            wrestlers and stages, then watch a show from the opening to the main event.
+          </p>
+          <div class="regions" role="group" aria-label="Region" id="regions"></div>
+        </header>
+        <ul class="company-grid" id="grid"></ul>
+      </section>
+      <section id="company" hidden></section>
+      <button id="playMatches" hidden>Watch matches</button>
+    </main>
+    <script src="js/motion.js"></script>
+    <script src="js/ringmaster-state.js"></script>
+    <script src="js/ringmaster-sim.js"></script>
+    <script src="js/world-art.js"></script>
+    <script src="js/arena-layout.js"></script>
+    <script src="js/world-shows.js"></script>
+    <script src="js/talent-photos.js"></script>
+    <script src="js/talent.js"></script>
+    <script src="js/voice.js"></script>
+    <script src="js/broadcast.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/soundtrack.js"></script>
+    <script src="js/ringside-art.js"></script>
+    <script src="js/ringside-context.js"></script>
+    <script src="js/ringside-ai.js"></script>
+    <script src="js/ringside-match.js"></script>
+    <script src="js/ringside-cut.js"></script>
+    <script src="js/ringside-stage.js"></script>
+    <script src="js/ringside-player.js"></script>
+    <script src="js/world-shows-page.js"></script>
+  </body>
+</html>
