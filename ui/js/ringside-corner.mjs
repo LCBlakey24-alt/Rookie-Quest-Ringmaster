@@ -7,6 +7,7 @@
 import { Vector3 } from "../vendor/three/three.module.min.js";
 import { soleDepth } from "./ringside-boots.mjs";
 import { footwork } from "./ringside-footwork.mjs";
+import { ring, ropeLine } from "./ring-plan.mjs";
 import { mix, smooth, span, track } from "./ringside-slams.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -15,7 +16,6 @@ const v = (x, y, z) => new Vector3(x, y, z);
 // camera sees their faces and nobody stands in front of the match. A place is
 // given by `deep`, metres inside those ropes (negative on the apron), and
 // `along`, from the middle of that side towards the far post.
-const line = 2.44;
 const far = (side) => (side ? 1 : -1);
 export const ropes = { top: 1.307, middle: 0.858 };
 // Where the first partner waits, where the second does after the tag, and the
@@ -23,14 +23,14 @@ export const ropes = { top: 1.307, middle: 0.858 };
 export const gate = { fresh: -1.58, out: -0.1, spent: -1.3 };
 export const tagSpot = { deep: 0.8, along: -0.62, turn: 2.95 };
 export function place(side, deep, along) {
-  const d = line - deep;
+  const d = ropeLine - deep;
   return { x: Math.SQRT1_2 * (along - d), z: far(side) * Math.SQRT1_2 * (d + along) };
 }
 const inward = (side) => (far(side) * Math.PI) / 4;
 
 const ease = (q, a, b, from, to) => mix(from, to, smooth(q, a, b));
 const limit = (x, a, b) => Math.max(a, Math.min(b, x));
-const depth = (side, p) => line + Math.SQRT1_2 * (p.x - far(side) * p.z);
+const depth = (side, p) => ropeLine + Math.SQRT1_2 * (p.x - far(side) * p.z);
 
 // A step between two directions, and between two points, given in rope terms:
 // `deep` into the ring, `along` the ropes and up.
@@ -241,7 +241,7 @@ const legs = [
 // How far the ropes are held apart, and where a strand is then. The ends are
 // fixed at the posts, so it gives most in the middle of a side.
 export const parted = (q) => span(q, 0.1, 0.28, 0.76, 0.96);
-const slack = (x) => Math.max(0, 1 - (x / 2.475) ** 2);
+const slack = (x) => Math.max(0, 1 - (x / (2.475 + ring.grow)) ** 2);
 export const pull = (top, x, gap) =>
   (gap.open * (top ? 0.1 : -0.25) * Math.exp(-1.5 * (x - gap.along) ** 2) * slack(x)) / slack(gap.along);
 // Where the hands take the ropes, and where the strands are held apart,

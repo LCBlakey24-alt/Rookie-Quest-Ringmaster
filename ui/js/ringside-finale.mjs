@@ -9,6 +9,7 @@ import { Vector3 } from "../vendor/three/three.module.min.js";
 import { official, officialRoute, positions } from "./ringside-pose.mjs";
 import { beltGrips, beltSize } from "./ringside-belt.mjs";
 import { floorPlan } from "./hall-plan.mjs";
+import { ring } from "./ring-plan.mjs";
 import { gate, place as cornerSpot, ringside } from "./ringside-corner.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -136,7 +137,11 @@ function extend(track, rows, side, M) {
 // The timekeeper's table, on the far right of the ring. The belts lie on its
 // near side. See hall-plan.mjs.
 const table = { heading: (3 * Math.PI) / 4, top: -0.22 };
-const collect = { out: 2.02 };
+const collect = {
+  get out() {
+    return 2.02 + ring.grow;
+  },
+};
 const outward = (r, along = 0) => [
   Math.sin(table.heading) * r + Math.cos(table.heading) * along,
   Math.cos(table.heading) * r - Math.sin(table.heading) * along,
@@ -200,7 +205,7 @@ export function finalePlan(m, tracks, frame, M) {
   let partner, entry;
   if (m.tags) {
     const g = sign(w);
-    if (m.cage) partner = [[0, g * -2.22, g * -0.858, -0.42 + (g * Math.PI) / 2]];
+    if (m.cage) partner = [[0, g * (-2.22 - ring.corner), g * -0.858, -0.42 + (g * Math.PI) / 2]];
     else {
       // Through the ropes first, then on across the ring.
       entry = { start: party.title ? 1.5 : 0.95, length: 1.45 };

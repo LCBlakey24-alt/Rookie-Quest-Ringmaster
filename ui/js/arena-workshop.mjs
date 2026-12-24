@@ -1,7 +1,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { apronPlan, hasArt, panel, printPanel } from "./ring-art.mjs";
 import { graphics } from "./show-graphics.mjs";
-import { TIERS, OPTIONS, PRESETS, available, presetOptions, layout, containMedia } from "./arena-kit.mjs";
+import { TIERS, OPTIONS, PRESETS, available, choose, presetOptions, layout, containMedia } from "./arena-kit.mjs";
 
 const $ = (id) => document.getElementById(id);
 let tier = "hall", preset = "local", selected = presetOptions(tier,preset), ringSides = 4, sponsor = null, plan, angle = "arena", viewer;
@@ -28,14 +28,14 @@ function controls(){
     const note=document.createElement("small"); note.textContent=open?item.description:"Locked: requires "+Object.values(TIERS).find(t=>t.rank===item.minimum).name+" or higher.";
     text.append(title,note); const price=document.createElement("em");price.textContent=open?money.format(item.cost):"LOCKED";
     label.append(check,text,price); $("parts").append(label);
-    check.onchange=()=>{if(check.checked)selected.push(item.id);else selected=selected.filter(id=>id!==item.id);preset="custom";styles.value=preset;update(false)};
+    check.onchange=()=>{selected=check.checked?choose(selected,item.id):selected.filter(id=>id!==item.id);preset="custom";styles.value=preset;for(const box of $("parts").querySelectorAll("input"))box.checked=selected.includes(box.value);update(false)};
   }
 }
 function update(refresh=true){
   plan=layout(tier,selected,ringSides);
   if(refresh)controls();
   $("cost").textContent=money.format(plan.cost);
-  $("preview-summary").textContent=plan.room.name+" · "+plan.ringSides+"-sided ring · "+plan.pieces.length+" modular placements · "+selected.length+" equipment sets"+(sponsor?" · "+sponsor.name+" on "+aprons().filter(side=>side==="sponsor").length+" apron panels":"")+". Fictional preview, not a live arena.";
+  $("preview-summary").textContent=plan.room.name+" · "+plan.ringFeet+"-foot, "+plan.ringSides+"-sided ring · "+plan.pieces.length+" modular placements · "+selected.length+" equipment sets"+(sponsor?" · "+sponsor.name+" on "+aprons().filter(side=>side==="sponsor").length+" apron panels":"")+". Fictional preview, not a live arena.";
   if(viewer)viewer.rebuild(plan,preset==="underground"||selected.includes("fence"),angle);
 }
 venue.onchange=()=>{

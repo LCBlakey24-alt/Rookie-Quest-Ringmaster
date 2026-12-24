@@ -52,6 +52,9 @@ const shots = process.env.WORLD_SCREENSHOTS;
         return {
           pictures: pictures.length,
           shows: [...document.querySelectorAll(".world-show h3")].map((h) => h.textContent),
+          rings: [...document.querySelectorAll(".world-show .place")].map((p) =>
+            p.textContent.split(" · ").pop(),
+          ),
           faces: document.querySelectorAll(".world-roster li").length,
           loose: /undefined|RM\d{3}/.test(document.getElementById("company").innerText),
         };
@@ -59,6 +62,9 @@ const shots = process.env.WORLD_SCREENSHOTS;
       assert.deepEqual([seen.pictures, seen.faces, seen.loose], [5, 10, false], code);
       const shows = await page.evaluate((c) => RingmasterShows.promotions[c].shows.map((s) => s.name), code);
       assert.deepEqual(seen.shows, shows, code);
+      const { size } = await page.evaluate((c) => ({ size: RingmasterShows.promotions[c].size }), code);
+      const feet = { national: 20, touring: 18, local: 16 }[size];
+      assert.deepEqual(seen.rings, Array(4).fill(`${feet}-foot ring`), code);
     }
     assert.deepEqual(three(), [], "nothing 3D loads for browsing");
 
@@ -82,13 +88,14 @@ const shots = process.env.WORLD_SCREENSHOTS;
       return {
         hall: await canvas.getAttribute("data-hall"),
         stage: await canvas.getAttribute("data-stage"),
+        ring: await canvas.getAttribute("data-ring-size"),
         bout: await page.locator("#bout option:checked").textContent(),
       };
     };
     await page.goto(base + "world_shows.html?company=NG");
     await page.waitForSelector(".world-show");
     const finale = await watch("ng-finale");
-    assert.deepEqual([finale.hall, finale.stage], ["ballroom", "beads"]);
+    assert.deepEqual([finale.hall, finale.stage, finale.ring], ["ballroom", "beads", "16"]);
     assert.match(finale.bout, /Perry Vale vs\. Cleo Keel/);
     assert.equal(await page.textContent("#returnReport"), "Back to the shows");
     await page.click("#returnReport");

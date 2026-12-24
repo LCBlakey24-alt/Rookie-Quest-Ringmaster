@@ -34,6 +34,9 @@ saves, apply charges, change the booking ledger, or alter a completed report.
   layout v2 adds `ringSides` and includes the individual ring parts.
   Venue changes and style changes preserve the chosen shape and do not charge
   extra for switching it.
+- An 18-foot or a 20-foot ring in place of the usual 16-foot one, with four, five
+  or six sides. Each extra foot adds 0.15 to the inradius. A layout has one ring,
+  so ticking a size clears the other, and the export gives it as `ringFeet`.
 - A 16:9 MAIN slot and separate portrait BANNER_LEFT / BANNER_RIGHT slots,
   fitted using contain (letterbox/pillarbox), never cropping a different slot.
   These are sample art labels, not video playback yet.
@@ -62,10 +65,11 @@ To check a change, run `node --test tests/browser/stage-build.test.cjs` and, wit
 
 ## What reaches a match
 
-All nine optional parts reach a 3D match when bought or hired in Production &
+All thirteen optional parts reach a 3D match when bought or hired in Production &
 Sponsors for the booked date: moving-head stage lights, ramp light bars, the
 16:9 main screen, portrait banners, the over-ring frame, the standing-area
-fence, and the electronic ring aprons, ring posts and barricade. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
+fence, the electronic ring aprons, ring posts and barricade, the screen-built
+centrepiece and scenery, and the 18-foot and 20-foot rings. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
 
 A downloaded Workshop layout still does not reach a match. A stage from the [stage builder](#build-a-stage) does. The match places each
 part on its own stage, so positions can differ from the preview, and the

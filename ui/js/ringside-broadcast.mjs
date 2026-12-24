@@ -4,11 +4,13 @@
 import { throwPhase } from "./ringside-throws.mjs";
 import { track } from "./ringside-slams.mjs";
 import { isFlip } from "./ringside-flips.mjs";
+import { ring } from "./ring-plan.mjs";
 
 const ease = (t, a, b) => {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
+const mix = (a, b, w) => a + (b - a) * w;
 const lifts = ["suplex", "powerbomb", "chokeslam"];
 
 // How far round the camera stands, through the beat, seen from the attacker's
@@ -172,7 +174,8 @@ export function broadcastShot(beat, u, action, clock = 0) {
   }
   const wide = beat.key === "rebound";
   const follow = wide ? ease(u, 0.403, 0.657) * (1 - ease(u, 0.813, 0.989)) : 0;
-  const dist = wide ? 7.46 - 3.02 * follow : 4.38;
+  // Wide enough for the run to the ropes, however far off they are.
+  const dist = wide ? mix(7.46 + 0.8 * ring.corner, 4.44, follow) : 4.38;
   const angle = wide ? s * arc(beat)(u)[0] : beat.variant * 0.17 + 0.139 * Math.sin(clock * 0.87);
   return {
     from: [x + Math.sin(angle) * dist, wide ? 3.576 - 1.308 * follow : 2.162, Math.cos(angle) * dist],

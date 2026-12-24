@@ -7,7 +7,7 @@ import { skirt } from "./ringside-apron.mjs";
 import { lookFor } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { blend, ringLook } from "./ring-looks.mjs";
-import { floorLevel, pads, post as upright } from "./ring-plan.mjs";
+import { floorLevel, pads, post as upright, ring, ringSize, useRing } from "./ring-plan.mjs";
 import {
   apronPlan,
   hasArt,
@@ -85,16 +85,18 @@ export const pleatDepth = 0.016;
 
 // One pleated cloth, and the print that hangs on each side of the ring.
 function apron(promotion, sponsor) {
+  // A longer side has more cloth to print on, not larger letters.
+  const wide = Math.round(panel.width * skirt.longer);
   const print = (draw, design) =>
     new T.MeshPhongMaterial({
-      map: surface(panel.width, panel.height, (c, w, h) => draw(c, w, h, design)),
+      map: surface(wide, panel.height, (c, w, h) => draw(c, w, h, design)),
       shininess: 10,
       specular: 0x111a2c,
     });
   const prints = { promotion: print(printPromotion, promotion) };
   if (sponsor) prints.sponsor = print(printSponsor, sponsor);
   // Pleats widen below the line of eyelets, keeping the header taut.
-  const geometry = new T.PlaneGeometry(5.39, skirt.drop, 120, 16);
+  const geometry = new T.PlaneGeometry(skirt.width, skirt.drop, 120, 16);
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
     const x = uv.getX(i),
@@ -398,7 +400,7 @@ function floor(style = "concrete", accent = "#d4af37", shape = barricade("circle
       c.globalAlpha = 1;
     }
     c.translate(w / 2, h / 2);
-    const radius = 2.71 * metre;
+    const radius = (2.71 + ring.grow) * metre;
     c.fillStyle = navy;
     c.shadowColor = "#01040c";
     c.shadowBlur = 31;
@@ -428,23 +430,23 @@ export const lipProfile = (() => {
 })();
 
 function lip(half) {
-  const ring = [];
+  const edge = [];
   for (let i = 0; i < 4; i++) {
     const corner = [i === 0 || i === 3 ? half : -half, i < 2 ? half : -half];
     const start = (i * tau) / 4;
     for (let k = 0; k <= 8; k++) {
       const a = start + (k / 8) * (tau / 4);
-      ring.push([corner[0], corner[1], Math.cos(a), Math.sin(a)]);
+      edge.push([corner[0], corner[1], Math.cos(a), Math.sin(a)]);
     }
   }
   const positions = [],
     indices = [];
-  for (const [x, z, nx, nz] of ring)
+  for (const [x, z, nx, nz] of edge)
     for (const [out, y] of lipProfile) positions.push(x + nx * out, y, z + nz * out);
   const n = lipProfile.length;
-  for (let s = 0; s < ring.length; s++) {
+  for (let s = 0; s < edge.length; s++) {
     const a = s * n,
-      b = ((s + 1) % ring.length) * n;
+      b = ((s + 1) % edge.length) * n;
     for (let k = 0; k < n - 1; k++) indices.push(a + k, b + k, a + k + 1, b + k, b + k + 1, a + k + 1);
   }
   const geometry = new T.BufferGeometry();
@@ -457,7 +459,17 @@ function lip(half) {
 // Ringside mats in metres: from just outside the skirt's widest swing to
 // beyond the stairs, four panels a side and a square at each corner. The
 // ramp stops short of them.
-export const matting = { inner: 2.79, outer: 4.11, thick: 0.025, seam: 0.008, floor: floorLevel };
+export const matting = {
+  get inner() {
+    return 2.79 + ring.grow;
+  },
+  get outer() {
+    return 4.11 + ring.grow;
+  },
+  thick: 0.025,
+  seam: 0.008,
+  floor: floorLevel,
+};
 export function matLayout() {
   const { inner, outer } = matting;
   const panels = [];
@@ -574,6 +586,7 @@ function mats(tint) {
 }
 
 export function ringKit(show, levels) {
+  useRing(ringSize(show));
   const accent = show.colour || "#d4af37";
   const style = ringLook(show.arena?.ring, accent, show.second, show.arena);
   const each = (colours, make) => {

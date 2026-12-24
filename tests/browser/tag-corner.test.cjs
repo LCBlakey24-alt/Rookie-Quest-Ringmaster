@@ -1,12 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { M, plain } = require("./pair-stage.cjs");
+const { M, plain, sizes, inRing } = require("./pair-stage.cjs");
 
 // Both members of a team in ring metres, with where each pivot is against the
 // ropes of their corner: metres inside them, and along them.
 async function corner(side, team, extra = {}) {
   const { Matrix4, Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
   const { positions, poseRig } = await import("../../ui/js/ringside-pose.mjs");
+  const { farther } = await import("../../ui/js/ringside-reach.mjs");
+  const { ropeLine } = await import("../../ui/js/ring-plan.mjs");
   const m = {
     move: "power",
     winner: 0,
@@ -16,7 +18,7 @@ async function corner(side, team, extra = {}) {
     teams: [0, 1].map(() => [{ fatigue: 55 }, { fatigue: 10 }]),
     ...extra,
   };
-  const track = M.timeline(m, side);
+  const track = farther(M.timeline(m, side), m, side);
   const up = new Vector3(0, 1, 0),
     sign = side ? -1 : 1,
     far = side ? 1 : -1;
@@ -41,7 +43,7 @@ async function corner(side, team, extra = {}) {
         .applyAxisAngle(up, p.yaw + (sign * Math.PI) / 2)
         .add(new Vector3(sign * p.x, 0, sign * p.z));
     });
-    const inside = (q) => 2.44 - Math.SQRT1_2 * sign * (far * q.z - q.x);
+    const inside = (q) => ropeLine - Math.SQRT1_2 * sign * (far * q.z - q.x);
     return { p, at, inside, palm: (i) => at[7 + 6 * i].clone().lerp(at[23 + 15 * i], 0.7) };
   };
 }
@@ -55,9 +57,18 @@ const teams = [
     ["male", 0.92, 1],
   ],
 ];
+// Every team, from both corners, in a ring of every size.
 const each = async (run, extra) => {
-  for (const team of teams)
-    for (const side of [0, 1]) await run(await corner(side, team, extra), side, team[0][0] + " side " + side);
+  try {
+    for (const size of sizes) {
+      await inRing(size);
+      for (const team of teams)
+        for (const side of [0, 1])
+          await run(await corner(side, team, extra), side, `${team[0][0]} side ${side}, ${size} ft`);
+    }
+  } finally {
+    await inRing(16);
+  }
 };
 const feet = [10, 16];
 

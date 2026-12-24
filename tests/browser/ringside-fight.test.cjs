@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 // A fight at ringside: one wrestler is clotheslined over the top rope, both
 // fight at the barricade, and both beat the count back. This checks which
 // matches get one, that it changes nothing else, and where the bodies are.
-const { M, plain, booked, beatsOf, stage, hz } = require("./pair-stage.cjs");
+const { M, plain, booked, beatsOf, inRing, stage, hz } = require("./pair-stage.cjs");
 
 const brawl = ["Brawler", "Powerhouse"];
 const night = (week, styles = brawl, book = 4, more = {}) => {
@@ -145,6 +145,19 @@ const J = { pelvis: 0, head: 4, knees: [9, 15], ankles: [10, 16], wrists: [7, 13
 const mats = -0.995,
   floor = -1.02;
 
+// The smallest ring, which the fight is written for, and the largest.
+function inEachRing(name, run) {
+  for (const size of [16, 20])
+    test(`${name} (${size} ft ring)`, async () => {
+      try {
+        await inRing(size);
+        await run();
+      } finally {
+        await inRing(16);
+      }
+    });
+}
+
 async function scene() {
   const out = await import("../../ui/js/ringside-outside.mjs");
   const { Vector3 } = await import("../../ui/vendor/three/three.module.min.js");
@@ -158,16 +171,26 @@ async function scene() {
       [b, to] = knots[k];
     return a + ((b - a) * (T - from)) / (to - from);
   };
-  // Metres out through the middle of those ropes, and along them.
+  // Metres out through the middle of those ropes, and along them. They are the
+  // script's own, which is written for the smallest ring and moved out with it.
   const frame = (offense) => {
-    const x = out.toRing(offense, 1, 0),
-      z = out.toRing(offense, 0, 1);
-    return (q) => new Vector3(q.x * x.x + q.z * x.z, q.y, q.x * z.x + q.z * z.z);
+    const from = out.toRing(offense, 0, 0);
+    const [x, z] = [
+      [1, 0],
+      [0, 1],
+    ].map(([a, b]) => {
+      const to = out.toRing(offense, a, b);
+      return { x: to.x - from.x, z: to.z - from.z };
+    });
+    return (q) => {
+      const [u, w] = [q.x - from.x, q.z - from.z];
+      return new Vector3(u * x.x + w * x.z, q.y, u * z.x + w * z.z);
+    };
   };
   return { ...out, each, when, frame, Vector3 };
 }
 
-test("both go over or through the ropes, stand on the floor and come back in", async () => {
+inEachRing("both go over or through the ropes, stand on the floor and come back in", async () => {
   const { each, when, frame } = await scene();
   for (const { label, beat, pair } of each()) {
     const local = frame(beat.offense);
@@ -209,7 +232,7 @@ test("both go over or through the ropes, stand on the floor and come back in", a
   }
 });
 
-test("nobody passes through the apron, the floor, the barricade or a planted boot", async () => {
+inEachRing("nobody passes through the apron, the floor, the barricade or a planted boot", async () => {
   const { each, when, frame, barricade } = await scene();
   for (const { label, beat, pair } of each()) {
     const local = frame(beat.offense);
@@ -242,7 +265,7 @@ test("nobody passes through the apron, the floor, the barricade or a planted boo
   }
 });
 
-test("a boot that is down stays down", async () => {
+inEachRing("a boot that is down stays down", async () => {
   const { each, when, frame } = await scene();
   // Standing still through these seconds of the script: attacker, opponent.
   const still = [
@@ -268,7 +291,7 @@ test("a boot that is down stays down", async () => {
     }
 });
 
-test("each blow lands: the clothesline, the barricade and both chops", async () => {
+inEachRing("each blow lands: the clothesline, the barricade and both chops", async () => {
   const { each, when, frame, barricade, Vector3 } = await scene();
   for (const { label, beat, pair } of each()) {
     const local = frame(beat.offense);
@@ -340,7 +363,7 @@ test("a seek, a pause or a replay shows the same frame", async () => {
   );
 });
 
-test("the cameras keep both wrestlers in the picture and stay out of the set", async () => {
+inEachRing("the cameras keep both wrestlers in the picture and stay out of the set", async () => {
   const { each, when, outsideShot, outsideClock, frame } = await scene();
   const { PerspectiveCamera } = await import("../../ui/vendor/three/three.module.min.js");
   const camera = new PerspectiveCamera(39, 16 / 9, 0.1, 60);
@@ -368,7 +391,7 @@ test("the cameras keep both wrestlers in the picture and stay out of the set", a
     }
 });
 
-test("the posts stand clear of a fight at ringside", async () => {
+inEachRing("the posts stand clear of a fight at ringside", async () => {
   const { each } = await scene();
   const { post } = await import("../../ui/js/ring-plan.mjs");
   const spots = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);

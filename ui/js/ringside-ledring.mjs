@@ -3,16 +3,15 @@
 // with the show's other equipment and carry the building's picture. A company
 // that can't run to screens on its posts has printed covers the same shape.
 import * as T from "../vendor/three/three.module.min.js";
-import { floorLevel, post } from "./ring-plan.mjs";
+import { floorLevel, post as upright } from "./ring-plan.mjs";
 import { skirt } from "./ringside-apron.mjs";
 
 // Metres. The sides hang where the cloth would. A post stands at the corner of
 // the ring, so its screen is one straight column round the outside of it. The
 // turnbuckles leave it on the open side, towards the ring.
-export const sideScreen = { width: 5.39, height: skirt.drop, deep: 0.03 };
+export const sideScreen = { height: skirt.drop, deep: 0.03 };
 export const postScreen = {
-  radius: post.out,
-  top: post.top + 0.04,
+  top: upright.top + 0.04,
   floor: floorLevel + 0.03,
   wide: 0.26,
   back: -0.1,
@@ -25,7 +24,8 @@ const { wide } = postScreen;
 export function sideScreens(parent, display) {
   const group = new T.Group();
   group.name = "Electronic aprons";
-  const { width, height, deep } = sideScreen;
+  const { height, deep } = sideScreen,
+    { width } = skirt;
   const shell = new T.MeshPhongMaterial({ color: housing, shininess: 24 });
   const face = display("apron", [width, height], 0.012);
   for (let i = 0; i < 4; i++) {
@@ -47,7 +47,7 @@ export function sideScreens(parent, display) {
 
 // The picture runs up a post, so each face is a strip of it on its end, taken
 // from as far up as the face starts. Narrow faces show the middle of the strip.
-function upright(width, from, to) {
+function strip(width, from, to) {
   const { floor } = postScreen;
   const height = to - from;
   const geometry = new T.PlaneGeometry(width, height);
@@ -70,7 +70,7 @@ export function postCovers(parent, print, colour) {
 }
 
 function casing(parent, face, colour, name) {
-  const { radius, top, floor, back, front } = postScreen;
+  const { top, floor, back, front } = postScreen;
   const shell = new T.MeshPhongMaterial({ color: colour, shininess: 24 });
   const height = top - floor,
     middle = (top + floor) / 2,
@@ -80,7 +80,7 @@ function casing(parent, face, colour, name) {
     const a = (i * Math.PI) / 2;
     const post = new T.Group();
     post.name = name;
-    post.position.set(Math.sin(a) * radius, 0, Math.cos(a) * radius);
+    post.position.set(Math.sin(a) * upright.out, 0, Math.cos(a) * upright.out);
     post.rotation.y = a;
     const box = (width, thick, x, z) => {
       const part = new T.Mesh(new T.BoxGeometry(width, height + 0.02, thick), shell);
@@ -89,7 +89,7 @@ function casing(parent, face, colour, name) {
     };
     // Straight out from the corner, and along its two sides.
     const put = (width, x, z, turn) => {
-      const screen = new T.Mesh(upright(width, floor, top), face);
+      const screen = new T.Mesh(strip(width, floor, top), face);
       screen.position.set(x + Math.sin(turn) * 0.003, middle, z + Math.cos(turn) * 0.003);
       screen.rotation.y = turn;
       screen.name = name + (name.startsWith("E") ? " screen" : " cover");

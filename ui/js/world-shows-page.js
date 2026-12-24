@@ -78,13 +78,15 @@
     const row = (show) => {
       const [tier, hall] = Object.entries(show.arena.halls)[0],
         building = Layout.HALLS[tier].find((h) => h.id === hall),
-        stage = Layout.STAGES.find((s) => s.id === show.arena.stage);
+        stage = Layout.STAGES.find((s) => s.id === show.arena.stage),
+        { PRODUCTION_MODULES: modules } = window.RingmasterState,
+        feet = Math.max(16, ...Shows.equipment(show).map((id) => modules[id].ring ?? 0));
       return `<article class="world-show" id="${show.id}">
         <img src="../assets/world/shows/${show.id}.webp" alt="The ${e(stage.name.toLowerCase())} stage in a ${e(building.name.toLowerCase())}" width="640" height="360" loading="lazy">
         <div>
           <p class="kind">${e(Shows.KINDS[show.kind])}</p>
           <h3>${e(show.name)}</h3>
-          <p class="place">${e(building.name)} · ${e(stage.name)} stage</p>
+          <p class="place">${e(building.name)} · ${e(stage.name)} stage · ${feet}-foot ring</p>
           <div class="bill">${billing(show)}</div>
           <p class="terms">${e(show.format)}${show.forTitle ? ` for the ${e(c.title)}` : ""}</p>
           <p>${e(show.line)}</p>

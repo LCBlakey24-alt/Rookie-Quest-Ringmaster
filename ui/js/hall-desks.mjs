@@ -1,6 +1,7 @@
 // Where the commentators sit. Plain numbers, free of the renderer: the 3D hall
 // and the floor plan on the booking page both read it.
-import { chair, clearance, facing, reach, tableOut, timekeeper } from "./hall-plan.mjs";
+import { bellTable, chair, clearance, facing, reach, tableOut, timekeeper } from "./hall-plan.mjs";
+import { ring } from "./ring-plan.mjs";
 
 // The commentators have the largest desk that fits beside the timekeeper,
 // towards the ramp, which keeps the other two open sides clear for a fight. It
@@ -17,7 +18,7 @@ export const place = ({ x, z, heading }, ahead, along) => [
 ];
 export function commentary({ shape, wall }) {
   const room = chair + 0.24;
-  const bell = tableOut(shape, wall, 0, timekeeper) ?? 4.4;
+  const bell = bellTable(shape, wall);
   for (const desk of crews) {
     const along = timekeeper.length / 2 + 0.28 + desk.length / 2;
     const out = tableOut(shape, wall, along, desk);
@@ -35,7 +36,7 @@ export function commentary({ shape, wall }) {
       if (Math.max(...seats.map(([, w]) => w)) > -0.72) continue;
       const near = ends.map((d) => place(spot, -0.38, d));
       if (near.some(([u, w]) => w > -0.8 && Math.abs(u - bell) < 0.8)) continue;
-      if (near.every(([u, w]) => Math.max(Math.abs(u), Math.abs(w)) > 3.6)) return spot;
+      if (near.every(([u, w]) => Math.max(Math.abs(u), Math.abs(w)) > 3.6 + ring.grow)) return spot;
     }
   }
   return null;

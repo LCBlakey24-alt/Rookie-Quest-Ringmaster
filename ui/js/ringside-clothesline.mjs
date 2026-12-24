@@ -1,6 +1,7 @@
 // Both performers use the strike and landing cues as their clock. Sampling
 // either side in isolation must give the same pose as playing through.
 import { Vector3 } from "../vendor/three/three.module.min.js";
+import { ring } from "./ring-plan.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const across = v(1, 0, 0);
@@ -14,6 +15,8 @@ const sinceHit = (beat, u) => (u - beat.hits[0][0]) * beat.length;
 
 // Drive past the opponent's shoulder in a separate lane. Keep forward
 // velocity through contact, then shorten the next two steps to brake.
+// In a bigger ring the ropes are further off. The run is longer by that much
+// and starts harder, but meets the opponent at the same place and speed.
 export function linePath(lead, beat, u) {
   if (!lead) {
     const guard = pulse(u, 0.199, 0.424, 0.559, 0.684);
@@ -23,14 +26,19 @@ export function linePath(lead, beat, u) {
   const retreat = smooth(u, 0.153, 0.394);
   const runTime = (beat.hits[0][0] - 0.422) * beat.length;
   const run = Math.min(1, Math.max(0, 1 + t / runTime));
-  const drive = 1.87 * run ** 2.55;
-  const speed = (2.55 * drive) / runTime;
+  const more = ring.corner / 2;
+  const reach = 1.87 + more,
+    build = (2.55 * 1.87) / reach;
+  const drive = reach * run ** build;
+  const speed = (build * drive) / runTime;
   const step = Math.min(0.48, Math.max(0, t));
   const reset = smooth(u, 0.762, 0.88);
   const lane = smooth(u, 0.422, 0.678);
   return {
-    x: -0.494 + (-1.204 * retreat + drive + speed * step * (1 - step / 0.96)) * (1 - reset),
-    z: (1.7 * retreat - 1.134 * lane + 0.214 * smooth(t, 0.01, 0.45)) * (1 - smooth(u, 0.79, 0.88)),
+    x: -0.494 + (-(1.204 + more) * retreat + drive + speed * step * (1 - step / 0.96)) * (1 - reset),
+    z:
+      ((1.7 + more) * retreat - (1.134 + more) * lane + 0.214 * smooth(t, 0.01, 0.45)) *
+      (1 - smooth(u, 0.79, 0.88)),
     y: 0.92 - 0.111 * pulse(u, 0.153, 0.394, 0.422, 0.56) - 0.049 * pulse(t, -0.39, -0.195, -0.16, -0.01),
     yaw: 0.54 * (retreat - lane) + 0.64 * pulse(u, 0.699, 0.767, 0.795, 0.873),
   };

@@ -28,7 +28,7 @@ export function firingPoints(room, screenTop) {
     roof: room.outdoors ? 90 : room.roof,
     ramp: wayHeight(room),
     end: room.rampEnd,
-    posts: postSpots.map(([x, z]) => [x, 1.5, z]),
+    posts: postSpots().map(([x, z]) => [x, 1.5, z]),
   };
 }
 

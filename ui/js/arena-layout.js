@@ -3,8 +3,9 @@
   set-up of each room where it chose nothing. The choice is part of a date's
   plan in the calendar and is saved with the show, so an old show replays in the
   hall it was held in. It changes what 3D matches look like, never a result or a
-  gate. The building, the barricade and the ring go with the hire. A stage, a ramp,
-  lights and a fireworks display have a price: see `bill`.
+  gate. The building, the barricade and the colours of the ring go with the hire. A
+  stage, a ramp, lights and a fireworks display have a price: see `bill`. A bigger
+  ring is equipment, in calendar.js.
 
   The 3D side draws these from hall-plan.mjs, ringside-rooms.mjs and
   stage-plan.mjs, which have the same lists.

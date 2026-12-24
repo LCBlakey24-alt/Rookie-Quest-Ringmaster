@@ -98,12 +98,12 @@ const shots = process.env.COMPANY_SCREENSHOTS;
     assert.equal(await page.inputValue("#matChoice"), "white");
     assert.equal(await page.isChecked("#logoChoice"), false);
     assert.equal(await page.textContent("#stageName"), await stageName(page, company.weekly.arena.stage));
-    // A company known all over the country owns its electronic ring and barricade.
+    // A company known all over the country owns a full-size ring with screens all round it.
     const ownLook = {
       mat: "white border",
       brand: "GB",
       barrier: "screens",
-      modules: "stage-lamps,main-screen,led-apron,led-posts,led-barricade,led-scenery",
+      modules: "stage-lamps,main-screen,led-apron,led-posts,led-barricade,led-scenery,ring-20",
     };
     await go(report);
     assert.match(await page.innerText("body"), /RBW Ruckus/);
@@ -113,6 +113,7 @@ const shots = process.env.COMPANY_SCREENSHOTS;
       ring: "velvet",
       ...ownLook,
     });
+    assert.equal(await page.locator("#ringside canvas").getAttribute("data-ring-size"), "20");
     await page.click("#advanceWeek");
     await page.waitForURL("**/campaign_dashboard.html");
 

@@ -123,7 +123,7 @@ function renderInventory(){
     `Week ${date.week} · ${date.venue} · Bank ${money(cash)} · Extra hire ${money(preview.hireCost)} · Presentation +${preview.rating}. ${preview.problems.join(" ")}`;
   document.getElementById("moduleInventory").innerHTML = Object.values(Inventory.modules).map(item=>{
     const owned = Object.hasOwn(data.owned, item.id), fit = Inventory.fits(date, item.id), mode = modes[item.id];
-    const status = !owned ? "Not owned" : house.includes(item.id) ? "The company's own, used at every show it fits" : "Owned permanently";
+    const status = !owned ? "Not owned" : house.includes(item.id) ? "The company's own, used at every show it fits" : item.ring ? "Owned permanently, used at every show it fits" : "Owned permanently";
     const lock = fit ? "" : Inventory.problem(date, item.id);
     return `<article class="card" data-module="${item.id}"><h3>${item.name}</h3>
       <p>${item.detail}</p>

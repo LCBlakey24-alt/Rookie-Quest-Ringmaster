@@ -71,11 +71,19 @@
       : `${name} requires the ${room} or a larger booked venue.`;
   }
   // What a show uses. A ready-made company's own equipment goes to every show it
-  // fits until it is taken off; anything else is chosen week by week.
+  // fits until it is taken off, and so does the biggest ring anybody has bought;
+  // the rest is chosen week by week.
   function showModes(date, data = readInventory()) {
     if (data.plan?.week === date.week) return { ...data.plan.modes };
-    const own = (State.getHouse()?.equipment || []).filter((id) => Object.hasOwn(data.owned, id) && moduleFits(date, id));
-    return Object.fromEntries(own.map((id) => [id, "owned"]));
+    const here = (id) => Object.hasOwn(data.owned, id) && moduleFits(date, id),
+      ring = Object.values(modules).filter((item) => item.ring && here(item.id)).sort((a, b) => b.ring - a.ring)[0],
+      own = (State.getHouse()?.equipment || []).filter((id) => !modules[id].ring && here(id));
+    return Object.fromEntries([...own, ...(ring ? [ring.id] : [])].map((id) => [id, "owned"]));
+  }
+  // A show has one ring. A bigger one takes the place of whatever was booked.
+  function useModule(modes, id, mode) {
+    if (modules[id].ring) for (const other of Object.keys(modes)) if (modules[other]?.ring) delete modes[other];
+    modes[id] = mode;
   }
   function inventoryPreview(date = dateFor(State.getWeek())) {
     const data = readInventory(), modes = showModes(date, data);
@@ -107,18 +115,31 @@
         // Both ownership and the bank debit are part of the same transaction.
         data.owned = { ...data.owned, [id]: { week, cost: item.buy } };
         State.setCampaignState({ ...state, cash: state.cash - item.buy });
-        modes[id] = "owned";
+        useModule(modes, id, "owned");
       } else if (action === "hire") {
         if (alreadyOwned) throw new Error("Use the owned module for no extra hire.");
-        modes[id] = "hire";
+        useModule(modes, id, "hire");
       } else if (action === "owned") {
         if (!alreadyOwned) throw new Error("Buy this module before using it as owned equipment.");
-        modes[id] = "owned";
+        useModule(modes, id, "owned");
       } else if (action === "remove") delete modes[id];
       else throw new Error("Unknown production module action.");
       State.writeJson(State.STORAGE_KEYS.productionInventory, { ...data, plan: { week, modes } });
       return inventoryPreview(date);
     });
+  }
+  // Every size of ring a date could have, for the booking board. The smallest is
+  // the one a company starts with, and costs nothing.
+  function ringChoices(date) {
+    const data = readInventory(), modes = showModes(date, data);
+    const bigger = Object.values(modules).filter(({ ring }) => ring).map(({ id, ring, hire }) => ({
+      id, feet: ring, owned: Object.hasOwn(data.owned, id), hire, chosen: Boolean(modes[id]), problem: moduleProblem(date, id) }));
+    return [{ id: "", feet: 16, owned: true, hire: 0, chosen: !bigger.some(({ chosen }) => chosen), problem: "" }, ...bigger];
+  }
+  function chooseRing(id) {
+    if (id) return editInventory(id, Object.hasOwn(readInventory().owned, id) ? "owned" : "hire");
+    const { id: other } = ringChoices(dateFor(State.getWeek())).find(({ chosen }) => chosen);
+    return other ? editInventory(other, "remove") : inventoryPreview();
   }
   // ---- What the look of a show costs --------------------------------------
   // The stage, its ramp and lights and the fireworks of a date (`bill` in
@@ -174,6 +195,7 @@
     hire: id => editInventory(id, "hire"),
     useOwned: id => editInventory(id, "owned"),
     remove: id => editInventory(id, "remove"),
+    rings: ringChoices, chooseRing,
   });
   // A weekly show can be put in any of these; the special event has its own arena.
   const WEEKLY_VENUES = Object.freeze(["hall", "home", "civic"]);

@@ -22,6 +22,7 @@ import { headlock } from "./ringside-headlock.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { countOutside, isOutside, officialOutside, outsideFloor, outsidePose } from "./ringside-outside.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
+import { ring } from "./ring-plan.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const rot = (x, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, "YXZ"));
@@ -172,6 +173,8 @@ function splash(p, t, scale, cover) {
   // Raise the boots in sequence, then keep them planted until takeoff.
   const flex = envelope(t, 17.63, 18.39, 19.02, 19.2);
   const pad = 1.403 - 0.034 * flex;
+  // How much further out the corner is than in the smallest ring.
+  const { corner } = ring;
   if (t < 18.5) {
     // Turn into the post on the retreating foot. The eyes initiate
     // the turn back to the ring before the hips follow on the ropes.
@@ -197,6 +200,15 @@ function splash(p, t, scale, cover) {
       approach * (1 - settle),
     );
 
+    // Two strides with each boot to get there. A corner that is further off
+    // takes longer ones, the first most of all, with the hips between the boots
+    // all the way. The second boot is off the canvas sooner for that.
+    const push = 0.62;
+    const strides = [
+      [smooth(t, 16.49, 16.778), smooth(t, 16.947, 17.134)],
+      [smooth(t, 16.75 - 0.08 * corner, 17.012), smooth(t, 17.093, 17.333)],
+    ];
+    for (const [first, second] of strides) p.x -= 0.5 * corner * mix(second, first, push);
     // Transfer the hips over each loaded boot before lifting the other.
     const climb = smooth(t, 17.08, 17.4);
     const perch = smooth(t, 17.7, 18.16);
@@ -206,7 +218,7 @@ function splash(p, t, scale, cover) {
       0.16 * smooth(t, 17.771, 17.997) +
       0.086 * smooth(t, 18.077, 18.22);
     p.y = mix(p.y, mix(0.835 + rise / scale.y, 2.138 / scale.y, settle), approach);
-    p.x = mix(p.x, -2.58 - 0.163 * smooth(t, 17.29, 17.61) - 0.289 * perch - 0.342 * settle, climb);
+    p.x = mix(p.x, -corner - 2.58 - 0.163 * smooth(t, 17.29, 17.61) - 0.289 * perch - 0.342 * settle, climb);
     p.x += 0.198 * envelope(t, 17.209, 17.518, 17.853, 18.184);
     p.z = mix(
       p.z,
@@ -230,7 +242,7 @@ function splash(p, t, scale, cover) {
       p.canvasFloor = (x, z) => {
         const forward = p.x - s * x * scale.x + c * z;
         const across = p.z - c * x * scale.x - s * z;
-        const edge = Math.max(Math.abs(forward + 3.314) - 0.171, Math.abs(across) - 0.146);
+        const edge = Math.max(Math.abs(forward + corner + 3.314) - 0.171, Math.abs(across) - 0.146);
         return (pad / scale.y) * (1 - smooth(edge, 0.023, 0.13));
       };
     // As the elbow straightens the heel of the hand rolls over
@@ -242,8 +254,7 @@ function splash(p, t, scale, cover) {
       const d = i ? -1 : 1;
       // Pivot, two running contacts, then climb. Keep each ankle
       // fixed in ring space during the other foot's weight transfer.
-      const stride = i ? smooth(t, 16.75, 17.012) : smooth(t, 16.49, 16.778);
-      const plant = i ? smooth(t, 17.093, 17.333) : smooth(t, 16.947, 17.134);
+      const [stride, plant] = strides[i];
       const middle = i ? smooth(t, 17.575, 17.804) : smooth(t, 17.334, 17.575);
       const up = i ? smooth(t, 18.108, 18.317) : smooth(t, 17.79, 17.994);
       const top = i ? smooth(t, 18.182, 18.395) : smooth(t, 17.907, 18.119);
@@ -256,9 +267,9 @@ function splash(p, t, scale, cover) {
         0.434 * swing +
         0.192 * (4 * up * (1 - up)) +
         soleDepth * scale.y;
-      const run = mix(i ? -1.08 : -0.472, i ? -1.941 : -1.497, stride);
-      const firstStep = mix(run, i ? -2.886 : -2.393, plant);
-      const forward = mix(mix(firstStep, -2.922, middle), -3.288, top);
+      const run = mix(i ? -1.08 : -0.472, (i ? -1.941 : -1.497) - push * corner, stride);
+      const firstStep = mix(run, (i ? -2.886 : -2.393) - corner, plant);
+      const forward = mix(mix(firstStep, -2.922 - corner, middle), -3.288 - corner, top);
       const across = mix(
         mix(mix(-d * 0.172, d * 0.152, stride), d * 0.295, i ? plant : middle),
         -d * 0.084,
@@ -283,9 +294,10 @@ function splash(p, t, scale, cover) {
       wrist.x += d * 0.398 * envelope(t, 17.52 + i * 0.06, 17.83 + i * 0.06, 18.091, 18.46);
       wrist.y += 0.18 * envelope(t, 17.72, 18.08, 18.11, 18.46);
       wrist.z += d * 0.141 * Math.sin(Math.PI * stride);
-      wrist.lerp(goal(-2.824, wristHeight, d * 0.481), reach);
+      wrist.lerp(goal(-2.824 - corner, wristHeight, d * 0.481), reach);
       p.hands[i].lerp(wrist, approach);
-      if (grip) (p.grips ??= [])[i] = { center: goal(-2.873, rope, d * 0.58), radius: 0.016, weight: grip };
+      if (grip)
+        (p.grips ??= [])[i] = { center: goal(-2.873 - corner, rope, d * 0.58), radius: 0.016, weight: grip };
       p.elbows[i].x += d * 0.47 * reach;
       grasp(p, i, approach, grip, Math.max(grip, 0.48 * reach));
       p.exertion = Math.max(p.exertion || 0, 0.68 * grip, 0.37 * climb * (1 - settle));
@@ -324,7 +336,9 @@ function splash(p, t, scale, cover) {
   }
   p.x = mix(
     p.x,
-    air < 0 ? -3.374 + 0.348 * dip ** 2.8 : mix(-3.026, x, f) + 0.078 * (1 - Math.exp(-Math.max(0, dt) * 36)),
+    air < 0
+      ? -corner - 3.374 + 0.348 * dip ** 2.8
+      : mix(-corner - 3.026, x, f) + 0.078 * (1 - Math.exp(-Math.max(0, dt) * 36)),
     recover,
   );
   p.z = mix(p.z, z * f, recover);
@@ -355,7 +369,7 @@ function splash(p, t, scale, cover) {
     p.elbows[i].lerp(v(d * 0.5, 0.2, -0.85), envelope(t, 18.5, 18.63, 19.1, 19.24));
     if (dt < 0.26)
       grasp(p, i, recover, 0, Math.max(0.37 * leap * recover, compress) * (1 - smooth(dt, 0.08, 0.26)));
-    const stepGoal = v((d * 0.084) / scale.x, pad / y + soleDepth - p.y, -3.288 - p.x);
+    const stepGoal = v((d * 0.084) / scale.x, pad / y + soleDepth - p.y, -corner - 3.288 - p.x);
     const flightGoal = v(
       d * (0.188 + 0.072 * tuck),
       -0.911 + 0.424 * tuck,
@@ -455,7 +469,7 @@ function stood(m, side, track, t, M, member, scale, active = !m.tags || member =
     ? (time) => {
         const a = normal(time);
         const waiting = member ? 1 - smooth(time, 13.08, 14.08) : smooth(time, 12.87, 13.83);
-        const target = { x: -2.22, y: 0.95, z: -0.858, yaw: -0.42, pitch: 0, spine: 0.045 };
+        const target = { x: -2.22 - ring.corner, y: 0.95, z: -0.858, yaw: -0.42, pitch: 0, spine: 0.045 };
         for (const k in a) a[k] = mix(a[k], target[k], waiting);
         a.z += pulse(time, M.tagAt, 0.61) * 0.31 * (member ? -1 : 1);
         return a;
@@ -1172,13 +1186,15 @@ function carry(beat, lead, u, pose, scale, line) {
 function wristlock(lead, { beat, u }, scale) {
   const { escape } = beat.attempt;
   const travel = (x) => envelope(x, 0.278, escape - 0.022, 0.711, 0.951);
+  // The ropes are further off in a bigger ring.
+  const more = ring.corner / 2;
   const at = (x) => {
     const drive = travel(x);
     const lock = envelope(x, 0.09, 0.22, 0.684, 0.805);
     const recoil = envelope(x, 0.65, 0.741, 0.772, 0.917);
     return {
-      x: -0.79 + 0.314 * lock + (lead ? 1 : -1) * drive * 1.306 - (lead ? 0.32 : -0.04) * recoil,
-      z: (lead ? -1 : 1) * 1.178 * drive,
+      x: -0.79 + 0.314 * lock + (lead ? 1 : -1) * drive * (1.306 + more) - (lead ? 0.32 : -0.04) * recoil,
+      z: (lead ? -1 : 1) * (1.178 + more) * drive,
       y: 0.92 - (lead ? 0.109 : 0.124) * lock + 0.04 * lock * Math.sin(31 * x),
       yaw: 0,
     };
@@ -1204,7 +1220,8 @@ function wristlock(lead, { beat, u }, scale) {
     const reach = envelope(u, 0.366, escape, 0.69, 0.777);
     grasp(p, 1, reach, envelope(u, escape - 0.042, escape, escape + 0.018, 0.713));
     p.look -= 1.017 * envelope(u, 0.28, 0.43, 0.673, 0.81);
-    // x = -1.80 and z = 1.65 lie on the 2.44 m diagonal, with 18 mm sag.
+    // x = -1.80 and z = 1.65 lie on the 2.44 m diagonal, with 18 mm sag. In
+    // a bigger ring the body and the rope are both further out.
     const rope = v((1.178 - (2.44 * Math.SQRT2 - 1.8)) / scale.x, 1.243 / scale.y - p.y, -0.018);
     p.hands[1].lerp(v(-0.486, 0.269, 0.071), lock);
     p.hands[1].lerp(rope, reach);

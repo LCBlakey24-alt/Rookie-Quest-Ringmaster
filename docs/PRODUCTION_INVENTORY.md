@@ -1,6 +1,6 @@
 # Supplemental production modules (browser prototype)
 
-Production & Sponsors offers eleven independently reusable workshop modules.
+Production & Sponsors offers thirteen independently reusable workshop modules.
 They are fictional game equipment rather than real purchases. These prototype
 prices and rating benefits are balanced separately from the existing Touring
 levels and the per-show crew/equipment packages:
@@ -18,6 +18,10 @@ levels and the per-show crew/equipment packages:
 | Electronic barricade (`led-barricade`) | Home arena | $48,000 | $6,000 | +2 |
 | Screen-built centrepiece (`led-crest`) | Home arena | $24,000 | $3,000 | +1 |
 | Screen-built scenery (`led-scenery`) | Home arena | $72,000 | $9,000 | +2.5 |
+| 18-foot ring (`ring-18`) | Community hall | $9,600 | $1,200 | +0.4 |
+| 20-foot ring (`ring-20`) | Home arena | $19,200 | $2,400 | +0.8 |
+
+Every company starts with a 16-foot ring, which costs nothing.
 
 Hire costs match the Arena Workshop's estimates, and buying costs eight hires.
 Points from several modules add up to one decimal place.
@@ -40,6 +44,13 @@ these. They are recorded as owned at a cost of $0, and `house.equipment` in the
 brand profile lists them. They go to every show with room for them until you
 remove them from that show. Equipment you buy yourself is still chosen week by
 week.
+
+**Rings** differ from the rest in two ways. A show has one ring, so choosing a size
+takes the place of any other, and only one is ever paid for. And a ring you have
+bought goes to every show with room for it until you leave it out for a night. In a
+building too small for it the show has the 16-foot ring. You can also choose the ring
+under **Building and ringside** on the booking board, where the plan beside it shows
+the size.
 
 The optional version-1 `ringmaster_production_inventory` save section stores
 stable owned IDs and purchase week/cost plus current dated reservations.
@@ -105,6 +116,10 @@ With screen-built scenery a stage costs
 [half as much to put up](RINGSIDE.md#what-a-look-costs). A show cannot run if its
 hired equipment and its look together cost more than there is in the bank.
 
+**18-foot and 20-foot rings** are the real sizes, measured inside the ropes. The mat,
+ropes, posts, apron, steps, barricade, cameras and wrestlers all follow. See
+[The ring](RINGSIDE.md#the-ring).
+
 **Over-ring lighting frame** is a square truss turned to match the ring, hung
 from the roof on cables. The Workshop preview stands the same frame on posts.
 Four steady beams cross over the canvas and fade out above head height. They
@@ -143,6 +158,9 @@ and the standing fans against the ramp, stage and seats.
 `tests/browser/entrance-screens.test.cjs` checks what the screens show at each
 moment, that a winner never appears before the bell, that no screen names the
 week, and that a missing picture does not stop a match.
+`tests/browser/ring-sizes.test.cjs` checks each ring's measurements and that the moves
+still meet in it, and `node tests/browser/hall-setup.cjs` hires one for a night, runs the
+show and replays it.
 `tests/browser/led-ring.test.cjs` checks where the electronic aprons, posts and
 barricade stand and that they read the right way round.
 `tests/browser/stage-screens.cjs` reads real pixels: beams crossing the wall
