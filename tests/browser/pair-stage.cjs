@@ -154,6 +154,7 @@ async function stage(m, key, form) {
 
 module.exports = {
   M,
+  AI: window.RingsideAI,
   plain,
   booked,
   beatsOf,

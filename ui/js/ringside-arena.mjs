@@ -41,6 +41,7 @@ import { fireworks, openingView } from "./ringside-fireworks.mjs";
 import { photograph } from "./ringside-photos.mjs";
 import { rgbOf } from "./show-graphics.mjs";
 import { programme } from "./show-reel.mjs";
+import { chaseRopes, isChase } from "./ringside-chase.mjs";
 import { clearView } from "./ringside-clearview.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
@@ -56,7 +57,9 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
   // The strand on that side of the ring kicks as the opponent comes off it.
   const whipped = b?.form === "spinebuster";
   const off = whipped ? slamPhase(b, slams.spinebuster.rope) : 0.49;
-  const ringOut = whipped || b?.key === "rebound" ? kickback((sample.u - off) * b.length) : 0;
+  const bounces = isChase(b) ? chaseRopes(b) : [];
+  const ringOut =
+    whipped || (b?.key === "rebound" && !bounces.length) ? kickback((sample.u - off) * b.length) : 0;
   const far = whipped ? b.variant : 1;
   const bounce = m.move === "aerial" ? kickback(t - 19.14) : 0;
   // A mat impact transfers a short, damped vibration into the strands.
@@ -73,6 +76,11 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
     let push = 0,
       spot = 0;
     const whip = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
+    const sprung = bounces.reduce(
+      (sum, { at, x, z }) =>
+        sum + (x * u > 0.5 && z * v > 0.5 ? kickback((sample.u - at) * b.length - 0.12) : 0),
+      0,
+    );
     // Someone stepping through holds the top rope up and the middle one down.
     // A fight that goes out over the near ropes works them on its own clock.
     const exit = v > 0 && out && out.side * u > 0 ? out : null;
@@ -104,7 +112,7 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
       let sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
       if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (exit || u > 0 ? 1 : -1), gap);
       if (exit && y > 1) sag += w * (0.1 * exit.load * Math.exp(-1.1 * (x - spot) ** 2) + 0.05 * exit.ring);
-      const deflection = w * (amp + (whip ? 0.137 * ringOut : 0));
+      const deflection = w * (amp + (whip ? 0.137 * ringOut : 0) + 0.11 * sprung);
       for (let j = i; j < i + row; j++) {
         strand.setX(j, base[j * 3] + sag);
         strand.setZ(j, base[j * 3 + 2] + deflection);

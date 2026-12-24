@@ -849,6 +849,19 @@
           cue(start + landing * total, "slam");
           cue(start + landing * total + 0.05, "crowd", { heat: 0.84 });
         } else if (key === "rebound") {
+          if (ai && m.context.moves >= 5)
+            script = { chase: window.RingsideAI.chase(m, turn, { index: i, member: active }) };
+          if (script) {
+            // Off to the ropes, into them twice, and every step of the run.
+            const { leg, pass } = script.chase;
+            const at = (s) => start + 0.695 * total + s;
+            cue(at(-3 * leg - 0.86), "whoosh");
+            for (const n of [3, 1]) cue(at(-n * leg - 0.06), "corner", { kind: "rope" });
+            for (let n = 1; n < 10; n++)
+              cue(at((0.5 - n) * (leg / 3) + 0.02), "footstep", { foot: n % 2, gain: 0.55 });
+            if (pass === "drop") cue(at(-2 * leg - 0.16), "thud", { gain: 0.35 });
+            cue(at(0.1 - 2 * leg), "crowd", { heat: 0.62 });
+          }
           hit(0.695, offense, "clothesline");
           landing = 0.695 + 0.356 / total;
           cue(start + landing * total, "slam");

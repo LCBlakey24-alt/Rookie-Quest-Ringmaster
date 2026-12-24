@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3, Euler } from "../vendor/three/three.module.min.js";
+import { chasePose, chaseRopes, isChase } from "./ringside-chase.mjs";
 import { clothesline, linePath, runShare, runUp } from "./ringside-clothesline.mjs";
 import { travel } from "./ringside-movement.mjs";
 import { dropkick } from "./ringside-dropkick.mjs";
@@ -1413,6 +1414,7 @@ function perform(side, frame, M, scale) {
     sign = lead ? 1 : -1;
   const tired = fatigue[side],
     blown = worn(tired);
+  if (isChase(b)) return chasePose(stance, b, side, u, scale, { slump, blown, blend: blendPose });
   const paired = key === "drag" || key === "turn";
   // Keep the shared grip inside the shorter arm span. Convert it from
   // ring coordinates into each wrestler's scaled local coordinates.
@@ -1881,6 +1883,12 @@ export function officialRoute(sec, clock, t, sample, sign, decision) {
       x = mix(x, sign > 0 ? -0.266 : -0.866, w);
       z = mix(z, sign > 0 ? -1.976 : -1.242, w);
       aim = sign * 1.28 * w;
+    } else if (isChase(beat)) {
+      // Clear of the whole run, on the side of it with nobody in the far ropes.
+      const { x: away } = chaseRopes(beat).find((side) => side.z < 0);
+      const w = envelope(r, 0.1, 0.24, 0.8, 0.94);
+      x = mix(x, -away * 0.95, w);
+      z = mix(z, -1.86, w);
     } else if (beat.landing != null) {
       const lane = beat.key === "rebound" || beat.key === "dropkick";
       const w = envelope(r, 0.118, 0.34, beat.landing + 0.018, 0.92);

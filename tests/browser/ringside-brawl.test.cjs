@@ -77,7 +77,8 @@ test("shows booked before keep the exchanges they had", () => {
         for (const h of b.hits ?? []) assert.ok(h.length <= 4);
       }
   // The new ones change nothing but the blows: same exchanges, same finish.
-  for (const week of [1, 2, 3, 4]) {
+  // Flyers aside, who take to the ropes more often.
+  for (const week of [1, 4, 5, 6]) {
     const [old, now] = [4, 5].map((book) => M.program(fight(week, book), true));
     assert.equal(old.duration, now.duration);
     assert.equal(old.closing, now.closing);
@@ -227,6 +228,34 @@ for (const [size, weeks] of [
       assert.ok(least >= near && far <= off, `${text} against ${near} to ${off}`);
     }
   });
+
+// A blow that sends somebody back leaves them time to stop before they have to
+// come forward again, and a late last blow does not hurry anybody off the pads.
+test("nobody is rushed off their feet in any fight", async () => {
+  await inRing(16);
+  const { tradeState } = await import("../../ui/js/ringside-brawl.mjs");
+  const weights = [0.94, 1.12];
+  let fastest = [0];
+  for (let week = 1; week <= 30; week++)
+    for (const b of trades(M.program(fight(week), true))) {
+      const scales = [week % 2, (week >> 1) % 2].map((n) => ({ x: weights[n], y: 1 }));
+      let was;
+      for (let i = 0; i <= b.length * 30; i++) {
+        const { roots } = tradeState(b, i / 30 / b.length, scales);
+        if (was)
+          roots.forEach(({ x, z }, side) => {
+            const speed = Math.hypot(x - was[side].x, z - was[side].z) * 30;
+            if (speed > fastest[0])
+              fastest = [
+                speed,
+                `${b.key} to the ${b.trade.to}, week ${week} at ${(b.start + i / 30).toFixed(2)} s`,
+              ];
+          });
+        was = roots;
+      }
+    }
+  assert.ok(fastest[0] < 3.3, `${fastest[0].toFixed(2)} m/s in ${fastest[1]}`);
+});
 
 test("the same moment of a fight always gives the same picture", async () => {
   await inRing(16);

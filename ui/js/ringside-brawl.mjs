@@ -100,9 +100,14 @@ function layout(beat, scales) {
     // No further than whoever has to throw the next one can cover in the time.
     const [f2, s2, type2] = hits[n + 1] ?? [];
     if (f2 && !drive) {
-      const time = f2 * length - before(type2) - t - (legs.includes(type) ? 0.42 : 0.26);
+      const time = f2 * length - before(type2) - t;
       const nearer = range + (answer === "slip" ? -0.05 : 0) - blows[type2].range;
-      away = Math.max(0.03, Math.min(away, quickest * time - nearer));
+      // Whoever was hit has to stop going back before they can come forward.
+      const most =
+        s2 === side
+          ? quickest * (time - (legs.includes(type) ? 0.42 : 0.26)) - nearer
+          : (quickest * (time - 0.24) - nearer) / (1 + 1.05 * quickest);
+      away = Math.max(0.03, Math.min(away, most));
     }
     // One step for a knock, and another for every thirty centimetres.
     const time = drive ? 0.72 : 0.24 + 1.05 * away;
@@ -134,12 +139,18 @@ function layout(beat, scales) {
   const done = length - edge - 0.03;
   const final = hits.at(-1)[0] * length;
   hold(winner, Math.max(free[winner], final + 0.4));
-  if (trade.to === "middle") put(winner, done, at[1 - winner] - back(1 - winner) * wide * 1.06);
+  // Only as far as there is time for. The walk to the next exchange does the rest.
+  const ease = (side, to) => {
+    const room = Math.max(0, done - rows[side].at(-1)[0]);
+    const far = Math.min(1.6 * room, 4 * room * room);
+    put(side, done, Math.max(at[side] - far, Math.min(at[side] + far, to)));
+  };
+  if (trade.to === "middle") ease(winner, at[1 - winner] - back(1 - winner) * wide * 1.06);
   else {
     // Off the ropes or the pads again, and out into the open.
     hold(1 - winner, final + 0.42);
-    put(1 - winner, done, at[1 - winner] - back(1 - winner) * 0.42);
-    put(winner, done, at[1 - winner] - back(1 - winner) * wide * 1.06);
+    ease(1 - winner, at[1 - winner] - back(1 - winner) * 0.42);
+    ease(winner, at[1 - winner] - back(1 - winner) * wide * 1.06);
   }
   for (const side of [0, 1]) hold(side, done);
   // Lay it out in the ring. A fight that ends on the ropes is measured back from
@@ -173,7 +184,7 @@ function layout(beat, scales) {
 // A boot stays exactly where it came down until the body has gone too far from
 // it. The next print is where the body is going to be, so somebody knocked back
 // steps after their own weight, and the harder the knock the longer the steps.
-function footfalls(route, { from, to, scale, seed, kicks, planted, loose }) {
+export function footfalls(route, { from, to, scale, seed, kicks, planted, loose, jumps = [] }) {
   const ideal = (i, t) => {
     const d = i ? -1 : 1;
     const wobble = loose(t);
@@ -184,10 +195,23 @@ function footfalls(route, { from, to, scale, seed, kicks, planted, loose }) {
       d * 0.158 * (1 - 0.5 * wobble),
     );
   };
-  const rows = [0, 1].map((i) => [{ lift: -1, land: -1, ...ideal(i, from) }]);
+  const rows = [0, 1].map((i) => [{ lift: Math.min(-1, from), land: Math.min(-1, from), ...ideal(i, from) }]);
   let gate = from,
     last = 1;
   for (let t = from; t < to; t += 1 / 60) {
+    // Both at once: a jump, or shot out behind to lie flat.
+    const jump = jumps.find((j) => t >= j.lift - (j.hold ?? 0.3) && t < j.land);
+    if (jump) {
+      if (t >= jump.lift && rows[0].at(-1).jump !== jump)
+        for (const i of [0, 1]) {
+          const { lift, land, back } = jump;
+          const s = ideal(i, land);
+          const at = back == null ? s : anchor(route, land, (i ? -0.15 : 0.15) * scale.x, -back);
+          rows[i].push({ lift, land, ...at, jump });
+        }
+      gate = jump.land + 0.04;
+      continue;
+    }
     // A kicking boot comes down wherever the kick has left the body.
     const kick = kicks.find((k) => t >= k - 0.34 && t < k + 0.32);
     if (kick != null) {
@@ -237,7 +261,7 @@ function footfalls(route, { from, to, scale, seed, kicks, planted, loose }) {
   return rows;
 }
 
-function plant(p, rows, t, scale) {
+export function plant(p, rows, t, scale) {
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   for (const i of [0, 1]) {

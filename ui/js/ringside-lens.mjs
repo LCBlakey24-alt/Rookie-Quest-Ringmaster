@@ -1,6 +1,10 @@
 // All camera targets come from this instant's solved pose, never a previous
 // frame. Changing playback speed, scrubbing, or replaying an edit stays exact.
 import * as T from "../vendor/three/three.module.min.js";
+import { ring } from "./ring-plan.mjs";
+import { chaseRopes, chaseTimes, isChase } from "./ringside-chase.mjs";
+
+const { lerp: mix } = T.MathUtils;
 
 const ease = (t, a, b) => {
   const u = T.MathUtils.clamp((t - a) / (b - a), 0, 1);
@@ -53,7 +57,8 @@ export function ringsideLens(camera, actors, m, sample, M, impact) {
   const finish = !key && !M.decision(m) && t >= 15.44 && t < 23.22;
   // Retain the crane shot for aerial takeoff and the runway during tags.
   const fall = lifts.includes(key) || key === "cover" || key === "dropkick" || key === "rebound";
-  if (!upright.includes(key) && !opening && !(impact && (fall || (finish && m.move !== "aerial"))))
+  const chase = isChase(beat);
+  if (!upright.includes(key) && !chase && !opening && !(impact && (fall || (finish && m.move !== "aerial"))))
     return null;
 
   const attacker = key ? beat.offense : opening ? +(t >= 8.78) : m.winner;
@@ -68,7 +73,28 @@ export function ringsideLens(camera, actors, m, sample, M, impact) {
   let yaw = sign * (impact ? 0.38 : -0.38);
   let distance = impact ? 1.98 : 2.52;
   let shot = "exchange";
-  if (fall || finish) {
+  if (chase) {
+    // Wide and still while somebody runs, so the speed is theirs and not the
+    // camera's, and in with them for the last few steps and the landing.
+    shot = "run";
+    const { whip, second } = chaseTimes(beat);
+    const t = u * beat.length - beat.hits[0][0] * beat.length;
+    const wide = ease(t, whip, whip + 0.9) * (1 - ease(t, second + 0.1, second + 0.95));
+    const [far] = chaseRopes(beat);
+    const reach = 1.94 + 0.7 * ring.grow;
+    aim.lerp(new T.Vector3(0, 0.95, 0), wide);
+    const low = ease(t, 0, 0.4) * (1 - ease(t, 1.1, 2));
+    aim.y = mix(aim.y, 0.95, wide) - 0.34 * low;
+    yaw = -0.42 * far.x * far.z * (impact ? 1.35 : 1);
+    pitch = (impact ? 0.05 : 0.12) + 0.05 * wide + 0.08 * low;
+    distance = 3.7;
+    for (const [i, { body }] of actors.entries()) {
+      const way = i ? -1 : 1;
+      const rope = new T.Vector3(way * far.x * reach, 0.75, way * far.z * reach);
+      protectedPoints[i].point.lerp(rope, wide);
+      protectedPoints.push({ point: body.position.clone().setY(0.4).lerp(rope, wide), radius: 0.2 });
+    }
+  } else if (fall || finish) {
     shot = "landing";
     const dt = key ? (u - beat.landing) * beat.length : t - 20.25;
     const low = ease(dt, -0.25, 0.29) * (1 - ease(dt, 0.85, 1.98));

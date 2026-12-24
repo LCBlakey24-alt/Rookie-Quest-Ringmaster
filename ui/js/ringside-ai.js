@@ -56,7 +56,7 @@
   const ropes = /cage|hardcore|no dq/i;
   const special = /ladder|battle royal|squash/i;
 
-  function chooseMove(actor, opponent, chaining, recent, progress, intensity, random) {
+  function chooseMove(actor, opponent, chaining, recent, progress, intensity, random, book) {
     const previous = recent.at(-1);
     const { kind, energy } = actor;
     const options = [];
@@ -66,6 +66,8 @@
       // Make the early fight for control look different from the closing stretch.
       if (progress < 0.14 && lifts.includes(key)) continue;
       let w = move.styles.includes(kind) ? 4.8 : 1;
+      // Running the ropes is what flyers do, once the fifth book has the moves.
+      if (book >= 5 && key === "rebound" && kind === "air") w = 4.8;
       if (chaining && moves[previous]?.follow.includes(key)) w *= 2.45;
       if (kind === "mat" && opponent.kind === "air" && (key === "hold" || key === "turn")) w *= 1.8;
       if (kind === "air" && opponent.kind === "power" && (key === "drag" || key === "dropkick")) w *= 1.8;
@@ -213,7 +215,16 @@
       ) {
         key = "dropkick";
       } else {
-        key = chooseMove(pair[lead], pair[1 - lead], lead === leader, recent, progress, intensity, random);
+        key = chooseMove(
+          pair[lead],
+          pair[1 - lead],
+          lead === leader,
+          recent,
+          progress,
+          intensity,
+          random,
+          m.context.moves,
+        );
       }
       if (key === "dropkick") airborne = false;
       const swing = leader !== null && lead !== leader && (run >= 2 || key === "counter");
@@ -414,6 +425,25 @@
     };
   }
 
+  // Running the ropes, from the fifth book. The attacker whips the opponent and
+  // waits for them, or is whipped, gets under the arm and comes back at them.
+  // Whichever it is, the attacker is the one left standing.
+  function chase(m, { offense, ai }, { index, member }) {
+    let seed = 2166136261;
+    for (const ch of ["ropes", m.context.week, m.index, index, ...m.teams.flat().map((a) => a.uid)].join("|"))
+      seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    random();
+    const w = m.context.workers[offense * m.teams[offense].length + member];
+    const kind = discipline(w.style);
+    // Leaping over somebody at a sprint takes spring, and something left.
+    const spring = (kind === "air" || kind === "show" || kind === "strike") && ai.energy[offense] > 0.3;
+    const roll = random();
+    const pass = roll < (ai.swing ? 0.62 : 0.4) ? "duck" : spring && random() < 0.7 ? "frog" : "drop";
+    // `leg` is the seconds from the ropes to the middle, whatever the ring.
+    return { pass, leg: 0.86, seed: seed % 9973 };
+  }
+
   // The first part of a reversal belongs to the original attacker. Keep
   // the desk, chapter times and control statistics on the same switch.
   function turnover(b) {
@@ -523,6 +553,29 @@
       return b.count
         ? "Both are back in before the count of ten."
         : who + " brings the fight back into the ring.";
+    }
+    if (b.chase) {
+      const t = (u - b.hits[0][0]) * b.length,
+        { pass, leg } = b.chase;
+      if (t >= 0)
+        return pass === "duck"
+          ? who +
+              (named
+                ? ` comes back and takes ${rival} down with a clothesline.`
+                : ` runs right through ${rival}.`)
+          : who + (named ? ` cuts ${rival} down with a clothesline.` : ` cuts ${rival} down.`);
+      if (t >= -leg)
+        return pass === "duck" ? `${who} hits the far ropes.` : `${rival} comes back off the ropes.`;
+      if (t >= 0.12 - 2 * leg)
+        return {
+          drop: `${who} drops flat and ${rival} has to go over.`,
+          frog: `${who} leaps clean over ${rival}.`,
+          duck: `${who} ducks under the arm.`,
+        }[pass];
+      if (t >= -3 * leg - 1.2)
+        return pass === "duck"
+          ? `${rival} sends ${who} into the ropes.`
+          : `${who} sends ${rival} into the ropes.`;
     }
     // These say what is happening from the first contact, before the general lines.
     const left = (b.landing - u) * b.length;
@@ -729,5 +782,5 @@
     }
     return { lead, energy: percent(last.ai.after), line, view: view ?? line, phase: "Closing" };
   }
-  window.RingsideAI = Object.freeze({ context, plan, trade, blows, summary, desk });
+  window.RingsideAI = Object.freeze({ context, plan, trade, chase, blows, summary, desk });
 })();

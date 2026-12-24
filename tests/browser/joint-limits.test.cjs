@@ -214,14 +214,16 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       }
   }
 
-  // And the exchanges of blows of a match booked with the latest move book.
+  // And the exchanges of blows and rope runs of a match booked with the latest
+  // move book.
   let blows = 0;
+  const runs = new Set();
   for (const [n, pairing] of pairings.entries()) {
     const rigs = pairing.map(([name, bulk, height]) => {
       const joints = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
       return { joints, scale: new Vector3(bulk, height, 1), limbs: limbs(joints), hands: hands(joints) };
     });
-    const workers = ["Striker", n ? "Brawler" : "Powerhouse"].map((style) => ({
+    const workers = ["High flyer", n ? "Brawler" : "Powerhouse"].map((style) => ({
       style,
       technique: 62,
       momentum: 60,
@@ -233,12 +235,18 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       both = [M.timeline(booked, 0), M.timeline(booked, 1)];
     for (let k = 17 * 15; k < program.closing * 15; k++) {
       const frame = program.at(k / 15);
-      if (!frame.beat?.trade) continue;
-      blows++;
-      inspect(rigs, activePoses(booked, both, rigs, frame, M), `blows ${n} t=${(k / 15).toFixed(2)}`);
+      if (!frame.beat?.trade && !frame.beat?.chase) continue;
+      if (frame.beat.trade) blows++;
+      else runs.add(frame.beat.chase.pass);
+      inspect(
+        rigs,
+        activePoses(booked, both, rigs, frame, M),
+        `${frame.beat.chase?.pass ?? "blows"} ${n} t=${(k / 15).toFixed(2)}`,
+      );
     }
   }
   assert.ok(blows > 1500, "the fixture has plenty of them");
+  assert.deepEqual([...runs].sort(), ["drop", "duck", "frog"], "and every way of running the ropes");
 
   const limits = {
     "knee flexion": 0.5,

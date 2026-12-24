@@ -101,7 +101,7 @@ export function runUp(p, path, beat, u, scale, wear) {
   return p;
 }
 
-function sweep(p, t) {
+export function sweep(p, t) {
   const load = pulse(t, -0.6, -0.27, -0.105, 0.005);
   const swing = pulse(t, -0.285, -0.025, 0.09, 0.48);
   const follow = pulse(t, 0.04, 0.29, 0.465, 0.93);
@@ -130,6 +130,15 @@ export function clothesline(p, lead, { u, beat }) {
   const track = pulse(u, 0.18, 0.402, 0.678, 0.704);
   p.look += 0.424 * track;
   p.twist += 0.195 * pulse(u, 0.215, 0.418, 0.601, 0.679);
+  knockDown(p, beat, u);
+}
+
+// Off their feet and on to the back, a moment lying there, and up again by way
+// of one hand and one knee. The boots of somebody standing still are the last
+// to leave the canvas, so the body goes back `travel` metres over them. A runner
+// goes on by that much instead, with the feet already in the air.
+export function knockDown(p, beat, u, { travel: carry = 0.594, running = false } = {}) {
+  const t = sinceHit(beat, u);
   const elapsed = (u - beat.landing) * beat.length;
   const fall = Math.max(0, Math.min(1, t / ((beat.landing - beat.hits[0][0]) * beat.length)));
   // The strike comes late in the exchange. Stay down a beat longer, more
@@ -155,8 +164,9 @@ export function clothesline(p, lead, { u, beat }) {
   const height = mix(0.915, mat, fall ** 2);
   // Rise where the fall ended. The handover into the next exchange walks
   // back in on planted boots, where a return here would glide on one knee.
-  const travel = 0.594 * smooth(t, 0, 0.48);
-  p.x -= travel;
+  const travel = carry * smooth(t, 0, 0.48);
+  p.x -= travel * Math.cos(p.yaw);
+  p.z += travel * Math.sin(p.yaw);
   p.y = mix(p.y, height + 0.108 * sit, smooth(t, -0.08, 0) * (1 - recover));
   p.pitch = (-Math.PI / 2) * down - 0.151 * sit + 0.201 * kneel;
   // The chin tucks on contact, then the receiver rolls away from the
@@ -168,8 +178,8 @@ export function clothesline(p, lead, { u, beat }) {
   p.spine = mix(p.spine, 0.015 + 0.129 * roll, flat) + 0.286 * sit + 0.21 * kneel;
   const draw = pulse(g, 0.782, 0.811, 0.84, 0.88);
   const plant = pulse(g, 0.799, 0.853, 0.854, 0.88);
-  const heel = pulse(t, 0, 0.064, 0.093, 0.211);
-  const lift = pulse(t, 0.081, 0.29, 0.299, 0.412);
+  const heel = running ? 0 : pulse(t, 0, 0.064, 0.093, 0.211);
+  const lift = running ? 1.9 * pulse(t, 0, 0.17, 0.2, 0.4) : pulse(t, 0.081, 0.29, 0.299, 0.412);
   for (const i of [0, 1]) {
     const d = i ? -1 : 1;
     const first = d === beat.variant;
