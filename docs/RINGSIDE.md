@@ -1057,7 +1057,29 @@ A wrestler used to be back on their feet about two seconds after every big landi
 
 `ringside-down.mjs` has the poses and each wrestler's own clock, `ringside-match.js` finds the time and `ringside-ai.js` decides how long and what the other one does. `tests/browser/ringside-down.test.cjs` checks that more damage means longer down, slower up and more failed tries; that older books, the length of the match and the finish are unchanged; the commentary; the TV cut; and in 16, 18 and 20 feet that no limb jumps, the body lies on the mat, nobody leaves the ring, no two parts of the bodies overlap by more than 8 cm, the boots land and do not sink in, no planted boot slides, and that any moment gives the same picture when you come back to it.
 
-Known limits. In the first 1.3 seconds after a back-to-back driver a shin and an arm press up to 10 cm into each other. A boot goes up to 9 cm into the body it lands on, and may stop up to 22 cm short on a small opponent. The physics lasts about a second; after that the lying wrestler moves on authored poses. The referee does not count when both are down. Nobody drops an elbow on somebody lying there or drags them up by the head yet. It was checked in headless software WebGL, not on a graphics card.
+Known limits. In the first 1.3 seconds after a back-to-back driver a shin and an arm press up to 10 cm into each other. A boot goes up to 9 cm into the body it lands on, and may stop up to 22 cm short on a small opponent. The physics lasts about a second; after that the lying wrestler moves on authored poses. The referee does not count when both are down. Nobody drags them up by the head yet; elbows and knees are dropped on them from move book 6, [below](#beating-on-somebody-who-is-down). It was checked in headless software WebGL, not on a graphics card.
+
+### Beating on somebody who is down
+
+The time a wrestler spends flat on their back is a chance for the other one, and a risk. In **Full match**, open **Moves / practice**, pick a clothesline or a chokeslam from the second half of the match under **Timeline**, and watch on **Broadcast**. Not every fall has one: play a few.
+
+| What happens | What to look for |
+| --- | --- |
+| **Elbow drop** | The one standing lines it up, cocks the arm with the fist at the chest, and falls on both knees beside the ribs with the point of the elbow in the chest. The one underneath jolts: head and legs come up off the mat, and a hand goes up. |
+| **Both knees** | Arms out, a short hop, and both knees come down on the body. They slide off to the mat and stand up one foot at a time. |
+| **Rolling out of the way** | Somebody who is about to take the match over does not wait for it. They tuck their arms in and roll once, away from the one coming down, who hits the mat with the elbow or both knees and stays there holding it. The one who rolled is on their feet first and waiting. |
+
+**Who rolls.** Only a wrestler whose turn it is next: the next exchange already belongs to them, or it is the last fall before they win. So a roll is always a change of momentum, and the match never gives it to somebody who then goes on losing. The desk moves **In control** to them at the moment the other one hits the mat, the crowd comes up, and the commentary says who rolled and who is up first.
+
+**How often.** Over 40 simulated matches under move book 6 there were 56 drops that landed, 36 that missed and 71 lots of boots, out of about 690 falls. Nothing is dropped on somebody face down, or after a driver or a cutter, where both are down.
+
+**It changes nothing else.** The drop happens inside the time the wrestler was going to lie there anyway. The match is as long as it was, the bell comes at the same second and the result is the one that was booked. Because one wrestler is down for longer or shorter, a match can have up to five exchanges fewer than under book 5.
+
+**Which matches show it.** Shows booked from now on, which are saved with move book 6, and **World shows**. Shows booked earlier and archived reports play back exactly as they did.
+
+`ringside-ai.js` decides whether there is a drop, which one, and whether it misses. `ringside-match.js` gives somebody who rolled their short clock and adds the sound. `ringside-down.mjs` has the poses: `dropping` for the one coming down, `takeDrop` for the one under it and `rollAway` for the roll. `tests/browser/ground-attacks.test.cjs` checks, over 40 matches, that drops only happen to somebody lying face up with time left to get up; that only the next one to attack rolls, that they are up first and the desk and commentary say so; that the length, the bell and the finish match book 5; and, in 16, 18 and 20 feet over two of each kind of drop on different pairs of builds, a sixtieth of a second at a time, that no limb jumps, no planted boot slides, nobody goes under the mat or leaves the ring, the elbow or knee lands within 30 cm of the line of the body, a roll gets at least 30 cm clear, both are back on their feet, and the same moment always gives the same picture. `tests/browser/joint-limits.test.cjs` runs its two matches under book 6, so knees, elbows, hips and forearms are checked through the drops as well.
+
+Known limits. At the moment it lands the forearm and the near thigh can be up to 13 cm into the body under them, and the attacker's head pushes them up off the chest by a few centimetres straight after. An elbow or a knee can land up to 26 cm to one side of the middle of the chest on a much bigger or smaller opponent. The one who rolls always rolls once, the same way, away from the attacker; there is no kick-up and no roll towards the ropes. The landing of a miss is authored, not physics. Checked in headless software WebGL, on contact sheets of an elbow that lands, an elbow that misses and both knees landing; a miss with both knees was only measured, not looked at.
 
 ### Fight at ringside
 
@@ -1086,7 +1108,7 @@ Two of the [underground leagues](WORLD_SHOWS.md#underground-leagues) have a ring
 | Ring | What is different |
 | --- | --- |
 | **No ropes** | A bare platform of boards with the canvas nailed over it. Nobody can run the ropes, hang on to them or reach for them to break a hold, so fights stay in the middle until somebody goes off the edge. They fall back over it, land flat on the concrete and are followed down. The rest is the [fight at ringside](#fight-at-ringside), against the fence. It happens in nearly every match. |
-| **Eight sides and a cage** | Wire between eight padded posts, 1.85 metres high. A whip across the ring ends at the wall, which gives a little and does not send anybody back. The charge that follows lands, or crashes into the wire when the other one slips out. An exchange of blows can end with a back against a post. Nobody leaves, and there are no rope breaks. |
+| **Eight sides and a cage** | Wire between eight padded posts, 1.85 metres high. A whip across the ring ends at the wall: they hit it and stop, and it does not send anybody back. The charge that follows lands, or crashes into the wire when the other one slips out. An exchange of blows can end with a back against a post. Nobody leaves, and there are no rope breaks. |
 | **Off the top of the cage** | A flyer's finish goes up the wire on to the top of a post, stands there and dives, 45 cm higher than from the top turnbuckle. |
 
 **It takes more out of them.** Somebody thrown off on to concrete, or driven into the cage, loses more energy than from the same thing in a padded ring and [lies there longer](#time-on-the-mat). The winner, the length of the match and the way it ends stay as they were booked.
