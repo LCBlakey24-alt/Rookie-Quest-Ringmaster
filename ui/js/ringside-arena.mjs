@@ -41,6 +41,7 @@ import { fireworks, openingView } from "./ringside-fireworks.mjs";
 import { photograph } from "./ringside-photos.mjs";
 import { rgbOf } from "./show-graphics.mjs";
 import { programme } from "./show-reel.mjs";
+import { clearView } from "./ringside-clearview.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
 // their posts. The contact wave and release are analytic to support replay.
@@ -121,6 +122,7 @@ const eighth = Math.PI / 4;
 // How far out a cage's panels stand, and how high.
 const cageLine = () => 2.66 + plan.grow,
   cageTop = 3.848;
+const spot = new T.Vector3();
 function ring(scene, show, hall) {
   const levels = [0.434, 0.858, 1.307];
   const kit = ringKit(show, levels);
@@ -180,10 +182,19 @@ function ring(scene, show, hall) {
   const top = -deepest - 0.04;
   box(hang.base * 2, top + 1.023, hang.base * 2, base, 0, (top - 1.023) / 2, 0, Math.PI / 4);
   const skirt = apronCloth(kit.apron, add);
-  const walls = [],
-    nearPost = [],
-    ropes = [],
-    corners = [];
+  // Ropes, corners and the cage make way for the wrestlers behind them.
+  const view = clearView();
+  const strands = kit.ropes.map((material) => view.strands(material));
+  const ropes = [],
+    corners = [],
+    hardware = [];
+  function stand(i, mesh) {
+    mesh.traverse((part) => {
+      if (!part.isMesh) return;
+      part.material = view.whole(part.material);
+      hardware[i].parts.push(part);
+    });
+  }
   for (let i = 0; i < 4; i++) {
     const angle = (i * Math.PI) / 2,
       x = Math.sin(angle),
@@ -192,60 +203,40 @@ function ring(scene, show, hall) {
       u = Math.sin(a),
       v = Math.cos(a);
     const column = add(...kit.post, x * post.out, 0, z * post.out, angle);
-    if (i === 0) nearPost.push(column);
-    const wire = new T.MeshBasicMaterial({
-      map: mesh,
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-      side: T.DoubleSide,
-    });
+    hardware.push({ column, parts: [] });
+    stand(i, column);
     // A cage stands on the edge of the ring. Its corner poles slot on to the
     // tops of the posts, and the panels run from one to the next.
+    const wire = view.wall(
+      new T.MeshBasicMaterial({ map: mesh, transparent: true, opacity: 0.5, side: T.DoubleSide }),
+    );
     const out = cageLine(),
       wide = 5.36 + 2 * plan.grow;
     add(new T.PlaneGeometry(wide, cageTop), wire, u * out, cageTop / 2, v * out, a, fence);
     box(wide + 0.02, 0.077, 0.081, metal, u * out, cageTop - 0.03, v * out, a, fence);
-    const pole = metal.clone();
-    pole.transparent = true;
-    add(
-      new T.CylinderGeometry(0.052, 0.056, cageTop - post.top + 0.1, 10),
-      pole,
-      x * post.out,
-      (cageTop + post.top) / 2,
-      z * post.out,
-      0,
-      fence,
-    );
-    walls.push([wire, u, v, pole, x, z]);
-    for (const y of levels) {
-      const pad = add(kit.pad, kit.pads[levels.indexOf(y)], x * pads.out, y, z * pads.out, angle);
+    const pole = new T.CylinderGeometry(0.052, 0.056, cageTop - post.top + 0.1, 10);
+    stand(i, add(pole, metal, x * post.out, (cageTop + post.top) / 2, z * post.out, 0, fence));
+    levels.forEach((y, level) => {
+      const pad = add(kit.pad, kit.pads[level], x * pads.out, y, z * pads.out, angle);
       corners.push([pad, y, x]);
-      if (i === 0) nearPost.push(pad);
+      stand(i, pad);
+      const [solid, faint] = strands[level];
       const rope = add(
         new T.CylinderGeometry(0.016, 0.016, 4.95 + 2 * plan.grow, 12, 32, true),
-        kit.ropes[levels.indexOf(y)],
+        solid,
         u * ropeLine,
         y,
         v * ropeLine,
         a,
       );
       rope.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
-      // The low camera looks through the near ropes during kicks. Leave a
-      // faint foreground strand so the point of contact is still readable.
-      const solid = rope.material;
-      const faded = v > 0 ? solid.clone() : null;
-      if (faded) Object.assign(faded, { transparent: true, opacity: 0.09, depthWrite: false });
-      ropes.push({ rope, solid, faded, u, v, y, base: rope.geometry.attributes.position.array.slice() });
+      ropes.push({ rope, u, v, y, base: rope.geometry.attributes.position.array.slice() });
       rope.rotation.order = "YXZ";
       rope.rotation.z = Math.PI / 2;
-    }
+      rope.add(new T.Mesh(rope.geometry, faint));
+    });
   }
   for (const { x, z, a } of stairSpots()) add(...kit.stairs, x, -1.02, z, a).name = "Ring steps";
-  // A long lens behind the near corner otherwise puts a post directly
-  // over the impact. Take the whole post out of the shot instead of cutting
-  // off ropes halfway across it with the camera's near plane. Even a faint
-  // one shows, as the ghost of a turnbuckle lying on the pale canvas.
   return {
     fence,
     cloth,
@@ -255,36 +246,22 @@ function ring(scene, show, hall) {
     sponsor: kit.sponsor,
     cover: kit.cover,
     mat: kit.look,
-    // The near post's screen leaves the shot with the post.
-    dress: ([near]) => nearPost.push(near),
-    adapt(camera, ringside, clearCorner, veiled = 0) {
-      for (const mesh of nearPost) {
-        mesh.visible = !clearCorner;
-        veil(mesh, veiled);
-      }
-      for (const { rope, solid, faded } of ropes) {
-        if (faded) rope.material = ringside || clearCorner ? faded : solid;
-      }
-      if (!fence.visible) return;
-      for (const [wall, x, z, pole, u, v] of walls) {
-        wall.opacity = camera.position.x * x + camera.position.z * z > cageLine() ? 0.074 : 0.52;
-        pole.opacity = camera.position.x * u + camera.position.z * v > post.out ? 0.27 : 1;
-      }
+    // A post's screens leave the shot with the post.
+    dress: (screens) => screens.forEach((screen, i) => stand(i, screen)),
+    // Clear the view of these people from where the camera is now.
+    adapt(camera, actors = []) {
+      view.look(camera, actors);
+      hardware.forEach(({ column, parts }, i) => {
+        const { x, z } = column.getWorldPosition(spot);
+        const show = view.corner(i, x, z, fence.visible ? cageTop : post.top);
+        for (const part of parts) {
+          part.visible = show > 0.02;
+          part.material.blendAlpha = show;
+          part.material.depthWrite = show > 0.98;
+        }
+      });
     },
   };
-}
-
-// See through something that stands in front of the action, by this much.
-function veil(object, amount) {
-  object.traverse((mesh) => {
-    if (!mesh.isMesh) return;
-    const own = (mesh.userData.solid ??= mesh.material);
-    if (!amount) return void (mesh.material = own);
-    const glass = (mesh.userData.glass ??= Object.assign(own.clone(), { transparent: true }));
-    glass.color?.copy(own.color);
-    glass.opacity = 1 - 0.84 * amount;
-    mesh.material = glass;
-  });
 }
 
 // Shots are evaluated by time, so changing camera on pause never advances a move.
@@ -434,8 +411,6 @@ function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
   if (mode === "overhead" && w) camera.up.set(-Math.sin(angle), 0, -Math.cos(angle));
   camera.lookAt(centre + (x - centre) * turn, aim, z * turn);
   camera.up.set(0, 1, 0);
-  // The near ropes and post would cross the finish, the count or the bell.
-  return directed && t > 15.29;
 }
 // The historical report stores the official's billing, independent of today's staff.
 export function refereeCast(name) {
@@ -690,7 +665,7 @@ export function arena(show) {
     camera.updateProjectionMatrix();
     camera.position.set(...view.from);
     camera.lookAt(axis.set(...view.aim));
-    set.adapt(camera, false, false);
+    set.adapt(camera);
     house.dimmed(width === 1280);
     const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
     stands.lift = view.light * (1 + 0.35 * glow);
@@ -865,9 +840,7 @@ export function arena(show) {
     // The skirt swings after each landing. Its slow flutter in the hall's
     // air is ambient motion, so it follows the reduced-motion setting.
     set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
-    let clearCorner = false,
-      veiled = 0,
-      opened = 1;
+    let opened = 1;
     const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
     const directed = mode === "broadcast" || mode === "impact";
     screen.dataset.shot = practice ? "practice" : walk ? "entrance" : mode;
@@ -877,7 +850,6 @@ export function arena(show) {
       camera.updateProjectionMatrix();
       camera.position.set(x * 0.76, 1.57, z + 3.91);
       camera.lookAt(x, 0.94, z);
-      clearCorner = true;
     } else if (walk) {
       // Track the runway, not each bounce of the hips.
       const wide = screen.dataset.angle === "arena";
@@ -918,14 +890,11 @@ export function arena(show) {
           camera.near = 0.075;
           camera.updateProjectionMatrix();
         }
-        clearCorner = true;
         screen.dataset.shot = close.shot;
       } else {
         const away = outside ? outsideFocus(beat, sample.u, action) : null;
         if (mode === "arena") zoom(wideMatch(house.room, house.screenTop).lens);
-        clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house, away);
-        // From the hard camera the near post stands in front of a fight on that side.
-        if (mode === "hard" && away?.x > 0) veiled = away.lit;
+        direct(camera, m, t, action, screen, M, sample.coverStyle, house, away);
       }
       if (finale && directed) {
         const at = (i) => cast[i].body.position;
@@ -940,14 +909,12 @@ export function arena(show) {
           aim = camera.getWorldDirection(axis).multiplyScalar(4.2).add(from);
         camera.position.set(...view.from).lerp(from, 1 - view.blend);
         camera.lookAt(aim.lerp(subject.set(...view.aim), view.blend));
-        clearCorner = true;
         screen.dataset.shot = view.name;
       }
       const aisle = outside && (directed || mode === "mat") && outsideShot(beat, sample.u, mode);
       if (aisle || (!close && beat?.key && directed)) {
         const view = aisle || broadcastShot(beat, sample.u, action, clock);
         if (aisle) screen.dataset.shot = "ringside";
-        clearCorner = !aisle;
         camera.position.set(...view.from);
         camera.lookAt(...view.aim);
       }
@@ -977,8 +944,15 @@ export function arena(show) {
         camera.position.y -= jolt;
       }
     }
-    const low = !walk && !practice && screen.dataset.angle === "mat" && screen.dataset.shot !== "ringside";
-    set.adapt(camera, low, clearCorner, veiled);
+    set.adapt(
+      camera,
+      cast.filter(
+        ({ body }, i) =>
+          body.visible &&
+          i < cast.length - 1 &&
+          (walk || practice || i % partnerCount === active || (finale && +(i >= partnerCount) === m.winner)),
+      ),
+    );
     let detailed = 0;
     for (const actor of cast) {
       const close =

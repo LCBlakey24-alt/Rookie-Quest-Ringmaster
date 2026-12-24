@@ -5,6 +5,7 @@
 // A worn belt follows the hips on the wearer's own skeleton. A held belt is a
 // strip of leather bent between two hands, worked out again on every frame.
 import * as T from "../vendor/three/three.module.min.js";
+import { fleshUniforms, rigJoint } from "./ringside-flesh.mjs";
 import { castLayer, keyLight } from "./ringside-keylight.mjs";
 
 const art = { width: 480, height: 286, centre: 242 };
@@ -251,20 +252,20 @@ function lay(g, list, place) {
 
 const vertexShader = `
 #ifdef WORN
-uniform mat4 bones[BONES];
 attribute vec4 weights, joints;
 #endif
+${fleshUniforms}
 attribute vec3 belt;
 varying vec3 n, world, tag;
 void main(){
   mat4 bone=mat4(1.);
   #ifdef WORN
-  bone=bones[int(joints.x)]*weights.x+bones[int(joints.y)]*weights.y+
-       bones[int(joints.z)]*weights.z+bones[int(joints.w)]*weights.w;
+  bone=jointed(joints,weights);
   #endif
   tag=belt;
-  vec4 here=modelMatrix*bone*vec4(position,1.);
-  n=(normalMatrix*mat3(bone)*normal)*mat3(viewMatrix);
+  mat4 whole=modelMatrix*bone;
+  vec4 here=whole*vec4(position,1.);
+  n=faced(whole,normal);
   world=here.xyz;
   gl_Position=projectionMatrix*viewMatrix*here;
 }`;
@@ -382,7 +383,7 @@ function dispose(mesh) {
 // lies over the hollow of the back and never sinks into the stomach.
 export function waistline(geometry, scale, level = 1) {
   const { position, joints, weights } = geometry.attributes;
-  const seat = 0.104 / scale.y;
+  const seat = geometry.userData.waist - 0.022;
   const near = [];
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
@@ -392,7 +393,7 @@ export function waistline(geometry, scale, level = 1) {
     const w = [0, 0, 0];
     let arm = 0;
     for (let j = 0; j < 4; j++) {
-      const joint = joints.getComponent(i, j),
+      const joint = rigJoint(joints.getComponent(i, j)),
         share = weights.getComponent(i, j);
       if (joint < 3) w[joint] += share;
       else if (joint < 8 || (joint > 10 && joint < 14) || joint > 16) arm += share;
@@ -485,7 +486,7 @@ export function wearBelt(actor, level, map) {
   g.setAttribute("joints", new T.BufferAttribute(joints, 4));
   g.setAttribute("weights", new T.BufferAttribute(weights, 4));
   const { light, bones } = shared(actor);
-  const mesh = finish(g, map, light, { WORN: 1, BONES: bones.value.length }, { bones });
+  const mesh = finish(g, map, light, { WORN: 1 }, { bones });
   actor.body.add(mesh);
   return mesh;
 }

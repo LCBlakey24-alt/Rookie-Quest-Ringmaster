@@ -380,8 +380,11 @@ const driver = {
         [-0.55, 0.32, 0.72, 0.18],
         [-0.3, 0.16, 0.34, 0.42],
         [0.1, 0.16, 0.34, 0.42],
+        // Off the mat, round the outside of the thigh and on to the knee.
         [0.4, 0.4, 0.05, 0.1],
-        [1.3, 0.28, 0.1, 0.4],
+        [0.86, 0.46, 0.1, 0.04],
+        [1.24, 0.5, 0.34, 0.26],
+        [1.55, 0.3, 0.34, 0.38],
         [2.2, 0.185, 0.38, 0.44],
       ],
       [
@@ -397,7 +400,9 @@ const driver = {
         [-0.3, -0.16, 0.34, 0.42],
         [0.1, -0.16, 0.34, 0.42],
         [0.4, -0.4, 0.05, 0.1],
-        [1.3, -0.28, 0.1, 0.4],
+        [0.8, -0.46, 0.1, 0.04],
+        [1.14, -0.52, 0.34, 0.26],
+        [1.55, -0.3, 0.26, 0.4],
         [2.2, -0.186, 0.495, 0.27],
       ],
     ],
@@ -634,8 +639,10 @@ const cutter = {
         [-0.1, 0.2, 0.5, 0.24],
         [0.05, 0.62, 0.34, -0.06],
         [0.5, 0.26, 0.4, 0.34],
-        [0.9, 0.34, 0.12, 0.3],
-        [1.4, 0.28, 0.1, 0.4],
+        // Reach forward past the outside of the knees to rock up on to the feet.
+        [0.66, 0.52, 0.5, 0.36],
+        [0.95, 0.52, 0.28, 0.42],
+        [1.35, 0.36, 0.3, 0.42],
         [2.2, 0.185, 0.38, 0.44],
       ],
       [
@@ -652,8 +659,9 @@ const cutter = {
         [-0.1, -0.2, 0.72, 0.16],
         [0.05, -0.2, 0.7, 0.16],
         [0.5, -0.28, 0.44, 0.34],
-        [0.9, -0.34, 0.12, 0.3],
-        [1.4, -0.28, 0.1, 0.4],
+        [0.66, -0.52, 0.5, 0.36],
+        [0.95, -0.52, 0.28, 0.42],
+        [1.35, -0.36, 0.3, 0.42],
         [2.2, -0.186, 0.495, 0.27],
       ],
     ],
@@ -933,14 +941,14 @@ const act = { spinebuster: spinebusterPose, driver: driverPose, cutter: cutterPo
 // ropes, the other shoulder and the opposite turn.
 export function flip(p) {
   p.z *= -1;
-  for (const key of ["yaw", "twist", "look"]) p[key] *= -1;
+  for (const key of ["yaw", "twist", "look", "chestRoll", "hipYaw", "hipRoll"]) if (p[key]) p[key] *= -1;
   for (const key of ["hands", "feet", "elbows", "knees"]) {
     p[key].reverse();
     for (const q of p[key]) q.x *= -1;
   }
   p.toe = [-p.toe[1], -p.toe[0]];
   // A hand's roll is already counted from its own side of the body.
-  for (const key of ["shoe", "roll", "curl", "tension"]) p[key].reverse();
+  for (const key of ["shoe", "roll", "curl", "tension", "flex"]) p[key]?.reverse();
   return p;
 }
 
@@ -1137,6 +1145,8 @@ function spinebusterGrips(a, b, t) {
 }
 
 function driverGrips(a, b, t) {
+  // Getting up, the palms stay flat until well clear of the mat.
+  a.actor.p.posting = [0, 0].fill(span(t, 0.3, 0.5, 1.3, 1.7));
   // The kicking leg stays in the attacker's hands: at the belly, then on the
   // hip as they turn underneath. The other one hooks round as it leaves the
   // canvas. Both boots hang in front of the thighs until the tip over.

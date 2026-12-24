@@ -47,6 +47,10 @@ export function hairFall(chest, height, out = [0, 0, 0, 0]) {
 export const hairUniforms = `
 uniform vec4 fall;
 uniform float strands;
+// Height and depth of the back of the neck where a collar closes round it. Hair
+// below that is inside the jacket.
+uniform vec2 collar;
+varying float tucked;
 vec3 swing(vec3 v,float angle){
   vec3 k=vec3(fall.x,0.,fall.y);
   float c=cos(angle),s=sin(angle);
@@ -55,6 +59,7 @@ vec3 swing(vec3 v,float angle){
 
 // Runs on the hair mesh only. `bone` holds the head's matrix on the way in.
 export const hairVertex = `
+  tucked=collar.x-.06*smoothstep(0.,.12,position.z-collar.y)-position.y;
   if(strands>0.){
     float depth=eyeLine-position.y;
     float loose=smoothstep(${roots.toFixed(3)},${free.toFixed(3)},depth);
@@ -62,5 +67,5 @@ export const hairVertex = `
     float angle=fall.z*smoothstep(${roots.toFixed(3)},${(free + 0.1).toFixed(3)},depth);
     shaped=nape+swing(shaped-nape,angle);
     facing=swing(facing,angle);
-    bone=bones[4]*(1.-loose)+bones[2]*loose;
+    bone=jointed(4.)*(1.-loose)+jointed(2.)*loose;
   }`;

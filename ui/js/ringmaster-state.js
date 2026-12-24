@@ -748,6 +748,19 @@
     female: Object.freeze(["Singlet", "Top and tights"]),
   });
   const studioBeards = Object.freeze(["None", "Stubble", "Full"]);
+  // The faces and haircuts of the ring model, named as in ringside-face.mjs.
+  // Designs signed before these were choices keep the ones their ID gives them.
+  const studioFaces = Object.freeze({
+    male: Object.freeze(["Slab", "Hawk", "Anvil", "Ace", "Titan", "Flash", "Veteran", "Boulder", "Matador", "Rhino"]),
+    female: Object.freeze(["Valkyrie", "Siren", "Lotus", "Queen", "Fury", "Comet", "Matron", "Panther"]),
+  });
+  const studioCuts = Object.freeze({
+    Crest: Object.freeze(["Tousled", "Curls", "Tight coils", "Locs", "Slicked back", "Pixie", "Fringe"]),
+    Crop: Object.freeze(["Combed", "Tousled", "Tight coils", "Slicked back", "Pixie", "Bob"]),
+    Long: Object.freeze(["Waves", "Shag", "Ringlets", "Braids", "Ponytail", "Straight"]),
+    Shaved: Object.freeze(["Buzz cut", "Bald"]),
+    Mask: Object.freeze([]),
+  });
   const studioStyles = Object.freeze([
     "High flyer",
     "Luchador",
@@ -804,6 +817,8 @@
           (w.hairColour !== undefined && !colour(w.hairColour)) ||
           !colour(w.skin) ||
           !["Mask", "Crest", "Long", "Shaved", "Crop"].includes(w.hair) ||
+          (w.head !== undefined && !studioFaces[w.frame === "female" ? "female" : "male"].includes(w.head)) ||
+          (w.cut !== undefined && !studioCuts[w.hair].includes(w.cut)) ||
           (w.frame !== undefined && !["male", "female"].includes(w.frame)) ||
           !["Lean", "Athletic", "Heavy"].includes(w.build) ||
           !["Professional", "Ambitious", "Loyal", "Arrogant"].includes(w.personality) ||
@@ -1201,7 +1216,7 @@
     validateSave,
     stageDesignProblem,
     stagePicture,
-    studio, setTheme, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, scheduledShow, showArtwork,
+    studio, setTheme, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, studioFaces, studioCuts, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,
     PRODUCTION_MODULES,

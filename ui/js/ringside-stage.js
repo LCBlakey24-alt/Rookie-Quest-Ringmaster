@@ -158,18 +158,6 @@
             510,
             true,
           );
-          text(
-            team
-              .map((a) => a.look.style)
-              .join("  /  ")
-              .toUpperCase(),
-            x,
-            591,
-            21,
-            silver,
-            "center",
-            504,
-          );
         }
         text("VS", 634, 370, 90, colour, "center", 135, true);
       }
@@ -283,7 +271,6 @@
         rect(x, 604, dir * 324, 4, lead ? gold : actor.look.gear);
         headshot(actor, x + (side ? -80 : 6), 614, 74);
         text(actor.name.toUpperCase(), gutter, 638, 23, cream, align, 223, true);
-        text(actor.look.style, gutter, 663, 16, silver, align, 108);
         text("ENERGY  " + energy + "%", x + dir * 313, 663, 16, shade, side ? "left" : "right", 107);
         rect(gutter, 673, dir * 223, 7, "#060d1a");
         rect(gutter, 673, (dir * 223 * energy) / 100, 7, shade);
@@ -400,8 +387,7 @@
           rect(x, 625, dir * 312, 66, "#09111ee6");
           rect(x, 622, dir * 312, 3, actor.look.gear);
           headshot(actor, x + (side ? -66 : 4), 628, 60);
-          text(actor.name.toUpperCase(), x + dir * 77, 657, 21, cream, side ? "right" : "left", 222, true);
-          text(actor.look.style, x + dir * 77, 677, 14, silver, side ? "right" : "left", 222);
+          text(actor.name.toUpperCase(), x + dir * 77, 665, 22, cream, side ? "right" : "left", 222, true);
         }
       const onCard = canvas.dataset.camera === "cards" && !entering && !result;
       // As above: with nothing but a move to report, the match has the line.

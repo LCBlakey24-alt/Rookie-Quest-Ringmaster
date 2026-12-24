@@ -364,6 +364,10 @@
       if (ai.kind === "air" && key === "rebound") return who + " makes space to build up speed.";
       if (ai.kind === "mat" && ["drag", "turn", "hold"].includes(key))
         return who + " closes the distance to wrestle inside.";
+      // What somebody is known for belongs in the commentary, never on a board.
+      if (ai.kind === "power" && lifts.includes(key)) return "This is where the power of " + who + " tells.";
+      if (ai.kind === "strike" && ["flurry", "knee", "body"].includes(key))
+        return who + " is a striker first, and steps into range.";
     }
     if (key === "dropkick" && u >= b.landing)
       return who + (named ? " lands the dropkick" : " connects") + ". Both hit the mat.";
