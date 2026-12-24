@@ -119,7 +119,8 @@ export function gearMarks(look, wear, female = false, long = true) {
       else marks.push(mark(main, one, 0, -0.24, 0.12, 0.12));
       marks.push(mark(other, two, 0, -0.24, 0.12, 0.12));
     }
-    if (wear !== "Singlet") marks.push(word("back", 0, 0.03 + up, 0.045, 0.24));
+    // A top carries it higher up, so its tights stay plain behind.
+    if (wear === "Tights") marks.push(word("back", 0, 0.03 + up, 0.045, 0.24));
   }
   if (wear === "Singlet") {
     if (layout === 2 && main === "name") marks.push(mark("name", "front", 0, 0.3 + up, 0.055, 0.24));
