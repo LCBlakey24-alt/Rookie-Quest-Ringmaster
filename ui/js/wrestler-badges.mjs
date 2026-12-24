@@ -26,6 +26,30 @@ const turned = (points, angle, x = 50, y = 50) =>
     }),
   );
 
+// A bar with round ends, and a link of chain made from two of them.
+const stadium = (x, y, half, r) =>
+  around(28, (angle) => {
+    const [px, py] = polar(angle, r, x, y);
+    return [px + Math.sign(px - x || 1) * half, py];
+  });
+const link = (x, y) =>
+  turned(stadium(x, y, 10, 17), -Math.PI / 4, x, y) +
+  turned(stadium(x, y, 9, 8.5).reverse(), -Math.PI / 4, x, y);
+// A body of changing width along a line.
+function ribbon(line, half, n = 60) {
+  const edge = (side) => (_, i) => {
+    const t = i / n,
+      [x, y] = line(t),
+      [ax, ay] = line(t - 0.004),
+      [bx, by] = line(t + 0.004),
+      far = (side * half(t)) / Math.hypot(bx - ax, by - ay);
+    return [x - (by - ay) * far, y + (bx - ax) * far];
+  };
+  const one = Array.from({ length: n + 1 }, edge(1)),
+    two = Array.from({ length: n + 1 }, edge(-1));
+  return poly(...one, ...two.reverse());
+}
+
 const shield = "M50 6L88 16V48C88 70 72 86 50 95C28 86 12 70 12 48V16Z";
 const blade = [
   [47, 4],
@@ -117,9 +141,13 @@ export const badges = {
     "M4 74C10 30 40 10 70 16C92 21 98 42 86 56C86 40 70 34 60 42C50 50 56 68 74 70C82 71 90 70 97 66V94H4Z",
   ],
   serpent: [
-    "M50 5C66 5 76 16 76 30C76 44 66 48 56 54C44 61 42 66 50 70C58 74 72 70 78 62L90 70C82 88 62 95 44 90C24 84 20 60 38 48C50 40 60 38 60 30C60 22 40 20 40 34L26 38C22 18 34 5 50 5Z",
-    "~" + disc(57, 17, 3.4),
-    "+M26 38L40 34L36 46L30 44L26 52Z",
+    ribbon(
+      (t) => [50 + (13 + 17 * (1 - t)) * Math.sin(4.1 * Math.PI * t + 0.25), 93 - 68 * t],
+      (t) => 7.2 * Math.min(1, 0.12 + 1.9 * t) * (1 - 0.18 * t),
+    ),
+    "M58 32C46 32 43 22 47 14C50 8 55 5 62 5C74 5 86 12 92 20C86 28 72 33 58 32Z",
+    "~M66 12L76 15L68 18Z",
+    "+M88 19L97 14L95 20L99 25L88 22Z",
   ],
   spider: [
     disc(50, 62, 17),
@@ -180,9 +208,10 @@ export const badges = {
     "~M34 20H66C64 30 56 36 50 42C44 36 36 30 34 20Z",
   ],
   chain: [
-    "M8 38A22 22 0 0 1 30 16H46V30H30A8 8 0 0 0 30 54H46V68H30A22 22 0 0 1 8 46Z",
-    "M92 54A22 22 0 0 1 70 84H54V70H70A8 8 0 0 0 70 46H54V32H70A22 22 0 0 1 92 54Z",
-    "+M34 40L66 54L62 64L30 50Z",
+    link(24, 74),
+    link(76, 26),
+    "~" + turned(stadium(50, 50, 13, 12), -Math.PI / 4),
+    "+" + turned(stadium(50, 50, 14, 7.5), -Math.PI / 4),
   ],
   raven: [
     "M96 28L76 24C70 12 52 10 44 24C36 38 24 48 4 56L18 60L8 72L26 72L20 88L46 78L54 96L62 78C76 68 78 48 78 38Z",

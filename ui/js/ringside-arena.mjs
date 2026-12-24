@@ -1129,5 +1129,5 @@ export function arena(show) {
   }
   // The Workshop's own calls: what there is room for, and a stage drawn again.
   const { restage, places, room } = house;
-  return { prepare, draw, open, survey, restage, places, room, dispose: () => renderer.dispose() };
+  return { prepare, art: house.art, draw, open, survey, restage, places, room, dispose: () => renderer.dispose() };
 }

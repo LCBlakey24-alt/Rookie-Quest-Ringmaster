@@ -719,6 +719,12 @@
     arm(-1, pose.near || [8, -80]);
     c.restore();
   }
+  // The colour that stands for somebody on a dark card: their gear, or the other
+  // colour on it when that is black.
+  const shows = (hex) =>
+    /^#[0-9a-f]{6}$/i.test(hex ?? "") &&
+    Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) > 84;
+  const tint = (look) => [look.gear, look.second, look.accent].find(shows) ?? look.gear;
   window.RingsideArt = Object.freeze({
     wears,
     beards,
@@ -734,5 +740,6 @@
     haircuts,
     paint,
     shade,
+    tint,
   });
 })();

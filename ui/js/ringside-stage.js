@@ -95,13 +95,36 @@
           const size = tag ? 223 : 360;
           const left = center - size / 2,
             top = tag ? 212 : 134;
-          rect(left - 3, top - 3, size + 6, size + 6, actor.look.gear);
+          rect(left - 3, top - 3, size + 6, size + 6, A.tint(actor.look));
           rect(left, top, size, size, navy);
           headshot(actor, left, top, size);
         }
       });
     }
-    function billing(m, end) {
+    // The card in the wrestlers' own colours, lettering and logos, as it is on the
+    // screens in the building. Their portraits stand in until the models have sat for
+    // their photographs. Without it, or without 3D, the still card below.
+    function ownCard(m, end, t) {
+      if (!art || !optedIn || canvas.dataset.scene === "cards") return false;
+      const winner = end && m.winner >= 0,
+        foot = end ? 91 : 0;
+      c.save();
+      c.translate(0, 67);
+      c.beginPath();
+      c.rect(0, 0, 1280, 653 - foot);
+      c.clip();
+      const s = end ? Math.max(0, t - M.closing) : t;
+      art.paint(c, 1280, 653 - foot, winner ? { card: "winner", team: m.winner, s } : { card: "versus", s });
+      c.restore();
+      if (end) {
+        rect(0, 629, 1280, 91, "#040b17");
+        rect(0, 625, 1280, 3, colour);
+        text(m.finish.toUpperCase(), 640, 686, 32, cream, "center", 1150, true);
+      }
+      return true;
+    }
+    function billing(m, end, t) {
+      if (ownCard(m, end, t)) return;
       const winner = end && m.winner >= 0;
       rect(0, 0, 1280, 720, navy);
       picture(
@@ -115,7 +138,7 @@
       for (const [side, team] of m.teams.entries()) {
         const x = side ? 1280 : 0,
           dir = side ? -1 : 1;
-        const tint = (winner ? m.teams[m.winner] : team)[0].look.gear;
+        const tint = A.tint((winner ? m.teams[m.winner] : team)[0].look);
         poly([x, 68, x + dir * 545, 68, x + dir * 243, 720, x, 720], tint + "46", null);
         for (const offset of [0, 14, 23])
           line(x + dir * (545 + offset), 68, x + dir * (243 + offset), 720, tint, offset ? 2 : 8);
@@ -271,7 +294,7 @@
         const shade = energy < 25 ? "#ff936e" : lead ? gold : silver;
         const gutter = x + dir * 90;
         poly([x, 607, edge, 607, edge + dir * 17, 694, x, 694], lead ? "#263750" : "#13213a", null);
-        rect(x, 604, dir * 324, 4, lead ? gold : actor.look.gear);
+        rect(x, 604, dir * 324, 4, lead ? gold : A.tint(actor.look));
         headshot(actor, x + (side ? -80 : 6), 614, 74);
         text(actor.name.toUpperCase(), gutter, 638, 23, cream, align, 223, true);
         text("ENERGY  " + energy + "%", x + dir * 313, 663, 16, shade, side ? "left" : "right", 107);
@@ -388,12 +411,17 @@
           const x = side ? 1250 : 30,
             dir = side ? -1 : 1;
           rect(x, 625, dir * 312, 66, "#09111ee6");
-          rect(x, 622, dir * 312, 3, actor.look.gear);
+          rect(x, 622, dir * 312, 3, A.tint(actor.look));
           headshot(actor, x + (side ? -66 : 4), 628, 60);
           text(actor.name.toUpperCase(), x + dir * 77, 665, 22, cream, side ? "right" : "left", 222, true);
         }
       const onCard = canvas.dataset.camera === "cards" && !entering && !result;
       // As above: with nothing but a move to report, the match has the line.
+      if (entering && canvas.dataset.camera === "ring" && caption) {
+        const { walk, length } = sample.beat;
+        if (caption(c, art.kit, walk, { s: sample.u * length, length, line: "MAKING THEIR WAY TO THE RING" }))
+          return;
+      }
       const words = (canvas.dataset.camera === "ring" ? sample?.event : sample?.label) ?? M.caption(m, t);
       const billed = words || m.label || "Match";
       if (words) text(
@@ -419,6 +447,8 @@
     // Direction is a pure function of match time so scrubbing does not fire events.
     let last,
       renderer,
+      art = null,
+      caption = null,
       shots,
       context,
       version = 0;
@@ -445,12 +475,21 @@
       const request = ++version;
       optedIn = use3D;
       last = m;
-      renderer = null;
+      renderer = art = null;
       image(behind);
       shots = M.cutaways(m);
       for (const shot of shots) image(shot.file || shot.sheet);
       canvas.dataset.scene = use3D ? "loading" : "cards";
       if (!use3D) return;
+      Promise.all([import("./match-graphics.mjs"), import("./show-strap.mjs")])
+        .then(async ([{ matchGraphics }, { strap }]) => {
+          const next = await matchGraphics(show, m, { motion: window.RingmasterMotion?.enabled() ?? false });
+          if (request !== version) return;
+          caption = strap;
+          art ??= next;
+          update();
+        })
+        .catch(() => {});
       context ??= import("./ringside-arena.mjs").then((mod) => mod.open(show)).catch(() => null);
       context
         .then(async (a) => {
@@ -461,6 +500,7 @@
         .then((a) => {
           if (request !== version) return;
           renderer = a;
+          art = a?.art() ?? art;
           canvas.dataset.scene = a ? "3d" : "cards";
           update();
         });
@@ -488,7 +528,7 @@
       const over = t >= M.closing && !sample?.beat?.finale;
       if (t < 1.5 || over) {
         canvas.dataset.camera = "billing";
-        billing(m, over);
+        billing(m, over, t);
         masthead(index, count);
       } else {
         rect(0, 0, 1280, 720, navy);
