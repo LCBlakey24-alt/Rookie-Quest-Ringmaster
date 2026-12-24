@@ -7,6 +7,7 @@ import { skirt } from "./ringside-apron.mjs";
 import { lookFor } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { blend, ringLook } from "./ring-looks.mjs";
+import { floorLevel, pads, post as upright } from "./ring-plan.mjs";
 import {
   apronPlan,
   hasArt,
@@ -65,11 +66,12 @@ function deck(look, design, logo, sponsors) {
     c.setLineDash([]);
     c.translate(r, r);
     for (let i = 0; i < 4; i++) {
-      // Diffuse contact shadows under each post and the adjacent cables.
-      const shade = c.createRadialGradient(-r + 57, -r + 57, 11, -r + 57, -r + 57, 198);
+      // Diffuse contact shadows round the foot of each post, on the corner itself,
+      // and under the turnbuckles that reach in from it.
+      const shade = c.createRadialGradient(-r + 20, -r + 20, 11, -r + 20, -r + 20, 210);
       shade.addColorStop(0, "#06132999");
       shade.addColorStop(1, "#06132900");
-      disc(c, -r + 57, -r + 57, 198, shade);
+      disc(c, -r + 20, -r + 20, 210, shade);
       c.rotate(tau / 4);
     }
     c.translate(-r, -r);
@@ -172,7 +174,7 @@ function assembly(build) {
     normals = [],
     colours = [],
     indices = [];
-  function piece(geo, colour, x, y, z) {
+  function piece(geo, colour, x = 0, y = 0, z = 0) {
     const { position, normal } = geo.attributes;
     const offset = positions.length / 3;
     const c = new T.Color(colour);
@@ -198,33 +200,59 @@ function assembly(build) {
 const steel = 0x8996a8,
   enamel = 0x303d54;
 
+// One steel tube from a plate on the floor to above the top rope, at the corner
+// of the ring. The frame is bolted to it under the mat, and a turnbuckle at each
+// rope runs in to the pad: an eye on the post, the two bars of the body, and the
+// screws at either end that take up the slack.
 function post(accent, levels, paint) {
+  const { radius, top } = upright,
+    // Pads face outwards along +Z here, so the ring is towards -Z.
+    inner = pads.out + pads.depth / 2 - upright.out,
+    eye = -radius - 0.05;
   return assembly((add) => {
-    const collar = (radius, height, y, col) =>
-      add(new T.CylinderGeometry(radius, radius, height, 24), col, 0, y, 0);
-    collar(0.078, 2.405, 0.319, paint);
-    collar(0.094, 0.056, 1.516, steel);
-    collar(0.096, 0.025, 1.485, accent);
-    collar(0.11, 0.068, 0.043, paint);
-    collar(0.109, 0.017, 0.087, steel);
+    const collar = (r, height, y, col) => add(new T.CylinderGeometry(r, r, height, 24), col, 0, y, 0);
+    const rod = (r, from, to, y, col) =>
+      add(new T.CylinderGeometry(r, r, to - from, 10).rotateX(tau / 4), col, 0, y, (from + to) / 2);
+    collar(radius, top - floorLevel, (top + floorLevel) / 2, paint);
+    collar(radius + 0.016, 0.056, top - 0.006, steel);
+    collar(radius + 0.018, 0.025, top - 0.047, accent);
+    // The plate it stands on, with its bolts, and the frame's bracket.
+    collar(0.13, 0.05, floorLevel + 0.025, steel);
+    collar(radius + 0.02, 0.09, floorLevel + 0.09, paint);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * tau) / 4;
+      add(
+        new T.CylinderGeometry(0.014, 0.014, 0.02, 6),
+        paint,
+        0.107 * Math.sin(a),
+        floorLevel + 0.06,
+        0.107 * Math.cos(a),
+      );
+    }
+    collar(radius + 0.014, 0.11, -0.2, steel);
     for (const y of levels) {
-      collar(0.094, 0.127, y, steel);
-      collar(0.097, 0.076, y, navy);
-      add(new T.BoxGeometry(0.092, 0.089, 0.064), paint, 0, y, -0.088);
-      for (const side of [-1, 1])
-        add(new T.CylinderGeometry(0.026, 0.026, 0.014, 6).rotateZ(tau / 4), steel, 0.1 * side, y, 0);
+      collar(radius + 0.015, 0.1, y, steel);
+      collar(radius + 0.018, 0.05, y, navy);
+      add(new T.BoxGeometry(0.05, 0.062, 0.07), paint, 0, y, -radius - 0.02);
+      add(new T.TorusGeometry(0.024, 0.009, 6, 14).rotateY(tau / 4), steel, 0, y, eye - 0.012);
+      rod(0.0085, inner - 0.02, eye - 0.02, y, steel);
+      const from = inner + 0.03,
+        to = eye - 0.05;
+      for (const d of [-1, 1])
+        add(new T.BoxGeometry(0.009, 0.013, to - from), steel, 0.021 * d, y, (from + to) / 2);
+      for (const z of [from, to]) add(new T.BoxGeometry(0.056, 0.024, 0.022), enamel, 0, y, z);
     }
   });
 }
 
 // Two sets of steps, square to the ring: the top one flat against the skirt
-// and the outside edge level with the corner post. One set is on the ramp's
+// and the outside edge just clear of the corner post. One set is on the ramp's
 // side for whoever has just walked in, the other at the corner across the
 // ring, on the timekeeper's side. Neither is where a fight spills out.
 const flight = { deep: 0.805, wide: 0.94 };
 export function stairSpots() {
   const out = matting.inner + 0.01 + flight.deep,
-    along = canvasWidth / 2 - 0.02 - flight.wide / 2;
+    along = canvasWidth / 2 - 0.15 - flight.wide / 2;
   return [
     [(-3 * tau) / 8, 1],
     [(3 * tau) / 8, -1],
@@ -429,7 +457,7 @@ function lip(half) {
 // Ringside mats in metres: from just outside the skirt's widest swing to
 // beyond the stairs, four panels a side and a square at each corner. The
 // ramp stops short of them.
-export const matting = { inner: 2.79, outer: 4.11, thick: 0.025, seam: 0.008, floor: -1.02 };
+export const matting = { inner: 2.79, outer: 4.11, thick: 0.025, seam: 0.008, floor: floorLevel };
 export function matLayout() {
   const { inner, outer } = matting;
   const panels = [];

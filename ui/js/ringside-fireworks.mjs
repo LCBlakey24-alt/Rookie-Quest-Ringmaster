@@ -5,6 +5,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { ramp, wayHeight } from "./ringside-footwork.mjs";
 import { clearance } from "./hall-plan.mjs";
+import { postSpots } from "./ring-plan.mjs";
 import { displaySize, glows, pyroGlow, pyroPlan, sparks } from "./show-pyro.mjs";
 import { shotAt } from "./show-opening.mjs";
 
@@ -18,7 +19,6 @@ const smooth = (x, a, b) => {
 export function firingPoints(room, screenTop) {
   const deck = ramp.top + room.rise,
     edge = ramp.edge - room.run;
-  const r = 3.54 * Math.SQRT1_2;
   return {
     deck,
     front: edge - 0.4,
@@ -28,12 +28,7 @@ export function firingPoints(room, screenTop) {
     roof: room.outdoors ? 90 : room.roof,
     ramp: wayHeight(room),
     end: room.rampEnd,
-    posts: [
-      [r, 1.5, r],
-      [r, 1.5, -r],
-      [-r, 1.5, r],
-      [-r, 1.5, -r],
-    ],
+    posts: postSpots.map(([x, z]) => [x, 1.5, z]),
   };
 }
 

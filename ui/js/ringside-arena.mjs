@@ -16,6 +16,7 @@ import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
 import { loadBrand } from "./show-brands.mjs";
 import { ringKit, stairSpots } from "./ringside-ring.mjs";
 import { apronEdge, useFloorPlan } from "./hall-plan.mjs";
+import { pads, post, ropeLine } from "./ring-plan.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
@@ -115,6 +116,9 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
 // the way round the ring for the match. Entrances are laid out down the hall,
 // so there the ring turns instead.
 const eighth = Math.PI / 4;
+// How far out a cage's panels stand, and how high.
+const cageLine = 2.66,
+  cageTop = 3.848;
 function ring(scene, show, hall) {
   const levels = [0.434, 0.858, 1.307];
   const kit = ringKit(show, levels);
@@ -185,8 +189,8 @@ function ring(scene, show, hall) {
       a = angle + Math.PI / 4,
       u = Math.sin(a),
       v = Math.cos(a);
-    const post = add(...kit.post, x * 3.54, 0, z * 3.54, angle);
-    if (i === 0) nearPost.push(post);
+    const column = add(...kit.post, x * post.out, 0, z * post.out, angle);
+    if (i === 0) nearPost.push(column);
     const wire = new T.MeshBasicMaterial({
       map: mesh,
       transparent: true,
@@ -194,22 +198,32 @@ function ring(scene, show, hall) {
       depthWrite: false,
       side: T.DoubleSide,
     });
-    add(new T.PlaneGeometry(5.32, 3.85), wire, u * 2.655, 1.92, v * 2.655, a, fence);
-    box(5.34, 0.077, 0.081, metal, u * 2.66, 3.818, v * 2.66, a, fence);
-    const column = metal.clone();
-    column.transparent = true;
-    add(new T.CylinderGeometry(0.052, 0.056, 4.24, 10), column, x * 3.743, 1.72, z * 3.743, 0, fence);
-    walls.push([wire, u, v, column, x, z]);
+    // A cage stands on the edge of the ring. Its corner poles slot on to the
+    // tops of the posts, and the panels run from one to the next.
+    add(new T.PlaneGeometry(5.36, cageTop), wire, u * cageLine, cageTop / 2, v * cageLine, a, fence);
+    box(5.38, 0.077, 0.081, metal, u * cageLine, cageTop - 0.03, v * cageLine, a, fence);
+    const pole = metal.clone();
+    pole.transparent = true;
+    add(
+      new T.CylinderGeometry(0.052, 0.056, cageTop - post.top + 0.1, 10),
+      pole,
+      x * post.out,
+      (cageTop + post.top) / 2,
+      z * post.out,
+      0,
+      fence,
+    );
+    walls.push([wire, u, v, pole, x, z]);
     for (const y of levels) {
-      const pad = add(kit.pad, kit.pads[levels.indexOf(y)], x * 3.314, y, z * 3.314, angle);
+      const pad = add(kit.pad, kit.pads[levels.indexOf(y)], x * pads.out, y, z * pads.out, angle);
       corners.push([pad, y, x]);
       if (i === 0) nearPost.push(pad);
       const rope = add(
         new T.CylinderGeometry(0.016, 0.016, 4.95, 12, 32, true),
         kit.ropes[levels.indexOf(y)],
-        u * 2.44,
+        u * ropeLine,
         y,
-        v * 2.44,
+        v * ropeLine,
         a,
       );
       rope.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
@@ -239,18 +253,34 @@ function ring(scene, show, hall) {
     mat: kit.look,
     // The near post's screen leaves the shot with the post.
     dress: ([near]) => nearPost.push(near),
-    adapt(camera, ringside, clearCorner) {
-      for (const mesh of nearPost) mesh.visible = !clearCorner;
+    adapt(camera, ringside, clearCorner, veiled = 0) {
+      for (const mesh of nearPost) {
+        mesh.visible = !clearCorner;
+        veil(mesh, veiled);
+      }
       for (const { rope, solid, faded } of ropes) {
         if (faded) rope.material = ringside || clearCorner ? faded : solid;
       }
       if (!fence.visible) return;
-      for (const [wall, x, z, column, u, v] of walls) {
-        wall.opacity = camera.position.x * x + camera.position.z * z > 2.655 ? 0.074 : 0.52;
-        column.opacity = camera.position.x * u + camera.position.z * v > 3.743 ? 0.27 : 1;
+      for (const [wall, x, z, pole, u, v] of walls) {
+        wall.opacity = camera.position.x * x + camera.position.z * z > cageLine ? 0.074 : 0.52;
+        pole.opacity = camera.position.x * u + camera.position.z * v > post.out ? 0.27 : 1;
       }
     },
   };
+}
+
+// See through something that stands in front of the action, by this much.
+function veil(object, amount) {
+  object.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const own = (mesh.userData.solid ??= mesh.material);
+    if (!amount) return void (mesh.material = own);
+    const glass = (mesh.userData.glass ??= Object.assign(own.clone(), { transparent: true }));
+    glass.color?.copy(own.color);
+    glass.opacity = 1 - 0.84 * amount;
+    mesh.material = glass;
+  });
 }
 
 // Shots are evaluated by time, so changing camera on pause never advances a move.
@@ -829,6 +859,7 @@ export function arena(show) {
     // air is ambient motion, so it follows the reduced-motion setting.
     set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
     let clearCorner = false,
+      veiled = 0,
       opened = 1;
     const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
     const directed = mode === "broadcast" || mode === "impact";
@@ -886,6 +917,8 @@ export function arena(show) {
         const away = outside ? outsideFocus(beat, sample.u, action) : null;
         if (mode === "arena") zoom(wideMatch(house.room, house.screenTop).lens);
         clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house, away);
+        // From the hard camera the near post stands in front of a fight on that side.
+        if (mode === "hard" && away?.x > 0) veiled = away.lit;
       }
       if (finale && directed) {
         const at = (i) => cast[i].body.position;
@@ -938,7 +971,7 @@ export function arena(show) {
       }
     }
     const low = !walk && !practice && screen.dataset.angle === "mat" && screen.dataset.shot !== "ringside";
-    set.adapt(camera, low, clearCorner);
+    set.adapt(camera, low, clearCorner, veiled);
     let detailed = 0;
     for (const actor of cast) {
       const close =

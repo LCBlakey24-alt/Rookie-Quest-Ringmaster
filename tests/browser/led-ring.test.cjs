@@ -233,5 +233,46 @@ test("what a barricade and the posts are made of goes with the size of the compa
   led.postCovers(ring, cover, 0x141a26);
   const printed = [];
   ring.traverse((o) => o.isMesh && o.material.map === cover && printed.push(o));
-  assert.equal(printed.length, 20, "five faces of each post");
+  assert.equal(printed.length, 12, "three faces of each post");
+});
+
+test("a post is one upright from the floor to above the top rope, on the corner of the ring", async (t) => {
+  const { T, led, build } = await setup(t);
+  const { floorLevel, pads, post, ropeLine } = await import("../../ui/js/ring-plan.mjs");
+  const { ringKit, matting } = await import("../../ui/js/ringside-ring.mjs");
+  const { canvasWidth } = await import("../../ui/js/ringside-canvas.mjs");
+  assert.equal(floorLevel, matting.floor, "the floor of the hall");
+  const levels = [0.434, 0.858, 1.307];
+  const [geometry] = ringKit({ name: "A Show", colour: "#c82f3d", brand: "NZ" }, levels).post;
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  assert.ok(Math.abs(min.y - floorLevel) < 1e-6, `it starts ${min.y - floorLevel} m off the floor`);
+  assert.ok(
+    max.y > levels[2] + 0.1 && max.y - min.y > 2.4 && max.y - min.y < 2.6,
+    "about eight feet of steel",
+  );
+  // Every slice of it from top to bottom has the tube in it, not only its ends.
+  const { position, index } = { position: geometry.attributes.position, index: geometry.index };
+  for (let y = floorLevel + 0.02; y < post.top; y += 0.05) {
+    let cut = false;
+    for (let i = 0; i < index.count && !cut; i += 3) {
+      const at = [0, 1, 2].map((k) => new T.Vector3().fromBufferAttribute(position, index.getX(i + k)));
+      const ys = at.map((p) => p.y);
+      cut =
+        Math.min(...ys) <= y &&
+        Math.max(...ys) >= y &&
+        at.every((p) => Math.abs(Math.hypot(p.x, p.z) - post.radius) < 0.002);
+    }
+    assert.ok(cut, `no post at ${y.toFixed(2)}`);
+  }
+  // It stands on the corner of the canvas and the turnbuckles reach the pads, inside it.
+  assert.ok(Math.abs(post.out - (canvasWidth / 2) * Math.SQRT2) < 0.02, "on the corner");
+  assert.ok(Math.abs(post.out + min.z - (pads.out + pads.depth / 2)) < 0.03, "tied to the pads");
+  assert.ok(pads.out < ropeLine * Math.SQRT2 && ropeLine * Math.SQRT2 < post.out);
+  // A screen or a printed cover runs the same height, and never dips under the floor.
+  const { house } = build("special", ["led-posts"]);
+  const ring = new T.Group();
+  led.postScreens(ring, house.display);
+  const box = new T.Box3().setFromObject(ring);
+  assert.ok(box.min.y > floorLevel && box.min.y < floorLevel + 0.06 && box.max.y > post.top);
 });

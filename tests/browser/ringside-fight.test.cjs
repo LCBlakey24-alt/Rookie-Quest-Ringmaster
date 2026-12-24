@@ -367,3 +367,22 @@ test("the cameras keep both wrestlers in the picture and stay out of the set", a
       assert.ok(shown / (2 * 136) > 0.97, `${label}: ${angle} shows them ${shown / 272} of the time`);
     }
 });
+
+test("the posts stand clear of a fight at ringside", async () => {
+  const { each } = await scene();
+  const { post } = await import("../../ui/js/ring-plan.mjs");
+  const spots = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
+  for (const { label, beat, pair } of each())
+    for (let s = 0; s <= beat.length; s += 1 / 15) {
+      const now = pair(s);
+      for (const who of ["lead", "opponent"])
+        for (const [i, q] of now[who].slice(0, 23).entries())
+          for (const a of spots) {
+            const gap = Math.hypot(q.x - Math.sin(a) * post.out, q.z - Math.cos(a) * post.out);
+            assert.ok(
+              gap > post.radius + 0.12,
+              `${label}: ${who}, joint ${i} is ${gap} m from a post at ${s}`,
+            );
+          }
+    }
+});
