@@ -477,6 +477,20 @@ Gear is a layer of cloth over the skin. It used to be painted on.
 
 Known limits. Shorts do not swing yet. Gear follows the body closely, so it does not lift or bunch in a hold.
 
+### Names, logos and two-colour gear
+
+Every wrestler has gear of their own: two colours and a trim, a print, a logo and a style of lettering. To see it, open **Creation Studio → Wrestler → Ring model**, or watch an entrance in 3D.
+
+- **Colours.** A main colour, a second colour and a trim, such as black and red, blue and white or teal and orange. Between them the 1,000 wrestlers have 41 kinds of pair.
+- **Prints.** Thirteen of them: two halves, quarters, a fade, flames, tiger stripes, paint splatter, a sash, hoops, diamonds, broken glass, claw marks, waves and stars. About a third of the wrestlers wear plain panels.
+- **Name and logo.** Six in ten have their name on the gear, and the rest their initials or their logo. It goes across the back of the waist or shoulders, on the chest or down a leg, with small logos on the knee pads and boots. Coats and robes carry it on the back. Lettering takes a colour that can be read on both halves of the gear.
+- **Logos.** The 36 logos are simple original shapes, drawn in code in `wrestler-badges.mjs`. None copies a real wrestler's.
+- **Your own.** The Studio's **Gear design** has the second colour, the trim, the print, what is on the gear, the lettering and the logo. **See the back** turns the model round. Wrestlers signed before these choices look as they did.
+
+`ringside-art.js` picks a wrestler's colours, print and logo from their permanent ID. `ringside-marks.mjs` places the lettering and logos from a list of what, where, how big and at what angle, so a list made by hand could replace it. `tests/browser/attires.test.cjs` checks that every name and logo fits its place and can be read on both colours.
+
+Known limits. You cannot place a logo by hand or upload one for the gear yet. A name on the back of trunks is small, and hard to read from the wide cameras.
+
 ### Entrance pyro, haze and finish lights
 
 Book a singles match, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**. Watch both entrances on **Broadcast**, then again on **Arena** for the whole stage.
@@ -523,7 +537,15 @@ Every screen in the building plays what a wrestling show would put on it, in the
 | The rest of the match | In turn: the show's title, the match, one of the night's sponsors if there are any, the title again, and a call for noise. |
 | After the bell | The winner. A match with no winner keeps the running order above. |
 
-A wrestler's video is a run of seven pictures, like the entrance videos in older wrestling games. It opens on the name, goes through close-ups and poses in two tones and in full colour, and holds on the last one. A new picture comes every 0.6 seconds or more, on a slanted wipe, and pushes in by small steps. There are six moving backgrounds, and a wrestler always gets the same one. Tag partners share a video.
+A wrestler's video is a run of seven pictures, like the entrance videos in older wrestling games. The seven come from 17: close-ups, poses, a big logo, a torn strip, a name that fills the screen and so on. Each wrestler has their own run and always the same one. A new picture comes every 0.6 seconds or more, on a slanted wipe, and pushes in by small steps. Tag partners share a video.
+
+Everything on it is theirs: the [two colours, logo and lettering of their gear](#names-logos-and-two-colour-gear), over one of 19 moving backgrounds. Somebody with flames on their tights has flames on the screens. The boards round the ring and the whole stage take the same look for the entrance.
+
+In 3D the same look carries on over the picture:
+
+- **Before the entrances,** the match card has both wrestlers in their gear, each half in their own colours.
+- **During an entrance,** a caption at the foot of the picture names whoever is walking out.
+- **After the bell,** the winner's card is in the winner's colours. The [show's opening](#the-show-opening) introduces its stars the same way.
 
 The pictures are photographs of the wrestler's own 3D model, taken as the match loads, so they match the hair, beard and gear in the ring. If they cannot be taken, the wrestler's portrait is used, and after that the name and colours alone.
 
@@ -531,9 +553,11 @@ Nothing flickers. Measured on each kind of screen, a quarter of the picture at a
 
 The screens depend on the match clock alone, so a pause holds the picture and a seek lands on the same one. They redraw 30 times a second and not at all while paused. Nothing is stored in the report.
 
-Known limits. The videos are pictures and lettering with movement, not footage. Each one is built from the same four poses, so two wrestlers with a similar build and gear have similar videos in different colours. Broadcast stays on the main screen for only the first 1.6 seconds of an entrance; choose **Arena** to see more of it. The cost of the extra drawing was not measured on a graphics card.
+Known limits. The videos are pictures and lettering with movement, not footage. Each one is built from the same few poses. The strip along the foot of the match still uses the portraits, not the 3D models. Broadcast stays on the main screen for only the first 1.6 seconds of an entrance; choose **Arena** to see more of it. The cost of the extra drawing was not measured on a graphics card.
 
-To check a change, run `node --test tests/browser/{entrance-screens,led-ring}.test.cjs` in Bash and, with the server running, `node tests/browser/stage-screens.cjs`.
+`show-graphics.mjs` lays out the cards, `wrestler-reels.mjs` the pictures of a video, `show-worlds.mjs` the backgrounds and `show-strap.mjs` the caption, with the tools in `show-draw.mjs`. `match-graphics.mjs` loads the portraits and lettering for a match, and `entrance-colours.mjs` picks the colour of an entrance for the lights and the screens alike.
+
+To check a change, run `node --test tests/browser/{entrance-screens,wrestler-screens,led-ring}.test.cjs` in Bash and, with the server running, `node tests/browser/stage-screens.cjs`. The second one looks for flicker in every picture over every background, in harsh pairs of colours.
 
 ### Walkout clothes, light walls and cameras
 
