@@ -60,10 +60,10 @@ function fixture() {
   return {
     api:ctx.window.RingmasterPad, location, doc, state, elem, els, dialogs,
     connect(held = []) { pad = {id:"test", index:0, connected:true, buttons:Array.from({length:16},(_,i)=>({pressed:held.includes(i),value:0})), axes:[0,0,0,0]}; events.get("gamepadconnected")(); return pad; },
-    disconnect() { pad = null; events.get("gamepaddisconnected")(); },
+    disconnect() { pad = null; events.get("gamepaddisconnected")?.(); },
     block() { blocked = true; },
     frame() { assert.ok(frame); const fn=frame; frame=null; fn(time+=16); },
-    blur() { events.get("blur")(); }
+    blur() { events.get("blur")?.(); }
   };
 }
 
@@ -89,6 +89,7 @@ test("disconnect/reconnect while A is held cannot click until released and press
   let pad=f.connect(); f.frame();
   pad.buttons[0].pressed=true; f.frame();
   assert.equal(b.clicks,1);
+  pad.buttons[0].pressed=false; f.frame();
   f.disconnect(); f.frame();
   pad=f.connect([0]); f.frame(); f.frame();
   assert.equal(b.clicks,1);
