@@ -75,6 +75,8 @@ export function ownTime(beat, side, t) {
   // The last one up sets the end of the pause. Anybody up before that waits.
   const early = hinge + hold - s.done > 2 * soft;
   const done = early ? s.done : hinge + hold;
+  // Somebody who made the other one miss does not wait on a knee. Straight up.
+  if (s.quick && t >= done) return Math.max(t - hold, Math.min(beat.length, hinge + 1.35 * (t - done)));
   if (t >= done) return early ? waiting(Math.max(t, hinge + soft), hinge, hold) : t - hold;
   // Slow and heavy to begin with. It gets easier once they have a foot under them.
   const time = done - s.up,
@@ -166,7 +168,10 @@ function lie(p, beat, side, t, booked, over) {
   const rate = 2.9 + 2.1 * s.hurt;
   const breath = Math.sin(rate * since);
   const { shake } = effort(s, t);
-  const stomps = side === beat.offense ? null : beat.down.idle?.stomps;
+  const idle = side === beat.offense ? null : beat.down.idle;
+  const stomps = idle?.stomps;
+  const coming = idle?.act === "drop" ? idle.at : null;
+  const struck = coming != null && !idle.miss;
   p.exertion = Math.max(p.exertion || 0, 0.6 * settled);
   // Hands that are not in use lie the way they fall.
   p.limp = smooth(since, 0, 0.2) * leave * (1 - busy);
@@ -217,11 +222,18 @@ function lie(p, beat, side, t, booked, over) {
     const early = j === 1 - i ? 1 : 0;
     const cover = stomps
       ? smooth(t, stomps[0] - 1 - 1.1 * early, stomps[0] - 0.3 - early)
-      : j === 1 - i
-        ? smooth(since, dead + 0.05, dead + 1.05) * (1 - dropped)
-        : 0;
+      : coming != null
+        ? // The near arm comes in from under the knees, and both go to the chest after.
+          early
+          ? smooth(t, coming - 2.1, coming - 1.25)
+          : struck
+            ? smooth(t, coming + 0.25, coming + 1)
+            : 0
+        : j === 1 - i
+          ? smooth(since, dead + 0.05, dead + 1.05) * (1 - dropped)
+          : 0;
     p.curl[j] = mix(p.curl[j], 0.28, w);
-    const to = head && !stomps ? arms.head : arms.belly;
+    const to = head && !stomps && coming == null ? arms.head : arms.belly;
     return between(booked[j], rest(p, j, arms.slack, to, cover, 0.05 * breath * cover), loose);
   });
 }
@@ -250,8 +262,93 @@ function takeStomp(p, stomps, t, over) {
   }
 }
 
+// An elbow with somebody's whole weight behind it. They fold up round it, and the
+// head and both boots come off the mat.
+function takeDrop(p, at, t, over) {
+  const dt = t - at;
+  if (dt < 0 || dt > 1.5) return;
+  const j = smooth(dt, 0, 0.07) * Math.exp(-4.2 * Math.max(0, dt - 0.07)) * (1 - smooth(dt, 0.9, 1.5));
+  p.hitReaction = Math.max(p.hitReaction || 0, j);
+  // Pinned under it at the chest: it is the head and the legs that come up off the mat.
+  p.spine += 0.1 * j;
+  p.nod += 0.6 * j;
+  for (const i of [0, 1]) {
+    const near = over === (i ? -1 : 1);
+    p.feet[i].add(v(-0.04 * over, near ? 0.13 : 0.26, near ? -0.05 : -0.14).multiplyScalar(j));
+    p.knees[i].lerp(v(-0.3 * over, 0.2, 1), 0.5 * j);
+  }
+  return j;
+}
+
+// Out from under it. Arms in, legs together and over once, away from the one who
+// is on the way down. Where they stop is where they get up.
+const tucked = { hand: [0.04, 0.17, -0.5], boot: [0.1, -0.02, 0.93] };
+function rollAway(p, roll, t) {
+  // The arms are in before the body turns on to them, and out again once it has stopped.
+  const into = smooth(t, roll.from - 0.4, roll.from + 0.02),
+    out = smooth(t, roll.to - 0.02, roll.to + 0.45),
+    // The elbows are the last thing to go back to where getting up wants them.
+    late = smooth(t, roll.to + 0.2, roll.to + 0.85);
+  if (into <= 0 || late >= 1) return;
+  const tuck = into * (1 - out);
+  const k = smooth(t, roll.from, roll.to);
+  const turn = k < 1 ? 2 * PI * k * roll.sense : 0;
+  p.limp = (p.limp || 0) * (1 - tuck);
+  // The body turns about its own length.
+  const axis = v(0, Math.cos(p.pitch), Math.sin(p.pitch));
+  for (const i of [0, 1]) {
+    const d = i ? -1 : 1;
+    // Legs together and straight, and the forearms up in front of the chest with the elbows in,
+    // so that neither arm is under them as they go over it.
+    p.feet[i].lerp(v(d * tucked.boot[0], tucked.boot[1], tucked.boot[2]), tuck);
+    p.knees[i].lerp(v(d * 0.15, 0.2, 1), tuck);
+    p.hands[i].lerp(v(d * tucked.hand[0], tucked.hand[1], tucked.hand[2]), tuck);
+    // The arm goes over the shoulder rather than through it. The elbow comes in over the top, and
+    // goes back out round the side, so that it is never asked to be on both sides at once.
+    p.hands[i].y += 0.8 * tuck * (1 - tuck);
+    const r = out > 0 ? 1 - late : into,
+      by = out > 0 ? v(d * 0.6, 0.8, 0.1) : v(d * 0.3, -0.5, 1);
+    p.elbows[i]
+      .multiplyScalar((1 - r) ** 2)
+      .addScaledVector(by, 2 * r * (1 - r))
+      .addScaledVector(v(d * 0.05, -1, 0.25), r * r);
+    for (const q of [p.hands[i], p.feet[i]]) q.applyAxisAngle(axis, turn);
+    for (const q of [p.knees[i], p.elbows[i]]) q.applyAxisAngle(v(0, 1, 0), turn);
+    p.toe[i] += turn;
+  }
+  p.hipYaw += turn;
+  p.twist += turn;
+  p.look += turn;
+  // Higher on a hip and a shoulder than flat on the back, and on the forearms face down.
+  p.y += 0.05 * Math.sin(turn) ** 2 + 0.035 * (1 - Math.cos(turn));
+  p.nod += 0.2 * tuck;
+}
+// How far from where the exchange has them, from the roll until they walk back.
+function shifted(p, roll, t, s) {
+  const back = 1 - smooth(t, roll.t0 + 0.08, roll.t1 - 0.08);
+  const k = smooth(t, roll.from, roll.to) * back;
+  p.x += roll.dx * k;
+  p.z += roll.dz * k;
+  // Round to face the one who missed while they scramble up.
+  p.yaw += roll.turn * smooth(t, s.up + 0.1, s.done) * back;
+}
+
 // --- the one who is up -------------------------------------------------------
 const boot = { reach: 0.5, side: 0.09, belly: 0.17 };
+// Where on the body it lands, how far out the knees go, the step in behind it,
+// how far away a roll takes somebody, and the height of the hips over the heels.
+const elbow = {
+  chest: 0.36,
+  knees: 0.5,
+  step: 0.3,
+  roll: 0.95,
+  hips: 0.4,
+  ankle: 0.1,
+  knee: 0.07,
+  sole: 0.08,
+};
+// Both knees instead: lower down the body, from further back, and they land on it.
+const kneeDrop = { chest: 0.24, knees: 0.3, step: 0.5 };
 
 // From the pelvis to a point in the wrestler's own frame.
 function local(p, x, z, scale) {
@@ -277,7 +374,7 @@ const inside = (x, z) => Math.abs(x) + Math.abs(z) < (ropeLine - 0.42) * Math.SQ
 const nearest = (angle, to) => angle - 2 * PI * Math.round((angle - to) / (2 * PI));
 
 const plans = new WeakMap();
-function planOf(beat, side, pair, pose) {
+function planOf(beat, side, pair, pose, placed = pose) {
   const key = [side, ring.size, ...pair.map(({ x, y }) => `${x.toFixed(4)},${y.toFixed(4)}`)].join("|");
   let known = plans.get(beat);
   if (!known) plans.set(beat, (known = new Map()));
@@ -305,6 +402,8 @@ function planOf(beat, side, pair, pose) {
     over = 0,
     stomps = [],
     target = null,
+    drop = null,
+    roll = null,
     done;
   if (idle.act === "stomp") {
     stomps = idle.stomps;
@@ -335,6 +434,98 @@ function planOf(beat, side, pair, pose) {
       ...(round ? [[mix(last, done, 0.58), ...half]] : []),
       [done, ...back],
     ];
+  } else if (idle.act === "drop") {
+    const { at: hit, miss } = idle;
+    const both = idle.kind === "knees";
+    const aim = both ? kneeDrop : elbow;
+    const far = g * ax > 0 ? -1 : 1;
+    let way = Math.abs(across) > 0.32 ? Math.sign(across) : far;
+    const knees = both ? aim.knees : aim.knees + 0.1 * (pair[1 - side].x - 1);
+    // With no room to roll far, the one coming down is that much further off.
+    let wide = 0;
+    const spot = (k, back = aim.step) => point(aim.chest, k * (knees + wide + back));
+    // How far they can roll away from somebody kneeling on that side of them.
+    // Where they lie after it, and where they kneel and stand on the way back up.
+    const marks = miss ? [other, pose(1 - side, hinge), placed(1 - side, beat.length)] : [];
+    const room = (k) => {
+      for (let far = elbow.roll; far > 0.42; far -= 0.05)
+        if (marks.every((q) => inside(q.x - az * k * far, q.z + ax * k * far))) return far;
+      return 0.4;
+    };
+    const fits = (k) => inside(spot(k).x, spot(k).z);
+    if (miss) {
+      // The one on the mat needs the room more than the one coming down does.
+      const near = (k) => Math.abs(spot(k).x) + Math.abs(spot(k).z) < (ropeLine - 0.2) * Math.SQRT2;
+      const worth = (k) => (near(k) ? room(k) : 0) + (k === way ? 0.01 : 0);
+      if (worth(-way) > worth(way)) way = -way;
+      wide = 0.7 * Math.max(0, 0.9 - room(way));
+    } else if (!fits(way) && fits(-way)) way = -way;
+    over = way;
+    target = point(aim.chest, way * wide);
+    const stand = spot(way),
+      knelt = spot(way, 0);
+    const face = nearest(Math.atan2(-(target.z - stand.z), target.x - stand.x), home.yaw);
+    const round = along < -0.3 || along > 0.7 ? point(along * 0.62, way * 0.8) : null;
+    const first = hit - 1;
+    // Longer on their knees over an elbow that found the mat.
+    const rise = miss ? Math.max(hit + 1.3, end - 2.3) : hit + 0.55;
+    // Somebody kneeling on a body has to get off it before they can stand.
+    const off = both && !miss ? 0.5 : 0;
+    const up = rise + off + 1.05;
+    done = Math.min(end - 0.1, up + 0.9);
+    const there = [stand.x, stand.z, face],
+      low = [knelt.x, knelt.z, face],
+      back = [home.x, home.z, home.yaw];
+    const half = [round?.x, round?.z, (face + home.yaw) / 2];
+    rows = [
+      [start, ...back],
+      ...(round ? [[mix(start, first, 0.45), ...half]] : []),
+      [first, ...there],
+      [hit - 0.4, ...there],
+      [hit - 0.04, ...low],
+      ...(off ? [[rise, ...low]] : []),
+      [rise + off + 0.45, ...(off ? there : low)],
+      [up, ...there],
+      ...(round ? [[mix(up, done, 0.55), ...half]] : []),
+      [done, ...back],
+    ];
+    drop = { hit, miss: !!miss, rise, up, arm: 1, both, off };
+    if (miss) {
+      // Away from the knees, in the frame of the one who rolls, and back on their
+      // feet to where the exchange has them before its clock starts again.
+      const length = room(way);
+      const dx = -az * way * length,
+        dz = ax * way * length;
+      const sense = Math.sign(-dx * Math.sin(other.yaw) - dz * Math.cos(other.yaw)) || 1;
+      const theirs = pair[1 - side];
+      // They watch the one on their knees, and step back in as that one gets up.
+      const stood = placed(1 - side, beat.length);
+      const t1 = end + 0.4,
+        t0 = t1 - 1.05;
+      const facing = nearest(Math.atan2(dz, -dx), stood.yaw) - stood.yaw;
+      const turn = Math.max(-1.3, Math.min(1.3, facing));
+      const path = (t) => {
+        const k = 1 - smooth(t, t0 + 0.08, t1 - 0.08);
+        return { x: stood.x + dx * k, z: stood.z + dz * k, yaw: stood.yaw + turn * k };
+      };
+      const feet = footfalls(path, {
+        from: t0,
+        to: t1 - 0.3,
+        scale: theirs,
+        seed: idle.seed + 5,
+        kicks: [],
+        planted: [],
+        loose: () => 0,
+      });
+      feet.forEach((list, i) => {
+        const print = printOf(stood, i, theirs);
+        const first = printOf({ ...stood, yaw: stood.yaw + turn }, i, theirs);
+        Object.assign(list[0], { x: first.x + dx, z: first.z + dz, yaw: first.yaw });
+        const lift = Math.max(list.at(-1).land + 0.02, t1 - (i ? 0.26 : 0.5));
+        list.push({ lift, land: lift + 0.24, ...print });
+      });
+      roll = { from: hit - 0.6, to: hit + 0.12, dx, dz, sense, t0, t1, feet, turn };
+    }
   } else if (idle.act === "taunt") {
     // Out to the crowd in front of the camera, or as near as they can turn.
     const face = nearest((-g * PI) / 2, home.yaw);
@@ -379,7 +570,19 @@ function planOf(beat, side, pair, pose) {
   } else {
     done = Math.min(end - 0.1, Math.max(start + 1.6, sides[1 - side].up + 0.7));
   }
-  const plan = { act: idle.act, start, done, home, stomps, over, target, route: null, feet: null };
+  const plan = {
+    act: idle.act,
+    start,
+    done,
+    home,
+    stomps,
+    over,
+    target,
+    drop,
+    roll,
+    route: null,
+    feet: null,
+  };
   if (rows) {
     const path = track(rows);
     plan.route = (t) => {
@@ -407,11 +610,41 @@ function planOf(beat, side, pair, pose) {
   return plan;
 }
 
-function stand(p, beat, side, t, { pair, pose }) {
+function stand(p, beat, side, t, { pair, pose, placed, rigs }) {
   const { hinge, hold, idle } = beat.down;
   const s = beat.down.sides[side];
   const scale = pair[side];
   const tired = worn(beat.fatigue[side]);
+  // Somebody who rolled away steps back in as the other one gets off their knees.
+  const roll =
+    s && side !== beat.offense && idle?.miss ? planOf(beat, beat.offense, pair, pose, placed).roll : null;
+  if (roll && t > roll.t0 && t < roll.t1 + 0.3) {
+    const feet = p.feet.map((f) => f.clone()),
+      toe = [...p.toe],
+      shoe = [...p.shoe];
+    plant(p, roll.feet, t, scale);
+    const w = span(t, roll.t0, roll.t0 + 0.2, roll.t1 + 0.02, roll.t1 + 0.3);
+    for (const i of [0, 1]) {
+      p.feet[i].lerpVectors(feet[i], p.feet[i], w);
+      p.toe[i] = mix(toe[i], p.toe[i], w);
+      p.shoe[i] = mix(shoe[i], p.shoe[i], w);
+    }
+    for (const foot of p.feet) foot.y += p.y;
+    settleHips(p, scale);
+    for (const foot of p.feet) foot.y -= p.y;
+  }
+  if (roll) {
+    // Hands up and on their toes, waiting for the other one to turn round.
+    const ready = span(t, s.done + 0.5, s.done + 1.1, roll.t1 - 0.2, roll.t1 + 0.5);
+    for (const i of [0, 1]) {
+      const d = i ? -1 : 1;
+      p.hands[i].lerp(v(d * 0.17, 0.42 + 0.02 * Math.sin(6.1 * t + i), 0.33 - 0.07 * i), 0.8 * ready);
+      p.elbows[i].lerp(v(d * 0.6, -1, -0.3), 0.6 * ready);
+    }
+    p.spine += 0.1 * ready;
+    p.y -= (0.03 + 0.012 * Math.sin(6.1 * t)) * ready;
+    return;
+  }
   // Down on one knee to wait for the other one, breathing hard.
   if (s) {
     if (s.done > hinge + hold - 1.2) return;
@@ -424,7 +657,7 @@ function stand(p, beat, side, t, { pair, pose }) {
   // Nobody stands still, whatever they are doing.
   const awake = span(t, hinge - 0.3, hinge + 0.4, hinge + hold - 0.4, hinge + hold + 0.3);
   if (idle && side === beat.offense) {
-    const plan = planOf(beat, side, pair, pose);
+    const plan = planOf(beat, side, pair, pose, placed);
     const { act, start, done, home } = plan;
     if (t > start && t < done + 0.3) {
       if (plan.route) {
@@ -444,6 +677,7 @@ function stand(p, beat, side, t, { pair, pose }) {
         }
       }
       if (act === "stomp") stomping(p, plan, t, scale, pair[1 - side]);
+      else if (act === "drop") dropping(p, plan, t, scale, pair[1 - side], rigs[side].joints);
       else if (act === "taunt") showing(p, plan, t, idle.seed);
       else if (act === "stalk") prowling(p, plan, t);
       else gasping(p, plan, t);
@@ -484,6 +718,130 @@ function stomping(p, { stomps, target, start, done }, t, scale, below) {
       p.elbows[i].lerp(v(d, -0.35, -0.6), up);
     }
   }
+}
+
+// Up on the toes with the elbow as high as it goes, then all of their weight down
+// behind it: knees to the mat beside the ribs and the point of the elbow into the
+// chest. If nobody is there any more it is the mat, and they stay over the arm.
+function dropping(p, { drop, target }, t, scale, below, joints) {
+  const { hit, miss, both, off } = drop;
+  const arm = drop.arm,
+    // They come down off the body only once the knees are clear of it.
+    slid = smooth(t, drop.rise + 0.8 * off, drop.rise + 1.5 * off + 1e-3),
+    rise = drop.rise + off;
+  const s = t - hit;
+  const d = arm ? -1 : 1,
+    free = 1 - arm;
+  const there = span(t, hit - 1.3, hit - 0.8, rise + 0.6, rise + 1.2);
+  p.nod += 0.3 * there;
+  const wind = span(s, -1, -0.62, -0.36, -0.14);
+  const fall = smooth(s, -0.4, -0.02);
+  const low = fall * (1 - smooth(t, rise + 0.1, rise + 1));
+  const over = fall * (1 - (miss ? smooth(s, 0.3, 0.9) : smooth(t, rise - 0.15, rise + 0.55)));
+  const hurt = miss ? smooth(s, 0.25, 0.8) * (1 - smooth(t, rise + 0.05, rise + 0.9)) : 0;
+  const jolt = smooth(s, 0, 0.05) * Math.exp(-5 * Math.max(0, s - 0.05));
+  // How high the body under them is, where the knees come down on it.
+  const top = (miss ? 0 : 0.15 + 0.13 * below.x) / scale.y;
+  const lift = both ? (top + (miss ? 0 : 0.03 / scale.y)) * (1 - slid) : 0;
+  if (both) {
+    // Both arms back and up, and the knees tucked on the way.
+    p.spine -= 0.1 * wind;
+    for (const i of [0, 1]) {
+      const e = i ? -1 : 1;
+      p.hands[i].lerp(v(e * 0.62, 0.6, -0.02), wind);
+      p.elbows[i].lerp(v(e * 0.2, -0.5, -0.8), wind);
+    }
+  } else {
+    p.spine -= 0.12 * wind;
+    p.twist -= 0.3 * d * wind;
+    p.hands[free].lerp(v(-d * 0.42, 0.3, 0.3), wind);
+  }
+  // Down over the heels.
+  // Never so low that the knees would have to fold further than knees do: the shins lie back
+  // along the mat, so the thighs have to stand a good way up from them.
+  const upper = joints[9].distanceTo(joints[8]),
+    lower = joints[10].distanceTo(joints[9]);
+  const knee = elbow.knee / scale.y + lift,
+    ankle = elbow.ankle / scale.y + lift;
+  const least = knee + upper * Math.sin(Math.asin((ankle - knee) / lower) + (48 * PI) / 180);
+  const hips = Math.max(elbow.hips / scale.y + lift, least);
+  p.y = mix(p.y, hips, low);
+  p.spine += 0.05 * jolt * low;
+  // Up off the mat first, when it is the knees.
+  if (both) p.y += (0.16 / scale.y) * span(s, -0.42, -0.26, -0.2, -0.04);
+  const lean = both ? (miss ? 0.75 : 0.34) : miss ? 1.3 : 1.15;
+  p.pitch += lean * over + (both ? 0.3 : 0.55) * hurt;
+  p.spine += (both ? 0.14 : 0.28) * over + 0.2 * hurt + 0.05 * hurt * Math.sin(5.3 * t);
+  if (!both) p.twist += 0.34 * d * over;
+  p.nod += 0.36 * hurt;
+  if (miss) {
+    p.hitReaction = Math.max(p.hitReaction || 0, jolt);
+    p.exertion = Math.max(p.exertion || 0, hurt);
+  }
+  // Both knees on the mat, and one foot under them again before the other.
+  const ahead = Math.sqrt(Math.max(0, upper * upper - (hips - knee) ** 2)),
+    behind = Math.sqrt(Math.max(0, lower * lower - (ankle - knee) ** 2));
+  for (const i of [0, 1]) {
+    const e = i ? -1 : 1;
+    // Up tall on both knees first: a foot brought forward from sitting on the heels has nowhere to go.
+    const after = i === free ? 0.34 : 0.62;
+    const leave = smooth(t, rise + after, rise + after + 0.42);
+    // The feet are kicked out from under them first, so the knees lead the way down.
+    const kneel = smooth(s, -0.42, -0.2) * (1 - smooth(leave, 0.55, 1));
+    // The thigh goes from the knee on the mat to level, with a foot planted in front, and the shin
+    // from lying back along the mat to nearly upright under the knee. A foot taken straight to
+    // where it will stand passes under the hips, and that throws the knee up in a frame or two.
+    // While the hips are low the boot they will stand on is on the mat, not below it.
+    p.feet[i].y = Math.max(p.feet[i].y, elbow.sole / scale.y - p.y);
+    // While the hips are too high for the knee to be down it hangs ahead of them, never straight
+    // under, so that it does not shoot forward as they sit back. The toes stay down behind.
+    const steep = 1.15;
+    const under = Math.max(knee, p.y - upper * Math.sin(steep));
+    const thigh = mix(Math.asin(Math.min(Math.sin(steep), Math.max(-1, (p.y - knee) / upper))), 0.12, leave),
+      shin = mix(Math.asin(Math.max(-1, Math.min(1, (ankle - under) / lower))), -1, leave);
+    p.feet[i].lerp(
+      v(
+        e * 0.2,
+        lower * Math.sin(shin) - upper * Math.sin(thigh),
+        upper * Math.cos(thigh) - lower * Math.cos(shin),
+      ),
+      kneel,
+    );
+    p.shoe[i] = mix(p.shoe[i], 1.45, kneel * (1 - leave));
+    p.toe[i] = mix(p.toe[i], 0, kneel);
+    // Shins straight back from the knees: a knee wider than its boot turns the hip out past its range.
+    p.knees[i].lerp(v(e * 0.08, 0, 1), kneel);
+  }
+  if (both) {
+    // Arms out for balance. After a miss both hands have hold of a knee.
+    for (const i of [0, 1]) {
+      const e = i ? -1 : 1;
+      p.hands[i].lerp(v(e * 0.56, 0.24, 0.16), low * (1 - hurt));
+      p.elbows[i].lerp(v(e * 0.2, -0.5, -0.8), low * (1 - hurt));
+      p.hands[i].lerp(v(d * 0.2 + e * 0.05, knee - p.y + 0.1, ahead - 0.04), hurt);
+      // Elbows out and back: brought round to the front they would have to swing the whole way.
+      p.elbows[i].lerp(v(e * 0.7, -0.4, -0.5), hurt);
+    }
+    return;
+  }
+  // The arm is cocked with the fist at the chest and the elbow up and out, and the fist stays there
+  // against the body all the way down, so that only the elbow swings.
+  const letGo = miss ? smooth(s, 0.2, 0.7) : smooth(t, rise - 0.1, rise + 0.45);
+  const cock = smooth(s, -1, -0.62) * (1 - letGo);
+  p.hands[arm].lerp(v(d * 0.03, 0.42, 0.34).applyAxisAngle(v(1, 0, 0), lean * over), cock);
+  p.elbows[arm].lerp(v(d * 0.9, 0.5, -0.3), cock);
+  // Then the point of the elbow.
+  const to = local(p, target.x, target.z, scale);
+  const point = top + 0.07 / scale.y;
+  const strike = fall * (1 - letGo);
+  p.hands[arm].lerp(v(to.x + d * 0.04, point - p.y + 0.22, to.z - 0.13), strike);
+  p.elbows[arm].lerp(v(d * 0.2, -0.2, 1), strike);
+  // The other hand finds the mat. After a miss it has hold of the elbow.
+  p.elbows[free].lerp(v(-d * 0.5, 0, -1), low);
+  p.hands[free].lerp(v(-d * 0.36, 0.05 / scale.y - p.y, 0.36), low * (1 - hurt));
+  p.hands[arm].lerp(v(d * 0.1, 0.3, 0.2), hurt);
+  p.elbows[arm].lerp(v(d * 0.8, -0.6, 0.2), hurt);
+  p.hands[free].lerp(v(d * 0.2, 0.17, 0.24), hurt);
 }
 
 // Arms out wide to the whole building, or both biceps.
@@ -554,11 +912,23 @@ export function onTheMat(p, side, frame, context) {
   if (s && t > s.from && t < s.up + 0.5) {
     const { joints } = context.rigs[side];
     const lies = p.pitch < 0.9;
-    const kicked = side !== beat.offense && beat.down.idle?.stomps;
-    const over = kicked ? planOf(beat, beat.offense, context.pair, context.pose).over : 0;
+    const idle = side === beat.offense ? null : beat.down.idle;
+    const kicked = idle?.stomps;
+    const drop = idle?.act === "drop" ? idle : null;
+    const plan =
+      kicked || drop ? planOf(beat, beat.offense, context.pair, context.pose, context.placed) : null;
+    const over = plan ? plan.over : 0;
     const arms = lie(p, beat, side, t, lies && bones(p, joints), over);
     if (kicked) takeStomp(p, kicked, t, over);
+    const jolt = drop && !drop.miss && takeDrop(p, drop.at, t, over);
     if (lies) aim(p, joints, arms);
+    // The far arm flies up off the mat with the rest of them.
+    if (jolt) p.hands[over > 0 ? 1 : 0].y += 0.2 * jolt;
+    if (plan?.roll) rollAway(p, plan.roll, t);
+  }
+  if (s && side !== beat.offense && beat.down.idle?.miss) {
+    const { roll } = planOf(beat, beat.offense, context.pair, context.pose, context.placed);
+    if (t > roll.from) shifted(p, roll, t, s);
   }
   if (t > (s?.done ?? beat.down.hinge) - 0.3) stand(p, beat, side, t, context);
 }

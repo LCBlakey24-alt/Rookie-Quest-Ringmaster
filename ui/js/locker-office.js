@@ -422,6 +422,21 @@
           <div class="form-line"><span><b>${record ? initials(record) : "0–0–0"}</b> W–L–D</span>
             ${record?.streak ? `<span>Win streak <b>${record.streak}</b></span>` : ""}
             <span>Technique <b>${e(w.technique ?? 50)}</b></span></div>
+          ${
+            // What they are known for in the ring. Worked out from who they are; nothing is saved.
+            ((moves) =>
+              moves
+                ? `<div class="form-line" id="ownMoves"><span title="${e(moves.signature.plain)}">Signature <b>${e(moves.signature.name)}</b></span>
+            <span title="${e(moves.finisher.plain)}">Finisher <b>${e(moves.finisher.name)}</b></span></div>`
+                : "")(
+              // The style a show would give them, so the profile and the ring agree.
+              L.id(w) &&
+                window.RingsideAI?.repertoire(
+                  L.id(w),
+                  window.RingsideContext?.styleOf(w, L.id(w), new Map(S.studio().wrestlers.map((x) => [x.id, x]))),
+                ),
+            )
+          }
           <div class="vitals">${stat("Morale", w.morale ?? 60, w.morale < 40)}${stat("Energy", energy, energy <= 40)}
             ${stat("Popularity", w.popularity ?? 0)}${stat("Momentum", w.momentum ?? 0)}</div>
           ${status.reason ? `<p class="warning">${e(status.reason)}</p>` : ""}

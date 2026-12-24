@@ -471,7 +471,12 @@ function pairedPose(m, tracks, rigs, frame, M, member) {
       if (isDown(f.beat)) {
         const pose = (who, at) =>
           exchange(stance(), who, { ...f, pair, still: true, u: at / f.beat.length }, M, pair[who]);
-        onTheMat(p, side, f, { pair, rigs, pose });
+        // The same from where they really stand, which is where the exchange leaves them.
+        const placed = (who, at) => {
+          const from = positions(m, who, tracks[who], f.t, M, member, pair[who]);
+          return exchange(from, who, { ...f, pair, still: true, u: at / f.beat.length }, M, pair[who]);
+        };
+        onTheMat(p, side, f, { pair, rigs, pose, placed });
       }
       return p;
     });

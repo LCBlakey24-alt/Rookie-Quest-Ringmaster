@@ -232,7 +232,7 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       morale: 60,
       fatigue: 30,
     }));
-    const booked = { ...match, minutes: 18, context: { version: 1, week: 5 + n, workers, moves: 5 } };
+    const booked = { ...match, minutes: 18, context: { version: 1, week: 5 + n, workers, moves: 6 } };
     const program = M.program(booked, true),
       both = [M.timeline(booked, 0), M.timeline(booked, 1)];
     for (let k = 17 * 15; k < program.closing * 15; k++) {
@@ -257,7 +257,7 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
   assert.ok(lying > 3000, "and plenty of time on the mat");
   assert.deepEqual(
     [...waits].sort(),
-    ["both down", "breathe", "stalk", "stomp", "taunt"],
+    ["both down", "breathe", "drop", "stalk", "stomp", "taunt"],
     "whatever the other one does with it",
   );
 

@@ -682,7 +682,7 @@
   // its clock when the other one is back on their feet, for as long as it takes.
   // Everything here is seconds from the start of the exchange.
   const mat = { still: 0.32, settle: 0.15 };
-  function grounded(m, turn, { wait, slow, hurt }, { index, member, total, landing, form, edge }) {
+  function grounded(m, turn, { wait, slow, hurt }, { index, member, total, landing, form, edge, next }) {
     const { key, offense } = turn;
     const fell = landing * total,
       hinge = (1 - edge) * total;
@@ -701,13 +701,18 @@
         to: from + wait[victim],
         end: hinge + hold,
         flat,
+        supine: flat && form !== "cutter",
+        next,
       });
     const sides = wait.map((w, side) => {
       if (!w) return null;
-      const up = from + w;
+      // Somebody who has just made them miss does not lie there any longer.
+      const dodged = side === victim && idle?.miss;
+      const up = dodged ? idle.at + 0.3 : from + w;
       // Up on an elbow, and it goes from under them again.
       const tries = [];
-      const count = flat && !(side === victim && idle?.stomps) ? (w > 5.2 ? 2 : w > 2.7 ? 1 : 0) : 0;
+      const beaten = side === victim && (idle?.stomps || idle?.act === "drop");
+      const count = flat && !beaten ? (w > 5.2 ? 2 : w > 2.7 ? 1 : 0) : 0;
       for (let n = 0; n < count; n++)
         tries.push({
           at: from + w * (count > 1 ? [0.3, 0.62][n] : 0.42),
@@ -717,7 +722,9 @@
           drop: 0.44,
         });
       const rest = from + Math.min(mat.settle, w / 2);
-      return { from, rest, up, done: hinge + w + slow[side], tries, hurt: hurt[side] };
+      // Somebody who has just made them miss is up in a hurry.
+      const done = dodged ? Math.min(hinge + w + slow[side], up + 1) : hinge + w + slow[side];
+      return { from, rest, up, done, tries, hurt: hurt[side], ...(dodged ? { quick: true } : {}) };
     });
     return { hold, hinge, sides, idle: idle || null, seed: Math.floor(997 * fell + 31 * index) };
   }
@@ -802,6 +809,9 @@
       }
       swap += middle * slot + (late[middle] ?? 0);
       const legacy = !plan && legacyProgram(m, count, pick);
+      // Who has the exchange after this one. After the last it is whoever wins.
+      const after = (i) =>
+        i + 1 < count ? (m.tags && i + 1 === middle ? null : (plan?.[i + 1]?.offense ?? null)) : decision(m) ? null : m.winner;
       for (let i = 0; i < count; i++) {
         const anchor = i < middle ? 11.56 : 14.95;
         const wait = late[i] ?? 0;
@@ -812,7 +822,7 @@
         const turn = plan ? plan[i] : legacy(i, active, progress);
         // The exchange before this one is still going on.
         if (!turn) continue;
-        const { key, offense, ai, fatigue: base, slots = 1 } = turn;
+        const { key, offense, ai, fatigue: base, slots = 1, sign } = turn;
         const total = slot * slots;
         const fatigue = ai ? ai.energy.map((n) => 1 - n) : base;
         const heavy = /power|brawl/i.test(m.teams[offense][active].look.style);
@@ -985,7 +995,11 @@
         // Newer reports take turns between the slams. One who likes to kick
         // has the kick caught, one who stands and fights is run off the
         // ropes. Each attacker's own turn sets which comes first.
-        if (key === "powerbomb" && m.context?.moves >= 1) {
+        if (sign && key === "powerbomb") {
+          // Their own move, whichever throw's turn it would have been.
+          form = sign.form ?? form;
+          if (form === "cutter") cue(start + landing * total - 3.36, "strike", { gain: 0.8 });
+        } else if (key === "powerbomb" && m.context?.moves >= 1) {
           const { moves, week } = m.context;
           const { uid } = m.teams[offense][active];
           const turn = (bombs[uid] = (bombs[uid] ?? tally(uid)) + 1);
@@ -1008,10 +1022,13 @@
         if (script?.charge) variant = (offense ? -1 : 1) * (script.charge.way === "crash" ? -1 : 1);
         const title = formTitles[form] || titles[key];
         add(start, title);
+        // The building knows what is coming, and comes up for it.
+        if (sign && landing != null) cue(start + landing * total + 0.05, "crowd", { heat: 0.95 });
         // How long it keeps them down, and what the other one does about it.
         const edge = script?.knots ? 1 / total : 0.12;
         const down =
-          floored?.[i] && grounded(m, turn, floored[i], { index: i, member: active, total, landing, form, edge });
+          floored?.[i] &&
+          grounded(m, turn, floored[i], { index: i, member: active, total, landing, form, edge, next: after(i) });
         if (down) {
           for (const at of down.idle?.stomps ?? []) {
             cue(start + at, "strike", { gain: 0.85 });
@@ -1020,6 +1037,12 @@
           for (const side of down.sides)
             for (const n of side?.tries ?? []) cue(start + n.at + n.lift + n.held + n.drop, "thud", { gain: 0.3 });
           if (down.idle?.act === "taunt") cue(start + down.idle.from + 0.9, "crowd", { heat: 0.72 });
+          if (down.idle?.act === "drop") {
+            const { at, miss } = down.idle;
+            cue(start + at, miss ? "thud" : "strike", miss ? {} : { gain: 1 });
+            cue(start + at + 0.02, "mat");
+            cue(start + at + 0.09, "crowd", { heat: miss ? 0.86 : Math.min(1, 0.45 + ai.heat * 0.6) });
+          }
         }
         append(start, total, anchor, {
           key,
@@ -1032,6 +1055,7 @@
           variant,
           title,
           ...(form && { form }),
+          ...(sign && { sign }),
           ...(down && { down }),
           // A shorter fade at both ends: there is a long way to go.
           ...(script && { ...script, ...(script.knots && { edge: 1 / total }) }),

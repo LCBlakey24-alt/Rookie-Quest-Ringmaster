@@ -1458,7 +1458,7 @@
         participantIds: ids,
         roles: ids.map((id) => people.get(id)?.style ?? ""),
         startFatigue,
-        matchContext: { version: 1, week, workers, moves: 5, ...context },
+        matchContext: { version: 1, week, workers, moves: 6, ...context },
         winner: name(winner),
         winnerId: winner,
         finish: window.RingmasterSim.seededValue(seed + "/how", 0, 3) ? "Clean Pinfall" : "Submission",

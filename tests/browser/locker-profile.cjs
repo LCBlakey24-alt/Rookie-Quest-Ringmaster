@@ -67,6 +67,14 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.waitForFunction(() => document.body.classList.contains("tv-mode") && !!window.RingmasterPad);
     const before = await saved();
     assert.equal(await page.innerText("#profileName"), "Victor Kane");
+    // What he is known for in the ring: the same two names a show would call.
+    const own = await page.evaluate(() => RingsideAI.repertoire("RM004", "Powerhouse"));
+    assert.equal(own.signature.plain, "powerbomb");
+    assert.equal(
+      (await page.innerText("#ownMoves")).replace(/\s+/g, " "),
+      `Signature ${own.signature.name} Finisher ${own.finisher.name}`,
+    );
+    assert.equal(await page.getAttribute("#ownMoves span", "title"), "powerbomb");
     assert.match(await page.innerText("#profile"), /Ally · Friend \+35/);
     assert.match(await page.innerText("#profile"), /Grudge -50/);
     await page.click("#attention");
