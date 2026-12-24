@@ -3,6 +3,7 @@
 // shape shows it: the main screen, the hired wall and banners, a scoreboard,
 // and the long ribbons on the bell table, the ringside and the stands.
 import * as T from "../vendor/three/three.module.min.js";
+import { skirt } from "./ringside-apron.mjs";
 import { designFor, entranceColour } from "./ringside-stagefx.mjs";
 import { graphics } from "./show-graphics.mjs";
 import { takenBy } from "./show-reel.mjs";
@@ -110,7 +111,9 @@ export function videoFeed(show, { motion = false } = {}) {
   function screen(shape) {
     if (shape > 0) shape = Math.round(4 * shape) / 4;
     if (screens[shape]) return screens[shape].map;
-    const [width, height] = shapes[shape] ?? [Math.round(160 * shape), 160];
+    const [length, height] = shapes[shape] ?? [Math.round(160 * shape), 160];
+    // The sides of a larger ring are longer, and no higher.
+    const width = shape === "apron" ? Math.round(length * skirt.longer) : length;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;

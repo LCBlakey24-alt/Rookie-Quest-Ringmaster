@@ -10,12 +10,14 @@
 // Everything is written for one side of the ring, in metres: X runs out from
 // the centre through the middle of the near ropes, Z along those ropes to the
 // near corner post. The attacker from the other corner plays the mirror image
-// over the other near ropes.
+// over the other near ropes. It is written for the smallest ring; in a bigger one
+// the whole script is moved out with the ropes.
 import { Vector3 } from "../vendor/three/three.module.min.js";
 import { soleDepth } from "./ringside-boots.mjs";
 import { through, parted, ropes } from "./ringside-corner.mjs";
 import { flip, looseLegs, mix, pieces, smooth, span, track, turnBack, view } from "./ringside-slams.mjs";
 import { clearance, floorPlan, wall } from "./hall-plan.mjs";
+import { ring } from "./ring-plan.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const up = v(0, 1, 0);
@@ -28,15 +30,16 @@ export const ground = { mat: -0.995, floor: -1.02 };
 const line = 2.44,
   apron = 2.66,
   mats = 4.11;
-// The barricade stands where the show has it. The script is written for the
-// usual space, so `beyond` is how much further out it is than that.
+// The barricade stands where the show has it, here in the script's own metres.
+// The script is written for the usual space, so `beyond` is how much further
+// from the ring it is than that.
 export const barricade = {
   top: -0.078,
   get x() {
-    return floorPlan.wall;
+    return floorPlan.wall - ring.grow;
   },
 };
-const beyond = () => floorPlan.wall - wall;
+const beyond = () => barricade.x - wall;
 // How far each of them is carried along by it: all the way out for the throw
 // and the chops, both together on the way back, and not at all by the ring.
 const back = (t) => 1 - smooth(t, 11.5, 12.8);
@@ -73,12 +76,13 @@ export function outsideClock(beat, u) {
 const outward = (offense) => (offense ? (-3 * PI) / 4 : -PI / 4);
 export function toRing(offense, x, z) {
   const a = outward(offense),
+    out = x + ring.grow,
     across = offense ? -z : z;
-  return { x: Math.cos(a) * x + Math.sin(a) * across, z: Math.cos(a) * across - Math.sin(a) * x };
+  return { x: Math.cos(a) * out + Math.sin(a) * across, z: Math.cos(a) * across - Math.sin(a) * out };
 }
 const distanceOut = (offense, x, z) => {
   const a = outward(offense);
-  return Math.cos(a) * x - Math.sin(a) * z;
+  return Math.cos(a) * x - Math.sin(a) * z - ring.grow;
 };
 const point = (offense, x, y, z) => {
   const at = toRing(offense, x, z);
@@ -97,7 +101,8 @@ function settle(p, side, offense, scale) {
   }
   const a = outward(offense),
     s = side ? -1 : 1;
-  const { x, z } = p;
+  const { z } = p,
+    x = p.x + ring.grow;
   p.x = s * (Math.cos(a) * x + Math.sin(a) * z);
   p.z = s * (Math.cos(a) * z - Math.sin(a) * x);
   p.yaw += a + (side ? PI : 0);
@@ -284,7 +289,7 @@ function crossing(stance, scale, t) {
   // Those steps are written for the far ropes. Turn them to these.
   const { x, z } = p,
     r = Math.SQRT1_2;
-  p.x = r * (z - x);
+  p.x = r * (z - x) - ring.grow;
   p.z = -r * (x + z);
   p.yaw += (3 * PI) / 4 - 2 * PI;
   return p;
@@ -852,7 +857,7 @@ export function outsideContact(first, second, beat, u) {
 // --- the ring around them --------------------------------------------------
 // How far the top rope is pressed down by whoever goes over it.
 const ropeLoad = (t) => span(t, 2.04, 2.26, 2.5, 2.72);
-const ring = (dt) => (dt < 0 || dt > 1.1 ? 0 : Math.sin(24 * dt) * Math.exp(-4.4 * dt));
+const hum = (dt) => (dt < 0 || dt > 1.1 ? 0 : Math.sin(24 * dt) * Math.exp(-4.4 * dt));
 // What the near ropes on that side do: the gap held open to step out, the
 // push of a back against them, the weight on the top one and how they ring.
 export function outsideRopes(beat, u) {
@@ -865,7 +870,7 @@ export function outsideRopes(beat, u) {
     along: beat.offense ? 0.25 : -0.25,
     push: smooth(t, 1.6, 1.95) * (1 - smooth(t, 2.08, 2.3)),
     load: ropeLoad(t),
-    ring: ring(t - 2.72),
+    ring: hum(t - 2.72),
     gap:
       q > 0 && q < 1 && t < 5.2
         ? { along: beat.offense ? -(exit.along - 0.15) : exit.along - 0.15, open: parted(q) }
@@ -981,8 +986,9 @@ const shots = [
 // over the side across from the ramp or the one on its right.
 function inFront(camera, offense, x, z) {
   if (camera !== low) return z;
-  const { shape, wall: out } = floorPlan;
-  const past = (along) => clearance(shape, out, offense ? -x : along, offense ? along : x) + 0.32;
+  const { shape, wall: out } = floorPlan,
+    from = x + ring.grow;
+  const past = (along) => clearance(shape, out, offense ? -from : along, offense ? along : from) + 0.32;
   if (past(z) <= 0) return z;
   let near = 0,
     far = z;

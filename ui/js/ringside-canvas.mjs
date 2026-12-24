@@ -10,8 +10,9 @@ import {
 import { poseRig } from "./ringside-pose.mjs";
 import { flatBack } from "./ringside-slams.mjs";
 import { isFlip } from "./ringside-flips.mjs";
+import { canvasWidth } from "./ring-plan.mjs";
 
-export const canvasWidth = 5.43;
+export { canvasWidth };
 // The furthest the springs under the boards give, however hard the landing.
 export const deepest = 0.119;
 const segments = 80;

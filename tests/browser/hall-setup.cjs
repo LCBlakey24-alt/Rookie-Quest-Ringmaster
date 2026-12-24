@@ -45,6 +45,7 @@ const shots = process.env.HALL_SCREENSHOTS;
       });
       const canvas = page.locator("#ringside canvas");
       const seen = {
+        ring: Number(await canvas.getAttribute("data-ring-size")),
         hall: await canvas.getAttribute("data-hall"),
         barricade: await canvas.getAttribute("data-barricade"),
         ringside: Number(await canvas.getAttribute("data-ringside")),
@@ -103,13 +104,41 @@ const shots = process.env.HALL_SCREENSHOTS;
       money,
       "it costs nothing",
     );
+
+    // A bigger ring does cost, and moves the barricade out with it.
+    const estimate = async () =>
+        Number(await page.getAttribute("[data-night-estimate]", "data-night-estimate")),
+      ringWidth = () =>
+        page
+          .waitForSelector("#hallPlan svg")
+          .then((svg) =>
+            svg.evaluate((el) => Number(el.querySelector('rect[fill="#f2f2f2"]').getAttribute("width"))),
+          );
+    assert.deepEqual(await page.locator("#ringSizeChoice option").allTextContents(), [
+      "16 by 16 feet · yours",
+      "18 by 18 feet · hire $1,200",
+      "20 by 20 feet · hire $2,400",
+    ]);
+    const smallRing = await ringWidth();
+    await page.selectOption("#ringSizeChoice", "ring-18");
+    assert.equal(await estimate(), Number(money) - 1200);
+    await page.selectOption("#ringSizeChoice", "ring-20");
+    assert.equal(await estimate(), Number(money) - 2400, "one ring is paid for, not two");
+    assert.ok(Math.abs((await ringWidth()) - smallRing - 4 * 0.305) < 0.01, "four feet wider on the plan");
+    assert.match(await page.getAttribute("#hallPlan svg", "aria-label"), /4\.4 metres/);
     if (shots) await page.locator("#dateBrief").screenshot({ path: `${shots}/booking.png` });
     await page.reload();
+    assert.equal(await page.inputValue("#ringSizeChoice"), "ring-20");
     assert.equal(await page.inputValue("#barricadeChoice"), "circle");
     assert.equal(await page.textContent("#ringsideMetres"), "4.4 m");
 
     await go(report);
-    assert.deepEqual(await watch("circle"), { barricade: "circle", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await watch("circle"), {
+      ring: 20,
+      barricade: "circle",
+      ringside: 4.4,
+      hall: "armoury",
+    });
     await page.click("#advanceWeek");
     await page.waitForURL("**/campaign_dashboard.html");
     const [first] = (await saved()).ringmaster_show_history;
@@ -127,6 +156,7 @@ const shots = process.env.HALL_SCREENSHOTS;
       hall: "armoury",
       fireworks: "small",
     });
+    assert.equal(await page.inputValue("#ringSizeChoice"), "", "the hired ring went back");
     await page.selectOption("#barricadeChoice", "hexagon");
     await slide(2.8);
     assert.deepEqual(await date(), {
@@ -136,10 +166,20 @@ const shots = process.env.HALL_SCREENSHOTS;
       fireworks: "small",
     });
     await go(report);
-    assert.deepEqual(await watch("hexagon"), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
-    // The first show replays in the hall it was held in.
+    assert.deepEqual(await watch("hexagon"), {
+      ring: 16,
+      barricade: "hexagon",
+      ringside: 2.8,
+      hall: "armoury",
+    });
+    // The first show replays in the hall it was held in, with the ring it hired.
     await go(report + "?view=last&week=1");
-    assert.deepEqual(await watch("archive"), { barricade: "circle", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await watch("archive"), {
+      ring: 20,
+      barricade: "circle",
+      ringside: 4.4,
+      hall: "armoury",
+    });
 
     // A ready-made stage comes with its own ramp and lights, and each of those can
     // be changed. The page shows a picture of it and loads none of the 3D match.
@@ -260,7 +300,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     assert.equal((await watch("stadium")).hall, "dome");
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: usual set-ups, building, barricade and ringside space chosen at no cost, plan drawn, reload, live 3D, saved with the show, carried to the next one, archived replay unchanged, a stage chosen with its ramp and lights, stadium booked once from the dashboard and shown",
+      "PASS: usual set-ups, building, barricade and ringside space chosen at no cost, a bigger ring hired for one night, plan drawn, reload, live 3D, saved with the show, carried to the next one, archived replay unchanged, a stage chosen with its ramp and lights, stadium booked once from the dashboard and shown",
     );
   } finally {
     await browser.close();

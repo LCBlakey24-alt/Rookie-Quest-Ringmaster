@@ -88,17 +88,17 @@ In a career, a special event keeps its design for as long as it keeps its name. 
 
 What a company takes to a show follows its size:
 
-| Size | Ring posts | Barricade | Apron | Owns |
-| --- | --- | --- | --- | --- |
-| National | Screens | Screens | Screens | Moving lights, video wall, electronic aprons, posts and barricade, screen-built scenery |
-| Touring | Printed covers | Padded and printed | Printed cloth | Moving lights and video wall |
-| Local | Bare steel | Steel rails with a few banners | Printed cloth | Nothing |
+| Size | Ring | Ring posts | Barricade | Apron | Owns |
+| --- | --- | --- | --- | --- | --- |
+| National | 20 feet | Screens | Screens | Screens | The ring, moving lights, video wall, electronic aprons, posts and barricade, screen-built scenery |
+| Touring | 18 feet | Printed covers | Padded and printed | Printed cloth | The ring, moving lights and video wall |
+| Local | 16 feet | Bare steel | Steel rails with a few banners | Printed cloth | Nothing beyond the ring everybody starts with |
 
 The stage follows the money too. A national company's scenery is [built from screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) that each entrance takes over. A touring company paints its scenery, and hires a screen-built centrepiece for special events. A local company builds everything by hand.
 
 On World shows, companies hire more for big nights. A touring company has electronic aprons and posts for its season finale only, and a local one hires lamps for its last two events.
 
-When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 9.1 points and a touring one with 2.3.
+When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 9.9 points and a touring one with 2.7.
 
 ## Budgets
 

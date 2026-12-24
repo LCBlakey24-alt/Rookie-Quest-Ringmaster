@@ -19,6 +19,7 @@ import { footwork } from "./ringside-footwork.mjs";
 import { travel } from "./ringside-movement.mjs";
 import { gripSurface } from "./ringside-hands.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
+import { ring } from "./ring-plan.mjs";
 
 const up = new Vector3(0, 1, 0);
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -288,6 +289,14 @@ const spinebuster = {
   },
 };
 spinebuster.receiver.held = (t) => smooth(t, -1.12, -0.96);
+// Let go of, the opponent runs on to wherever the ropes are and comes back.
+const whipped = spinebuster.receiver.root;
+spinebuster.receiver.root = (t) => {
+  const row = whipped(t),
+    more = (ring.corner / 2) * span(t, -3.45, -2.36, -2.26, -1.2);
+  if (more) for (const i of [0, 1]) row[i] += more;
+  return row;
+};
 
 // The caught kick. After the turn the pair stand back to back, so the same
 // heading serves both. The opponent goes over backwards, three quarters of a

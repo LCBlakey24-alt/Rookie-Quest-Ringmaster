@@ -3,24 +3,19 @@
 // with the show's other equipment and carry the building's picture. A company
 // that can't run to screens on its posts has printed covers the same shape.
 import * as T from "../vendor/three/three.module.min.js";
+import { floorLevel, post as upright } from "./ring-plan.mjs";
 import { skirt } from "./ringside-apron.mjs";
 
-// Metres. The sides hang where the cloth would. A post comes up through the
-// corner of the canvas, so its screen is in two parts: a column just outside
-// the post, clear of the turnbuckles, and a corner piece that carries the same
-// picture on down over the edge of the ring to the floor.
-export const sideScreen = { width: 5.39, height: skirt.drop, deep: 0.03 };
+// Metres. The sides hang where the cloth would. A post stands at the corner of
+// the ring, so its screen is one straight column round the outside of it. The
+// turnbuckles leave it on the open side, towards the ring.
+export const sideScreen = { height: skirt.drop, deep: 0.03 };
 export const postScreen = {
-  radius: 3.54,
-  top: 1.54,
-  deck: 0.012,
-  floor: -0.99,
+  top: upright.top + 0.04,
+  floor: floorLevel + 0.03,
   wide: 0.26,
-  back: -0.02,
+  back: -0.1,
   front: 0.13,
-  // How far out from the middle of the ring the corner piece's two faces are.
-  corner: 2.8,
-  thick: 0.085,
 };
 
 const housing = 0x0b0f17;
@@ -29,7 +24,8 @@ const { wide } = postScreen;
 export function sideScreens(parent, display) {
   const group = new T.Group();
   group.name = "Electronic aprons";
-  const { width, height, deep } = sideScreen;
+  const { height, deep } = sideScreen,
+    { width } = skirt;
   const shell = new T.MeshPhongMaterial({ color: housing, shininess: 24 });
   const face = display("apron", [width, height], 0.012);
   for (let i = 0; i < 4; i++) {
@@ -51,7 +47,7 @@ export function sideScreens(parent, display) {
 
 // The picture runs up a post, so each face is a strip of it on its end, taken
 // from as far up as the face starts. Narrow faces show the middle of the strip.
-function upright(width, from, to) {
+function strip(width, from, to) {
   const { floor } = postScreen;
   const height = to - from;
   const geometry = new T.PlaneGeometry(width, height);
@@ -74,36 +70,36 @@ export function postCovers(parent, print, colour) {
 }
 
 function casing(parent, face, colour, name) {
-  const { radius, top, deck, floor, back, front, corner, thick } = postScreen;
+  const { top, floor, back, front } = postScreen;
   const shell = new T.MeshPhongMaterial({ color: colour, shininess: 24 });
+  const height = top - floor,
+    middle = (top + floor) / 2,
+    deep = front - back;
   const posts = [];
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
     const post = new T.Group();
     post.name = name;
-    post.position.set(Math.sin(a) * radius, 0, Math.cos(a) * radius);
+    post.position.set(Math.sin(a) * upright.out, 0, Math.cos(a) * upright.out);
     post.rotation.y = a;
-    // One flat screen on its housing, facing `turn` from straight out.
-    const put = (width, from, to, deep, x, z, turn) => {
-      const u = Math.sin(turn),
-        v = Math.cos(turn),
-        y = (from + to) / 2;
-      const box = new T.Mesh(new T.BoxGeometry(width + 0.012, to - from + 0.02, deep), shell);
-      box.position.set(x - (u * deep) / 2, y, z - (v * deep) / 2);
-      box.rotation.y = turn;
-      const screen = new T.Mesh(upright(width, from, to), face);
-      screen.position.set(x + u * 0.003, y, z + v * 0.003);
+    const box = (width, thick, x, z) => {
+      const part = new T.Mesh(new T.BoxGeometry(width, height + 0.02, thick), shell);
+      part.position.set(x, middle, z);
+      post.add(part);
+    };
+    // Straight out from the corner, and along its two sides.
+    const put = (width, x, z, turn) => {
+      const screen = new T.Mesh(strip(width, floor, top), face);
+      screen.position.set(x + Math.sin(turn) * 0.003, middle, z + Math.cos(turn) * 0.003);
       screen.rotation.y = turn;
       screen.name = name + (name.startsWith("E") ? " screen" : " cover");
-      post.add(box, screen);
+      post.add(screen);
     };
-    const deep = front - back;
-    put(wide, deck, top, deep, 0, front, 0);
+    box(wide + 0.012, 0.03, 0, front - 0.015);
+    put(wide, 0, front, 0);
     for (const d of [-1, 1]) {
-      put(deep - 0.012, deck, top, 0.02, d * (wide / 2 + 0.008), (front + back) / 2, (d * Math.PI) / 2);
-      // Each lower face ends at the corner, square to its own side of the ring.
-      const half = (wide / 2) * Math.SQRT1_2;
-      put(wide, floor, deck, thick, d * half, corner * Math.SQRT2 - radius - half, (d * Math.PI) / 4);
+      box(0.03, deep, d * (wide / 2 - 0.009), (front + back) / 2);
+      put(deep - 0.012, d * (wide / 2 + 0.006), (front + back) / 2, (d * Math.PI) / 2);
     }
     parent.add(post);
     posts.push(post);

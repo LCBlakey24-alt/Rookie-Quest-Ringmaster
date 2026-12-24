@@ -56,6 +56,17 @@ const builds = [
   ],
 ];
 const hz = 60;
+// Sets up the ring in one of its sizes, in feet, with the barricade round it.
+// Every test starts in the smallest. Hand the ring back in that one.
+const sizes = [16, 18, 20];
+async function inRing(size) {
+  const plan = await import("../../ui/js/ring-plan.mjs");
+  const { barricade, useFloorPlan, wall } = await import("../../ui/js/hall-plan.mjs");
+  plan.useRing(size);
+  const out = wall + plan.ring.grow;
+  useFloorPlan({ shape: barricade("circle", out), wall: out });
+  return plan;
+}
 // The same pivot on the other side of the body.
 const opposite = (i) => {
   if (i < 5) return i;
@@ -141,4 +152,17 @@ async function stage(m, key, form) {
   };
 }
 
-module.exports = { M, plain, booked, beatsOf, stage, finishStage, opposite, hz };
+module.exports = {
+  M,
+  plain,
+  booked,
+  beatsOf,
+  builds,
+  skeletons,
+  sizes,
+  inRing,
+  stage,
+  finishStage,
+  opposite,
+  hz,
+};

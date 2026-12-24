@@ -2,9 +2,10 @@ import * as T from "../vendor/three/three.module.min.js";
 import { flatRamps, highWalk, ramp, rampHeight, useRamp, wayHeight } from "./ringside-footwork.mjs";
 import { designs, lampAim } from "./ringside-stagefx.mjs";
 import { portal } from "./ringside-portal.mjs";
-import { OPTIONS, available } from "./arena-kit.mjs";
+import { productionModuleIds } from "./arena-kit.mjs";
 import { inSection, seating, spectators, standers, standRow } from "./ringside-crowd.mjs";
 import { barricade, barricadeFor, facing, reach, wall as usualWall, wallFor } from "./hall-plan.mjs";
+import { ringSize, sizes, useRing } from "./ring-plan.mjs";
 import { barricades, ringside } from "./ringside-barricade.mjs";
 import { grandstands, wallSpots } from "./ringside-bowl.mjs";
 import { hasArt, printBarrier } from "./ring-art.mjs";
@@ -581,7 +582,7 @@ export function roomFor(show) {
     run: outdoors ? longRamp.run : high ? highWalk.run : 0,
     rise: high ? highWalk.crest - ramp.top : level === undefined ? (outdoors ? longRamp.rise : 0) : level - ramp.top,
     pitch: high ? Math.atan(highWalk.fall) : level === undefined ? ramp.pitch : 0,
-    rampEnd: design.ramp === "runway" ? -2.72 : ramp.end,
+    rampEnd: design.ramp === "runway" ? -2.72 - sizes[ringSize(show)] : ramp.end,
     wings,
     rig,
     trim,
@@ -1064,20 +1065,6 @@ function entrance(scene, room, set, show, screen, feed) {
       flare(x, 0.42, -14.735, 1.31);
     }
   }
-}
-
-// The booking/settlement layer owns the manifest. Renderer consumes only
-// recognized, eligible IDs for the exact date and booked venue. Old saves
-// have no manifest and retain their original venue geometry.
-export function productionModuleIds(show, tier) {
-  const manifest = show.productionModules;
-  if (manifest?.version !== 1 || manifest.venueTier !== tier ||
-      !Number.isSafeInteger(manifest.week) || manifest.week !== show.week ||
-      !Array.isArray(manifest.items)) return [];
-  const ids = new Set(manifest.items.filter(item =>
-    item && (item.mode === "owned" || item.mode === "hire")
-  ).map(item => item.id));
-  return OPTIONS.filter(option => ids.has(option.id) && available(tier, option)).map(option => option.id);
 }
 
 // A shaft of lit air, brightest at the lamp and along its own axis. A higher
@@ -1565,6 +1552,7 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
 }
 
 export function venue(scene, show) {
+  useRing(ringSize(show));
   const room = roomFor(show);
   const { tier, rows, trim } = room;
   const motion = globalThis.window?.RingmasterMotion?.enabled() ?? false;

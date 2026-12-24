@@ -20,6 +20,8 @@ export const OPTIONS = Object.freeze([
   { id: "led-barricade", name: "Electronic barricade", minimum: 2, count: 3, cost: 6000, description: "One long screen round three sides of ringside." },
   { id: "led-crest", name: "Screen-built centrepiece", minimum: 2, count: 1, cost: 3000, description: "A strip of screens along the header, for whatever stands over the doorway." },
   { id: "led-scenery", name: "Screen-built scenery", minimum: 2, count: 2, cost: 9000, description: "Screens in place of the painted flats on both sides of the entrance." },
+  { id: "ring-18", name: "18-foot ring", minimum: 1, count: 1, cost: 1200, ring: 18, description: "Two feet bigger each way than the usual 16-foot ring." },
+  { id: "ring-20", name: "20-foot ring", minimum: 2, count: 1, cost: 2400, ring: 20, description: "The full television size, four feet bigger each way than the usual ring." },
 ].map(Object.freeze));
 export const PRESETS = Object.freeze({
   local: { name: "Local / minimal", options: ["stage-lamps"] },
@@ -27,6 +29,24 @@ export const PRESETS = Object.freeze({
   broadcast: { name: "Broadcast / Main event", options: ["stage-lamps", "ramp-lights", "main-screen", "side-banners", "over-ring"] },
 });
 export const available = (tier, option) => Object.hasOwn(TIERS, tier) && TIERS[tier].rank >= option.minimum;
+// A show has one ring. Choosing a size takes the place of any other.
+export function choose(selection, id) {
+  const { ring } = OPTIONS.find(o => o.id === id);
+  return [...selection.filter(other => other !== id && !(ring && OPTIONS.find(o => o.id === other)?.ring)), id];
+}
+// The equipment a booked show has with it. The booking/settlement layer owns the
+// manifest; this gives only recognized, eligible IDs for the exact date and
+// booked venue. Old saves have no manifest and keep their original venue.
+export function productionModuleIds(show, tier) {
+  const manifest = show?.productionModules;
+  if (manifest?.version !== 1 || manifest.venueTier !== tier ||
+      !Number.isSafeInteger(manifest.week) || manifest.week !== show.week ||
+      !Array.isArray(manifest.items)) return [];
+  const ids = new Set(manifest.items.filter(item =>
+    item && (item.mode === "owned" || item.mode === "hire")
+  ).map(item => item.id));
+  return OPTIONS.filter(option => ids.has(option.id) && available(tier, option)).map(option => option.id);
+}
 export function presetOptions(tier, preset) {
   if (!Object.hasOwn(PRESETS, preset)) throw Error("Unknown arena preset.");
   return PRESETS[preset].options.filter(id => OPTIONS.some(o => o.id === id && available(tier, o)));
@@ -41,16 +61,18 @@ export function containMedia(panelWidth, panelHeight, contentAspect) {
 }
 
 export const RING_SIDES = Object.freeze([4, 5, 6]);
-export const RING_SIZE = Object.freeze({ apothem: 3.2, deckHeight: 0.64, matHeight: 0.10, postRadius: 0.075, postBaseRadius: 0.13, padRadius: 0.13, ropeRadius: 0.025 });
+// `apothem` is the 16-foot ring's, and `foot` what half of each extra foot adds.
+export const RING_SIZE = Object.freeze({ apothem: 3.2, foot: 0.15, deckHeight: 0.64, matHeight: 0.10, postRadius: 0.075, postBaseRadius: 0.13, padRadius: 0.13, ropeRadius: 0.025 });
 const ROPE_HEIGHTS = Object.freeze([1.04, 1.49, 1.94]);
 const POST_OFFSET = .32, PAD_OFFSET = .06, BRACKET_LENGTH = POST_OFFSET + PAD_OFFSET;
 
 // A regular polygon with one flat, centered side facing the entrance ramp.
 // Keep the inradius the same for each shape instead of shrinking the mat.
-export function ringVertices(sides, inset = 0) {
-  if (!RING_SIDES.includes(sides) || !Number.isFinite(inset) || inset >= RING_SIZE.apothem)
+export function ringVertices(sides, inset = 0, feet = 16) {
+  const apothem = RING_SIZE.apothem + (feet - 16) * RING_SIZE.foot;
+  if (!RING_SIDES.includes(sides) || !Number.isFinite(inset) || inset >= apothem)
     throw Error("Invalid ring shape.");
-  const radius = (RING_SIZE.apothem - inset) / Math.cos(Math.PI / sides);
+  const radius = (apothem - inset) / Math.cos(Math.PI / sides);
   return Array.from({length:sides},(_,i)=>{
     const angle = ((2*i-1)*Math.PI)/sides;
     return [Math.sin(angle)*radius,-Math.cos(angle)*radius];
@@ -71,12 +93,12 @@ function segmentPlacement(id,kind,from,to,radius,support,asset) {
 // Every repeatable ring part has a stable asset family and support reference.
 // Segment ends are deliberately trimmed to the pad surface, not run through it.
 // Dimensions are scene units for fictional game art, not construction advice.
-export function ringKit(sides = 4) {
-  const v=ringVertices(sides), pieces=[];
+export function ringKit(sides = 4, feet = 16) {
+  const v=ringVertices(sides,0,feet), pieces=[];
   const add=(id,kind,asset,at,size,support,extra={})=>pieces.push({id,kind,asset,at,size,support,...extra});
   const bound=Math.max(...v.flat().map(Math.abs))*2;
   add("ring-deck","ring-prism","ring-deck",[0,RING_SIZE.deckHeight/2,0],[bound,RING_SIZE.deckHeight,bound],"floor",{vertices:v});
-  add("ring-mat","ring-prism","ring-mat",[0,RING_SIZE.deckHeight+RING_SIZE.matHeight/2,0],[bound,RING_SIZE.matHeight,bound],"ring-deck",{vertices:ringVertices(sides,.035)});
+  add("ring-mat","ring-prism","ring-mat",[0,RING_SIZE.deckHeight+RING_SIZE.matHeight/2,0],[bound,RING_SIZE.matHeight,bound],"ring-deck",{vertices:ringVertices(sides,.035,feet)});
   // Apron panels lie just outside the deck faces. A small corner gap keeps
   // each separately exported panel from overlapping its neighbours.
   for(let i=0;i<sides;i++){
@@ -108,13 +130,16 @@ export function ringKit(sides = 4) {
 export function layout(tier, selection = [], ringSides = 4) {
   if (!Object.hasOwn(TIERS, tier)) throw Error("Unknown venue.");
   if (!Array.isArray(selection) || new Set(selection).size !== selection.length) throw Error("Duplicate or invalid equipment.");
-  const room = TIERS[tier], pieces = ringKit(ringSides), selected = new Set(selection);
-  let cost = 0;
+  const room = TIERS[tier], selected = new Set(selection);
+  let cost = 0, ringFeet = 0;
   for (const id of selected) {
     const option = OPTIONS.find(o => o.id === id);
     if (!option || !available(tier, option)) throw Error("Equipment isn't available in this venue.");
+    if (option.ring && ringFeet) throw Error("A show has one ring.");
+    ringFeet = option.ring ?? ringFeet;
     cost += option.cost;
   }
+  const pieces = ringKit(ringSides, ringFeet || 16);
   const add = (id, kind, at, size, support, extra = {}) => pieces.push({id, kind, at, size, support, ...extra});
   const stageZ = -room.depth / 2 + 3.1, stageW = room.stageWidth;
   const beamY = Math.min(room.height - 0.6, room.rank >= 3 ? 8.0 : room.rank === 2 ? 6.3 : 3.7);
@@ -173,5 +198,5 @@ export function layout(tier, selection = [], ringSides = 4) {
     for(const side of [-1,1])add("barricade-"+(side<0?"left":"right"),"led-wall",[side*out,high/2,1.2],[deep,high,2*out-2.4],"floor",{slot:"BARRICADE_"+(side<0?"LEFT":"RIGHT"),facing:-side*Math.PI/2});
     add("barricade-front","led-wall",[0,high/2,out+1.2-.2],[2*out-deep,high,deep],"floor",{slot:"BARRICADE_FRONT",facing:Math.PI});
   }
-  return { version:2, tier, ringSides, selected:[...selected], cost, room, pieces };
+  return { version:2, tier, ringSides, ringFeet:ringFeet||16, selected:[...selected], cost, room, pieces };
 }

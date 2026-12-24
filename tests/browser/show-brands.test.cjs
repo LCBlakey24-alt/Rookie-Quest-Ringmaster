@@ -178,6 +178,14 @@ test("a company brings the equipment it can afford", () => {
     };
     const { venueTier: tier } = show;
     if (tier !== "school" && tier !== "hall") assert.deepEqual(scenery, usual[size], show.name);
+    // The bigger the company, the bigger the ring. A local one makes do with 16 feet.
+    const feet = { national: ["ring-20"], touring: ["ring-18"], local: [] };
+    if (tier !== "school")
+      assert.deepEqual(
+        ids.filter((id) => /^ring-/.test(id)),
+        tier === "hall" && size === "national" ? [] : feet[size],
+        show.name,
+      );
     if (size === "national") assert.deepEqual(screens, ring, `${show.name} has screens all round the ring`);
     else if (size === "touring")
       assert.deepEqual(screens, show.kind === "finale" ? ring.slice(0, 2) : [], show.name);
@@ -215,9 +223,15 @@ test("a company you take over keeps its equipment, takes it everywhere it fits, 
     S.validateSave(plain(S.exportPrototypeSave()));
   };
   const using = (week = 1) => plain(Gear.preview(Calendar.dateFor(week)).items.map((i) => [i.id, i.mode]));
-  const all = ["stage-lamps", "main-screen", "led-apron", "led-posts", "led-barricade", "led-scenery"].map(
-    (id) => [id, "owned"],
-  );
+  const all = [
+    "stage-lamps",
+    "main-screen",
+    "led-apron",
+    "led-posts",
+    "led-barricade",
+    "led-scenery",
+    "ring-20",
+  ].map((id) => [id, "owned"]);
 
   take("US");
   Calendar.setPlan(1, { venue: "home" });
@@ -241,7 +255,7 @@ test("a company you take over keeps its equipment, takes it everywhere it fits, 
 
   take("CA");
   Calendar.setPlan(1, { venue: "home" });
-  assert.deepEqual(using(), all.slice(0, 2));
+  assert.deepEqual(using(), [...all.slice(0, 2), ["ring-18", "owned"]]);
   take("NZ");
   assert.deepEqual(using(), []);
   // Your own promotion still chooses what to use week by week.

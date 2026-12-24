@@ -15,11 +15,13 @@ import { broadcastShot } from "./ringside-broadcast.mjs";
 import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
 import { loadBrand } from "./show-brands.mjs";
 import { ringKit, stairSpots } from "./ringside-ring.mjs";
-import { apronEdge, useFloorPlan } from "./hall-plan.mjs";
+import { useFloorPlan } from "./hall-plan.mjs";
+import { apronEdge, pads, post, ring as plan, ringSize, ropeLine, useRing } from "./ring-plan.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
 import { gaps, pull, ringside } from "./ringside-corner.mjs";
+import { farther } from "./ringside-reach.mjs";
 import { ground, isOutside, outsideFocus, outsideRopes, outsideShot } from "./ringside-outside.mjs";
 import { apronCloth, ringImpacts, skirt as hang } from "./ringside-apron.mjs";
 import {
@@ -44,7 +46,8 @@ import { programme } from "./show-reel.mjs";
 // their posts. The contact wave and release are analytic to support replay.
 function tension(ropes, pads, action, m, t, sample, parted = []) {
   const b = sample?.beat;
-  const corner = m.winner === 1 ? 1 : -1;
+  const corner = m.winner === 1 ? 1 : -1,
+    { grow } = plan;
   const climbing = m.move === "aerial" && !window.RingsideMatch.decision(m);
   const load = climbing ? ease(t, 17.63, 18.39) * (1 - ease(t, 19.02, 19.2)) : 0;
   const brace = climbing ? ease(t, 16.83, 17.09) * (1 - ease(t, 19.14, 19.49)) : 0;
@@ -78,7 +81,7 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
       spot = exit.along;
     }
     for (const point of action) {
-      const contact = open.length || exit ? 0 : ease(u * point.x + v * point.z, 2.03, 2.41);
+      const contact = open.length || exit ? 0 : ease(u * point.x + v * point.z - grow, 2.03, 2.41);
       if (contact > push) {
         push = contact;
         spot = v * point.x - u * point.z;
@@ -93,9 +96,9 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
     const row = rope.geometry.parameters.radialSegments + 1;
     for (let i = 0; i < strand.count; i += row) {
       const x = -base[i * 3 + 1],
-        w = Math.max(0, 1 - Math.pow(x / 2.475, 2));
+        w = Math.max(0, 1 - Math.pow(x / (2.475 + grow), 2));
       const amp = push * (y > 0.5 ? 0.31 : 0.11) * Math.exp(-0.35 * (spot - x) ** 2);
-      const stretch = near ? Math.exp(-2.6 * (x - corner * v * 3.245) ** 2) : 0;
+      const stretch = near ? Math.exp(-2.6 * (x - corner * v * (3.245 + grow)) ** 2) : 0;
       // Local axes of the rotated cylinder are vertical, tangent and radial.
       let sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
       if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (exit || u > 0 ? 1 : -1), gap);
@@ -115,6 +118,9 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
 // the way round the ring for the match. Entrances are laid out down the hall,
 // so there the ring turns instead.
 const eighth = Math.PI / 4;
+// How far out a cage's panels stand, and how high.
+const cageLine = () => 2.66 + plan.grow,
+  cageTop = 3.848;
 function ring(scene, show, hall) {
   const levels = [0.434, 0.858, 1.307];
   const kit = ringKit(show, levels);
@@ -147,7 +153,7 @@ function ring(scene, show, hall) {
     c.stroke();
   });
   mesh.wrapS = mesh.wrapT = T.RepeatWrapping;
-  mesh.repeat.set(39, 31);
+  mesh.repeat.set(Math.round(39 * hang.longer), 31);
   function add(g, m, x, y, z, a = 0, group = scene) {
     const obj = new T.Mesh(g, m);
     obj.rotation.y = a;
@@ -185,8 +191,8 @@ function ring(scene, show, hall) {
       a = angle + Math.PI / 4,
       u = Math.sin(a),
       v = Math.cos(a);
-    const post = add(...kit.post, x * 3.54, 0, z * 3.54, angle);
-    if (i === 0) nearPost.push(post);
+    const column = add(...kit.post, x * post.out, 0, z * post.out, angle);
+    if (i === 0) nearPost.push(column);
     const wire = new T.MeshBasicMaterial({
       map: mesh,
       transparent: true,
@@ -194,22 +200,34 @@ function ring(scene, show, hall) {
       depthWrite: false,
       side: T.DoubleSide,
     });
-    add(new T.PlaneGeometry(5.32, 3.85), wire, u * 2.655, 1.92, v * 2.655, a, fence);
-    box(5.34, 0.077, 0.081, metal, u * 2.66, 3.818, v * 2.66, a, fence);
-    const column = metal.clone();
-    column.transparent = true;
-    add(new T.CylinderGeometry(0.052, 0.056, 4.24, 10), column, x * 3.743, 1.72, z * 3.743, 0, fence);
-    walls.push([wire, u, v, column, x, z]);
+    // A cage stands on the edge of the ring. Its corner poles slot on to the
+    // tops of the posts, and the panels run from one to the next.
+    const out = cageLine(),
+      wide = 5.36 + 2 * plan.grow;
+    add(new T.PlaneGeometry(wide, cageTop), wire, u * out, cageTop / 2, v * out, a, fence);
+    box(wide + 0.02, 0.077, 0.081, metal, u * out, cageTop - 0.03, v * out, a, fence);
+    const pole = metal.clone();
+    pole.transparent = true;
+    add(
+      new T.CylinderGeometry(0.052, 0.056, cageTop - post.top + 0.1, 10),
+      pole,
+      x * post.out,
+      (cageTop + post.top) / 2,
+      z * post.out,
+      0,
+      fence,
+    );
+    walls.push([wire, u, v, pole, x, z]);
     for (const y of levels) {
-      const pad = add(kit.pad, kit.pads[levels.indexOf(y)], x * 3.314, y, z * 3.314, angle);
+      const pad = add(kit.pad, kit.pads[levels.indexOf(y)], x * pads.out, y, z * pads.out, angle);
       corners.push([pad, y, x]);
       if (i === 0) nearPost.push(pad);
       const rope = add(
-        new T.CylinderGeometry(0.016, 0.016, 4.95, 12, 32, true),
+        new T.CylinderGeometry(0.016, 0.016, 4.95 + 2 * plan.grow, 12, 32, true),
         kit.ropes[levels.indexOf(y)],
-        u * 2.44,
+        u * ropeLine,
         y,
-        v * 2.44,
+        v * ropeLine,
         a,
       );
       rope.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
@@ -239,18 +257,34 @@ function ring(scene, show, hall) {
     mat: kit.look,
     // The near post's screen leaves the shot with the post.
     dress: ([near]) => nearPost.push(near),
-    adapt(camera, ringside, clearCorner) {
-      for (const mesh of nearPost) mesh.visible = !clearCorner;
+    adapt(camera, ringside, clearCorner, veiled = 0) {
+      for (const mesh of nearPost) {
+        mesh.visible = !clearCorner;
+        veil(mesh, veiled);
+      }
       for (const { rope, solid, faded } of ropes) {
         if (faded) rope.material = ringside || clearCorner ? faded : solid;
       }
       if (!fence.visible) return;
-      for (const [wall, x, z, column, u, v] of walls) {
-        wall.opacity = camera.position.x * x + camera.position.z * z > 2.655 ? 0.074 : 0.52;
-        column.opacity = camera.position.x * u + camera.position.z * v > 3.743 ? 0.27 : 1;
+      for (const [wall, x, z, pole, u, v] of walls) {
+        wall.opacity = camera.position.x * x + camera.position.z * z > cageLine() ? 0.074 : 0.52;
+        pole.opacity = camera.position.x * u + camera.position.z * v > post.out ? 0.27 : 1;
       }
     },
   };
+}
+
+// See through something that stands in front of the action, by this much.
+function veil(object, amount) {
+  object.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const own = (mesh.userData.solid ??= mesh.material);
+    if (!amount) return void (mesh.material = own);
+    const glass = (mesh.userData.glass ??= Object.assign(own.clone(), { transparent: true }));
+    glass.color?.copy(own.color);
+    glass.opacity = 1 - 0.84 * amount;
+    mesh.material = glass;
+  });
 }
 
 // Shots are evaluated by time, so changing camera on pause never advances a move.
@@ -275,8 +309,8 @@ function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
     const rise = ease(t, 17.2, 18.58);
     camera.near = 0.075;
     camera.updateProjectionMatrix();
-    camera.position.set(side * (2.18 - 0.34 * rise), 1.71 + 0.64 * rise, 4.22);
-    camera.lookAt(side * (2.54 + 0.53 * rise), 0.95 + 1.09 * rise, 0);
+    camera.position.set(side * (plan.corner + 2.18 - 0.34 * rise), 1.71 + 0.64 * rise, 4.22);
+    camera.lookAt(side * (plan.corner + 2.54 + 0.53 * rise), 0.95 + 1.09 * rise, 0);
     return true;
   }
   let angle = 0.24 + 0.078 * Math.sin(0.73 * t),
@@ -348,10 +382,10 @@ function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
   }
   if (mode === "hard") {
     // Square on to the ring from the side opposite the desks, with the ramp on
-    // the left of the picture.
-    distance = 7.56;
+    // the left of the picture. Further back from a bigger ring, for all of it.
+    distance = 7.56 + 2.2 * plan.grow;
     angle = -eighth;
-    height = 3.43;
+    height = 3.43 + 0.5 * plan.grow;
     aim = 1.08;
     centre = 0;
   }
@@ -366,7 +400,7 @@ function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
     angle = 0.7;
     aim = 0.39;
     centre = 0;
-    height = 11.79;
+    height = 11.79 + 3 * plan.grow;
   }
   if (mode === "orbit") {
     const range = Number(c.dataset.radius || 6),
@@ -508,6 +542,7 @@ export function arena(show) {
       set.cloth,
     ]);
     if (id !== generation) return false;
+    useRing(ringSize(show));
     screens();
     for (const belt of belts) {
       platform.remove(belt.body);
@@ -540,7 +575,7 @@ export function arena(show) {
           .filter(Boolean)
       : [];
     set.fence.visible = m.cage;
-    tracks = [0, 1].map((side) => M.timeline(m, side));
+    tracks = [0, 1].map((side) => farther(M.timeline(m, side), m, side));
     pressure = null;
     impacts = M.impacts(m);
     finishes = impacts.filter((at) => at === 16.71 || at === 20.25);
@@ -548,6 +583,7 @@ export function arena(show) {
     return true;
   }
   function setUp(screen) {
+    useRing(ringSize(show));
     useFloorPlan(house.room);
     useRamp(house.room.design.ramp);
     const width = screen.dataset.quality === "half" ? 640 : 1280;
@@ -566,6 +602,7 @@ export function arena(show) {
     screen.dataset.ramp = house.room.design.ramp;
     screen.dataset.floor = house.room.design.floor ?? "house";
     screen.dataset.beams = house.room.design.beams;
+    screen.dataset.ringSize = plan.size;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.ringStyle = show.arena?.ring ?? "house";
@@ -829,6 +866,7 @@ export function arena(show) {
     // air is ambient motion, so it follows the reduced-motion setting.
     set.skirt.update(clock, ringImpacts(m, t, sample, action, practice ? [] : finishes), allowShake ? 1 : 0);
     let clearCorner = false,
+      veiled = 0,
       opened = 1;
     const mode = sample?.replay ? "impact" : screen.dataset.angle || "broadcast";
     const directed = mode === "broadcast" || mode === "impact";
@@ -886,6 +924,8 @@ export function arena(show) {
         const away = outside ? outsideFocus(beat, sample.u, action) : null;
         if (mode === "arena") zoom(wideMatch(house.room, house.screenTop).lens);
         clearCorner = direct(camera, m, t, action, screen, M, sample.coverStyle, house, away);
+        // From the hard camera the near post stands in front of a fight on that side.
+        if (mode === "hard" && away?.x > 0) veiled = away.lit;
       }
       if (finale && directed) {
         const at = (i) => cast[i].body.position;
@@ -938,7 +978,7 @@ export function arena(show) {
       }
     }
     const low = !walk && !practice && screen.dataset.angle === "mat" && screen.dataset.shot !== "ringside";
-    set.adapt(camera, low, clearCorner);
+    set.adapt(camera, low, clearCorner, veiled);
     let detailed = 0;
     for (const actor of cast) {
       const close =

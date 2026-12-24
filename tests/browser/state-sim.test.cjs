@@ -1966,6 +1966,60 @@ test("supplemental module purchases are atomic, mutually exclusive with hire, an
   assert.equal(I.useOwned("ramp-lights").hireCost,0);
 });
 
+test("a show has one ring: a bigger one is hired by the night, or bought and then used every week", () => {
+  const { S, C, F, context } = setup();
+  const I = context.window.RingmasterProductionInventory;
+  S.startCampaign({ ...profile, starting_cash: 100000 });
+  C.setPlan(1, { venue: "home" });
+  const ring = (week = 1) => I.rings(C.dateFor(week)).find((r) => r.chosen).feet;
+  const booked = (week = 1) => Array.from(I.preview(C.dateFor(week)).items, (i) => `${i.id} ${i.mode}`);
+  // The 16-foot ring is the company's from the start, and costs nothing.
+  assert.equal(ring(), 16);
+  assert.deepEqual(booked(), []);
+  assert.deepEqual(Array.from(I.rings(C.dateFor(1)), (r) => r.hire), [0, 1200, 2400]);
+
+  // Choosing a size takes the place of the last one. Nobody pays for two.
+  I.chooseRing("ring-18");
+  assert.equal(I.chooseRing("ring-20").hireCost, 2400);
+  assert.deepEqual(booked(), ["ring-20 hire"]);
+  assert.equal(F.forecast(C.dateFor(1), []).moduleHire, 2400);
+  assert.equal(I.hire("fence").hireCost, 3100, "the rest of the equipment is left alone");
+  assert.equal(I.chooseRing("").hireCost, 700);
+  assert.deepEqual([ring(), ...booked()], [16, "fence hire"]);
+
+  // A community hall has room for 18 feet and no more.
+  C.setPlan(1, { venue: "hall" });
+  assert.match(I.rings(C.dateFor(1))[2].problem, /home arena/i);
+  assert.throws(() => I.chooseRing("ring-20"), /home arena/i);
+  assert.equal(I.chooseRing("ring-18").hireCost, 1900);
+  C.setPlan(1, { venue: "home" });
+
+  // Bought once, it goes to every show with room for it at no more cost.
+  const bank = S.getCampaignState().cash;
+  I.buy("ring-20");
+  assert.equal(S.getCampaignState().cash, bank - 19200);
+  assert.deepEqual(booked(), ["fence hire", "ring-20 owned"]);
+  C.setPlan(2, { venue: "home" });
+  C.setPlan(3, { venue: "hall" });
+  assert.deepEqual([ring(2), ...booked(2)], [20, "ring-20 owned"]);
+  assert.equal(ring(3), 16, "it does not fit in a community hall");
+  assert.deepEqual(Array.from(I.preview(C.dateFor(3)).problems), [], "and the small one goes instead");
+  assert.equal(ring(8), 20, "the special event has it too");
+  // It can still be left at home for a night.
+  I.chooseRing("");
+  assert.deepEqual([ring(), ring(2)], [16, 20]);
+
+  // Saves carry it, and one with two rings on the same night is refused.
+  I.useOwned("ring-20");
+  const saved = S.exportPrototypeSave();
+  S.startCampaign(profile);
+  assert.equal(ring(), 16);
+  S.importPrototypeSave(saved);
+  assert.equal(ring(), 20);
+  saved.keys[S.STORAGE_KEYS.productionInventory].plan.modes["ring-18"] = "hire";
+  assert.throws(() => S.importPrototypeSave(saved), /production inventory/);
+});
+
 test("module fit is evaluated against current booked venue; invalid imported plans and duplicate modes are rejected", () =>{
   const { S,C,context }=setup();
   const I=context.window.RingmasterProductionInventory;
@@ -2012,7 +2066,7 @@ test("module fit is evaluated against current booked venue; invalid imported pla
   assert.equal(S.getCampaignState().cash,500);
 });
 
-test("every extra module matches a Workshop part and says what it shows; all eleven fit the special event", async () => {
+test("every extra module matches a Workshop part and says what it shows; all fit the special event", async () => {
   const { OPTIONS, available } = await import("../../ui/js/arena-kit.mjs");
   const { S, C, F, context } = setup();
   const I=context.window.RingmasterProductionInventory;
@@ -2030,15 +2084,17 @@ test("every extra module matches a Workshop part and says what it shows; all ele
   assert.equal(date.venueId,"special");
   for(const id of Object.keys(I.modules))I.hire(id);
   const all=I.preview();
-  assert.equal(all.venueTier,"arena");assert.equal(all.hireCost,38700);assert.equal(all.rating,15);
+  // Everything but the 18-foot ring, which made way for the 20-foot one.
+  assert.deepEqual(Array.from(all.items,i=>i.id).sort(),Object.keys(I.modules).filter(id=>id!=="ring-18").sort());
+  assert.equal(all.venueTier,"arena");assert.equal(all.hireCost,41100);assert.equal(all.rating,15.8);
   assert.equal(all.problems.length,0);
-  assert.equal(F.forecast(date,[]).moduleHire,38700);
+  assert.equal(F.forecast(date,[]).moduleHire,41100);
   // Ownership survives export and import, and stops the hire.
   I.buy("over-ring");
   const saved=S.exportPrototypeSave();
   S.startCampaign(profile);S.importPrototypeSave(saved);
   assert.equal(I.read().owned["over-ring"].cost,60000);
-  assert.equal(I.preview().hireCost,31200);
+  assert.equal(I.preview().hireCost,33600);
 });
 
 test("GM decisions use permanent identities across case, order and renames", () => {

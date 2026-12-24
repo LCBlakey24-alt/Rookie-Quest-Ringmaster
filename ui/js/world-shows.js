@@ -1293,15 +1293,16 @@
   }
 
   // What a company owns and takes to every show it fits. One known all over its
-  // country has electronic aprons, posts and a barricade, and a stage built of
-  // screens. One that tours a few states has a big screen, with printed covers on
-  // its posts and barricade, and painted scenery round a centrepiece it hires for
-  // a big night. A local one has bare posts, steel rails and scenery made by hand.
+  // country has a 20-foot ring with electronic aprons, posts and a barricade, and a
+  // stage built of screens. One that tours a few states has an 18-foot ring and a
+  // big screen, with printed covers on its posts and barricade, and painted scenery
+  // round a centrepiece it hires for a big night. A local one has the 16-foot ring
+  // everybody starts with, bare posts, steel rails and scenery made by hand.
   const WALL = ["stage-lamps", "main-screen"],
     RING = ["led-apron", "led-posts"];
   const OWNED = freeze({
-    national: [...WALL, ...RING, "led-barricade", "led-scenery"],
-    touring: WALL,
+    national: [...WALL, ...RING, "led-barricade", "led-scenery", "ring-20"],
+    touring: [...WALL, "ring-18"],
     local: [],
   });
   // What it hires on top for a big night.

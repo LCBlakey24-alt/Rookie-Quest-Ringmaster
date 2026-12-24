@@ -6,6 +6,10 @@
 // circles, a square gives squares with rounded corners, and so on. Distances
 // are measured from the centre of the ring to a flat side, so the same rows,
 // walls and fascias fit any shape: `depth` is how much of it is the core.
+import { ring, ringSize, sizes } from "./ring-plan.mjs";
+
+export { apronEdge } from "./ring-plan.mjs";
+
 const tau = 2 * Math.PI;
 
 const square = (half) => [
@@ -16,10 +20,9 @@ const square = (half) => [
 ];
 
 // The inside face of the barricade stands this far from the middle of the
-// ring, straight out from every side, unless a show has booked another
-// distance. The edge of the ring's apron is 2.68 m out.
+// smallest ring, straight out from every side, unless a show has booked another
+// distance. A larger ring moves it out, so the way round is as wide as it was.
 export const wall = 6.28;
-export const apronEdge = 2.68;
 const shapes = {
   square: (out) => ({ core: square(out - 2.2), depth: out - 2.2 }),
   circle: () => ({ core: [[0, 0]], depth: 0 }),
@@ -236,9 +239,9 @@ export function barricadeFor(show) {
 // The space at ringside, in metres from the apron to the barricade.
 export const space = { least: 2.8, most: 5, usual: 3.6 };
 export function wallFor(show) {
-  const booked = show?.arena?.ringside;
-  if (!Number.isFinite(booked)) return wall;
-  return apronEdge + Math.min(space.most, Math.max(space.least, booked));
+  const booked = show?.arena?.ringside,
+    edge = wall - space.usual + sizes[ringSize(show)];
+  return edge + (Number.isFinite(booked) ? Math.min(space.most, Math.max(space.least, booked)) : space.usual);
 }
 
 // The timekeeper sits in the middle of the side on the ramp's left, as you walk
@@ -249,13 +252,15 @@ export const timekeeper = { heading: tau / 4, length: 1.5, crew: 2 };
 export function tableOut(shape, out, along, { length, crew }) {
   const wide = Math.abs(along) + ((crew - 1) / 2) * (length / crew) + 0.24;
   for (let at = 5; at >= 4.4 - 1e-9; at -= 0.02)
-    if (clearance(shape, out, at + chair + 0.24, -wide) < 0) return at;
+    if (clearance(shape, out, ring.grow + at + chair + 0.24, -wide) < 0) return ring.grow + at;
   return null;
 }
+// Where the timekeeper's own stands. Close in it goes against the walkway.
+export const bellTable = (shape, out) => tableOut(shape, out, 0, timekeeper) ?? ring.grow + 4.4;
 
 // The hall on screen. Whoever leaves the ring reads it, so that the script of a
 // fight outside and the belts on the table fit the space the show has.
 export const floorPlan = { shape: shapes.circle(), wall, table: 5 };
 export function useFloorPlan({ shape, wall: out }) {
-  Object.assign(floorPlan, { shape, wall: out, table: tableOut(shape, out, 0, timekeeper) ?? 4.4 });
+  Object.assign(floorPlan, { shape, wall: out, table: bellTable(shape, out) });
 }

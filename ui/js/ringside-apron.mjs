@@ -6,11 +6,30 @@
 // cloth solver: nothing collides with it, and nothing needs to, because no
 // wrestler leaves the ring.
 import { DynamicDrawUsage } from "../vendor/three/three.module.min.js";
+import { ring } from "./ring-plan.mjs";
 
 // Metres, out from the ring's centre or up from the deck. The skirt hangs
 // just outside the ring's base (`base` is that box's half-width) and above
 // the floor mats. Its sway stays inside these limits so it clears both.
-export const skirt = { offset: 2.712, top: -0.124, drop: 0.85, base: 2.65, inward: 0.035, outward: 0.055 };
+export const skirt = {
+  get offset() {
+    return 2.712 + ring.grow;
+  },
+  get base() {
+    return 2.65 + ring.grow;
+  },
+  get width() {
+    return 5.39 + 2 * ring.grow;
+  },
+  // How many times as long as a side of the smallest ring.
+  get longer() {
+    return 1 + ring.grow / 2.695;
+  },
+  top: -0.124,
+  drop: 0.85,
+  inward: 0.035,
+  outward: 0.055,
+};
 // How long a landing keeps the cloth moving, and how the last of it fades.
 export const settle = { window: 3.2, fade: 0.8 };
 // Relative force of each landing, matching the deck's footprints.

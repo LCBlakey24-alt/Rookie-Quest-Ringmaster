@@ -43,7 +43,8 @@
   // Stable workshop IDs shared with the independent arena asset kit.
   // These are fictional incremental show modules, not existing Touring levels
   // or entire crew/equipment packages. `detail` says what each one adds to the
-  // 3D match. Buying costs eight hires.
+  // 3D match. Buying costs eight hires. A show has one ring: those with `ring`,
+  // its feet a side, take the place of the 16-foot one every company has.
   const PRODUCTION_MODULES = Object.freeze({
     "stage-lamps": Object.freeze({ id: "stage-lamps", name: "Moving-head stage lights", minimumVenue: "hall", buy: 4800, hire: 600, rating: 0.3,
       detail: "Two moving beams over the entrance in each wrestler's colour." }),
@@ -67,6 +68,10 @@
       detail: "Whatever a ready-made stage has over the doorway is cut from screens. Each wrestler's entrance takes it over." }),
     "led-scenery": Object.freeze({ id: "led-scenery", name: "Screen-built scenery", minimumVenue: "home", buy: 72000, hire: 9000, rating: 2.5,
       detail: "Everything on a ready-made stage is cut from screens, centrepiece included. One picture of each wrestler spreads across all of it." }),
+    "ring-18": Object.freeze({ id: "ring-18", name: "18-foot ring", minimumVenue: "hall", buy: 9600, hire: 1200, rating: 0.4, ring: 18,
+      detail: "Two feet bigger each way than the 16-foot ring every company starts with. More frame, more canvas, longer ropes and more of a truck to pay for." }),
+    "ring-20": Object.freeze({ id: "ring-20", name: "20-foot ring", minimumVenue: "home", buy: 19200, hire: 2400, rating: 0.8, ring: 20,
+      detail: "The full television size, four feet bigger each way than the one every company starts with. There is more room to run, and further to jump." }),
   });
   const DEFAULT_CAMPAIGN_STATE = Object.freeze({
     week: 1,
@@ -1005,7 +1010,8 @@
             Object.entries(inventory.plan.modes).some(([id, mode]) =>
               !Object.hasOwn(PRODUCTION_MODULES, id) || !["hire", "owned"].includes(mode) ||
               (mode === "owned" && !Object.hasOwn(inventory.owned, id)) ||
-              (mode === "hire" && Object.hasOwn(inventory.owned, id))))))
+              (mode === "hire" && Object.hasOwn(inventory.owned, id))) ||
+            Object.keys(inventory.plan.modes).filter(id => PRODUCTION_MODULES[id].ring).length > 1)))
         throw new Error("Invalid production inventory in save.");
     }
     const live = keys[STORAGE_KEYS.broadcast];

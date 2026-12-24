@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { sizes, inRing } = require("./pair-stage.cjs");
 
 test("aerial finish climbs the strands facing out, then turns and balances on the pad", async () => {
   const window = {};
@@ -12,7 +13,8 @@ test("aerial finish climbs the strands facing out, then turns and balances on th
   const { Vector3, Matrix4 } = await import("../../ui/vendor/three/three.module.min.js");
   const { positions, poseRig } = await import("../../ui/js/ringside-pose.mjs");
   const { soleDepth, soleOutline } = await import("../../ui/js/ringside-boots.mjs");
-  for (const winner of [0, 1]) {
+  for (const [size, winner] of sizes.flatMap((size) => [0, 1].map((winner) => [size, winner]))) {
+    const { pads, ring } = await inRing(size);
     const match = { winner, move: "aerial", finish: "Pin" };
     const track = M.timeline(match, winner);
     const rig = winner ? "female" : "male";
@@ -45,7 +47,7 @@ test("aerial finish climbs the strands facing out, then turns and balances on th
       assert.ok(Math.abs(hand.y - 1.3) < 0.12 && hand.z * sign * (i ? -1 : 1) > 0.4);
       assert.ok(hand.distanceTo(frame(17.36).point(i ? 13 : 7)) < 0.01, "gripping wrist slid");
     }
-    // Each strand runs diagonally along |x| + |z| = 3.454 m.
+    // Each strand runs diagonally along |x| + |z| = 3.454 m in the smallest ring.
     for (const [j, y, from, to] of [
       [16, 0.428, 17.34, 17.52],
       [10, 0.852, 17.59, 17.74],
@@ -55,7 +57,9 @@ test("aerial finish climbs the strands facing out, then turns and balances on th
       const gap = Math.min(
         ...start
           .sole(j)
-          .map((v) => Math.hypot((Math.abs(v.x) + Math.abs(v.z) - 3.454) / Math.SQRT2, v.y - y)),
+          .map((v) =>
+            Math.hypot((Math.abs(v.x) + Math.abs(v.z) - 3.454 - ring.corner) / Math.SQRT2, v.y - y),
+          ),
       );
       assert.ok(Math.abs(gap - 0.016) < 0.014, "boot missed the rope");
       assert.ok(start.point(j).distanceTo(frame(to).point(j)) < 0.01, "supporting foot moved");
@@ -75,7 +79,7 @@ test("aerial finish climbs the strands facing out, then turns and balances on th
         const height = 1.403 - 0.034 * load ** 2 * (3 - 2 * load);
         for (const j of [10, 16])
           for (const v of current.sole(j)) {
-            if (Math.abs(v.x + sign * 3.314) < 0.171 && Math.abs(v.z) < 0.145)
+            if (Math.abs(v.x + sign * pads.out) < 0.171 && Math.abs(v.z) < 0.145)
               assert.ok(v.y > height - 0.003, "toe clipped the pad at " + t);
           }
       }
@@ -83,6 +87,7 @@ test("aerial finish climbs the strands facing out, then turns and balances on th
     }
     assert.deepEqual(frame(17.34).point(7), catchRopes.point(7));
   }
+  await inRing(16);
 });
 
 test("corner sound follows the turn, steps and release only on an aerial finish", () => {

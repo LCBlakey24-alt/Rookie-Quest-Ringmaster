@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { M: full, booked, inRing } = require("./pair-stage.cjs");
 
 const window = {};
 vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
@@ -81,7 +82,39 @@ test("back-to-back exchanges know their neighbours and keep every contact clear 
   }
 });
 
-test("wrestlers walk from one move into the next without the trip back to a reset spot", async () => {
+test("no moment falls between two exchanges, however the sums round", () => {
+  for (let week = 1; week <= 12; week++) {
+    const m = booked(["Striker", "Technician"], 4);
+    m.context.week = week;
+    const played = full.program(m, true);
+    const all = [...new Set(played.chapters.map((c) => played.at(c.at + 0.01).beat).filter((b) => b?.key))];
+    let seams = 0;
+    for (const [i, b] of all.slice(1).entries()) {
+      if (!joined(all[i], b)) continue;
+      seams++;
+      const end = all[i].start + all[i].length;
+      for (const at of [b.start, end])
+        for (const off of [-1e-6, -2e-9, -1e-9, -4e-10, 0, 4e-10, 1e-9, 1e-6])
+          assert.ok(played.at(at + off).beat, `${all[i].key} to ${b.key} at ${at} ${off} in week ${week}`);
+    }
+    assert.ok(seams > 20, `${seams} exchanges follow on`);
+  }
+});
+
+// A move that comes back from the ropes has further to go in the largest ring.
+function inBothRings(name, play) {
+  for (const size of [16, 20])
+    test(`${name} (${size} ft ring)`, async () => {
+      try {
+        await inRing(size);
+        await play();
+      } finally {
+        await inRing(16);
+      }
+    });
+}
+
+inBothRings("wrestlers walk from one move into the next without the trip back to a reset spot", async () => {
   const { across } = await reader();
   let extra = 0;
   for (const pair of pairs) {
@@ -103,7 +136,7 @@ test("wrestlers walk from one move into the next without the trip back to a rese
   assert.ok(extra / (2 * pairs.length) < 0.25, "mean detour " + (extra / (2 * pairs.length)).toFixed(3));
 });
 
-test("the handover is one continuous motion on planted boots, the same from any seek", async () => {
+inBothRings("the handover is one continuous motion on planted boots, the same from any seek", async () => {
   const { read, across } = await reader();
   let slide = 0,
     boots = 0;
@@ -147,7 +180,7 @@ test("the handover is one continuous motion on planted boots, the same from any 
   assert.deepEqual(backward, forward);
 });
 
-test("only the handover reads the neighbours: every move plays the same on its own", async () => {
+inBothRings("only the handover reads the neighbours: every move plays the same on its own", async () => {
   const { poses } = await reader();
   const numbers = (frame) =>
     poses(frame).flatMap((p) => [p.x, p.y, p.z, p.yaw, p.spine, ...p.hands.flatMap((h) => [h.x, h.y, h.z])]);

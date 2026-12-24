@@ -34,6 +34,16 @@ await page.waitForTimeout(200);assert.equal(await page.locator("#cost").innerTex
 assert.notDeepEqual(await picture(),cloth,"the electronic parts show");await shot(page,"ringmaster-ring-electronic");
 for(const id of ["led-apron","led-posts","led-barricade"])await page.locator(`input[value="${id}"]`).uncheck();
 assert.equal(await page.locator("#cost").innerText(),"$15,000");
+// One ring at a time: the bigger one takes the place of the other.
+const small=await picture();
+await page.locator('input[value="ring-18"]').check();
+await page.locator('input[value="ring-20"]').check();
+assert.equal(await page.locator('input[value="ring-18"]').isChecked(),false);
+await page.waitForTimeout(200);assert.equal(await page.locator("#cost").innerText(),"$17,400");
+assert.match(await page.locator("#preview-summary").innerText(),/20-foot, 6-sided ring/);
+assert.notDeepEqual(await picture(),small,"the ring grows");await shot(page,"ringmaster-ring-20-foot");
+await page.locator('input[value="ring-20"]').uncheck();
+assert.match(await page.locator("#preview-summary").innerText(),/16-foot, 6-sided ring/);
 await page.locator('[data-angle="stage"]').click();await page.waitForTimeout(200);await shot(page,"ringmaster-arena-stage");
 const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.apronSponsor,"redline");assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
 await page.locator("#venue").selectOption("school");assert.equal(await page.locator("#cost").innerText(),"$600");assert.equal(await page.locator('input[value="over-ring"]').isDisabled(),true);assert.equal(await page.locator('input[value="main-screen"]').isDisabled(),true);assert.equal(await page.locator("#ring-shape").inputValue(),"6");

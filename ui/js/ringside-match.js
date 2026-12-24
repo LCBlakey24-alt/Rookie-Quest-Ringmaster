@@ -905,11 +905,13 @@
         hi = spans.length;
       while (lo < hi) {
         const j = (lo + hi) >> 1;
-        if (spans[j].start <= time) lo = j + 1;
+        // One exchange ends where the next begins, but the two sums can differ
+        // in the last digit. A frame in between would be in neither.
+        if (spans[j].start <= time + 2e-9) lo = j + 1;
         else hi = j;
       }
       const span = spans[lo - 1];
-      const local = span ? time - span.start : 0;
+      const local = span ? Math.max(0, time - span.start) : 0;
       const beat = span && local < span.length - 1e-9 ? span : null;
       // Stabilize exact cue boundaries after subtracting a long match clock.
       const t = Math.round((span ? span.t + Math.max(0, local - span.length) : time) * 1e8) / 1e8;

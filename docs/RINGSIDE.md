@@ -198,6 +198,35 @@ The stadium is the place for one special event a season. Book it on the dashboar
 
 `tests/browser/rooms.test.cjs` checks every building: that its look is complete, that nothing in the roof comes between the cameras and the ring, that every stadium seat is clear of the ramp and the masts, and that the ramp is one slope with no jump at the cut. `tests/browser/hall-setup.test.cjs` covers the booking rules, the deposit and older saves.
 
+### The ring
+
+A ring is measured inside the ropes, and comes in three sizes:
+
+| Ring | Who has it | Inside the ropes | Cost |
+| --- | --- | ---: | --- |
+| 16 feet | Every company, from the start | 4.88 m | Free |
+| 18 feet | Touring companies | 5.49 m | $1,200 a night, $9,600 to buy |
+| 20 feet | National television companies | 6.10 m | $2,400 a night, $19,200 to buy |
+
+Choose one for a date under **Building and ringside** on the booking board, or buy one in [Production & Sponsors](PRODUCTION_INVENTORY.md). The 18-foot ring needs a community hall and the 20-foot one a home arena. Shows from before there was a choice replay with the 16-foot ring.
+
+- **Posts.** Each of the four posts is one steel column that stands on a plate on the floor, passes the edge of the ring and ends above the top rope. It is 2.48 metres tall, a little over eight feet. The ropes do not touch it. They meet 38 cm short of it, where a turnbuckle ties each one back to the post with a pad over its inside end. A company's printed covers or screens run the whole height. The walls of a steel cage stand on top of the posts.
+- **Height.** The mat is 1.02 metres off the floor, or 40 inches.
+- **What moves with the size.** The mat, ropes, posts, apron, steps and floor mats. The barricade and seats move out too, so the space at ringside stays as booked. The hard and overhead cameras stand further back.
+- **What the wrestlers do.** Anything in the middle of the ring is the same in all three. In a bigger ring they run further to the ropes, walk further to a tag, dive further from the corner and have more ground to cover in a [fight at ringside](#fight-at-ringside). They take the same time over it, so they move faster: a run to the ropes for the spinebuster peaks at 3.0 metres a second in the 20-foot ring and 2.3 in the 16-foot one. Results and timing never change.
+
+From the hard camera a near post can stand in front of a wrestler. It fades while it does.
+
+The measurements come from [Wikipedia](https://en.wikipedia.org/wiki/Wrestling_ring), [Dimensions.com](https://dimensions.com/element/professional-wrestling-ring), [WWE's own look at its ring](https://www.wwe.com/classics/deconstructing-the-wwe-ring) and a [16-foot ring sold by Prolast](https://prolast.com/pro-wrestling-ring-16-x-16-made-in-usa). They agree on 20 feet for the largest companies and 16 to 18 for smaller ones. The length of a turnbuckle has one weak source.
+
+`ui/js/ring-plan.mjs` holds the numbers, and everything else reads them. `tests/browser/ring-sizes.test.cjs` measures each ring, and checks that moves in the middle are identical and that runs and dives land where they should. The tests for tags, corners, hand-overs and the ringside fight run in more than one size. `node tests/browser/hall-setup.cjs` hires a 20-foot ring for one night.
+
+Known limits.
+
+- The referee keeps to the same routes in every size, so stays nearer the middle of a big ring.
+- The three sizes were looked at in pictures from the fixed and broadcast cameras, on software rendering. Reduced motion and a real graphics card were not.
+- [Ring practice](#ring-practice) and the sculpted-model viewer have the 16-foot ring only.
+
 ### Ringside layout
 
 One side of the ring faces the ramp, and the hard camera looks straight across another side. The hall used to be turned 45 degrees, so a corner faced the ramp.
@@ -214,7 +243,7 @@ On the booking board, **Building and ringside** sets up the floor for a date. A 
 
 A picture of the ring from above shows the choice. `ui/js/ring-looks.mjs` holds the looks and `ui/js/ring-picker.mjs` the controls.
 
-Until something is chosen, every venue has the rounded square, which follows the ring. A choice stays for later dates until it is changed. It is free, and changes no ticket sales, ratings or results. It is saved with the show, so an old show replays with the layout it had. Shows held before this change have no layout saved and replay with their venue's usual one, including the turned hall.
+Until something is chosen, every venue has the rounded square, which follows the ring. A choice stays for later dates until it is changed. Apart from a bigger ring it is free, and it changes no ticket sales, ratings or results. It is saved with the show, so an old show replays with the layout it had. Shows held before this change have no layout saved and replay with their venue's usual one, including the turned hall.
 
 The commentary desk seats three at the usual gap. In the narrowest circle there is only room for one commentator, and in the narrowest hexagon there is no commentary desk.
 
@@ -1148,7 +1177,7 @@ python3 tools/pack_motion.py "$motion"
 
 This is a browser prototype. The wrestlers use two body meshes with five groups of facial targets and a shared selection of skin textures, hairstyles and outfits. Jaw, cheeks, nose, mouth and under-eye shapes vary with the wrestler's identity. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
 
-Venues share the same ring size and ramp alignment. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
+Venues share the same ramp alignment, and a ring has [one of three sizes](#the-ring). Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
 
 ### What the 3D view still lacks
 

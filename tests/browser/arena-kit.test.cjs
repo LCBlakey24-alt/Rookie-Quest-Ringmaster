@@ -3,9 +3,11 @@ const api=()=>import("../../ui/js/arena-kit.mjs");
 test("tier restrictions, supported modular equipment, no duplicate placements and nonnegative cost",async()=>{
   const {TIERS,OPTIONS,available,presetOptions,layout,RING_SIDES}=await api();
   for(const [tier,room] of Object.entries(TIERS)){
-    const ids=OPTIONS.filter(o=>available(tier,o)).map(o=>o.id);
-    for(const sides of RING_SIDES)for(let mask=0;mask<(1<<ids.length);mask++){
-      const selected=ids.filter((id,i)=>mask&(1<<i)),plan=layout(tier,selected,sides),placed=new Set(["floor"]);
+    const open=OPTIONS.filter(o=>available(tier,o)),ids=open.filter(o=>!o.ring).map(o=>o.id),rings=open.filter(o=>o.ring).map(o=>[o.id]);
+    // Every mix of equipment, with each shape of ring in one of its sizes.
+    for(const [turn,sides] of RING_SIDES.entries())for(let mask=0;mask<(1<<ids.length);mask++){
+      const ring=[[],...rings][(mask+turn)%(rings.length+1)];
+      const selected=[...ids.filter((id,i)=>mask&(1<<i)),...ring],plan=layout(tier,selected,sides),placed=new Set(["floor"]);
       assert.equal(plan.cost,OPTIONS.filter(o=>selected.includes(o.id)).reduce((n,o)=>n+o.cost,0));
       for(const p of plan.pieces){
         assert.ok(!placed.has(p.id));for(const s of [].concat(p.support))assert.ok(placed.has(s),p.id+" unsupported");
@@ -97,14 +99,31 @@ test("square, pentagon and hexagon share inradius, repeatable corner kit, side-s
         assert.equal(pad.support,bracket.id);
       }
     }
-    const p=layout("arena",["over-ring","fence","ramp-lights"],n);
-    assert.equal(p.version,2);assert.equal(p.ringSides,n);
+    for(const [feet,size] of [[16,[]],[18,["ring-18"]],[20,["ring-20"]]]){
+    const p=layout("arena",["over-ring","fence","ramp-lights",...size],n);
+    assert.equal(p.version,2);assert.equal(p.ringSides,n);assert.equal(p.ringFeet,feet);
+    const deck=p.pieces.find(x=>x.id==="ring-deck");
+    near(-Math.min(...deck.vertices.map(v=>v[1])),apothem+(feet-16)*RING_SIZE.foot);
     // Room-fit tests include all ring options. Keep the approach, floor
     // barriers and overhead rig's posts clear of all ring-piece bounds.
     const ring=p.pieces.filter(x=>x.kind.startsWith("ring-"));
     const others=p.pieces.filter(x=>["ramp","fence","lightbar"].includes(x.kind)||x.id.startsWith("rig-post-"));
+    // The deck and mat are polygons, and aprons and ropes run at an angle.
+    // Something stands clear of one when all of it is outside one of the sides.
+    const outline=(a)=>{
+      if(a.vertices)return a.vertices;
+      if(a.yaw===undefined&&!a.from)return [];
+      const [dx,dz]=a.from?[a.to[0]-a.from[0],a.to[2]-a.from[2]]:[a.length*Math.cos(a.yaw),-a.length*Math.sin(a.yaw)];
+      const wide=(a.from?a.radius:a.depth/2)/Math.hypot(dx,dz);
+      return [[-.5,-1],[.5,-1],[.5,1],[-.5,1]].map(([s,t])=>[a.at[0]+s*dx-t*wide*dz,a.at[2]+s*dz+t*wide*dx]);
+    };
+    const beyond=(a,b)=>outline(a).some(([x,z],i,all)=>{
+      const [p,q]=all[(i+1)%all.length],out=[z-q,p-x],sign=Math.sign(out[0]*(x-a.at[0])+out[1]*(z-a.at[2]));
+      return [-1,1].every(s=>[-1,1].every(t=>sign*(out[0]*(b.at[0]+s*b.size[0]/2-x)+out[1]*(b.at[2]+t*b.size[2]/2-z))>=0));
+    });
     for(const a of ring)for(const b of others){
-      assert.ok(a.at.some((x,i)=>Math.abs(x-b.at[i])>=a.size[i]/2+b.size[i]/2),a.id+" overlaps "+b.id);
+      assert.ok(beyond(a,b)||a.at.some((x,i)=>Math.abs(x-b.at[i])>=a.size[i]/2+b.size[i]/2),a.id+" overlaps "+b.id+" in a "+feet+"-foot ring");
+    }
     }
   }
 });

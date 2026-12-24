@@ -2,6 +2,7 @@
 // the people who work between it and the ring.
 import {
   bays,
+  bellTable,
   chair,
   chords,
   crossing,
@@ -10,7 +11,6 @@ import {
   parts,
   reach,
   slice,
-  tableOut,
   timekeeper,
 } from "./hall-plan.mjs";
 import { commentary, place } from "./hall-desks.mjs";
@@ -191,7 +191,7 @@ export function ringside(scene, set, audience, room) {
   }
   const desk = commentary(room);
   if (desk) table(desk, false);
-  table({ ...timekeeper, x: tableOut(room.shape, room.wall, 0, timekeeper) ?? 4.4, z: 0 }, true);
+  table({ ...timekeeper, x: bellTable(room.shape, room.wall), z: 0 }, true);
   // Shoulder cameras either side of the foot of the ramp.
   const { shape, wall } = room;
   for (const d of [-1, 1]) {
