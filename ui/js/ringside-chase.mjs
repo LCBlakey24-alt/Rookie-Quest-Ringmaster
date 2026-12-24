@@ -337,7 +337,7 @@ function leapFrog(p, plan, t, scale) {
 }
 
 // Somebody else's arm, mirrored: the swing is written for the left one.
-function swingRight(p, t) {
+export function swingRight(p, t) {
   flip(p);
   sweep(p, t);
   flip(p);
@@ -388,10 +388,12 @@ export function chasePose(stance, beat, side, u, scale, { slump, blown, blend })
 export function chaseContact(actors, beat, u) {
   const T = chaseTimes(beat);
   const t = u * beat.length - T.hit;
-  const mirrored = beat.variant < 0;
-  const r = actors[runnerOf(beat)],
-    s = actors[1 - runnerOf(beat)];
-  const arm = (right) => +(right !== mirrored);
+  whipContact(actors[runnerOf(beat)], actors[1 - runnerOf(beat)], beat, t, T);
+  lastContact(actors, beat, t, beat.chase.pass === "duck" ? 0.1 : 0.05);
+}
+const armOf = (beat, right) => +(right !== beat.variant < 0);
+export function whipContact(r, s, beat, t, T) {
+  const arm = (right) => armOf(beat, right);
   const whip = span(t, T.whip - 0.12, T.whip + 0.1, T.go + 0.02, T.go + 0.2);
   if (whip) {
     const hold = s.chest.clone().lerp(r.chest, 0.53);
@@ -403,6 +405,9 @@ export function chaseContact(actors, beat, u) {
     const second = span(t, T.whip - 0.05, T.whip + 0.12, T.go - 0.42, T.go - 0.2);
     s.reach(s.p.hands[arm(false)], hold.clone().lerp(r.chest, 0.24), second);
   }
+}
+export function lastContact(actors, beat, t, ahead) {
+  const arm = (right) => armOf(beat, right);
   const [a, b] = [actors[beat.offense], actors[1 - beat.offense]];
   const w = span(t, -0.13, -0.02, 0.02, 0.19);
   if (w) {
@@ -414,7 +419,7 @@ export function chaseContact(actors, beat, u) {
       .clone()
       .lerp(b.neck, 0.18)
       .addScaledVector(lateral, 0.3 + (a.scale.x - 1) * 0.53)
-      .addScaledVector(toward, beat.chase.pass === "duck" ? 0.1 : 0.05);
+      .addScaledVector(toward, ahead);
     // The arm goes on over somebody who is dropping out from under it.
     target.y = Math.max(target.y, 1.3 * b.scale.y);
     a.reach(a.p.hands[arm(true)], target, w);

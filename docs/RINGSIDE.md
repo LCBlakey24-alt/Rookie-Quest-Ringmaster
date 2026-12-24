@@ -923,7 +923,7 @@ Three more slams share the powerbomb's place in a match. All are authored keyfra
 | `moves: 2` | Pop-up, driver, cutter | Classic, spinebuster, cutter |
 | `moves: 3` and later | As book 2 | As book 2 |
 
-The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows) and the [rope runs](#rope-runs). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
+The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows), the [rope runs](#rope-runs) and the [charges into the corner](#into-the-corner). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
 **Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
@@ -995,6 +995,28 @@ A clothesline off the ropes used to be one short run at somebody standing still.
 `ringside-chase.mjs` has the routes, the footfalls and the poses. `tests/browser/ringside-chase.test.cjs` checks which matches show it, that each boot lands once and does not slide, that the hips meet the ropes at both ends in 16, 18 and 20 feet, that the leap clears the runner's head and the ducking head clears the arm, that no two parts of the bodies overlap by more than 8 cm, that the referee is out of the way and that a seek gives the same picture.
 
 Known limits. The whip is never reversed yet, and every run ends in a clothesline. In the leapfrog a forearm brushes a thigh. On **Orbit** the runner can leave the picture at the ropes in a 20-foot ring. It was checked in headless software WebGL, not on a graphics card.
+
+### Into the corner
+
+About two in five of the runs under move book 5 go to the corner and not the ropes. In **Full match**, open **Moves / practice**, pick clotheslines under **Timeline** until one starts with a whip into the corner, and watch it on **Broadcast**.
+
+| Moment | What to look for |
+| --- | --- |
+| **The whip** | One takes the other by the wrist and sends them across the ring. They turn and hit the pads with their back, the head goes over the top pad and the arms fall along the ropes. The pads and the strands tied to them shake. |
+| **The charge** | The other one comes after them at a run. |
+| **It lands** | The attacker leaves the floor and splashes them against the pads with the arms up. They sag, walk out on loose legs and are cut down. |
+| **Nobody home** | The one in the corner slips out past the shoulder on the far side. The charge goes chest first over the pads. They back out holding their ribs, turn round and are cut down. |
+| **Up and over** | The one in the corner takes the top ropes, hops on to the middle ones and leaps over the charge with the legs apart. It goes in low, shoulder first between the pads. |
+
+**Who does what.** The one who takes control in the exchange always gets the clothesline at the end. If the attacker does the whipping, the charge lands. If they are the one whipped in, they get out of the way. Only high flyers, luchadors, strikers and showboats with the energy for it go up on the ropes. The commentary calls each part.
+
+**Which matches show it.** The same ones as the rope runs: shows booked under move book 5 or later, and **World shows**. Tag and cage matches have it as well. Archived reports keep the short run.
+
+**Cameras.** Broadcast and Impact follow the run across, settle on that corner and wait there for the charge. Ringside goes back and up for the leap. Whoever gets out of the corner always goes round the far side, so they do not stand in front of the crash.
+
+`ringside-charge.mjs` has the routes, the footfalls and the poses. `tests/browser/ringside-charge.test.cjs` checks which matches show it, that both bodies are heard in the pads, and in 16, 18 and 20 feet that no planted boot slides, that backs and shoulders meet the pads and do not go through them, that boots and hands are on the ropes for the climb, that no two parts of the bodies overlap by more than 8 cm, that the referee is out of the way and that a seek gives the same picture.
+
+Known limits. In the splash the bodies press up to 14 cm into each other for a moment, mostly thigh against shin. The whip is never reversed, every charge is a splash, and nobody stays in the corner for more. It was checked in headless software WebGL, not on a graphics card.
 
 ### Fight at ringside
 

@@ -520,7 +520,7 @@ function swing(p, h, dt) {
 }
 
 // --- the back against something ------------------------------------------------
-function leaning(p, w, corner, scale) {
+export function leaning(p, w, corner, scale) {
   if (!w) return;
   p.spine -= 0.2 * w;
   p.pitch -= 0.1 * w;

@@ -2,6 +2,7 @@
 // frame. Changing playback speed, scrubbing, or replaying an edit stays exact.
 import * as T from "../vendor/three/three.module.min.js";
 import { ring } from "./ring-plan.mjs";
+import { chargeCorner, chargeTimes, isCharge } from "./ringside-charge.mjs";
 import { chaseRopes, chaseTimes, isChase } from "./ringside-chase.mjs";
 
 const { lerp: mix } = T.MathUtils;
@@ -57,8 +58,15 @@ export function ringsideLens(camera, actors, m, sample, M, impact) {
   const finish = !key && !M.decision(m) && t >= 15.44 && t < 23.22;
   // Retain the crane shot for aerial takeoff and the runway during tags.
   const fall = lifts.includes(key) || key === "cover" || key === "dropkick" || key === "rebound";
-  const chase = isChase(beat);
-  if (!upright.includes(key) && !chase && !opening && !(impact && (fall || (finish && m.move !== "aerial"))))
+  const chase = isChase(beat),
+    charge = isCharge(beat);
+  if (
+    !upright.includes(key) &&
+    !chase &&
+    !charge &&
+    !opening &&
+    !(impact && (fall || (finish && m.move !== "aerial")))
+  )
     return null;
 
   const attacker = key ? beat.offense : opening ? +(t >= 8.78) : m.winner;
@@ -93,6 +101,33 @@ export function ringsideLens(camera, actors, m, sample, M, impact) {
       const rope = new T.Vector3(way * far.x * reach, 0.75, way * far.z * reach);
       protectedPoints[i].point.lerp(rope, wide);
       protectedPoints.push({ point: body.position.clone().setY(0.4).lerp(rope, wide), radius: 0.2 });
+    }
+  } else if (charge) {
+    // Back far enough for the whole run across, then on to that corner and wait
+    // there for the other one to arrive. Always from a little inside the ring, so
+    // the wrestler is not looking away from it with a post in front of them.
+    shot = "corner";
+    const when = chargeTimes(beat);
+    const t = u * beat.length - when.hit;
+    const { x: side } = chargeCorner(beat);
+    const wide =
+      ease(t, when.whip - 0.3, when.whip + 0.6) * (1 - ease(t, when.crash + 0.7, when.crash + 1.5));
+    const there = ease(t, when.go, when.pads + 0.3);
+    const low = ease(t, 0, 0.4) * (1 - ease(t, 1.1, 2));
+    const reach = side * (2.95 + ring.corner);
+    aim.lerp(new T.Vector3(mix(side * 0.9, side * (1.55 + 0.8 * ring.corner), there), 1.05, 0), wide);
+    aim.y = mix(aim.y, 1.05, wide) - 0.34 * low;
+    yaw = -side * mix(0.3, impact ? 0.66 : 0.5, there * wide) * mix(0.7, 1, wide);
+    pitch = (impact ? 0.04 : 0.1) + 0.04 * wide + 0.08 * low;
+    distance = 3.6;
+    const ends = [new T.Vector3(mix(-side * 0.7, side * 0.35, there), 1.6, 0), new T.Vector3(reach, 1.72, 0)];
+    for (const [i, { body }] of actors.entries()) {
+      const end = ends[i];
+      protectedPoints[i].point.lerp(end, wide);
+      protectedPoints.push({
+        point: body.position.clone().setY(0.4).lerp(end.clone().setY(0.35), wide),
+        radius: 0.2,
+      });
     }
   } else if (fall || finish) {
     shot = "landing";

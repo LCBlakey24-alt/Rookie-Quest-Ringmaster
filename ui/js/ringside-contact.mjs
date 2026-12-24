@@ -4,6 +4,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "../vendor/three/three.modul
 import { reactToImpact } from "./ringside-ragdoll.mjs";
 import { clearBody, clearKnees } from "./ringside-collision.mjs";
 import { kickContact } from "./ringside-dropkick.mjs";
+import { chargeContact, chargeHold, isCharge } from "./ringside-charge.mjs";
 import { chaseContact, chaseHold, isChase } from "./ringside-chase.mjs";
 import { lineContact } from "./ringside-clothesline.mjs";
 import { fitPinSupport } from "./ringside-canvas.mjs";
@@ -524,11 +525,13 @@ export function contact(poses, rigs, frame, m, M, sample) {
           ? pressHold(t)
           : isChase(beat)
             ? chaseHold(beat, u)
-            : isOutside(beat)
-              ? windowAt(u, 1.2 * beat.edge, 1.6 * beat.edge, 1 - 1.6 * beat.edge, 1 - 1.1 * beat.edge)
-              : beat?.key === "hold"
-                ? headlockHold(u)
-                : 0;
+            : isCharge(beat)
+              ? chargeHold(beat, u)
+              : isOutside(beat)
+                ? windowAt(u, 1.2 * beat.edge, 1.6 * beat.edge, 1 - 1.6 * beat.edge, 1 - 1.1 * beat.edge)
+                : beat?.key === "hold"
+                  ? headlockHold(u)
+                  : 0;
   separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
@@ -547,6 +550,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
   const lead = actors[offense],
     receiver = actors[1 - offense];
   if (isChase(beat)) return chaseContact(actors, beat, u);
+  if (isCharge(beat)) return chargeContact(actors, beat, u);
   if (key === "rebound") return lineContact(lead, receiver, frame);
   if (key === "dropkick") return kickContact(lead, receiver, frame);
   if (isOutside(beat)) return outsideContact(lead, receiver, beat, u);

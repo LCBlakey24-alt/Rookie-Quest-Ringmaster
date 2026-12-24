@@ -444,6 +444,25 @@
     return { pass, leg: 0.86, seed: seed % 9973 };
   }
 
+  // Two times in five it is the corner instead, and not the ropes. The attacker's
+  // own charge lands, or they are the one in the corner and get out of the way:
+  // round the side of it, or for somebody with spring up on the ropes and over.
+  function charge(m, { offense, ai }, { index, member }) {
+    let seed = 2166136261;
+    for (const ch of ["corner", m.context.week, m.index, index, ...m.teams.flat().map((a) => a.uid)].join(
+      "|",
+    ))
+      seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    random();
+    if (random() >= 0.42) return null;
+    const w = m.context.workers[offense * m.teams[offense].length + member];
+    const kind = discipline(w.style);
+    const spring = (kind === "air" || kind === "show") && ai.energy[offense] > 0.3;
+    const way = random() < (ai.swing ? 0.3 : 0.58) ? "crash" : spring && random() < 0.8 ? "climb" : "dodge";
+    return { way, seed: seed % 9973 };
+  }
+
   // The first part of a reversal belongs to the original attacker. Keep
   // the desk, chapter times and control statistics on the same switch.
   function turnover(b) {
@@ -576,6 +595,27 @@
         return pass === "duck"
           ? `${rival} sends ${who} into the ropes.`
           : `${who} sends ${rival} into the ropes.`;
+    }
+    if (b.charge) {
+      const t = (u - b.hits[0][0]) * b.length,
+        { way } = b.charge;
+      const own = way === "crash";
+      if (t >= 0)
+        return own
+          ? who +
+              (named
+                ? ` lays ${rival} out with a clothesline on the way out of the corner.`
+                : ` lays ${rival} out!`)
+          : who +
+              (named
+                ? ` is waiting, and cuts ${rival} down with a clothesline.`
+                : ` was waiting for ${rival}!`);
+      if (t >= -1.72)
+        return own ? `${who} crushes ${rival} in the corner!` : `Nobody home! ${rival} hits the pads.`;
+      if (way === "climb" && t >= -2.45) return `${who} goes up and over ${rival}!`;
+      if (t >= -2.75) return own ? `${who} goes in after ${rival}.` : `${rival} comes charging in.`;
+      if (t >= -4.3)
+        return own ? `${who} sends ${rival} into the corner.` : `${rival} sends ${who} into the corner.`;
     }
     // These say what is happening from the first contact, before the general lines.
     const left = (b.landing - u) * b.length;
@@ -782,5 +822,5 @@
     }
     return { lead, energy: percent(last.ai.after), line, view: view ?? line, phase: "Closing" };
   }
-  window.RingsideAI = Object.freeze({ context, plan, trade, chase, blows, summary, desk });
+  window.RingsideAI = Object.freeze({ context, plan, trade, chase, charge, blows, summary, desk });
 })();

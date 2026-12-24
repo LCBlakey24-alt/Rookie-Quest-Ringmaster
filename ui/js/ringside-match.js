@@ -849,9 +849,24 @@
           cue(start + landing * total, "slam");
           cue(start + landing * total + 0.05, "crowd", { heat: 0.84 });
         } else if (key === "rebound") {
-          if (ai && m.context.moves >= 5)
-            script = { chase: window.RingsideAI.chase(m, turn, { index: i, member: active }) };
-          if (script) {
+          if (ai && m.context.moves >= 5) {
+            const slot = { index: i, member: active };
+            const charge = window.RingsideAI.charge(m, turn, slot);
+            script = charge ? { charge } : { chase: window.RingsideAI.chase(m, turn, slot) };
+          }
+          if (script?.charge) {
+            // Into the pads, and then the other one after them.
+            const { way } = script.charge;
+            const at = (s) => start + 0.695 * total + s;
+            cue(at(-3.72), "whoosh");
+            for (let n = 0; n < 3; n++) cue(at(-3.36 + 0.28 * n), "footstep", { foot: n % 2, gain: 0.5 });
+            cue(at(-2.8), "corner", { kind: "pad" });
+            for (let n = 0; n < 4; n++) cue(at(-2.9 + 0.28 * n), "footstep", { foot: n % 2, gain: 0.55 });
+            cue(at(-1.78), "corner", { kind: "pad" });
+            cue(at(-1.78), "thud", { gain: 0.6 });
+            cue(at(-1.7), "crowd", { heat: way === "crash" ? 0.7 : 0.78 });
+          }
+          if (script?.chase) {
             // Off to the ropes, into them twice, and every step of the run.
             const { leg, pass } = script.chase;
             const at = (s) => start + 0.695 * total + s;
@@ -898,6 +913,8 @@
         // still happens, so every later beat stays where it was.
         let variant = pick(2) ? 1 : -1;
         if (form && form !== "popup") variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
+        // Whoever gets out of the corner goes round the far side, away from the camera.
+        if (script?.charge) variant = (offense ? -1 : 1) * (script.charge.way === "crash" ? -1 : 1);
         const title = formTitles[form] || titles[key];
         add(start, title);
         append(start, total, anchor, {

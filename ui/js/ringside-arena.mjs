@@ -41,6 +41,7 @@ import { fireworks, openingView } from "./ringside-fireworks.mjs";
 import { photograph } from "./ringside-photos.mjs";
 import { rgbOf } from "./show-graphics.mjs";
 import { programme } from "./show-reel.mjs";
+import { chargeCorner, chargeTimes, isCharge } from "./ringside-charge.mjs";
 import { chaseRopes, isChase } from "./ringside-chase.mjs";
 import { clearView } from "./ringside-clearview.mjs";
 
@@ -58,8 +59,10 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
   const whipped = b?.form === "spinebuster";
   const off = whipped ? slamPhase(b, slams.spinebuster.rope) : 0.49;
   const bounces = isChase(b) ? chaseRopes(b) : [];
+  // Somebody thrown into the corner shakes every strand that is tied to it.
+  const jolt = isCharge(b) ? chargeCorner(b) : null;
   const ringOut =
-    whipped || (b?.key === "rebound" && !bounces.length) ? kickback((sample.u - off) * b.length) : 0;
+    whipped || (b?.key === "rebound" && !bounces.length && !jolt) ? kickback((sample.u - off) * b.length) : 0;
   const far = whipped ? b.variant : 1;
   const bounce = m.move === "aerial" ? kickback(t - 19.14) : 0;
   // A mat impact transfers a short, damped vibration into the strands.
@@ -75,6 +78,8 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
   for (const { rope, u, v, y, base } of ropes) {
     let push = 0,
       spot = 0;
+    const shaken =
+      jolt && jolt.x * u > 0 ? jolt.at.reduce((sum, at) => sum + kickback((sample.u - at) * b.length), 0) : 0;
     const whip = (b?.offense ? 1 : -1) * u > 0.5 && far * v * (b?.offense ? -1 : 1) > 0.5;
     const sprung = bounces.reduce(
       (sum, { at, x, z }) =>
@@ -110,6 +115,7 @@ function tension(ropes, pads, action, m, t, sample, parted = []) {
       const stretch = near ? Math.exp(-2.6 * (x - corner * v * (3.245 + grow)) ** 2) : 0;
       // Local axes of the rotated cylinder are vertical, tangent and radial.
       let sag = w * (-0.018 + 0.036 * wave) + stretch * ((y > 1 ? 0.065 * bounce : 0) - 0.036 * load);
+      if (shaken) sag += 0.05 * shaken * Math.exp(-1.1 * (x - jolt.x * v * (3.245 + grow)) ** 2);
       if (y > 0.5) for (const gap of open) sag += pull(y > 1, x * (exit || u > 0 ? 1 : -1), gap);
       if (exit && y > 1) sag += w * (0.1 * exit.load * Math.exp(-1.1 * (x - spot) ** 2) + 0.05 * exit.ring);
       const deflection = w * (amp + (whip ? 0.137 * ringOut : 0) + 0.11 * sprung);
@@ -937,12 +943,19 @@ export function arena(show) {
         const lift = ["suplex", "powerbomb", "chokeslam"].includes(beat.key)
           ? ease(sample.u, 0.18, 0.37) * (1 - ease(dt, -0.32, 0.14))
           : 0;
+        // Back and up for somebody who is standing on the ropes.
+        const when = beat.charge?.way === "climb" ? chargeTimes(beat) : null;
+        const s = when && sample.u * beat.length - when.hit;
+        const high = when
+          ? ease(s, when.up - 0.5, when.up + 0.1) * (1 - ease(s, when.land, when.land + 0.9))
+          : 0;
         const range =
           (beat.key === "dropkick" ? 4.15 + 0.36 * follow : 3.75) +
+          1.35 * high +
           (arch ? 2.19 : 1.28) * lift -
           (arch ? -0.16 : 0.31) * follow;
         const centre = (action[0].x + action[1].x) * 0.5;
-        const aim = 1.01 + lift * (arch ? 0.48 : 0.22) - follow * (arch ? 0.61 : 0.477);
+        const aim = 1.01 + 0.45 * high + lift * (arch ? 0.48 : 0.22) - follow * (arch ? 0.61 : 0.477);
         camera.near = Math.max(1.07, range - 2.09);
         camera.updateProjectionMatrix();
         camera.position.set(centre + (beat.offense ? -1 : 1) * 0.58, 1.31 - follow * 0.44, range);

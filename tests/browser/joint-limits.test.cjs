@@ -214,8 +214,8 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       }
   }
 
-  // And the exchanges of blows and rope runs of a match booked with the latest
-  // move book.
+  // And the exchanges of blows, rope runs and corner charges of matches booked with
+  // the latest move book.
   let blows = 0;
   const runs = new Set();
   for (const [n, pairing] of pairings.entries()) {
@@ -230,23 +230,24 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
       morale: 60,
       fatigue: 30,
     }));
-    const booked = { ...match, minutes: 9, context: { version: 1, week: 4 + n, workers, moves: 5 } };
+    const booked = { ...match, minutes: 18, context: { version: 1, week: 4 + n, workers, moves: 5 } };
     const program = M.program(booked, true),
       both = [M.timeline(booked, 0), M.timeline(booked, 1)];
     for (let k = 17 * 15; k < program.closing * 15; k++) {
       const frame = program.at(k / 15);
-      if (!frame.beat?.trade && !frame.beat?.chase) continue;
+      if (!frame.beat?.trade && !frame.beat?.chase && !frame.beat?.charge) continue;
       if (frame.beat.trade) blows++;
-      else runs.add(frame.beat.chase.pass);
-      inspect(
-        rigs,
-        activePoses(booked, both, rigs, frame, M),
-        `${frame.beat.chase?.pass ?? "blows"} ${n} t=${(k / 15).toFixed(2)}`,
-      );
+      const way = frame.beat.chase?.pass ?? frame.beat.charge?.way ?? "blows";
+      if (!frame.beat.trade) runs.add(way);
+      inspect(rigs, activePoses(booked, both, rigs, frame, M), `${way} ${n} t=${(k / 15).toFixed(2)}`);
     }
   }
   assert.ok(blows > 1500, "the fixture has plenty of them");
-  assert.deepEqual([...runs].sort(), ["drop", "duck", "frog"], "and every way of running the ropes");
+  assert.deepEqual(
+    [...runs].sort(),
+    ["climb", "crash", "dodge", "drop", "duck", "frog"],
+    "and every way of running the ropes and into the corner",
+  );
 
   const limits = {
     "knee flexion": 0.5,
