@@ -595,6 +595,9 @@
     kick: "Front kick",
     high: "High kick",
     chop: "Chop",
+    forearm: "Forearm smash",
+    hook: "Body shot",
+    low: "Low kick",
   };
   function legacyProgram(m, count, pick) {
     const specials = ["drag", "turn", "rebound", "counter", "suplex", "chokeslam", "powerbomb", "hold"];
@@ -774,7 +777,28 @@
           if (!miss) cue(start + at * total, "strike");
           cue(start + at * total + 0.075, "crowd", { heat: ai?.heat ?? 0.27 + progress * 0.58 });
         };
-        if (["flurry", "body", "counter"].includes(key)) {
+        if (["flurry", "body", "counter"].includes(key) && ai && m.context.moves >= 5) {
+          // The fifth book: both of them fight it out.
+          const { hits: blows, trade } = window.RingsideAI.trade(m, turn, {
+            index: i,
+            member: active,
+            length: total,
+            edge: 0.12 * total,
+          });
+          script = { trade };
+          for (const blow of blows) {
+            const [at, , , miss, { power, answer, drive }] = blow;
+            hits.push(blow);
+            if (miss) cue(start + at * total + 0.1, "crowd", { heat: ai.heat * 0.7 });
+            else if (answer) cue(start + at * total, "thud", { gain: 0.45 });
+            else {
+              cue(start + at * total, "strike", { gain: Math.min(1, 0.6 + 0.45 * power) });
+              cue(start + at * total + 0.075, "crowd", { heat: Math.min(1, ai.heat * (0.62 + 0.5 * power)) });
+            }
+            // Back into the ropes or the pads.
+            if (drive) cue(start + trade.wall * total, "corner", { kind: trade.to === "corner" ? "pad" : "" });
+          }
+        } else if (["flurry", "body", "counter"].includes(key)) {
           const n = ai
             ? Math.max(3, 3 + pick(2) + (m.effort === "push" ? 1 : 0) - (tired > 0.73 ? 1 : 0))
             : 3 + pick(3) - (tired > 0.8 ? 1 : 0);
@@ -875,7 +899,7 @@
           title,
           ...(form && { form }),
           // A shorter fade at both ends: there is a long way to go.
-          ...(script && { ...script, edge: 1 / total }),
+          ...(script && { ...script, ...(script.knots && { edge: 1 / total }) }),
         });
       }
       add(15.44 + shift, "Finish sequence");
@@ -933,7 +957,9 @@
         label = last?.[3]
           ? "Ducks under"
           : last
-            ? (beat.key === "counter" && last[1] !== beat.offense ? "Reversal · " : "") + hitName[last[2]]
+            ? (beat.key === "counter" && last[1] !== beat.offense ? "Reversal · " : "") +
+              hitName[last[2]] +
+              (last[4]?.answer ? " · blocked" : "")
             : beat.title;
         event = "";
         if (beat.key === "dropkick") {

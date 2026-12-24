@@ -1430,7 +1430,7 @@
   // the season finale wins on the way there; the rest is a seeded roll. None of
   // it reads or writes a career.
   function night(event, people) {
-    const { roster, shows, champion, title, colours } = promotions[event.country],
+    const { roster, shows, champion, title, colours, size } = promotions[event.country],
       { name: promotion } = RingmasterWorld.promotions.find((p) => p.country === event.country),
       { ringside, presenter } = sponsors(event),
       finalists = shows.at(-1).main.flat();
@@ -1444,7 +1444,19 @@
         side = sure < 0 ? window.RingmasterSim.seededValue(seed, 0, 1) : sure,
         ids = main.flat(),
         name = (id) => people.get(id)?.name ?? id,
-        winner = main[side].at(-1);
+        winner = main[side].at(-1),
+        roll = (id, what) => window.RingmasterSim.roll(`${seed}/${id}/${what}`) / 99,
+        startFatigue = ids.map((id) => window.RingmasterSim.seededValue(`${seed}/${id}`, 8, 34));
+      // How good each of them is and how they come into it, so they fight it out
+      // the way a career match does. The bigger the company, the better the hands.
+      const least = { national: 62, touring: 54, local: 44 }[size];
+      const workers = ids.map((id, n) => ({
+        style: people.get(id)?.style ?? "",
+        technique: least + Math.round(30 * roll(id, "technique")),
+        momentum: 40 + Math.round(45 * roll(id, "momentum")),
+        fatigue: startFatigue[n],
+        morale: 50 + Math.round(40 * roll(id, "morale")),
+      }));
       return {
         type: "Match",
         name: last ? "Main event" : i ? "Second match" : "Opening match",
@@ -1453,7 +1465,8 @@
         participants: main.map((team) => team.map(name).join(" & ")).join(" vs. "),
         participantIds: ids,
         roles: ids.map((id) => people.get(id)?.style ?? ""),
-        startFatigue: ids.map((id) => window.RingmasterSim.seededValue(`${seed}/${id}`, 8, 34)),
+        startFatigue,
+        matchContext: { version: 1, week, workers, moves: 5 },
         winner: name(winner),
         winnerId: winner,
         finish: window.RingmasterSim.seededValue(seed + "/how", 0, 3) ? "Clean Pinfall" : "Submission",

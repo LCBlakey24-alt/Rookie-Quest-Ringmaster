@@ -18,6 +18,7 @@ import { chokeContact, chokeHold } from "./ringside-chokeslam.mjs";
 import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { isOutside, outsideContact } from "./ringside-outside.mjs";
+import { landBlow } from "./ringside-brawl.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
 const up = new Vector3(0, 1, 0);
@@ -144,7 +145,7 @@ function separate(a, b, weight = 1) {
 
 // Keep the end of the glove or boot at the surface of its target. Let
 // captured wind-up and follow-through take over away from contact.
-function strike(a, b, dt, type, miss, bodyShot, gapAtImpact) {
+function strike(a, b, dt, type, miss, bodyShot, gapAtImpact, guard = 0) {
   if (type === "knee" || miss) return;
   const loaded = windowAt(dt, -0.46, -0.22, 0.08, 0.43);
   if (!loaded) return;
@@ -167,7 +168,7 @@ function strike(a, b, dt, type, miss, bodyShot, gapAtImpact) {
   const centre = low ? b.waist.clone().lerp(b.chest, bodyShot ? 0.43 : 0.16) : b.head.clone();
   // The heel reaches the front of the abdomen before the knee locks.
   // Tuck the toes clear on approach and fold the knee on the way back.
-  const reach = kick ? (low ? 0.31 : 0.237) : low ? 0.334 : 0.263;
+  const reach = guard + (kick ? (low ? 0.31 : 0.237) : low ? 0.334 : 0.263);
   const retract = kick ? 0.32 * smooth(Math.abs(dt), 0, 0.233) : 0.17 * smooth(Math.abs(dt), 0, 0.103);
   const target = centre.addScaledVector(axis, reach + retract);
   if (kick) target.y -= retract * (low ? 0.56 : 1.08);
@@ -455,10 +456,11 @@ function backBump(poses, frame, m, M) {
 }
 
 function pairedPose(m, tracks, rigs, frame, M, member) {
+  const pair = rigs.map(({ scale }) => scale);
   const sample = (f) =>
-    rigs.map(({ scale }, side) => {
+    pair.map((scale, side) => {
       const rest = positions(m, side, tracks[side], f.t, M, member, scale);
-      return f.beat?.key ? exchange(rest, side, f, M, scale) : rest;
+      return f.beat?.key ? exchange(rest, side, { ...f, pair }, M, scale) : rest;
     });
   const poses = sample(frame);
   contact(poses, rigs, frame, m, M, sample);
@@ -563,7 +565,16 @@ export function contact(poses, rigs, frame, m, M, sample) {
   } else if (["powerbomb", "suplex"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
-  for (const [at, side, type, miss] of beat.hits) {
+  for (const [at, side, type, miss, blow] of beat.hits) {
+    if (blow && !miss) {
+      const dt = (u - at) * beat.length;
+      const [from, to] = [actors[side], actors[1 - side]];
+      if (landBlow(from, to, dt, type, blow)) continue;
+      // Taken on the arms, it stops short of the face or the ribs.
+      const guard = blow.answer ? 0.1 : 0;
+      strike(from, to, dt, type === "hook" ? "cross" : type, false, type === "hook", null, guard);
+      continue;
+    }
     const impact = { ...frame, u: at, t: t + (at - u) * beat.length };
     const gap = sample && (() => impactGap(sample, rigs, impact, side, type));
     strike(actors[side], actors[1 - side], (u - at) * beat.length, type, miss, key === "body", gap);

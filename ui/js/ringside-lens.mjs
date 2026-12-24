@@ -90,6 +90,19 @@ export function ringsideLens(camera, actors, m, sample, M, impact) {
     if (key === "dropkick") distance += 0.83 * ease(dt, -1.15, -0.33) * (1 - ease(dt, 0.9, 2));
     // Waist and head define the visible trunk throughout a landing.
     for (const actor of actors) protectedPoints.push({ point: actor.body.position, radius: 0.115 });
+  } else if (beat?.trade) {
+    // An exchange of blows covers ground. Stay square on to the two of them
+    // wherever it goes, and far enough back to see the feet under them.
+    shot = "fight";
+    const [a, b] = actors.map((actor) => actor.body.position);
+    const facing = a.x > b.x ? -1 : 1;
+    yaw = Math.atan2(facing * (a.z - b.z), facing * (b.x - a.x)) + sign * (impact ? 0.34 : -0.27);
+    yaw += sign * 0.09 * (approach - 0.5);
+    aim.y = impact ? 1.2 : 0.98;
+    pitch = impact ? 0.02 : 0.1;
+    distance = impact ? 2.5 : 3.6;
+    const low = impact ? 0.8 : 1.3 - 1.16 * ease(u, 0, 0.13) * (1 - ease(u, 0.88, 1));
+    for (const { x, z } of [a, b]) protectedPoints.push({ point: new T.Vector3(x, low, z), radius: 0.16 });
   } else {
     const kicks = key === "knee" || key === "body" ? 1 : opening ? ease(t, 9.61, 10.44) : 0;
     const close = key === "clinch" || key === "hold" || (opening && t < 6.68);

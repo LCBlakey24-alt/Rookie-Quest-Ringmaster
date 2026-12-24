@@ -22,6 +22,7 @@ import { back, enter, gate, leave, reachOut, through, waiting, withdraw } from "
 import { headlock } from "./ringside-headlock.mjs";
 import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { countOutside, isOutside, officialOutside, outsideFloor, outsidePose } from "./ringside-outside.mjs";
+import { isTrade, officialTrade, tradePose } from "./ringside-brawl.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
 import { ring } from "./ring-plan.mjs";
 
@@ -1426,6 +1427,14 @@ function perform(side, frame, M, scale) {
   if (isOutside(b)) return outsidePose(stance, b, lead, u, scale, side);
   if (key === "chokeslam") return choke(b, lead, u, M.pose, scale);
   if (["suplex", "powerbomb"].includes(key)) return carry(b, lead, u, M.pose, scale);
+  if (isTrade(b)) {
+    const p = tradePose(stance, b, side, u, scale, { attack, clips, slump, blown, pair: frame.pair });
+    if (frame.still) return p;
+    let weight = 1;
+    for (const [f] of hits) weight = Math.min(weight, 1 - envelope((u - f) * length, -0.5, -0.12, 0.3, 1));
+    if (weight) poise(p, frame.time ?? 0, scale, { side, tired: blown, weight });
+    return p;
+  }
   const phase = (r) => smooth(r, 0.154, 0.805);
   // Tied up, the hips stay back and each puts their weight on the other.
   const leaning = (r) => envelope(r, 0.125, 0.25, 0.75, 0.875);
@@ -1879,6 +1888,12 @@ export function officialRoute(sec, clock, t, sample, sign, decision) {
       const side = beat.form === "spinebuster" ? -0.62 : lane ? 0.232 : 0.767;
       x = mix(x, sign * side, w);
       z = mix(z, -2.094, w);
+    } else if (isTrade(beat) && beat.trade.to !== "middle") {
+      // Out of the line of a fight that is heading for the ropes or a corner.
+      const [far, away] = officialTrade(beat);
+      const w = envelope(r, beat.trade.wall - 1.3 / beat.length, beat.trade.wall, 0.88, 1);
+      x = mix(x, far, w);
+      z = mix(z, away, w);
     } else if (isOutside(beat)) {
       // Over to the near ropes to count the pair outside, and out of the way
       // again before they slide in.

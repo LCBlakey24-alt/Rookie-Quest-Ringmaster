@@ -261,6 +261,159 @@
     return beats;
   }
 
+  // Exchanges of blows, from the fifth book. Both of them fight these. One has
+  // the upper hand, and the other covers up, slips and fires back as often as
+  // their skill and what they have left allow. A blow lands somewhere, on the
+  // head, the chest, the body or a leg, and drives them back by its weight.
+  const blows = {
+    jab: { part: "head", power: 0.3, next: 0.42 },
+    cross: { part: "head", power: 0.6, next: 0.72 },
+    forearm: { part: "head", power: 0.78, next: 1 },
+    chop: { part: "chest", power: 0.66, next: 1.04 },
+    hook: { part: "body", power: 0.56, next: 0.62 },
+    kick: { part: "body", power: 0.8, next: 1.12 },
+    low: { part: "leg", power: 0.52, next: 0.86 },
+    high: { part: "head", power: 1, next: 1 },
+  };
+  // What each kind of wrestler puts together, and what they finish it with.
+  const combinations = {
+    strike: ["jab cross", "low low", "jab hook", "jab jab cross", "low cross"],
+    brawl: ["forearm", "jab forearm", "hook hook", "forearm forearm", "chop"],
+    power: ["chop", "forearm", "hook forearm", "chop chop"],
+    mat: ["forearm", "low", "jab kick", "hook forearm"],
+    air: ["chop", "low kick", "jab forearm", "jab cross"],
+    other: ["chop", "jab cross", "forearm", "hook cross", "jab jab forearm"],
+  };
+  // Seconds from the blow that sends somebody back to their back meeting the
+  // ropes or the pads.
+  const backed = 0.72;
+  const toTheBody = ["hook hook", "jab hook", "low hook", "hook", "chop hook"];
+  const closers = {
+    strike: ["high", "high", "forearm"],
+    brawl: ["forearm"],
+    power: ["forearm", "chop"],
+    mat: ["forearm", "kick"],
+    air: ["high", "kick", "forearm"],
+    other: ["forearm", "kick"],
+  };
+
+  // `length` is the whole exchange in seconds, and the blows keep clear of the
+  // first and last `edge` of them. Returns each blow in order and where the
+  // fight goes: it stays in the middle, or ends up on the ropes or in a corner.
+  function trade(m, { key, offense, ai }, { index, member, length, edge }) {
+    let seed = 2166136261;
+    const { week, workers } = m.context;
+    for (const ch of ["blows", week, m.index, index, key, ...m.teams.flat().map((a) => a.uid)].join("|"))
+      seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const from = (list) => list[Math.floor(random() * list.length)];
+    random();
+    const people = sides.map((side) => {
+      const w = workers[side * m.teams[side].length + member];
+      const kind = discipline(w.style);
+      return {
+        skill: w.technique / 100,
+        kind: kind in combinations ? kind : "other",
+        energy: ai.energy[side],
+      };
+    });
+    const { lead } = ai,
+      rival = 1 - lead;
+    const hits = [];
+    const start = edge + 0.5,
+      end = length - edge - 1.02;
+    // A tired wrestler takes longer over everything.
+    const pace = (side) => 1 + 0.22 * limit((0.6 - people[side].energy) / 0.5);
+    const taken = [0, 0];
+    let at = start;
+    // Quick wrestlers slip what the others would rather take on the arms.
+    function answer(side, type, first) {
+      const w = people[side];
+      const read = first
+        ? limit(0.1 + 0.36 * w.skill + 0.16 * w.energy - 0.1 * taken[side], 0.08, 0.5)
+        : hits.at(-1)?.[4].answer
+          ? 0.5
+          : 0.12;
+      if (random() >= read) return null;
+      if (blows[type].part !== "head") return type === "chop" ? null : "block";
+      const quick = w.kind === "air" || w.kind === "strike" ? 0.62 : 0.3;
+      return type !== "jab" && random() < quick ? "slip" : "block";
+    }
+    function throwOne(side, type, met, extra = {}) {
+      const { part, power, next } = blows[type];
+      // From a punch at arm's length, it takes a step to get in close.
+      const before = hits.at(-1);
+      if (before && /jab|cross/.test(before[2]) && /forearm|chop|hook/.test(type)) at += 0.16;
+      // A kick needs the other foot down first.
+      if (/kick|low|high/.test(type)) at += before ? 0.2 : 0.35;
+      if (!met) taken[1 - side]++;
+      hits.push([at / length, side, type, met === "slip", { part, power, answer: met, ...extra }]);
+      at += next * pace(side) * (met === "slip" ? 1.12 : 1);
+    }
+    const combination = (side, words) =>
+      words.split(" ").forEach((type, i) => throwOne(side, type, answer(1 - side, type, !i)));
+    const lasts = (words, side) =>
+      words.split(" ").reduce((sum, type) => sum + blows[type].next, 0) * pace(side);
+    const room = (seconds) => at + seconds <= end;
+    const book = (side) => (key === "body" && side === lead ? toTheBody : combinations[people[side].kind]);
+    const closer = key === "body" ? from(["kick", "kick", "hook"]) : from(closers[people[lead].kind]);
+
+    // Not where a partner is waiting on the apron.
+    const roam = m.tags ? 1 : random();
+    let to = roam < 0.3 ? "ropes" : roam < 0.5 ? "corner" : "middle";
+    if (key === "counter") {
+      // The one who had the upper hand throws first and misses with the big one.
+      const opener = from(["jab", "jab cross", "forearm", "hook"]);
+      opener.split(" ").forEach((type, i) => throwOne(offense, type, i ? null : answer(lead, type, true)));
+      at += 0.1;
+      throwOne(offense, from(["cross", "forearm"]), "slip");
+      at -= 0.3;
+      throwOne(lead, from(["hook", "forearm", "chop"]), null);
+    } else if (/brawl|power/.test(people[lead].kind) && people[rival].kind !== "air" && random() < 0.45) {
+      // Toe to toe. Each stands there and takes the other's best.
+      const type = from(["forearm", "chop"]);
+      throwOne(lead, type, null);
+      throwOne(rival, type, null);
+      throwOne(lead, type, null);
+      if (room(2.9)) throwOne(rival, type, random() < 0.5 ? "block" : null);
+    } else {
+      combination(lead, from(book(lead)));
+      // Whoever read that one comes straight back with something.
+      if (hits.at(-1)[4].answer && random() < 0.75 && room(2.4)) {
+        at -= 0.12;
+        const type = from(["jab", "forearm", "chop", "hook"]);
+        throwOne(rival, type, random() < 0.45 + 0.2 * people[lead].skill && type !== "chop" ? "block" : null);
+      }
+    }
+    if (!room(2.1)) to = "middle";
+    if (to === "middle") {
+      for (let n = 0; n < 2; n++) {
+        const next = from(book(lead));
+        at += 0.3 + 0.3 * random();
+        if (!room(lasts(next, lead) + 0.3)) break;
+        combination(lead, next);
+      }
+    } else {
+      // One good shot sends them back into the ropes or the pads, and the rest
+      // lands there with nowhere left to go.
+      throwOne(lead, from(["forearm", "kick", "cross"]), null, { drive: true });
+      at += 0.5;
+      const there = from(["chop", "hook", "forearm"]);
+      const most = 1 + Math.floor(2.4 * random());
+      for (let n = 0; n < most && room(blows[there].next * pace(lead)); n++)
+        throwOne(lead, there, null, { held: true });
+    }
+    at += 0.16;
+    while (at > end + 0.2) at = hits.pop()[0] * length;
+    at = Math.min(at + 1.3, Math.max(at, end - 0.7 * random()));
+    throwOne(lead, closer, null, { last: true, ...(to !== "middle" && { held: true }) });
+    const drive = hits.find((h) => h[4].drive);
+    return {
+      hits,
+      trade: { to, seed: seed % 9973, ...(drive && { wall: drive[0] + backed / length }) },
+    };
+  }
+
   // The first part of a reversal belongs to the original attacker. Keep
   // the desk, chapter times and control statistics on the same switch.
   function turnover(b) {
@@ -269,6 +422,50 @@
   const percent = (values) => values.map((n) => Math.round(n * 100));
   const names = (m, member) => m.teams.map((team) => team[member].name);
   const participant = (m, b) => names(m, m.tags && b.t >= window.RingsideMatch.tagAt ? 1 : 0);
+  const spoken = {
+    jab: "jab",
+    cross: "right hand",
+    forearm: "forearm",
+    chop: "chop",
+    hook: "body shot",
+    kick: "kick to the body",
+    low: "low kick",
+    high: "high kick",
+  };
+  // An exchange of blows is called as it goes. Only what turns it gets a line,
+  // and each stays up long enough to read.
+  function tradeCall(m, b, u, who, rival, named) {
+    const { hits, trade, length, offense, ai } = b;
+    const name = (side) => (side === ai.lead ? who : rival);
+    const place = trade.to === "corner" ? "corner" : "ropes";
+    let line = null,
+      since = -9;
+    const say = (at, text, sure) => {
+      if (sure || at - since > 1.5) [line, since] = [text, at];
+    };
+    for (const [n, [f, side, type, , { answer, drive, held, last }]] of hits.entries()) {
+      if (f > u) break;
+      const at = f * length,
+        by = name(side),
+        on = name(1 - side);
+      const before = hits[n - 1];
+      if (drive) say(at, `${by} drives ${on} back into the ${place}.`, true);
+      else if (last)
+        say(
+          at,
+          by + (named ? ` rocks ${on} with a big ${spoken[type]}.` : ` lands the big one on ${on}.`),
+          true,
+        );
+      else if (held)
+        say(at, `${by} unloads on ${on} ${trade.to === "corner" ? "in the corner" : "against the ropes"}.`);
+      else if (answer === "slip") say(at, on + (named ? ` slips the ${spoken[type]}.` : " slips it."));
+      else if (answer) say(at, `${on} covers up and takes it on the arms.`);
+      else if (before && before[1] !== side)
+        say(at, before[4].answer ? `${by} fires straight back.` : `${by} gives it right back to ${on}.`);
+      else if (side === offense && n) say(at, `${by} keeps the shots coming.`);
+    }
+    return line;
+  }
   // One line of commentary. The report and the cards name each move. With
   // `named` off, for words written over the 3D picture, no line does.
   function call(m, b, fraction, named = true) {
@@ -278,10 +475,18 @@
     const who = pair[ai.lead],
       rival = pair[1 - ai.lead];
     if (key === "counter") {
-      const miss = b.hits.find((h) => h[3])[0];
+      const turn = turnover(b);
+      const [miss, , type] = b.hits.findLast(([f, , , missed]) => missed && f < turn);
       if (u < miss) return rival + " presses forward with a combination.";
-      if (u < turnover(b)) return who + " ducks under" + (named ? " the cross." : ".");
+      if (u < turn)
+        return who + " ducks under" + (named ? " the " + (b.trade ? spoken[type] : "cross") + "." : ".");
+      const after = b.trade && u > turn + 1.4 / b.length && tradeCall(m, b, u, who, rival, named);
+      if (after) return after;
       return who + " turns the exchange around on " + rival + ".";
+    }
+    if (b.trade) {
+      const line = tradeCall(m, b, u, who, rival, named);
+      if (line) return line;
     }
     if (key === "cover" && b.form) {
       const left = (b.attempt.impact - u) * b.length;
@@ -524,5 +729,5 @@
     }
     return { lead, energy: percent(last.ai.after), line, view: view ?? line, phase: "Closing" };
   }
-  window.RingsideAI = Object.freeze({ context, plan, summary, desk });
+  window.RingsideAI = Object.freeze({ context, plan, trade, blows, summary, desk });
 })();
