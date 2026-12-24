@@ -819,7 +819,8 @@ function dropping(p, { drop, target }, t, scale, below, joints) {
       p.hands[i].lerp(v(e * 0.56, 0.24, 0.16), low * (1 - hurt));
       p.elbows[i].lerp(v(e * 0.2, -0.5, -0.8), low * (1 - hurt));
       p.hands[i].lerp(v(d * 0.2 + e * 0.05, knee - p.y + 0.1, ahead - 0.04), hurt);
-      p.elbows[i].lerp(v(e * 0.8, -0.2, 0.3), hurt);
+      // Elbows out and back: brought round to the front they would have to swing the whole way.
+      p.elbows[i].lerp(v(e * 0.7, -0.4, -0.5), hurt);
     }
     return;
   }

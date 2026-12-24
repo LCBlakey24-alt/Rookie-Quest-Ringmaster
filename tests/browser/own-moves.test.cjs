@@ -125,6 +125,41 @@ test("each goes to their own move once, late on, and it is called by its name", 
   assert.ok(signed >= 70, `only ${signed} in 40 matches`);
 });
 
+test("it is the hardest thing they have: nobody is straight back up from one", () => {
+  const down = { theirs: [], others: [] },
+    hurt = { theirs: [], others: [] };
+  let played = 0,
+    could = 0;
+  for (const week of weeks)
+    for (const b of beatsIn(M.program(fight(week), true))) {
+      const s = b.down?.sides[1 - b.offense];
+      if (b.sign) assert.ok(s, `week ${week}: up at once after the ${b.sign.name}`);
+      if (!s || !["powerbomb", "chokeslam", "suplex", "rebound", "dropkick"].includes(b.key)) continue;
+      const which = b.sign ? "theirs" : "others";
+      down[which].push(s.up - b.landing * b.length);
+      hurt[which].push(s.hurt);
+      if (!b.sign) continue;
+      assert.ok(
+        s.up - b.landing * b.length >= 4.5,
+        `week ${week}: up after ${s.up - b.landing * b.length} s`,
+      );
+      // The one who hit it lets the building know, unless they went down with them.
+      if (!b.down.sides[b.offense] && b.ai.after[b.offense] >= 0.2) {
+        could++;
+        if (b.down.idle?.act === "taunt") played++;
+        assert.ok(["taunt", "stalk"].includes(b.down.idle?.act), `week ${week}: ${b.down.idle?.act}`);
+      }
+    }
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  assert.ok(mean(down.theirs) > mean(down.others) + 1.5, `${mean(down.theirs)} against ${mean(down.others)}`);
+  // What they have taken is what throws the body about when it lands.
+  assert.ok(
+    mean(hurt.theirs) > mean(hurt.others) + 0.15,
+    `${mean(hurt.theirs)} against ${mean(hurt.others)}`,
+  );
+  assert.ok(could > 40 && played > 0.8 * could, `${played} of ${could} play to the crowd`);
+});
+
 test("the finish is called by the winner's own name for it", () => {
   for (const week of weeks.slice(0, 12))
     for (const move of ["power", "kick", "aerial"]) {

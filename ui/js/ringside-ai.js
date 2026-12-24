@@ -798,9 +798,11 @@
       // Two fresh wrestlers after the tag.
       if (m.tags && i === middle) toll = [0, 0];
       if (!turn) return null;
-      const { key, offense, ai } = turn;
+      const { key, offense, ai, sign } = turn;
       const fall = falls[key];
       const hurt = sides.map((side) => limit(0.72 * (1 - ai.energy[side]) + 0.5 * toll[side]));
+      // Somebody's own move is the hardest thing they have. It lands like it, and it stays with them.
+      if (sign) hurt[1 - offense] = limit(hurt[1 - offense] + 0.22);
       const level = sides.map((side) => fall?.[side === offense ? 0 : 1] ?? 0);
       const beaten = 1 - ai.lead;
       toll = toll.map(
@@ -809,8 +811,11 @@
       // They come back in off the concrete slower than off the mats.
       if (m.concrete && key === "outside") toll[beaten] += 0.2;
       if (m.frame === "cage" && key === "rebound") toll[beaten] += 0.05;
+      if (sign) toll[1 - offense] += 0.12;
       if (!fall) return null;
       const wait = level.map((n, side) => n && n * (0.6 + 11.5 * hurt[side] ** 1.6));
+      // Nobody is straight back up from one, however fresh they were.
+      if (sign && wait[1 - offense]) wait[1 - offense] = Math.max(wait[1 - offense], 5.5);
       // From the sixth book the one standing may go after them on the mat, and that
       // keeps them there. More often when the match is about to turn, because that
       // is when somebody rolls out of the way.
@@ -831,7 +836,7 @@
   // What the other one does with the time. They put the boots in, play to the
   // crowd, catch their breath or walk round and wait. `from` is when they are back
   // on their feet and `to` when the one on the mat starts to get up.
-  function meanwhile(m, { offense, ai }, { index, member, from, to, end, flat, supine, next }) {
+  function meanwhile(m, { offense, ai, sign }, { index, member, from, to, end, flat, supine, next }) {
     const free = to - from;
     if (free < 1.2) return null;
     let seed = 2166136261;
@@ -842,6 +847,9 @@
     const kind = discipline(m.context.workers[offense * m.teams[offense].length + member].style);
     const rough = { brawl: 0.8, power: 0.62, strike: 0.66, tag: 0.5, mat: 0.4, mixed: 0.5 }[kind] ?? 0.3;
     const draw = random();
+    // Somebody who has just hit their own move lets the building know about it.
+    if (sign && ai.energy[offense] >= 0.2)
+      return { act: free > 1.5 ? "taunt" : "stalk", from, seed: seed % 9973 };
     // From the sixth book they drop an elbow on somebody who is flat on their back.
     // Whoever is about to take the match over sees it coming and rolls out of the way:
     // the elbow finds the mat, and they are the first one up.
