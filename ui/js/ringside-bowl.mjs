@@ -45,17 +45,18 @@ export function grandstands(scene, room, set) {
     scene.add(ceiling);
   }
 
+  // A folding chair under each fan on the arena floor, set back a little so a
+  // seated fan's hips land on it.
+  const chair = (x, y, z, angle) => {
+    const ahead = [Math.sin(angle), Math.cos(angle)];
+    box(x - ahead[0] * 0.08, y + 0.4, z - ahead[1] * 0.08, 0.44, 0.05, 0.42, 0x262b35, angle);
+    box(x + ahead[0] * 0.17, y + 0.64, z + ahead[1] * 0.17, 0.42, 0.4, 0.035, 0x1d222b, angle);
+  };
   // Stepped grandstands share exact rise, run and aisle clearance with the seats.
   lines.forEach(({ distance, y, flat }, r) => {
     if (flat) {
-      // A folding chair under each fan on the arena floor, set back a
-      // little so a seated fan's hips land on it.
       for (const bay of bays)
-        for (const { x, z, angle } of baySeats(bay, lines[r], open)) {
-          const ahead = [Math.sin(angle), Math.cos(angle)];
-          box(x - ahead[0] * 0.08, y + 0.4, z - ahead[1] * 0.08, 0.44, 0.05, 0.42, 0x262b35, angle);
-          box(x + ahead[0] * 0.17, y + 0.64, z + ahead[1] * 0.17, 0.42, 0.4, 0.035, 0x1d222b, angle);
-        }
+        for (const { x, z, angle } of baySeats(bay, lines[r], open)) chair(x, y, z, angle);
       return;
     }
     // Close the cut ends of the stands beside the stage, up to each row's
@@ -95,6 +96,11 @@ export function grandstands(scene, room, set) {
       box(x - sx * 0.02, height - 1.01, z - sz * 0.02, w, 0.05, 0.24, steel, angle);
     });
   }
+  // More chairs in front of a stage that stands further off.
+  for (const { bays, rows, open: clear } of stands.slice(1))
+    for (const line of rows)
+      for (const bay of bays)
+        for (const { x, z, angle } of baySeats(bay, line, clear)) chair(x, line.y, z, angle);
   // Tiers meet at the concourse. Do not build any balcony over the runway.
   for (let start = floor; start < rows; start += 9) {
     const edge = lines[Math.min(rows, start + 9) - 1],
@@ -153,10 +159,10 @@ export function grandstands(scene, room, set) {
 
   // Close the backstage gap in smaller venues. Join the curved perimeter
   // beyond the last seat so these walls cannot pass through occupied rows.
-  wall(0, roof / 2 - 1.03, -19.81, 20.4, roof + 2.06, backWall, Math.PI);
+  wall(0, roof / 2 - 1.03, -19.81 - room.run, 20.4, roof + 2.06, backWall, Math.PI);
   // In a big building it is hidden by drapes from the roof to the stage.
   if (rows > 20)
-    for (let k = 0; k < 8; k++) curtain((k - 3.5) * 2.54, roof / 2 - 0.5, -19.7, 2.56, roof + 1, 0);
+    for (let k = 0; k < 8; k++) curtain((k - 3.5) * 2.54, roof / 2 - 0.5, -19.7 - room.run, 2.56, roof + 1, 0);
   if (radius < 20) {
     const start = Math.max(4.98, crossing(shape, radius, 10.18));
     wallFinish(set, room, start);

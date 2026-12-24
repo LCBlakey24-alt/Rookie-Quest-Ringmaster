@@ -45,15 +45,19 @@ export async function portraitOf(uid, wait = 2500) {
 // One screen surface, `size` metres across and up at `level` of full
 // brightness. A `ribbon` is a row of instances, each with the metres of the
 // row `along` before it. Close to, the picture breaks up into lamps `pitch`
-// metres apart. Marked in the feed's alpha like every self-lit surface, so the
-// house lights spare it.
-export function screenMaterial(map, { level = 1, size = [6, 3], pitch = 0.02, ribbon = false } = {}) {
+// metres apart, and `cabinets` across and up show their joins. Marked in the
+// feed's alpha like every self-lit surface, so the house lights spare it.
+export function screenMaterial(
+  map,
+  { level = 1, size = [6, 3], pitch = 0.02, ribbon = false, cabinets = [1, 1] } = {},
+) {
   const material = new T.ShaderMaterial({
     uniforms: {
       map: { value: map },
       level: { value: level },
       size: { value: new T.Vector2(...size) },
       pitch: { value: pitch },
+      cabinets: { value: new T.Vector2(...cabinets) },
     },
     defines: ribbon ? { RIBBON: 1 } : {},
     vertexShader: `uniform vec2 size;
@@ -71,12 +75,18 @@ export function screenMaterial(map, { level = 1, size = [6, 3], pitch = 0.02, ri
         at.x=(along+uv.x*face.x)/(face.y*16.);
       #endif
       gl_Position=projectionMatrix*modelViewMatrix*p;}`,
-    fragmentShader: `uniform sampler2D map;uniform float level,pitch;varying vec2 at,metres;void main(){
+    fragmentShader: `uniform sampler2D map;uniform float level,pitch;uniform vec2 cabinets,size;varying vec2 at,metres;void main(){
       vec3 c=texture2D(map,at).rgb;
       vec2 cell=metres/pitch;
       float px=max(fwidth(cell.x),fwidth(cell.y));
       float lamp=1.12-1.1*dot(fract(cell)-.5,fract(cell)-.5);
       c*=mix(lamp,1.,smoothstep(.22,.6,px));
+      if(cabinets.x*cabinets.y>1.){
+        // The hairline between one cabinet and the next, gone from far away.
+        vec2 q=at*cabinets, near=(.5-abs(fract(q)-.5))*size/cabinets;
+        float wide=max(fwidth(q.x)*size.x/cabinets.x,fwidth(q.y)*size.y/cabinets.y);
+        c*=1.-.3*(1.-smoothstep(.002,.002+wide,min(near.x,near.y)))*min(1.,.012/max(wide,1e-4));
+      }
       gl_FragColor=vec4(c*level,.5);}`,
   });
   material.userData.selfLit = true;

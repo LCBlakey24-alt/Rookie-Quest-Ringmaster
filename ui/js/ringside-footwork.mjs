@@ -15,12 +15,46 @@ export const ramp = { edge: -14.52, end: -4.78, top: 0.285, pitch: 0.129 };
 // The other two ways to the ring are flat from end to end: an aisle along the
 // floor, and a runway level with the canvas. The stage stands lower for them.
 export const flatRamps = { level: -0.98, runway: 0 };
-let flat;
-export function useRamp(kind) {
-  flat = flatRamps[kind];
+
+// A raised walkway runs flat from the stage, over the heads of the crowd, then
+// comes down to the floor by the ring. The stage stands `run` metres further
+// away for it. The way over the edge is rounded, `soft` metres either side of
+// the `brow`. Everything is measured from the ring.
+const fall = 0.19,
+  crest = 1.5;
+export const highWalk = {
+  crest,
+  fall,
+  brow: ramp.end - (crest - ramp.top + (ramp.end - ramp.edge) * Math.tan(ramp.pitch)) / fall,
+  soft: 0.8,
+  run: 13,
+  // The second shot of the walk starts just short of the brow, with the ring
+  // this much further off than usual.
+  pick: 4.6,
+};
+export function highHeight(z) {
+  const { brow, soft } = highWalk,
+    u = z - brow;
+  return crest - fall * (u <= -soft ? 0 : u >= soft ? u : (u + soft) ** 2 / (4 * soft));
+}
+// The height of the way to the ring in a room, measured from the ring.
+export function wayHeight({ design, run, rise, pitch }) {
+  if (design.ramp === "high") return highHeight;
+  const tan = Math.tan(pitch);
+  return (z) => ramp.top + rise - Math.max(0, z - (ramp.edge - run)) * tan;
+}
+
+let flat, raised;
+// The kind of ramp, and where the hall has been moved to for the shot. For
+// things that stand with the stage it is the hall seen from the stage.
+export function useRamp(kind, { y = 0, z = 0 } = {}) {
+  flat = flatRamps[kind] === undefined ? undefined : flatRamps[kind] + y;
+  raised = kind === "high" ? { y, z } : null;
 }
 export const rampHeight = (z) =>
-  flat ?? ramp.top - Math.max(0, z - ramp.edge) * Math.tan(ramp.pitch);
+  raised
+    ? highHeight(z - raised.z) + raised.y
+    : (flat ?? ramp.top - Math.max(0, z - ramp.edge) * Math.tan(ramp.pitch));
 
 // Walk at a sustainable stride length after pushing off from the stage.
 // Integrate a smooth acceleration instead of easing to a stop at the cut.

@@ -4,11 +4,12 @@
 // with the entrance and moves slowly. Nothing here flashes, and with reduced
 // motion it all holds still.
 import * as T from "../vendor/three/three.module.min.js";
-import { ramp } from "./ringside-footwork.mjs";
+import { ramp, wayHeight } from "./ringside-footwork.mjs";
 import { artwork, solids } from "./ringside-solids.mjs";
+import { rampBeams } from "./ringside-ramplights.mjs";
 import { isAt } from "./stage-plan.mjs";
 
-const { PI, sin, cos, min, max, round, abs, tan } = Math;
+const { PI, sin, cos, min, max, round, abs } = Math;
 const sides = [-1, 1];
 const alloy = 0x9aa7b8,
   dark = 0x141a24;
@@ -175,12 +176,23 @@ function flames(spots, light) {
 
 // Where every chosen part stands. All of it comes from the room's own size, so
 // the same choice fits a school gym and a stadium.
-export function stageParts({ scene, stage, room, set, light, screen, screenBase, shaft, standing }) {
+export function stageParts({
+  scene,
+  stage,
+  room,
+  set,
+  light,
+  screen,
+  screenBase,
+  shaft,
+  standing,
+  floors = [],
+}) {
   const { design, stageWidth, portalWidth, roof, pitch, rampEnd, outdoors, trim } = room;
   const on = (part, place) => isAt(design, part, place);
   const edge = ramp.edge - room.run,
     crest = ramp.top + room.rise;
-  const height = (z) => crest - (z - edge) * tan(pitch);
+  const height = wayHeight(room);
   const floor = -1.03;
   const wide = stageWidth / 2,
     portal = portalWidth / 2,
@@ -521,13 +533,40 @@ export function stageParts({ scene, stage, room, set, light, screen, screenBase,
           );
       }
     }
+  // Moving lights on posts, wherever nothing else stands beside the ramp.
+  let heads = null;
+  if (design.beams !== "off") {
+    const taken = [
+      ...(on("tubes", "ramp") ? row(edge + 0.55, reach(outdoors ? 0.8 : 0.74), outdoors ? 1.7 : 0.92) : []),
+      ...(on("lamps", "ramp") ? row(edge + 0.9, reach(outdoors ? 0.75 : 0.6), outdoors ? 3.4 : 1.55) : []),
+      ...(on("lasers", "ramp") ? row(edge + 1.5, reach(outdoors ? 0.7 : 0.55), outdoors ? 5 : 2.4) : []),
+      ...(on("fire", "ramp") ? (outdoors ? row(edge + 0.9, edge + 16, 3) : row(edge + 0.8, -11, 1.35)) : []),
+    ];
+    const free = (z) => taken.every((other) => abs(other - z) > 0.34);
+    const rows = row(edge + 1, reach(outdoors ? 0.84 : 0.72), outdoors ? 3.1 : 1.7).flatMap((z) => {
+      const near = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6].map((by) => z + by).find(free);
+      return near === undefined ? [] : [near];
+    });
+    heads = rampBeams({
+      design,
+      floors,
+      rows,
+      height,
+      side: verge,
+      light,
+      high: roofline,
+      post: (x, y, z) => beside.box(x, (floor + y) / 2, z, 0.3, y - floor, 0.3, dark, { finish: "steel" }),
+    });
+    heads.meshes.forEach((part) => scene.add(part));
+  }
   if (beside.size()) scene.add(beside.mesh("Ramp dressing"));
   if (above.size()) stage.add(above.mesh("Stage dressing"));
 
   const warm = new T.Color(1, 0.9, 0.72);
   // Everything follows the clock in the light's uniforms, which stays at nought
   // with reduced motion.
-  return function animate(t) {
+  return function animate(t, cue, motion) {
+    heads?.animate(t, cue, motion);
     const wash = light.wash.value;
     air.tint.value.copy(warm).lerp(light.tint.value, wash);
     air.glow.value = 0.1 + 0.34 * wash;

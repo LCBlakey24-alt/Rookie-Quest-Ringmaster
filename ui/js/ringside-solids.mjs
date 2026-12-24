@@ -19,7 +19,7 @@ export const finishes = [
   "bulbs",
 ];
 
-const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((n) => n / 255);
+export const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((n) => n / 255);
 // The same spread of tones every time, so stones and planks are not all alike.
 const spread = (i) => (i * 0.61803) % 1;
 
@@ -33,11 +33,18 @@ varying vec4 k;
 varying float deep;
 void main(){
   paint=tone; k=kind; m=uv;
-  vec4 here=local*vec4(position,1.);
+  mat4 inStage=local, inHall=modelMatrix;
+  #ifdef USE_INSTANCING
+  inStage=inStage*instanceMatrix; inHall=inHall*instanceMatrix;
+  #endif
+  #ifdef USE_INSTANCING_COLOR
+  paint*=instanceColor;
+  #endif
+  vec4 here=inStage*vec4(position,1.);
   at=here.xyz;
-  facing=mat3(local)*normal;
-  vec4 w=modelMatrix*vec4(position,1.);
-  turned=mat3(modelMatrix)*normal;
+  facing=mat3(inStage)*normal;
+  vec4 w=inHall*vec4(position,1.);
+  turned=mat3(inHall)*normal;
   look=cameraPosition-w.xyz;
   vec4 eye=viewMatrix*w;
   deep=-eye.z;
@@ -158,6 +165,12 @@ void main(){
   }else if(finish==8.){ // Light tubes, white along the middle
     vec3 hue=mix(c,mix(c,tint,wash),own);
     c=hue*(.5+.5*square)+vec3(.55)*pow(square,5.);
+    // A slow change of its own: 2 breathes, 3 and 4 run along it, 5 passes from
+    // one tube to the next across the stage.
+    if(k.y>1.5){
+      float s=k.y<2.5?.85*time+6.2832*seed:k.y<4.5?2.4*(k.y<3.5?m.y:m.x)-1.25*time+6.2832*seed:1.1*abs(at.x)+.5*at.y-1.05*time;
+      c*=.22+.78*smoothstep(0.,1.,.5+.5*sin(s));
+    }
     c*=.52+.48*wash;
     glow=1.; own=0.;
   }else if(finish==9.){ // Crystal: bright edges, light inside
@@ -207,6 +220,18 @@ export function stageLight(scene, look) {
     time: { value: 0 },
     design: { value: 0 },
   };
+}
+
+// The one material of everything on a stage. A piece that turns carries its own
+// place in `local`, so the light stays put.
+export function stageMaterial(light, local, fold = 0.4) {
+  const material = new T.ShaderMaterial({
+    uniforms: { ...light, local: { value: local }, fold: { value: fold } },
+    vertexShader,
+    fragmentShader,
+  });
+  material.userData.selfLit = true;
+  return material;
 }
 
 // `flare` puts a lamp's halo in the hall, given in the piece's own axes.
@@ -555,13 +580,7 @@ export function solids(light, flare = () => {}) {
       geometry.setAttribute("kind", new T.Float32BufferAttribute(kind, 4));
       geometry.setIndex(index);
       const mesh = new T.Mesh(geometry);
-      // A piece that turns carries its own place, so the light stays put.
-      mesh.material = new T.ShaderMaterial({
-        uniforms: { ...light, local: { value: mesh.matrix }, fold: { value: fold } },
-        vertexShader,
-        fragmentShader,
-      });
-      mesh.material.userData.selfLit = true;
+      mesh.material = stageMaterial(light, mesh.matrix, fold);
       mesh.name = name;
       return mesh;
     },

@@ -217,41 +217,64 @@ Two flights of steel steps stand beside the corner posts, square to the ring: on
 
 ### Stages, ramps and lights
 
-**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 15 stages** opens a picture of each one.
+**Stage, ramp and lights** on the booking board sets up the entrance for a date. **Choose from 37 stages** opens a picture of each one.
 
 | Stage | What it is | Comes with |
 | --- | --- | --- |
-| The building's own | The set that goes with the building, as before | Sloping ramp |
-| Light tunnel | Ribs of light opening out from the door, under a sunburst | Lit slope, tubes along the ramp |
-| Steel gantry | Scaffold towers, racks of lamps and gates over the ramp | Steel slope, lamps overhead, struts |
-| Curved wall | One wall of screens wrapped round the door | Lit slope, screens along the ramp |
-| Twin towers | Two lit towers and a gate of lamps | Steel slope, lasers, lamps along the ramp |
-| Castle | Stone walls, round towers and a raised portcullis | Boarded slope, fire everywhere |
-| Neon street | Shop fronts and neon signs at night | Level aisle, lamps on the stage |
-| High rollers | Turning wheels, giant cards and rows of bulbs | Red carpet, lamps along the ramp |
-| Coliseum | Two storeys of arches, ruined on one side | Red carpet, fire, lamps on the stage |
-| Galleon | The side of a wooden ship | Boarded runway, lamps along it |
-| Fairground | A big wheel, a helter-skelter and a striped tent | Level boards, tubes along the aisle |
-| The machine | Gears that turn together, pipes and a furnace | Steel slope, fire, lasers overhead |
-| Scrapyard | Stacked cars, rusty sheets and a crane | Level steel, fire along the aisle |
-| Crystal cave | Shards of lit crystal | Lit runway, lasers on the stage |
-| Hall of screens | Columns of screens with one picture across them all | Lit runway, screens, lasers overhead |
+| The building's own | The set that goes with the building, as before | Slope |
+| Chevrons | Lit arrowheads one behind another, pointing in at the door | Slope, lighting squares, beams on the ramp and into the sky |
+| Skyline | Towers of screens that grow out from the door, with beams on top | Slope, full video screen, beams into the sky |
+| Sunburst | Frames spread like the rays of the sun, with a screen on each | Runway, lighting squares, beams into the sky |
+| Checkerboard | A wall of squares, screens in half and moving lights in the rest | Slope, full video screen, beams on the ramp |
+| Wave of light | Rows of light tubes whose ends draw a wave across the stage | Slope, lit floor, beams on the ramp and into the sky |
+| Frames in frames | Square frames one inside another, each nearer than the last | Slope, solid metal, beams on the ramp |
+| Honeycomb | Six-sided cells packed with screens and lights | Slope, lighting squares, beams on the ramp |
+| Circles | Round frames of every size, with rings of light in them | Runway, lit floor, beams into the sky |
+| Long lines | Long screens stacked like lines of writing, each pushed along | Slope, solid metal, beams on the ramp and into the sky |
+| On the slant | Tall screens and light tubes that all lean the same way | Slope, solid metal, beams into the sky |
+| Diamonds | Screens turned on their corners, on crossed frames | Slope, full video screen, beams on the ramp |
+| Light tunnel | Ribs of light opening out from the door, under a sunburst | Slope, lit floor, light tubes along the ramp |
+| Steel gantry | Scaffold towers, racks of lamps and gates over the ramp | Slope, solid metal, lamps overhead, struts along the ramp |
+| Curved wall | One great wall of screens wrapped round the door | Slope, lit floor, screens along the ramp |
+| Twin towers | Two lit towers, a gate of lamps and fans of lasers | Slope, solid metal, lasers on the stage, lamps along the ramp |
+| Castle | Stone walls, round towers, a raised portcullis and fire | Slope, wooden boards, fire everywhere |
+| Neon street | A street at night, with shop fronts and neon signs | Level aisle, rubber matting, lamps on the stage |
+| High rollers | Turning wheels, giant cards and rows of bulbs | Slope, red carpet, lamps along the ramp |
+| Coliseum | Two storeys of arches, whole on one side and ruined on the other | Slope, red carpet, fire along the ramp, lamps on the stage |
+| Galleon | The side of a wooden ship, with a pier to the ring | Runway, wooden boards, lamps along the ramp |
+| Fairground | A big wheel, a helter-skelter and a striped tent | Level aisle, wooden boards, light tubes along the ramp |
+| The machine | Great gears that turn together, pipes and a furnace | Slope, solid metal, fire on the stage, lasers overhead |
+| Scrapyard | Stacked cars, rusty sheets and fires in the aisle | Level aisle, solid metal, fire along the ramp |
+| Crystal cave | Shards of lit crystal over a glowing runway | Runway, lit floor, lasers on the stage |
+| Hall of screens | Columns of screens with one picture across them all | Runway, lit floor, screens along the ramp, lasers overhead |
+| Concert frame | Four towers and a square of lighting frame, with video walls and speakers | Slope, solid metal |
+| Catwalk | A long lit walk to the ring between raised blocks and hanging screens | Walkway over the crowd, lit floor, lamps along the ramp |
+| Curved frame | A lighting frame that bows out over a curved, lit deck | Slope, lit floor, light tubes along the ramp |
+| Petal steps | Rounded steps of light under one broad row of lamps | Slope, lit floor |
+| Whirlpools | Small screens spiral out of two great round frames | Runway, lit floor |
+| Shattered screen | The big screen has burst, and its pieces hang in the air | Slope, lit floor |
+| Rig crash | The lighting rig has come down, and everything still works | Level aisle, solid metal |
+| Upside down | Half of the stage hangs from the ceiling the wrong way up | Runway, red carpet |
+| Giant robots | Two robots made of screens and speakers guard the door | Slope, solid metal |
+| Metal spider | A spider of lighting frame crouches over the big screen | Slope, solid metal |
+| Steel serpent | A great snake of lighting frame coils round the stage | Slope, rubber matting |
 
-They are our own designs for kinds of set that wrestling shows have used for decades: a castle, a ship, a city street, a tunnel of light. None copies a real show's set, name or logo.
+They are our own designs for kinds of set that wrestling shows have used for decades: a wall of screens, a tunnel of light, a castle, a ship. None copies a real show's set, name or logo.
 
-- **Ramp.** A slope down to the floor, a level aisle between the fans, or a runway as high as the canvas that ends at the ring.
-- **Floor.** Steel plate, red carpet, wooden boards, rubber matting, or a lit floor in the wrestler's colour.
-- **Lights.** Light tubes, lamps, lasers, fire, extra screens and struts. Each can go along the ramp, on the stage, overhead, everywhere or nowhere.
+- **Ramp.** A slope down to the floor, a level aisle between the fans, a runway as high as the canvas, or a walkway above the crowd that comes down to the ring. The walkway needs the height of an arena or a stadium. Smaller buildings use the runway.
+- **Floor.** Solid metal, a full video screen, squares that light up in different colours at different times, a lit floor in the wrestler's colour, red carpet, wooden boards or rubber matting.
+- **Lights along the ramp.** Moving lights in pairs down both sides. They shine on the ramp, up into the sky, or take turns, and there are eight ways for them to move.
+- **Other lights.** Light tubes, lamps, lasers, fire, extra screens and struts. Each can go along the ramp, on the stage, overhead, everywhere or nowhere.
 
-Choosing a stage sets its own ramp, floor and lights, and each can then be changed. **Put back this stage's own ramp and lights** undoes the changes. Every stage is built to the size of the building, so a school gym gets a small castle and the stadium a large one. Hired screens, lamps, banners and the standing area still go up around it.
+Choosing a stage sets its own ramp, floor and lights, and each can then be changed. **Put back this stage's own ramp and lights** undoes the changes. Every stage is built to the size of the building, so a school gym gets a small castle and the stadium a large one. Hired screens, lamps, banners and the standing area still go up around it. To put a stage together yourself, use the [stage builder](ARENA_WORKSHOP.md#build-a-stage).
 
-The lights take each wrestler's entrance colour. They lean and sweep over many seconds and never flash, and reduced motion holds them still.
+The lights take each wrestler's entrance colour. They lean, sweep and change colour over seconds and never flash, and reduced motion holds them still.
 
 Like the ringside layout, the choice is free, stays for later dates until it is changed, is saved with the show, and changes no result, ticket sale or bill. Shows held before this keep the stage they had.
 
-`tests/browser/stages.test.cjs` builds every stage in every building. It checks that the door, the walk, the picture on the screen and the standing area stay clear, that lasers and fire keep away from the walk, that boots and all three ramps are at the same height, and that nothing moves quickly or keeps moving with reduced motion. `node tests/browser/hall-setup.cjs` chooses a stage on the booking board and watches it in 3D.
+Eighteen of the stages are lists of separate frames, screens, tubes and lamps from the [stage kit](ARENA_ASSETS.md#how-the-pieces-go-together). `tests/browser/stage-build.test.cjs` checks that every one stands up in every building with nothing loose, that no frame goes through a screen, and that 120 rounds of random changes in the builder break neither rule. `tests/browser/stages.test.cjs` builds every stage in every building. It checks that the door, the walk, the picture on the screen and the standing area stay clear, that lasers and fire keep away from the walk, that boots and the ramps are at the same height, and that nothing moves quickly or keeps moving with reduced motion. `node tests/browser/hall-setup.cjs` chooses a stage, floor and lights on the booking board and watches them in 3D.
 
-Known limits. In an arena the lighting truss over the ring crosses part of the overhead lights in the opening shot. The Arena Workshop does not offer the stages yet. The pictures on the booking board show an arena, whichever building is booked.
+Known limits. In an arena the lighting truss over the ring crosses part of the overhead lights in the opening shot. The pictures on the booking board show an arena, whichever building is booked.
 
 At full resolution, a close camera switches each nearby body from 26,756 to 107,024 triangles. The original vertices stay at the same indices for gear and facial targets. New points curve along the surface and retain the rig weights and texture coordinates. The Studio model also uses this level. Distant shots and half-resolution playback use the base mesh. A shared surface texture adds small changes in colour, pore relief and roughness. Skin highlights are softer under the same lighting.
 
@@ -1062,7 +1085,7 @@ In order of how much each one hurts the picture, reviewed again on 23 December 2
 
 1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included. Hair has four shapes, so some wrestlers do not match a portrait closely.
 2. **Use of the space.** One [fight at ringside](#fight-at-ringside), always the same exchange, in singles matches only. Nobody uses the steps, the desk or the ramp, there are no tables, chairs or ladders, and a match won by count-out still ends in the ring.
-3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop does not offer the buildings, the ringside layouts or the stages.
+3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop's layout page does not offer the buildings, the ringside layouts or the stages.
 4. **Empty seats.** The stands are full in 3D whatever the ticket sales were.
 5. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
 6. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.

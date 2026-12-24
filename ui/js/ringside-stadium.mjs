@@ -58,7 +58,8 @@ const mastSpots = (shape, distance) =>
 
 // Rows of folding chairs round the barricade in blocks of eight, out to the
 // edge of the pitch, then the two tiers.
-export function stadiumPlan({ shape, out = 0, kind = "bowl" }) {
+// `high` is a walkway over their heads, which they can stand close up to.
+export function stadiumPlan({ shape, out = 0, kind = "bowl", high = false }) {
   const gaps = kind === "stands";
   const floor = [];
   for (let row = 0; ; row++) {
@@ -72,7 +73,7 @@ export function stadiumPlan({ shape, out = 0, kind = "bowl" }) {
   const onFloor = (x, z) =>
     z > floorEnd &&
     clearance(bowl.shape, bowl.front - 1.7, x, z) < 0 &&
-    (z > 0 || Math.abs(x) > (z < -11 ? 3.3 : 2.45)) &&
+    (z > 0 || Math.abs(x) > (z < -11 && !high ? 3.3 : 2.45)) &&
     spots.every((at) => Math.hypot(at.x - x, at.z - z) > 1);
   const inBowl = (tier) => (x, z) =>
     (tier > 0 || z > masked.z || Math.abs(x) > masked.x) && !(gaps && corner(x, z));

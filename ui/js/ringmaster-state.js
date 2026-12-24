@@ -37,6 +37,7 @@
     studio: "ringmaster_studio",
     locker: "ringmaster_locker",
     broadcast: "ringmaster_broadcast_lock",
+    stageDesigns: "ringmaster_stage_designs",
   });
 
   // Stable workshop IDs shared with the independent arena asset kit.
@@ -778,6 +779,35 @@
 
   // Import can run on the main menu without inbox.js. Validate the keys used
   // by the booking board and settlement before replacing a working career.
+  // The promotion's own stages (stage-designs.js). Only the shape is checked
+  // here; stage-build.mjs checks what each piece is before it is drawn.
+  const stagePicture = (art) => typeof art === "string" && art.length <= 40000 &&
+    /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(art);
+  function stageDesignProblem(build) {
+    if (!build || typeof build !== "object" || build.version !== 1 || !Array.isArray(build.pieces) ||
+        !Number.isFinite(build.wide) || !Number.isFinite(build.high))
+      return "That isn't a stage design.";
+    if (typeof build.name !== "string" || !build.name.trim() || build.name.length > 40)
+      return "Give the stage a name of up to 40 letters.";
+    if (!build.pieces.length) return "There is nothing on this stage yet.";
+    if (build.pieces.length > 160) return "A stage can have up to 160 pieces.";
+    const sound = (piece) => piece && typeof piece === "object" && typeof piece.kind === "string" &&
+      Array.isArray(piece.at) && piece.at.length === 3 && piece.at.every(Number.isFinite);
+    return build.pieces.every(sound) && JSON.stringify(build).length <= 60000
+      ? "" : "Something on this stage can't be read.";
+  }
+  function validateStageDesigns(data) {
+    const record = (v) => v && typeof v === "object" && !Array.isArray(v);
+    const named = (id) => /^own-[0-9a-f]{16}$/.test(id);
+    if (data.version !== 1 || !record(data.designs) || !Array.isArray(data.mine) || data.mine.length > 12 ||
+        new Set(data.mine).size !== data.mine.length ||
+        data.mine.some((id) => typeof id !== "string" || !Object.hasOwn(data.designs, id)) ||
+        Object.entries(data.designs).some(([id, build]) => !named(id) || stageDesignProblem(build)) ||
+        (data.art != null && (!record(data.art) ||
+          Object.entries(data.art).some(([id, art]) => !named(id) || !stagePicture(art)))))
+      throw new Error("Invalid stage designs in save.");
+  }
+
   function validateInbox(inbox, mode) {
     const promises = {
       plan: "profit", dates: "appearance", title: "title",
@@ -924,6 +954,7 @@
       throw new Error("The saved broadcast does not match the GM career.");
     const designs = keys[STORAGE_KEYS.studio];
     if (designs) validateStudio(designs);
+    if (keys[STORAGE_KEYS.stageDesigns]) validateStageDesigns(keys[STORAGE_KEYS.stageDesigns]);
     const inbox = keys[STORAGE_KEYS.inbox];
     if (inbox) validateInbox(inbox, careerModeOf(profile));
     const locker = keys[STORAGE_KEYS.locker];
@@ -1081,6 +1112,8 @@
     holders,
     startCampaign,
     validateSave,
+    stageDesignProblem,
+    stagePicture,
     studio, setTheme, validateStudio, studioLimit, customId, studioName, studioPhotos, studioStyles, studioAttire, studioWear, studioBeards, scheduledShow, showArtwork,
     escapeHtml,
     STORAGE_KEYS,

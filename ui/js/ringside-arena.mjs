@@ -2,7 +2,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { canvasDeck, deepest, followCanvas, footprints, landing } from "./ringside-canvas.mjs";
 import { slamPhase, slams } from "./ringside-slams.mjs";
 import { wrestler, texture } from "./ringside-model.mjs";
-import { ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
+import { highWalk, ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
 import { activePoses } from "./ringside-contact.mjs";
 import { surface, venue } from "./ringside-venue.mjs";
@@ -550,19 +550,15 @@ export function arena(show) {
     screen.dataset.barricade = house.room.barricade;
     screen.dataset.stage = house.room.design.id;
     screen.dataset.ramp = house.room.design.ramp;
+    screen.dataset.floor = house.room.design.floor ?? "house";
+    screen.dataset.beams = house.room.design.beams;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;
     return width;
   }
-  // The empty hall `s` seconds into the display that opens the show, with the
-  // show's title on every screen. Nobody is in the ring yet.
-  function open(c, m, s) {
-    if (m !== ready || context.isContextLost()) return false;
-    const screen = c.canvas,
-      width = setUp(screen);
-    const { room } = house;
-    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour);
+  // The hall with nobody in the ring, the stage straight ahead.
+  function clear(s) {
     hall.rotation.y = 0;
     platform.rotation.y = -eighth;
     hall.position.set(0, 0, 0);
@@ -573,8 +569,40 @@ export function arena(show) {
     shadows.begin(true, null, null);
     shadows.end();
     set.canvas.update(null);
-    set.stretch([], m, 0, null);
     set.skirt.update(s, [], allowShake ? 1 : 0);
+  }
+  // What the Arena Workshop shows: the hall and its stage from any side, with
+  // the entrance's lights up. `view` is { from, aim, lens }, from the ring.
+  function survey(c, view, s) {
+    if (context.isContextLost()) return false;
+    const width = setUp(c.canvas);
+    pyrotechnics?.hide();
+    clear(s);
+    const cue = { colour: stageColour, design: "shafts", wash: 0.75, haze: 0.35, pyro: null, aim: null };
+    house.animate(s, 0.5, null, cue, { under: { card: "title", s: 9 }, over: null, weight: 0 });
+    zoom(view.lens);
+    camera.near = 0.3;
+    camera.updateProjectionMatrix();
+    camera.position.set(...view.from);
+    camera.lookAt(axis.set(...view.aim));
+    set.adapt(camera, false, false);
+    house.dimmed(width === 1280);
+    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
+    stands.lift = 1.5;
+    film(camera, 20, width, 0, null, stands, hall);
+    c.drawImage(canvas, 0, 0, 1280, 720);
+    return true;
+  }
+  // The empty hall `s` seconds into the display that opens the show, with the
+  // show's title on every screen. Nobody is in the ring yet.
+  function open(c, m, s) {
+    if (m !== ready || context.isContextLost()) return false;
+    const screen = c.canvas,
+      width = setUp(screen);
+    const { room } = house;
+    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour);
+    clear(s);
+    set.stretch([], m, 0, null);
     // The fireworks light the hall in one slow swell however many go up.
     const glow = allowShake ? pyrotechnics.fire(s) : 0;
     const cue = {
@@ -624,10 +652,14 @@ export function arena(show) {
     // others have it and moves the ring away. The cut picks the walk up further
     // down the same slope.
     // A flat one is at the same height all the way.
-    const { run, rise } = house.room;
+    const { run, rise, design, outdoors } = house.room;
     const upper = walk && run > 0 && sample.u * beat.length < longWalk.cut;
+    // A raised walkway is picked up again where it is about to go down.
+    const high = design.ramp === "high",
+      away = !walk ? 0 : upper ? run : high ? highWalk.pick : 0;
+    useRamp(design.ramp, high ? { y: upper ? -rise : 0, z: away } : undefined);
     const deck = rampHeight(ramp.edge) - ramp.top;
-    hall.position.set(0, upper ? deck - rise : 0, upper ? run : 0);
+    hall.position.set(0, upper ? deck - rise : 0, away);
     platform.position.copy(hall.position);
     scene.updateMatrixWorld();
     zoom(lens);
@@ -790,17 +822,18 @@ export function arena(show) {
       const at = sample.u * beat.length;
       const shot = entranceShotFor(m.teams[beat.walk][0]);
       const first = !wide && beat.walk === 0;
-      const whole = first && (run ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
+      const whole =
+        first && (outdoors ? longWalk.ground(at, allowShake) : wholeHall(at, allowShake, house.room));
       const { from, aim } = wide
         ? wideEntrance(z, ground)
         : whole ||
-          openingEntrance(at, beat.walk, allowShake, house.screenTop, deck) ||
+          openingEntrance(at, beat.walk, allowShake, house.screenTop + (design.tall ? 1.1 : 0), deck) ||
           (house.room.run && longWalk.shot(at, beat.walk, z, ground, { pair: m.tags, motion: allowShake })) ||
           entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
       camera.position.set(...from);
       axis.set(...aim);
       if (whole) {
-        zoom(run ? longWalk.lens : hallLens);
+        zoom(outdoors ? longWalk.lens : hallLens);
         opened = whole.light ?? 1;
         // Set out from the ring, which is out along the ramp for this shot.
         camera.position.add(hall.position);
@@ -928,5 +961,7 @@ export function arena(show) {
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }
-  return { prepare, draw, open };
+  // The Workshop's own calls: what there is room for, and a stage drawn again.
+  const { restage, places, room } = house;
+  return { prepare, draw, open, survey, restage, places, room, dispose: () => renderer.dispose() };
 }

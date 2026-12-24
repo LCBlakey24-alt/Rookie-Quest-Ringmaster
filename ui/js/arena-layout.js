@@ -56,10 +56,109 @@
   // What stands at the end of the walk. Each ready-made stage comes with its own
   // ramp, floor and lights, and any of those can be changed. All of them are our
   // own designs.
-  const stage = (id, name, note, ramp, floor, parts) =>
-    Object.freeze({ id, name, note, ramp, floor, parts: Object.freeze(parts) });
+  const stage = (id, name, note, ramp, floor, parts, more = {}) =>
+    Object.freeze({ id, name, note, ramp, floor, parts: Object.freeze(parts), ...more });
   const STAGES = Object.freeze([
     stage("house", "The building's own", "The stage that goes with the building", "slope", "house", {}),
+    stage(
+      "chevrons",
+      "Chevrons",
+      "Lit arrowheads one behind another, pointing in at the door",
+      "slope",
+      "squares",
+      {},
+      { beams: "both", moves: "wave" },
+    ),
+    stage(
+      "skyline",
+      "Skyline",
+      "Towers of screens that grow out from the door, with beams on top",
+      "slope",
+      "screen",
+      {},
+      { beams: "sky", moves: "fan" },
+    ),
+    stage(
+      "sunburst",
+      "Sunburst",
+      "Frames spread like the rays of the sun, with a screen on each",
+      "runway",
+      "squares",
+      {},
+      { beams: "sky", moves: "fan" },
+    ),
+    stage(
+      "checks",
+      "Checkerboard",
+      "A wall of squares, screens in half and moving lights in the rest",
+      "slope",
+      "screen",
+      {},
+      { beams: "ramp", moves: "cross" },
+    ),
+    stage(
+      "wave",
+      "Wave of light",
+      "Rows of light tubes whose ends draw a wave across the stage",
+      "slope",
+      "lit",
+      {},
+      { beams: "both", moves: "wave" },
+    ),
+    stage(
+      "frames",
+      "Frames in frames",
+      "Square frames one inside another, each nearer than the last",
+      "slope",
+      "steel",
+      {},
+      { beams: "ramp", moves: "nod" },
+    ),
+    stage(
+      "honeycomb",
+      "Honeycomb",
+      "Six-sided cells packed with screens and lights",
+      "slope",
+      "squares",
+      {},
+      { beams: "ramp", moves: "circle" },
+    ),
+    stage(
+      "circles",
+      "Circles",
+      "Round frames of every size, with rings of light in them",
+      "runway",
+      "lit",
+      {},
+      { beams: "sky", moves: "circle" },
+    ),
+    stage(
+      "lines",
+      "Long lines",
+      "Long screens stacked like lines of writing, each pushed along",
+      "slope",
+      "steel",
+      {},
+      { beams: "both", moves: "sweep" },
+    ),
+    stage(
+      "slant",
+      "On the slant",
+      "Tall screens and light tubes that all lean the same way",
+      "slope",
+      "steel",
+      {},
+      { beams: "sky", moves: "cross" },
+    ),
+    stage(
+      "diamonds",
+      "Diamonds",
+      "Screens turned on their corners, on crossed frames",
+      "slope",
+      "screen",
+      {},
+      { beams: "ramp", moves: "follow" },
+    ),
     stage(
       "tunnel",
       "Light tunnel",
@@ -135,19 +234,95 @@
         lasers: "overhead",
       },
     ),
+    stage(
+      "concert",
+      "Concert frame",
+      "Four towers and a square of lighting frame, with video walls and speakers",
+      "slope",
+      "steel",
+      {},
+    ),
+    stage(
+      "catwalk",
+      "Catwalk",
+      "A long lit walk to the ring between raised blocks and hanging screens",
+      "high",
+      "lit",
+      { lamps: "ramp" },
+    ),
+    stage("bow", "Curved frame", "A lighting frame that bows out over a curved, lit deck", "slope", "lit", {
+      tubes: "ramp",
+    }),
+    stage("petals", "Petal steps", "Rounded steps of light under one broad row of lamps", "slope", "lit", {}),
+    stage("whirl", "Whirlpools", "Small screens spiral out of two great round frames", "runway", "lit", {}),
+    stage(
+      "shatter",
+      "Shattered screen",
+      "The big screen has burst, and its pieces hang in the air",
+      "slope",
+      "lit",
+      {},
+    ),
+    stage(
+      "wreck",
+      "Rig crash",
+      "The lighting rig has come down, and everything still works",
+      "level",
+      "steel",
+      {},
+    ),
+    stage(
+      "upside",
+      "Upside down",
+      "Half of the stage hangs from the ceiling the wrong way up",
+      "runway",
+      "carpet",
+      {},
+    ),
+    stage(
+      "robots",
+      "Giant robots",
+      "Two robots made of screens and speakers guard the door",
+      "slope",
+      "steel",
+      {},
+    ),
+    stage(
+      "spider",
+      "Metal spider",
+      "A spider of lighting frame crouches over the big screen",
+      "slope",
+      "steel",
+      {},
+    ),
+    stage(
+      "serpent",
+      "Steel serpent",
+      "A great snake of lighting frame coils round the stage",
+      "slope",
+      "matting",
+      {},
+    ),
   ]);
   const RAMPS = Object.freeze([
     option("slope", "Sloping ramp", "Down from the stage to the ringside floor"),
     option("level", "Level aisle", "Along the floor between the fans"),
     option("runway", "Ring-high runway", "Straight to the ring apron, as high as the canvas"),
+    option(
+      "high",
+      "Walkway over the crowd",
+      "Flat above the fans, then down to the ring. For an arena or a stadium. Smaller buildings use the runway",
+    ),
   ]);
   const FLOORS = Object.freeze([
     option("house", "The building's own", "Goes with the building"),
-    option("steel", "Steel plate", "Tread plate"),
+    option("steel", "Solid metal", "Steel tread plate"),
+    option("screen", "Full video screen", "The show's video runs the whole length of it"),
+    option("squares", "Lighting squares", "Each square fades up in its own colour, at its own time"),
+    option("lit", "Lit floor", "Panels in the wrestler's colour"),
     option("carpet", "Red carpet", "With gold edges"),
     option("boards", "Wooden boards", "With strips of grip"),
     option("matting", "Rubber matting", "Dark interlocking mats"),
-    option("lit", "Lit floor", "Panels in the wrestler's colour"),
   ]);
   const PARTS = Object.freeze([
     option("tubes", "Light tubes", "Upright or hanging tubes of light"),
@@ -164,10 +339,31 @@
     option("overhead", "Overhead", ""),
     option("all", "Everywhere", ""),
   ]);
+  // Moving lights down both sides of the ramp.
+  const BEAMS = Object.freeze([
+    option("off", "None", ""),
+    option("ramp", "Shining on the ramp", "Pools of colour that move over the floor"),
+    option("sky", "Up into the sky", "Long beams over the crowd"),
+    option("both", "Ramp and sky, in turn", "Every other light points up"),
+  ]);
+  const MOVES = Object.freeze([
+    option("sweep", "Side to side", ""),
+    option("nod", "Up and down", ""),
+    option("circle", "Round and round", ""),
+    option("fan", "Opening and closing together", ""),
+    option("cross", "Crossing over", ""),
+    option("wave", "Running along the row", ""),
+    option("follow", "Following the wrestler", ""),
+    option("still", "Keeping still", ""),
+  ]);
   const known = (list, id) => list.some((item) => item.id === id);
   const sizeOf = (hall) => Object.keys(HALLS).find((tier) => known(HALLS[tier], hall));
 
   // The parts of a saved choice that make sense. Anything else is left out.
+  // One of the promotion's own stages, by the name stage-designs.js gave it.
+  const ownStage = ({ stage, design }) =>
+    stage === "custom" && typeof design === "string" && /^own-[0-9a-f]{16}$/.test(design);
+
   function clean(choice) {
     const out = {};
     if (!choice || typeof choice !== "object") return out;
@@ -186,8 +382,11 @@
       ["stage", STAGES],
       ["ramp", RAMPS],
       ["floor", FLOORS],
+      ["beams", BEAMS],
+      ["moves", MOVES],
     ])
       if (known(list, choice[part])) out[part] = choice[part];
+    if (ownStage(choice)) Object.assign(out, { stage: "custom", design: choice.design });
     const lights = PARTS.filter(({ id }) => known(PLACES, choice.parts?.[id]));
     if (lights.length) out.parts = Object.fromEntries(lights.map(({ id }) => [id, choice.parts[id]]));
     return out;
@@ -197,7 +396,7 @@
     const a = clean(before),
       b = clean(change);
     // Choosing a stage, even the same one again, brings back everything it comes with.
-    if (b.stage) for (const part of ["ramp", "floor", "parts"]) delete a[part];
+    if (b.stage) for (const part of ["design", "ramp", "floor", "parts", "beams", "moves"]) delete a[part];
     const out = { ...a, ...b };
     for (const part of ["halls", "parts"]) if (a[part] && b[part]) out[part] = { ...a[part], ...b[part] };
     return out;
@@ -210,9 +409,13 @@
     if (choice.ringside !== undefined && !(choice.ringside >= SPACE.least && choice.ringside <= SPACE.most))
       return `Leave between ${SPACE.least} and ${SPACE.most} metres at ringside.`;
     if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
-    if (choice.stage !== undefined && !known(STAGES, choice.stage)) return "Choose a stage on the list.";
+    if (choice.stage !== undefined && !known(STAGES, choice.stage) && !ownStage(choice))
+      return "Choose a stage on the list.";
     if (choice.ramp !== undefined && !known(RAMPS, choice.ramp)) return "Choose a ramp on the list.";
     if (choice.floor !== undefined && !known(FLOORS, choice.floor)) return "Choose a floor on the list.";
+    if (choice.beams !== undefined && !known(BEAMS, choice.beams))
+      return "Choose what the ramp lights shine on from the list.";
+    if (choice.moves !== undefined && !known(MOVES, choice.moves)) return "Choose a movement on the list.";
     if (choice.parts !== undefined) {
       const chosen =
         choice.parts && typeof choice.parts === "object" ? Object.entries(choice.parts) : [["", ""]];
@@ -236,16 +439,30 @@
   // The stage a show has, with everything not chosen as the stage comes.
   function stageOf(choice) {
     const chosen = clean(choice),
-      usual = STAGES.find(({ id }) => id === chosen.stage) ?? STAGES[0];
-    const { ramp = usual.ramp, floor = usual.floor } = chosen;
+      own = chosen.stage === "custom" && window.RingmasterStageDesigns?.get(chosen.design),
+      usual = own
+        ? { ramp: "slope", floor: "house", ...clean(own), id: "custom", parts: {} }
+        : (STAGES.find(({ id }) => id === chosen.stage) ?? STAGES[0]);
+    const {
+      ramp = usual.ramp,
+      floor = usual.floor,
+      beams = usual.beams ?? "off",
+      moves = usual.moves ?? "sweep",
+    } = chosen;
     const parts = Object.fromEntries(
       PARTS.map(({ id }) => [id, chosen.parts?.[id] ?? usual.parts[id] ?? "off"]),
     );
     const changed =
       ramp !== usual.ramp ||
       floor !== usual.floor ||
+      beams !== (usual.beams ?? "off") ||
+      moves !== (usual.moves ?? "sweep") ||
       PARTS.some(({ id }) => parts[id] !== (usual.parts[id] ?? "off"));
-    return { stage: usual.id, ramp, floor, parts, changed };
+    return {
+      stage: usual.id,
+      ...(own ? { design: chosen.design } : {}),
+      ...{ ramp, floor, parts, beams, moves, changed },
+    };
   }
 
   window.RingmasterArenaLayout = Object.freeze({
@@ -258,6 +475,8 @@
     FLOORS,
     PARTS,
     PLACES,
+    BEAMS,
+    MOVES,
     stageOf,
     clean,
     merge,

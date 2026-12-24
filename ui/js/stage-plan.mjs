@@ -3,16 +3,40 @@
 // decoration goes. Plain numbers and names, free of the renderer. The booking
 // page has the same lists, with their descriptions, in arena-layout.js.
 
+import { looks } from "./lamp-plan.mjs";
+import { cleanBuild } from "./stage-build.mjs";
+
 // Where each part can go. "all" is every place at once.
 export const places = ["off", "ramp", "stage", "overhead", "all"];
 export const parts = ["tubes", "lamps", "lasers", "fire", "screens", "struts"];
-export const ramps = ["slope", "level", "runway"];
-export const floors = ["house", "steel", "carpet", "boards", "matting", "lit"];
+export const ramps = ["slope", "level", "runway", "high"];
+// A raised walkway needs a building long enough for it. Anywhere smaller has a
+// runway in its place.
+export const longHalls = ["arena", "stadium"];
+export const floors = ["house", "steel", "screen", "squares", "lit", "carpet", "boards", "matting"];
+// Moving lights down both sides of the ramp: what they shine on, and how they
+// move. The movements are the ones every other lamp has.
+export const beams = ["off", "ramp", "sky", "both"];
+export const moves = looks;
 
-// Each ready-made stage comes with a ramp, a floor and its own lights. The
-// building's own stage keeps the floor that goes with the building.
+// Each ready-made stage comes with a ramp, a floor and its own lights. A `tall`
+// one reaches well over the screen, so the camera takes it from further back. The
+// building's own stage keeps the floor that goes with the building. A `round`
+// stage draws the front of its deck itself.
 export const stages = {
   house: { ramp: "slope", floor: "house", parts: {} },
+  // Shapes made of frames, screens, tubes and moving lights, in stage-shapes.mjs.
+  chevrons: { ramp: "slope", floor: "squares", beams: "both", moves: "wave", parts: {}, tall: true },
+  skyline: { ramp: "slope", floor: "screen", beams: "sky", moves: "fan", parts: {}, tall: true },
+  sunburst: { ramp: "runway", floor: "squares", beams: "sky", moves: "fan", parts: {}, tall: true },
+  checks: { ramp: "slope", floor: "screen", beams: "ramp", moves: "cross", parts: {}, tall: true },
+  wave: { ramp: "slope", floor: "lit", beams: "both", moves: "wave", parts: {}, tall: true },
+  frames: { ramp: "slope", floor: "steel", beams: "ramp", moves: "nod", parts: {}, tall: true },
+  honeycomb: { ramp: "slope", floor: "squares", beams: "ramp", moves: "circle", parts: {}, tall: true },
+  circles: { ramp: "runway", floor: "lit", beams: "sky", moves: "circle", parts: {}, tall: true },
+  lines: { ramp: "slope", floor: "steel", beams: "both", moves: "sweep", parts: {}, tall: true },
+  slant: { ramp: "slope", floor: "steel", beams: "sky", moves: "cross", parts: {}, tall: true },
+  diamonds: { ramp: "slope", floor: "screen", beams: "ramp", moves: "follow", parts: {}, tall: true },
   tunnel: { ramp: "slope", floor: "lit", parts: { tubes: "ramp" } },
   gantry: { ramp: "slope", floor: "steel", parts: { lamps: "overhead", struts: "ramp" } },
   curve: { ramp: "slope", floor: "lit", parts: { screens: "ramp" } },
@@ -27,16 +51,33 @@ export const stages = {
   scrapyard: { ramp: "level", floor: "steel", parts: { fire: "ramp" } },
   crystal: { ramp: "runway", floor: "lit", parts: { lasers: "stage" } },
   screens: { ramp: "runway", floor: "lit", parts: { screens: "ramp", lasers: "overhead" } },
+  concert: { ramp: "slope", floor: "steel", parts: {} },
+  catwalk: { ramp: "high", floor: "lit", parts: { lamps: "ramp" } },
+  bow: { ramp: "slope", floor: "lit", parts: { tubes: "ramp" }, round: true },
+  petals: { ramp: "slope", floor: "lit", parts: {}, round: true },
+  whirl: { ramp: "runway", floor: "lit", parts: {} },
+  shatter: { ramp: "slope", floor: "lit", parts: {}, tall: true },
+  wreck: { ramp: "level", floor: "steel", parts: {}, tall: true },
+  upside: { ramp: "runway", floor: "carpet", parts: {}, tall: true },
+  robots: { ramp: "slope", floor: "steel", parts: {} },
+  spider: { ramp: "slope", floor: "steel", parts: {}, tall: true },
+  serpent: { ramp: "slope", floor: "matting", parts: {}, tall: true },
 };
+
+// A show may have a stage of the promotion's own, put together in the Arena
+// Workshop. The show names it, and the designs are kept once, with the career.
+const designOf = ({ stage, design, build }) =>
+  stage === "custom" ? cleanBuild(build ?? globalThis.window?.RingmasterStageDesigns?.get(design)) : null;
 
 const own = (map, key) => (typeof key === "string" && Object.hasOwn(map, key) ? key : undefined);
 
 // Everything about a show's stage, with anything not chosen filled in from the
 // ready-made design. A show saved before there was a choice has the house stage.
-export function stagePlan(show) {
+export function stagePlan(show, tier = show?.venueTier) {
   const chosen = show?.arena ?? {};
   const id = own(stages, chosen.stage) ?? "house",
-    usual = stages[id];
+    build = designOf(chosen),
+    usual = build ? { ramp: "slope", floor: "house", ...build, parts: {} } : stages[id];
   const floor = floors.includes(chosen.floor) ? chosen.floor : usual.floor;
   const spots = Object.fromEntries(
     parts.map((part) => {
@@ -44,12 +85,18 @@ export function stagePlan(show) {
       return [part, places.includes(place) ? place : (usual.parts[part] ?? "off")];
     }),
   );
+  const ramp = ramps.includes(chosen.ramp) ? chosen.ramp : usual.ramp;
   return {
-    id,
-    ramp: ramps.includes(chosen.ramp) ? chosen.ramp : usual.ramp,
+    id: build ? "custom" : id,
+    ...(build ? { build } : {}),
+    ramp: ramp === "high" && tier && !longHalls.includes(tier) ? "runway" : ramp,
     // The building's own floor is for the room to say.
     floor: floor === "house" ? null : floor,
+    round: Boolean(usual.round),
+    tall: Boolean(build ? build.pieces.some(({ over, at }) => !over && at[1] > 9) : usual.tall),
     parts: spots,
+    beams: beams.includes(chosen.beams) ? chosen.beams : (usual.beams ?? "off"),
+    moves: moves.includes(chosen.moves) ? chosen.moves : (usual.moves ?? "sweep"),
   };
 }
 export const isAt = (plan, part, place) => plan.parts[part] === place || plan.parts[part] === "all";
