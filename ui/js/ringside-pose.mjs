@@ -27,7 +27,7 @@ import { flipPose, isFlip } from "./ringside-flips.mjs";
 import { countOutside, isOutside, officialOutside, outsideFloor, outsidePose } from "./ringside-outside.mjs";
 import { isTrade, officialTrade, tradePose } from "./ringside-brawl.mjs";
 import { soleDepth } from "./ringside-boots.mjs";
-import { ring } from "./ring-plan.mjs";
+import { cage, ring } from "./ring-plan.mjs";
 
 const v = (x, y, z) => new Vector3(x, y, z);
 const rot = (x, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, "YXZ"));
@@ -180,8 +180,11 @@ function splash(p, t, scale, cover) {
   const flight = hit - takeoff;
   // The pad is 1.403 m high and sinks 34 mm as it takes the load.
   // Raise the boots in sequence, then keep them planted until takeoff.
+  // In a cage they go up the wire to the cap of the post, which is higher.
   const flex = envelope(t, 17.63, 18.39, 19.02, 19.2);
-  const pad = 1.403 - 0.034 * flex;
+  const caged = ring.frame === "cage";
+  const lift = caged ? cage.cap - 1.403 : 0;
+  const pad = 1.403 + lift - 0.034 * flex;
   // How much further out the corner is than in the smallest ring.
   const { corner } = ring;
   if (t < 18.5) {
@@ -226,7 +229,9 @@ function splash(p, t, scale, cover) {
       0.409 * smooth(t, 17.539, 17.811) +
       0.16 * smooth(t, 17.771, 17.997) +
       0.086 * smooth(t, 18.077, 18.22);
-    p.y = mix(p.y, mix(0.835 + rise / scale.y, 2.138 / scale.y, settle), approach);
+    // The two footholds in the wire share the extra height between them.
+    const higher = 1 + lift / 1.054;
+    p.y = mix(p.y, mix(0.835 + (rise * higher) / scale.y, (2.138 + lift) / scale.y, settle), approach);
     p.x = mix(p.x, -corner - 2.58 - 0.163 * smooth(t, 17.29, 17.61) - 0.289 * perch - 0.342 * settle, climb);
     p.x += 0.198 * envelope(t, 17.209, 17.518, 17.853, 18.184);
     p.z = mix(
@@ -257,7 +262,8 @@ function splash(p, t, scale, cover) {
     // As the elbow straightens the heel of the hand rolls over
     // the rope. Shorter rigs need a lower wrist under the same load.
     const heel = smooth(t, 17.338, 17.516);
-    const rope = 1.3 - 0.03 * flex;
+    const rope = 1.3 + 0.36 * lift - 0.03 * flex;
+    const wire = caged ? 0.11 : 0;
     const wristHeight = rope + (0.073 + 0.087 * heel) * scale.y ** 3 + 0.024 * (scale.x - 1.14);
     for (const i of [0, 1]) {
       const d = i ? -1 : 1;
@@ -271,7 +277,7 @@ function splash(p, t, scale, cover) {
       const tread = i ? smooth(t, 17.576, 17.729) : smooth(t, 17.33, 17.54);
       const clearance = i ? 0 : 0.128 * tuck;
       const height =
-        mix(mix(i ? 0.446 * plant : 0, 0.872, tread), pad, up) +
+        mix(mix(i ? (0.446 + 0.3 * lift) * plant : 0, 0.872 + 0.62 * lift, tread), pad, up) +
         clearance +
         0.434 * swing +
         0.192 * (4 * up * (1 - up)) +
@@ -303,10 +309,14 @@ function splash(p, t, scale, cover) {
       wrist.x += d * 0.398 * envelope(t, 17.52 + i * 0.06, 17.83 + i * 0.06, 18.091, 18.46);
       wrist.y += 0.18 * envelope(t, 17.72, 18.08, 18.11, 18.46);
       wrist.z += d * 0.141 * Math.sin(Math.PI * stride);
-      wrist.lerp(goal(-2.824 - corner, wristHeight, d * 0.481), reach);
+      wrist.lerp(goal(-2.824 - corner - wire, wristHeight, d * 0.481), reach);
       p.hands[i].lerp(wrist, approach);
       if (grip)
-        (p.grips ??= [])[i] = { center: goal(-2.873 - corner, rope, d * 0.58), radius: 0.016, weight: grip };
+        (p.grips ??= [])[i] = {
+          center: goal(-2.873 - corner - wire, rope, d * 0.58),
+          radius: 0.016,
+          weight: grip,
+        };
       p.elbows[i].x += d * 0.47 * reach;
       grasp(p, i, approach, grip, Math.max(grip, 0.48 * reach));
       p.exertion = Math.max(p.exertion || 0, 0.68 * grip, 0.37 * climb * (1 - settle));
@@ -324,7 +334,7 @@ function splash(p, t, scale, cover) {
   const spread = smooth(air, 0.34, 0.77);
   const landing = smooth(dt, -0.28, -0.018);
   const y = scale.y;
-  const start = 1.403 + 0.9 * y;
+  const start = 1.403 + lift + 0.9 * y;
   const end = 0.455;
   const f = Math.max(0, Math.min(1, air / flight));
   const x = cover ? 0.16 : -0.08;
@@ -338,7 +348,7 @@ function splash(p, t, scale, cover) {
   const dip = Math.max(0, Math.min(1, (t - 18.82) / (takeoff - 18.82)));
   const height =
     air < 0
-      ? mix(2.003 + 0.135 * (1 - smooth(t, 18.48, 18.82)), start, dip ** 3.2)
+      ? mix(2.003 + lift + 0.135 * (1 - smooth(t, 18.48, 18.82)), start, dip ** 3.2)
       : mix(start, end, f) + 4.905 * flight * flight * f * (1 - f) - 0.01 * compress + 0.015 * rebound;
   if (cover && dt > 0.05 && dt < 0.47) {
     [p.x, , p.z, , , p.yaw] = cover;

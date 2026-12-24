@@ -10,7 +10,7 @@ import {
 import { poseRig } from "./ringside-pose.mjs";
 import { flatBack } from "./ringside-slams.mjs";
 import { isFlip } from "./ringside-flips.mjs";
-import { canvasWidth } from "./ring-plan.mjs";
+import { cage, canvasWidth, octagon, ring } from "./ring-plan.mjs";
 
 export { canvasWidth };
 // The furthest the springs under the boards give, however hard the landing.
@@ -100,8 +100,12 @@ function displacement(x, z, loads, time, press) {
   return Math.max(-deepest, height);
 }
 
+// In a cage it has eight sides: the same grid, with everything that would be over
+// the edge drawn in to it.
 export function canvasDeck() {
-  const geometry = new PlaneGeometry(canvasWidth, canvasWidth, segments, segments);
+  const eight = ring.frame === "cage";
+  const width = eight ? 2 * cage.deck : canvasWidth;
+  const geometry = new PlaneGeometry(width, width, segments, segments);
   geometry.rotateX(-Math.PI / 2).rotateY(Math.PI / 4);
   const pos = geometry.attributes.position;
   pos.setUsage(DynamicDrawUsage);
@@ -114,6 +118,21 @@ export function canvasDeck() {
       col = i % stride;
     edge[i] = smooth(Math.min(row, col, segments - row, segments - col) / 6);
     pos.setY(i, 0);
+    if (!eight) continue;
+    const x = pos.getX(i),
+      z = pos.getZ(i),
+      far = Math.hypot(x, z),
+      reach = octagon(Math.atan2(x, z), cage.deck);
+    edge[i] = smooth((reach - far) / 0.55);
+    if (far <= reach) continue;
+    pos.setX(i, (x * reach) / far);
+    pos.setZ(i, (z * reach) / far);
+    const k = Math.SQRT1_2 / width;
+    geometry.attributes.uv.setXY(
+      i,
+      0.5 + (pos.getX(i) - pos.getZ(i)) * k,
+      0.5 - (pos.getX(i) + pos.getZ(i)) * k,
+    );
   }
   let active = false;
   function update(event, loads) {
@@ -144,7 +163,7 @@ export function canvasDeck() {
   // Same two triangles per cell as PlaneGeometry, including its diagonal.
   function height(x, z) {
     if (!active) return 0;
-    const k = (Math.SQRT1_2 * segments) / canvasWidth;
+    const k = (Math.SQRT1_2 * segments) / width;
     const u = segments / 2 + (x - z) * k;
     const v = segments / 2 + (x + z) * k;
     if (u <= 0 || v <= 0 || u >= segments || v >= segments) return 0;

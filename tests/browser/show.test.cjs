@@ -287,7 +287,7 @@ test("the display pass takes its lighting plan from the shared constants", async
     /one=\.5\+\.5\*cos\(5\.\*a\+\.31\*r\+\.23\*drift\),two=\.5\+\.5\*cos\(7\.\*a-\.24\*r-\.17\*drift\)/,
   );
   assert.match(source, /\*house\.rgb\*stage\.z\*poolLight\(floorAt\)/);
-  assert.match(arena, /standsLight\([\w.]+\.look\.beam, cue, allowShake \? clock : 0\)/);
+  assert.match(arena, /standsLight\([\w.]+\.look\.beam, cue, allowShake \? clock : 0, [\w.]+\.look\.wash\)/);
   assert.match(source, /1\.-smoothstep\(\.5\*spot\.z,1\.7\*spot\.z,length\(at\.xz-spot\.xy\)\)/);
   // No clock, frame counter or random source: a paused frame is stable.
   assert.doesNotMatch(source, /Math\.random|performance\.now|Date\.now|uniform float time/);

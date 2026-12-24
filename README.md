@@ -14,7 +14,7 @@ Start with the [opening month walkthrough](docs/SHOW_NIGHT.md). Edit the running
 
 ### Shows around the world
 
-Choose **Watch world shows** on the main menu to browse 20 companies and watch any of their 80 shows, or **Take over a brand** to run one with its own wrestlers, champion, stages and rivals. Each company has its own lettering, pattern and equipment, from electronic rings and stages built of screens for the biggest to bare posts, rails and painted scenery for the smallest. Every special event has its own title, emblem and stage. See [the companies and their shows](docs/WORLD_SHOWS.md).
+Choose **Watch world shows** on the main menu to browse 20 companies and watch any of their 80 shows, or **Take over a brand** to run one with its own wrestlers, champion, stages and rivals. Each company has its own lettering, pattern and equipment, from electronic rings and stages built of screens for the biggest to bare posts, rails and painted scenery for the smallest. Every special event has its own title, emblem and stage. Under them are six [underground leagues](docs/WORLD_SHOWS.md#underground-leagues) in places like a car park and a scrapyard, two with no ropes on the ring and two with a cage. See [the companies and their shows](docs/WORLD_SHOWS.md).
 
 ### Plan a rivalry
 

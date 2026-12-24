@@ -434,13 +434,16 @@
       return true;
     }
     let optedIn = false;
+    // Behind the still cards. An underground league shows the place it fights in.
+    const den = show.arena?.place,
+      behind = den ? `../assets/world/arenas/${den}.webp` : "../assets/ringside/arena.webp";
     function prepare(m, use3D) {
       // Cancelling a pending load must also invalidate its eventual result.
       const request = ++version;
       optedIn = use3D;
       last = m;
       renderer = null;
-      image("../assets/ringside/arena.webp");
+      image(behind);
       shots = M.cutaways(m);
       for (const shot of shots) image(shot.file || shot.sheet);
       canvas.dataset.scene = use3D ? "loading" : "cards";
@@ -493,7 +496,7 @@
         if (renderer) canvas.dataset.camera = "ring";
         else if (!sample?.beat && cutaway(t)) canvas.dataset.camera = "photo";
         else {
-          picture(image("../assets/ringside/arena.webp"), 0, 0, 1280, 720);
+          picture(image(behind), 0, 0, 1280, 720);
           canvas.dataset.camera = "cards";
           rect(0, 0, 1280, 720, gradient(0, 40, 0, 630, "#05122244", "#040b18f5"));
           if (sample?.beat?.walk != null) lineup(m.teams[sample.beat.walk], 640);

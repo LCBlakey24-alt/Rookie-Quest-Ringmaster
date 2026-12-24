@@ -55,9 +55,10 @@ export function houseColour(lamp, tint, wash = 0) {
 }
 
 // The light on the stands for the display pass. `cover` is how far it hides
-// the colours of clothes and seats under its own.
-export function standsLight(lamp, cue, drift = 0) {
-  const wash = cue?.colour ? clamp(cue.wash) : 0;
+// the colours of clothes and seats under its own. `share` is how much of the
+// stage's light reaches them, which is all of it in a building with a rig.
+export function standsLight(lamp, cue, drift = 0, share = 1) {
+  const wash = cue?.colour ? clamp(cue.wash) * share : 0;
   return { colour: houseColour(lamp, cue?.colour, wash), cover: 0.2 + 0.35 * wash, drift };
 }
 

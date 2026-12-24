@@ -1,9 +1,10 @@
-"""Makes the small web fonts the ready-made companies and their events are set in.
+"""Makes the small web fonts the ready-made companies, the underground leagues
+and the events are set in.
 
     python3 tools/build_fonts.py <folder of .ttf files>
 
-Writes assets/fonts/<country>.woff2, assets/fonts/events/<event>.woff2 and
-assets/fonts/CREDITS.md. Each is a cut down copy of an open font from
+Writes assets/fonts/<country or league>.woff2, assets/fonts/events/<event>.woff2
+and assets/fonts/CREDITS.md. Each is a cut down copy of an open font from
 github.com/google/fonts, under the SIL Open Font License (assets/fonts/OFL.txt).
 A company's font keeps every letter a show can need. An event's keeps only the
 letters of its own title, which is all it is used for. Each is renamed, as that
@@ -104,6 +105,14 @@ EVENTS = {
     "ae-second": "Michroma-Regular",
     "ae-finale": "Righteous-Regular",
 }
+LEAGUES = {
+    "omw": "RubikSprayPaint-Regular",
+    "lgw": "BigShouldersStencil[opsz,wght]",
+    "dew": "Knewave-Regular",
+    "ryw": "SedgwickAveDisplay-Regular",
+    "obw": "HoltwoodOneSC-Regular",
+    "nsw": "Frijole-Regular",
+}
 LICENCE = "This Font Software is licensed under the SIL Open Font License, Version 1.1."
 PLAIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !?&'’“”\"()-–—·•…,.:;+%$#/×"
 ACCENTS = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝŌŒŠŸŽ" + "àáâãäåæçèéêëìíîïñòóôõöøùúûüýōœšÿž"
@@ -126,7 +135,9 @@ def event_titles():
 def cut(folder, source, wanted, name, out):
     font = TTFont(pathlib.Path(folder) / f"{source}.ttf")
     if "fvar" in font:
-        font = instantiateVariableFont(font, {"wght": 900})
+        # The heaviest there is, cut for the largest size where it has one.
+        axes = {axis.axisTag: axis.maxValue for axis in font["fvar"].axes}
+        font = instantiateVariableFont(font, {tag: min(900, most) for tag, most in axes.items()})
     options = subset.Options()
     options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 9, 13, 14]
     options.layout_features = ["kern", "liga", "mark", "ccmp"]
@@ -157,6 +168,11 @@ def main(folder):
         cut(folder, source, wanted, f"Ringmaster {code.upper()}", fonts / f"{code}.woff2")
         for code, source in FONTS.items()
     ]
+    # No league has a name with an accent in it.
+    leagues = [
+        cut(folder, source, {ord(c) for c in PLAIN}, f"Ringmaster {code.upper()}", fonts / f"{code}.woff2")
+        for code, source in LEAGUES.items()
+    ]
     events = [
         cut(folder, EVENTS[id], {ord(c) for c in title + title.upper()}, f"Ringmaster {id}", fonts / f"events/{id}.woff2")
         for id, title in event_titles().items()
@@ -168,6 +184,7 @@ def main(folder):
         "`tools/build_fonts.py`. All of them are under the SIL Open Font License 1.1, see `OFL.txt`. It allows\n"
         "use in a game that is sold, as long as the fonts themselves are not sold on their own.\n\n"
         "## The companies\n\n" + head + "\n".join(rows) + "\n\n"
+        "## The underground leagues\n\n" + head + "\n".join(leagues) + "\n\n"
         "## The pay-per-views\n\n"
         "Each has only the letters of its own title.\n\n" + head + "\n".join(events) + "\n"
     )

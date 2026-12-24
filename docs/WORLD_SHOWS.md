@@ -56,6 +56,27 @@ Four of the companies used to be rivals under other names. An old save shows the
 
 A 12-week trial with `tools/balance_run.cjs`, on default cards and $150,000, ended with $154,000 for AWU, $175,000 for DWL and $182,000 for TPW, against $127,000 for a career of your own. Before stages had [a price](RINGSIDE.md#what-a-look-costs), AWU ended with $183,000: it pays for the grandest look. These are single runs of each, not a tuned balance. **Take over a brand** gives each company its own starting budget.
 
+## Underground leagues
+
+Below the 20 companies are six small leagues, where a wrestler starts out before a company with a building will look at them. Pick **Underground** on **Watch world shows**. Each has two nights to watch, a regular one and a big one, with three matches each.
+
+| League | Place | Ring | Regular night | Big night |
+| --- | --- | --- | --- | --- |
+| OMW, Open Mat Wrestling | Empty warehouse | No ropes | Loading Bay | Long Way Down |
+| LGW, Locked Gate Wrestling | Underground car park | Eight sides and a cage | Barrier Down | Level Minus Two |
+| DEW, Deep End Wrestling | Drained swimming pool | Old ring with ropes | Cold Water | No Lifeguard |
+| RYW, Rust Yard Wrestling | Scrapyard | No ropes | Weighed In | Written Off |
+| OBW, Old Barn Wrestling | Old barn | Old ring with ropes | Barn Night | The Last Straw |
+| NSW, Night Shift Wrestling | Boiler house | Eight sides and a cage | Clocking On | Nobody Leaves |
+
+- **There is no money.** A league has a ring, a ramp and a crowd. It has no stage, screens, moving lights, fireworks, sponsors or hired equipment. Its name is painted on the wall over the door and sprayed on the cloth round the ring.
+- **It is rough.** The ring stands on bare concrete with no mats, and rusty fence runs up both sides of the ramp and all the way round the crowd barrier. The six places are described under [Underground places](RINGSIDE.md#underground-places).
+- **The rings change the fight.** See [Fights underground](RINGSIDE.md#fights-underground).
+- **The wrestlers** come from the scouting directory, past the 200 the companies have signed. There are eight to a league, and nobody is in two. They are less skilled than the smallest company's roster.
+- The results are fixed, as they are for the companies. The names on the card are in no particular order, so the first one is not always the winner.
+
+You cannot take over a league, and a career cannot book one of these places or take the ropes down. The career of a single wrestler, working up from here, is [planned and not built](GAME_SPEC_AND_ROADMAP.md#wrestler-career-from-the-underground-up).
+
 ## Each company's design
 
 No two companies look alike. Each has its own:
@@ -130,12 +151,14 @@ Each show carries invented sponsors: seven at a national company's finale, one a
 | --- | --- |
 | `ui/js/world-art.js` | Countries, company names, initials, weekly and finale names, logos |
 | `ui/js/world-shows.js` | Colours, rosters, the 80 shows, `budget()`, `night()` for the player and `career()` for a new career |
+| `ui/js/underground.js` | The six leagues, their wrestlers and their 12 nights |
+| `ui/js/den-plan.mjs`, `ui/js/ringside-den.mjs` | The six underground places: sizes, lamps and colours, and what is built in them |
 | `ui/world_shows.html`, `ui/js/world-shows-page.js`, `ui/css/world-shows.css` | The page |
 | `ui/js/show-brands.mjs`, `ui/js/show-patterns.mjs` | Each company's lettering, pattern and layout |
 | `ui/js/show-events.mjs`, `ui/js/event-emblems.mjs`, `ui/js/event-patterns.mjs` | Each special event's title, emblem and pattern |
 | `ui/js/event-stages.mjs`, `ui/js/event-scenery.mjs`, `ui/js/stage-props.mjs` | The 60 event stages |
 | `ui/js/ring-looks.mjs` | What each ring looks like |
-| `assets/fonts/` | The 20 company typefaces and 60 event ones, cut down by `tools/build_fonts.py` |
+| `assets/fonts/` | The 20 company typefaces, six league ones and 60 event ones, cut down by `tools/build_fonts.py` |
 | `assets/world/promotions/` | Logos, drawn by `tools/build_world_logos.cjs` |
 | `assets/world/shows/` | Stage pictures, taken in the game's own halls by `tools/render_world_shows.cjs` |
 
@@ -150,7 +173,9 @@ The logos are drawn in code. Their lettering is set in open fonts from [Google F
 - `tests/browser/show-events.test.cjs`: 60 titles, fonts and licences, emblems, patterns, and event colours in a career.
 - `tests/browser/event-stages.test.cjs`: every event stage in every building, its colours and how it moves.
 - `tests/browser/led-ring.test.cjs`: rails, printed panels and post covers in the 3D hall.
-- `tests/browser/world-shows-page.cjs`: opens every company in Chromium, watches a show in 3D and compares the career before and after.
+- `tests/browser/underground.test.cjs`: six leagues, their wrestlers, repeatable nights, no money spent, pictures, lettering and licences.
+- `tests/browser/underground-fights.test.cjs`: what happens in a ring without ropes and in a cage. See [Fights underground](RINGSIDE.md#fights-underground).
+- `tests/browser/world-shows-page.cjs`: opens every company and league in Chromium, watches a company's show and two league nights in 3D, and compares the career before and after.
 - `tests/browser/company-career.cjs`: takes over a company, runs a weekly show and a special event, and replays the first.
 - `tests/browser/state-sim.test.cjs`: a career from before the rivals were renamed.
 
@@ -161,3 +186,5 @@ The logos are drawn in code. Their lettering is set in open fonts from [Google F
 - The finale's title match is fixed on the World shows page. In a career, you book it.
 - The name check was a web search for companies with the same names. It is not a trademark search.
 - Most of the roster has drawn portraits. Few have a photo.
+- The six league names and six of their 12 night names were part of the web search. The other six night names, Loading Bay, Barrier Down, Cold Water, Weighed In, Barn Night and Clocking On, were not looked up.
+- A league has no champion, no season and no story yet. It is two nights to watch.

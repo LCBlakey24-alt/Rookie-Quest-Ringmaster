@@ -4,10 +4,11 @@ import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
+import { denOf } from "./den-plan.mjs";
 import { lookFor } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { blend, ringLook } from "./ring-looks.mjs";
-import { floorLevel, pads, post as upright, ring, ringSize, useRing } from "./ring-plan.mjs";
+import { cage, floorLevel, frameOf, pads, post as upright, ring, ringSize, useRing } from "./ring-plan.mjs";
 import {
   apronPlan,
   hasArt,
@@ -40,7 +41,8 @@ function hem(c, w, h, inset, colour, width) {
 // The mat: plain cloth with its seams, and whatever the show has round the edge.
 // The middle is bare unless the show asks for its logo there, or has sold it. A
 // sponsor can have the corners as well.
-function deck(look, design, logo, sponsors) {
+function deck(look, design, logo, sponsors, worn) {
+  const eight = ring.frame === "cage";
   const mat = surface(1536, 1536, (c, w) => {
     const r = w / 2;
     const wash = c.createRadialGradient(r, r, 35, r, r, 1000);
@@ -48,7 +50,8 @@ function deck(look, design, logo, sponsors) {
     c.fillStyle = wash;
     c.fillRect(0, 0, w, w);
     c.translate(r, r);
-    look.print(c, r);
+    look.print(c, r, eight);
+    if (worn) wear(c, r);
     if (sponsors.corners) printMatCorners(c, sponsors.corners, r);
     if (logo || sponsors.mat) {
       // Upright from the side of the ring where the main camera stands.
@@ -58,6 +61,19 @@ function deck(look, design, logo, sponsors) {
       else printMatLogo(c, 0, 0, 560, design, look.ink);
       c.restore();
     }
+    if (eight) {
+      // Shade round the foot of each padded post.
+      const out = (r * cage.post) / cage.deck;
+      for (let i = 0; i < 8; i++) {
+        const x = out * Math.cos((i * tau) / 8),
+          y = out * Math.sin((i * tau) / 8),
+          shade = c.createRadialGradient(x, y, 24, x, y, 120);
+        shade.addColorStop(0, "#06080c99");
+        shade.addColorStop(1, "#06080c00");
+        disc(c, x, y, 120, shade);
+      }
+      return;
+    }
     c.translate(-r, -r);
     hem(c, w, w, 9, navy, 18);
     c.setLineDash([7, 5]);
@@ -65,7 +81,7 @@ function deck(look, design, logo, sponsors) {
     hem(c, w, w, 33, look.ink + "40", 2);
     c.setLineDash([]);
     c.translate(r, r);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4 && ring.frame === "ropes"; i++) {
       // Diffuse contact shadows round the foot of each post, on the corner itself,
       // and under the turnbuckles that reach in from it.
       const shade = c.createRadialGradient(-r + 20, -r + 20, 11, -r + 20, -r + 20, 210);
@@ -78,6 +94,58 @@ function deck(look, design, logo, sponsors) {
   });
   mat.anisotropy = 4;
   return mat;
+}
+
+// A canvas nobody has washed or replaced for years: grey in the middle where they
+// all land, scuffed by boots, stained, and patched with tape.
+function wear(c, r) {
+  let seed = 41;
+  const next = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const spot = (reach) => {
+    const a = next() * tau,
+      out = reach * r * Math.sqrt(next());
+    return [out * Math.cos(a), out * Math.sin(a)];
+  };
+  const smudge = (x, y, size, colour, strength) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, size);
+    g.addColorStop(0, colour + strength);
+    g.addColorStop(1, colour + "00");
+    disc(c, x, y, size, g);
+  };
+  smudge(0, 0, 0.7 * r, "#4a4339", "4c");
+  for (let i = 0; i < 46; i++)
+    smudge(...spot(0.95), 40 + 130 * next(), next() < 0.7 ? "#4a4236" : "#231f1b", "30");
+  c.lineCap = "round";
+  for (let i = 0; i < 170; i++) {
+    const [x, y] = spot(0.86),
+      a = next() * tau,
+      long = 14 + 60 * next();
+    c.strokeStyle = next() < 0.75 ? "#17151334" : "#e8e2d62c";
+    c.lineWidth = 2 + 6 * next();
+    c.beginPath();
+    c.moveTo(x, y);
+    c.quadraticCurveTo(
+      x + long * Math.cos(a),
+      y + long * Math.sin(a),
+      x + long * Math.cos(a + 0.5),
+      y + long * Math.sin(a + 0.5),
+    );
+    c.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const [x, y] = spot(0.78),
+      long = 60 + 210 * next() ** 2;
+    c.save();
+    c.translate(x, y);
+    c.rotate(next() * tau);
+    c.fillStyle = "#6b6b69b0";
+    c.fillRect(-long / 2, -15, long, 30);
+    // A long tear takes a second strip beside the first.
+    if (long > 150) c.fillRect(-long / 3, -41, long * 0.8, 28);
+    c.fillStyle = "#00000020";
+    c.fillRect(-long / 2, 11, long, 4);
+    c.restore();
+  }
 }
 
 // Furthest a baked pleat stands off the skirt's plane, in metres.
@@ -251,7 +319,7 @@ function post(accent, levels, paint) {
 // and the outside edge just clear of the corner post. One set is on the ramp's
 // side for whoever has just walked in, the other at the corner across the
 // ring, on the timekeeper's side. Neither is where a fight spills out.
-const flight = { deep: 0.805, wide: 0.94 };
+export const flight = { deep: 0.805, wide: 0.94 };
 export function stairSpots() {
   const out = matting.inner + 0.01 + flight.deep,
     along = canvasWidth / 2 - 0.15 - flight.wide / 2;
@@ -439,6 +507,17 @@ function lip(half) {
       edge.push([corner[0], corner[1], Math.cos(a), Math.sin(a)]);
     }
   }
+  return swept(edge);
+}
+const eightLip = () =>
+  swept(
+    Array.from({ length: 40 }, (_, n) => {
+      const at = (Math.floor(n / 5) * tau) / 8,
+        a = at + (((n % 5) / 4 - 0.5) * tau) / 8;
+      return [cage.deck * Math.cos(at), cage.deck * Math.sin(at), Math.cos(a), Math.sin(a)];
+    }),
+  );
+function swept(edge) {
   const positions = [],
     indices = [];
   for (const [x, z, nx, nz] of edge)
@@ -544,7 +623,7 @@ function pad(width, depth, thick) {
   return geometry;
 }
 
-function mats(tint) {
+function mats(tint, bare = false) {
   const { thick, seam, floor: ground } = matting;
   const map = surface(512, 512, (c, w, h) => {
     c.fillStyle = tint;
@@ -554,6 +633,33 @@ function mats(tint) {
     for (let i = 0; i < 1400; i++) {
       c.fillStyle = next() < 0.5 ? blend(tint, "#05070d", 0.22) : blend(tint, "#6f7f9b", 0.12);
       c.fillRect(next() * w, next() * h, 2, 2);
+    }
+    if (bare) {
+      // A slab of concrete: stains, a crack or two and a chipped edge.
+      for (let i = 0; i < 26; i++) {
+        const at = [next() * w, next() * h],
+          size = 30 + 90 * next(),
+          stain = c.createRadialGradient(...at, 0, ...at, size);
+        const colour = next() < 0.6 ? "#3d3a35" : "#b3aea4";
+        stain.addColorStop(0, colour + "48");
+        stain.addColorStop(1, colour + "00");
+        c.fillStyle = stain;
+        c.fillRect(0, 0, w, h);
+      }
+      for (let i = 0; i < 3; i++) {
+        let [x, y, a] = [next() * w, next() * h, next() * tau];
+        c.strokeStyle = "#2b2926b0";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < 24; k++) {
+          a += next() - 0.5;
+          c.lineTo((x += 11 * Math.cos(a)), (y += 11 * Math.sin(a)));
+        }
+        c.stroke();
+      }
+      hem(c, w, h, 2, "#24221f", 5);
+      return;
     }
     // Vinyl welt along every edge and a stitched line just inside it.
     hem(c, w, h, 3, "#0d1424", 6);
@@ -582,13 +688,14 @@ function mats(tint) {
   geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
-  return [geometry, new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x1c2436 })];
+  return [geometry, new T.MeshPhongMaterial({ map, shininess: bare ? 2 : 24, specular: 0x1c2436 })];
 }
 
 export function ringKit(show, levels) {
-  useRing(ringSize(show));
+  useRing(ringSize(show), frameOf(show));
   const accent = show.colour || "#d4af37";
   const style = ringLook(show.arena?.ring, accent, show.second, show.arena);
+  const poor = Boolean(denOf(show));
   const each = (colours, make) => {
     const made = new Map(colours.map((colour) => [colour, make(colour)]));
     return colours.map((colour) => made.get(colour));
@@ -603,11 +710,13 @@ export function ringKit(show, levels) {
   const sold = Object.fromEntries(Object.entries(show.sponsors ?? {}).filter(([, one]) => hasArt(one))),
     logo = show.arena?.logo === true && !sold.mat;
   return {
-    mat: deck(style, design, logo, sold),
+    mat: deck(style, design, logo, sold, poor),
     // The cloth, its edge and whether the logo is on it.
     look: [style.mat, style.edge, ...(logo ? ["logo"] : [])],
     weave: style.weave,
-    apron: apron(design, sponsor),
+    // Boards are nailed over the sides of a ring without ropes.
+    apron: ring.frame === "ropes" ? apron(design, sponsor) : null,
+    cage: { pads: style.pads, trim: style.trim ?? accent },
     sponsor: sponsor?.id || "",
     // The smallest companies leave the steel of the posts bare, unless they have sold it.
     cover: design.brand.level === "local" && !sold.posts ? null : () => postCover(design, sold.posts),
@@ -617,9 +726,13 @@ export function ringKit(show, levels) {
     ropes: each(style.ropes, cable),
     post: post(style.band, levels, style.post),
     stairs: stairs(style.band),
-    floor: floor(look.floor, accent, shape, wall),
-    lip: lip(canvasWidth / 2),
-    // A dark shade of the show's colour. Navy goes with the house gold.
-    mats: mats(show.colour && show.second ? blend("#12161f", accent, 0.2) : "#1a2846"),
+    // An underground place has its own bare floor all the way to the walls.
+    floor: poor ? null : floor(look.floor, accent, shape, wall),
+    lip: ring.frame === "cage" ? eightLip() : lip(canvasWidth / 2),
+    // A dark shade of the show's colour. Navy goes with the house gold. Nobody
+    // pads the floor of an underground place: slabs of concrete lie there instead.
+    mats: poor
+      ? mats("#7d7a73", true)
+      : mats(show.colour && show.second ? blend("#12161f", accent, 0.2) : "#1a2846"),
   };
 }

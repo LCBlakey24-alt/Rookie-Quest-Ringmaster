@@ -251,3 +251,33 @@
 .purse p {
   margin: 0;
 }
+.under {
+  margin-top: 56px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.company-grid:empty + .under {
+  margin-top: 0;
+  border-top: 0;
+}
+.company-grid:empty + .under h2 {
+  margin-top: 0;
+}
+.under > p,
+.company-top .about,
+.world .rules {
+  max-width: 64ch;
+  color: var(--muted);
+}
+.under > p {
+  margin: 0 0 20px;
+}
+.company-top .about {
+  margin-top: 8px;
+}
+.world .rules {
+  margin: 0 0 20px;
+}
+.rules b {
+  color: var(--text);
+}

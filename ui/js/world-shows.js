@@ -1425,31 +1425,23 @@
     return { ringside, presenter };
   }
 
-  // The whole night as a finished card: two matches and the main event, with
-  // winners. `people` is the directory's Map of wrestlers by ID. Whoever is in
-  // the season finale wins on the way there; the rest is a seeded roll. None of
-  // it reads or writes a career.
-  function night(event, people) {
-    const { roster, shows, champion, title, colours, size } = promotions[event.country],
-      { name: promotion } = RingmasterWorld.promotions.find((p) => p.country === event.country),
-      { ringside, presenter } = sponsors(event),
-      finalists = shows.at(-1).main.flat();
-    const matches = [...undercard(event).map((main) => ({ main })), event];
-    const week = 1 + shows.indexOf(event);
-    const card = matches.map(({ main, format, forTitle }, i) => {
+  // Matches with their winners, the way a career's booked card has them. `matches`
+  // are { main, format } and anything else to write on the segment, with the main
+  // event last. `side` says who wins. Without it that is a seeded roll. `least`
+  // is how good the worst of the wrestlers may be, out of 100, and `context` goes
+  // to the fight itself. `people` is the directory's Map of wrestlers by ID.
+  function fights(matches, { id: night, week, tier, weekly, least, context = {} }, people) {
+    return matches.map(({ main, format, side: sure, ...more }, i) => {
       const last = i === matches.length - 1,
-        seed = `${event.id}/${i}`,
-        sure =
-          event.kind === "finale" ? -1 : main.findIndex((side) => side.some((id) => finalists.includes(id))),
-        side = sure < 0 ? window.RingmasterSim.seededValue(seed, 0, 1) : sure,
+        seed = `${night}/${i}`,
+        side = sure ?? window.RingmasterSim.seededValue(seed, 0, 1),
         ids = main.flat(),
         name = (id) => people.get(id)?.name ?? id,
         winner = main[side].at(-1),
         roll = (id, what) => window.RingmasterSim.roll(`${seed}/${id}/${what}`) / 99,
         startFatigue = ids.map((id) => window.RingmasterSim.seededValue(`${seed}/${id}`, 8, 34));
       // How good each of them is and how they come into it, so they fight it out
-      // the way a career match does. The bigger the company, the better the hands.
-      const least = { national: 62, touring: 54, local: 44 }[size];
+      // the way a career match does.
       const workers = ids.map((id, n) => ({
         style: people.get(id)?.style ?? "",
         technique: least + Math.round(30 * roll(id, "technique")),
@@ -1461,23 +1453,63 @@
         type: "Match",
         name: last ? "Main event" : i ? "Second match" : "Opening match",
         matchType: format ?? (main[0].length > 1 ? "Tag Team Match" : "Singles Match"),
-        eventFormat: event.kind === "weekly" ? "Weekly show" : "Pay-per-view",
+        eventFormat: weekly ? "Weekly show" : "Pay-per-view",
         participants: main.map((team) => team.map(name).join(" & ")).join(" vs. "),
         participantIds: ids,
         roles: ids.map((id) => people.get(id)?.style ?? ""),
         startFatigue,
-        matchContext: { version: 1, week, workers, moves: 5 },
+        matchContext: { version: 1, week, workers, moves: 5, ...context },
         winner: name(winner),
         winnerId: winner,
         finish: window.RingmasterSim.seededValue(seed + "/how", 0, 3) ? "Clean Pinfall" : "Submission",
         mins: last ? 18 : 8 + 3 * i,
-        venueTier: event.tier,
-        ...(last && presenter ? { sponsorId: presenter.id } : {}),
-        ...(last && forTitle
-          ? { titleMatch: true, titleName: title, titleChampionBefore: name(champion) }
-          : {}),
+        venueTier: tier,
+        ...more,
       };
     });
+  }
+
+  // The whole night as a finished card: two matches and the main event. Whoever
+  // is in the season finale wins on the way there. None of it reads or writes a
+  // career.
+  function night(event, people) {
+    const { roster, shows, champion, title, colours, size } = promotions[event.country],
+      { name: promotion } = RingmasterWorld.promotions.find((p) => p.country === event.country),
+      { ringside, presenter } = sponsors(event),
+      finalists = shows.at(-1).main.flat();
+    const week = 1 + shows.indexOf(event);
+    const ahead = ({ main }) => {
+      const side = main.findIndex((ids) => ids.some((id) => finalists.includes(id)));
+      return event.kind === "finale" || side < 0 ? undefined : side;
+    };
+    const { main, format, forTitle } = event;
+    const matches = [
+      ...undercard(event).map((main) => ({ main })),
+      {
+        main,
+        format,
+        ...(presenter ? { sponsorId: presenter.id } : {}),
+        ...(forTitle
+          ? {
+              titleMatch: true,
+              titleName: title,
+              titleChampionBefore: people.get(champion)?.name ?? champion,
+            }
+          : {}),
+      },
+    ].map((match) => ({ ...match, side: ahead(match) }));
+    // The bigger the company, the better the hands.
+    const card = fights(
+      matches,
+      {
+        id: event.id,
+        week,
+        tier: event.tier,
+        weekly: event.kind === "weekly",
+        least: { national: 62, touring: 54, local: 44 }[size],
+      },
+      people,
+    );
     return {
       card,
       roster: roster
@@ -1639,6 +1671,7 @@
         .flatMap((p) => p.shows)
         .find((s) => s.id === id) ?? null,
     undercard,
+    fights,
     night,
     career,
   });

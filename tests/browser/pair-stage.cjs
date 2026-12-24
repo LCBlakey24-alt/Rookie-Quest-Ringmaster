@@ -57,12 +57,13 @@ const builds = [
 ];
 const hz = 60;
 // Sets up the ring in one of its sizes, in feet, with the barricade round it.
-// Every test starts in the smallest. Hand the ring back in that one.
+// Every test starts in the smallest. Hand the ring back in that one. An
+// underground league has no ropes, or a cage: "open" and "cage".
 const sizes = [16, 18, 20];
-async function inRing(size) {
+async function inRing(size, frame) {
   const plan = await import("../../ui/js/ring-plan.mjs");
   const { barricade, useFloorPlan, wall } = await import("../../ui/js/hall-plan.mjs");
-  plan.useRing(size);
+  plan.useRing(size, frame);
   const out = wall + plan.ring.grow;
   useFloorPlan({ shape: barricade("circle", out), wall: out });
   return plan;

@@ -48,24 +48,30 @@ export const cloths = {
 };
 // What goes round the edge of the mat. `side` is half its width in pixels and
 // the lines are drawn square to the ropes. Paint soaks in, so none of it is solid.
-const frame = (c, side, inset, colour, width) => {
+// `eight` is for the canvas of a cage, which has a corner on each axis.
+const frame = (c, side, inset, colour, width, eight) => {
   const half = side - inset - width / 2;
   c.strokeStyle = colour;
   c.lineWidth = width;
-  c.strokeRect(-half, -half, half * 2, half * 2);
+  if (!eight) return c.strokeRect(-half, -half, half * 2, half * 2);
+  c.beginPath();
+  for (let i = 0; i < 8; i++) c.lineTo(half * Math.cos((i * tau) / 8), half * Math.sin((i * tau) / 8));
+  c.closePath();
+  c.stroke();
 };
 export const edges = {
   plain() {},
-  line: (c, side, [main]) => frame(c, side, 92, faint(main, 0.72), 22),
-  lines(c, side, [main, second]) {
-    frame(c, side, 86, faint(main, 0.72), 18);
-    frame(c, side, 122, faint(second, 0.66), 10);
+  line: (c, side, [main], eight) => frame(c, side, 92, faint(main, 0.72), 22, eight),
+  lines(c, side, [main, second], eight) {
+    frame(c, side, 86, faint(main, 0.72), 18, eight);
+    frame(c, side, 122, faint(second, 0.66), 10, eight);
   },
-  border(c, side, [main, second]) {
-    frame(c, side, 28, faint(main, 0.58), 118);
-    frame(c, side, 152, faint(second, 0.66), 8);
+  border(c, side, [main, second], eight) {
+    frame(c, side, 28, faint(main, 0.58), 118, eight);
+    frame(c, side, 152, faint(second, 0.66), 8, eight);
   },
-  corners(c, side, [main, second]) {
+  corners(c, side, [main, second], eight) {
+    if (eight) return edges.line(c, side, [main, second], eight);
     for (let i = 0; i < 4; i++) {
       c.rotate(tau / 4);
       for (const [from, to, colour] of [
@@ -266,9 +272,9 @@ export function ringLook(id, main, second = cream, choice = {}) {
     // How strongly the linen photograph sits on the cloth, and in which blend:
     // "luminosity" would wash a dark one out.
     weave: mat === "black" ? { mode: "overlay", alpha: 0.5 } : { mode: "luminosity", alpha: 0.41 },
-    print(c, side) {
+    print(c, side, eight = false) {
       c.save();
-      edges[edge](c, side, [main, second].map(seen));
+      edges[edge](c, side, [main, second].map(seen), eight);
       c.restore();
     },
   };

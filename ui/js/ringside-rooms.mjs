@@ -22,6 +22,8 @@
 // uplight:  how much brighter the roof is lit than the seats
 // fascia:   the front of a balcony, where it is not dark, and `gilt` where it
 //           has mouldings in place of a ribbon board
+import { denOf, dens, lookOfDen } from "./den-plan.mjs";
+
 export const looks = {
   school: {
     floor: "court",
@@ -330,8 +332,13 @@ export function tierOf(show = {}) {
 
 // The building a show has hired, or the usual one of its size.
 export function hallFor(show) {
+  const den = denOf(show);
+  if (den) return den;
   const set = halls[tierOf(show)],
     booked = show?.arena?.hall;
   return Object.hasOwn(set, booked) ? booked : Object.keys(set)[0];
 }
-export const lookFor = (show) => halls[tierOf(show)][hallFor(show)].look;
+export const lookFor = (show) => {
+  const den = denOf(show);
+  return den ? lookOfDen(looks.school, dens[den]) : halls[tierOf(show)][hallFor(show)].look;
+};

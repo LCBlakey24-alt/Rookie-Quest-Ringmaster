@@ -168,6 +168,6 @@ test("nothing under the ring shows through the deepest dent", async () => {
   assert.ok(Math.abs(low + deepest) < 0.004, `deck reached ${low}`);
   // The hidden frame is drawn just below that, as a slab under the canvas.
   const arena = fs.readFileSync("ui/js/ringside-arena.mjs", "utf8");
-  const top = arena.match(/const top = -deepest - (0\.\d+);/);
+  const top = arena.match(/const top = -deepest - (0\.\d+)[,;]/);
   assert.ok(top && +top[1] >= 0.02, "the ring frame keeps clear of the deepest dent");
 });

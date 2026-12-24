@@ -67,10 +67,13 @@ test("each company has its own pattern, and no two look alike", async () => {
   }
 });
 
-test("each company's lettering ships with the game, small and under an open licence", () => {
+test("each company's lettering ships with the game, small and under an open licence", async () => {
+  const { leagues } = await load("show-brands.mjs");
   const files = fs.readdirSync(path.join(root, "assets/fonts")),
     credits = read("assets/fonts/CREDITS.md");
-  const fonts = files.filter((f) => f.endsWith(".woff2")).sort();
+  // The underground leagues' are checked with the leagues.
+  const under = Object.keys(leagues).map((code) => code.toLowerCase() + ".woff2");
+  const fonts = files.filter((f) => f.endsWith(".woff2") && !under.includes(f)).sort();
   assert.deepEqual(fonts, plain(World.promotions.map((p) => p.country.toLowerCase() + ".woff2")).sort());
   const seen = new Set();
   for (const file of fonts) {

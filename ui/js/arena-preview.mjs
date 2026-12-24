@@ -2,7 +2,7 @@
 // from the same numbers as the hall in 3D matches.
 import { around, barricade, bellTable, timekeeper, wallFor } from "./hall-plan.mjs";
 import { commentary } from "./hall-desks.mjs";
-import { apronEdge, ringSize, ropeLine, useRing } from "./ring-plan.mjs";
+import { apronEdge, frameOf, ringSize, ropeLine, useRing } from "./ring-plan.mjs";
 
 const n = (value) => value.toFixed(2);
 const path = (points) => `M${points.map(({ x, z }) => `${n(x)} ${n(z)}`).join("L")}Z`;
@@ -10,7 +10,7 @@ const path = (points) => `M${points.map(({ x, z }) => `${n(x)} ${n(z)}`).join("L
 // `show` is the date it is for, with the equipment booked: its ring may be bigger.
 export function floorPlanSvg(arena, show) {
   const booked = { ...show, arena };
-  useRing(ringSize(booked));
+  useRing(ringSize(booked), frameOf(booked));
   const wall = wallFor(booked),
     shape = barricade(arena.barricade, wall);
   const edge = around(shape, wall, 0.12),

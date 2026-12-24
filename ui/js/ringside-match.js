@@ -123,7 +123,11 @@
       const teams = tags ? [actors.slice(0, 2), actors.slice(2)] : [[actors[0]], [actors[1]]];
       const winner = draw ? -1 : Number(win >= names.length / 2);
       const style = teams[winner === 1 ? 1 : 0].at(-1).look.style;
-      const move = /fly|lucha/i.test(style) ? "aerial" : /strik|brawl/i.test(style) ? "kick" : "power";
+      // The ring they are in: with ropes, or underground a bare platform or a cage.
+      const frame = ["open", "cage"].find((kind) => kind === context?.frame) ?? "ropes";
+      // Nobody has anything to climb where there are no corners.
+      const flies = /fly|lucha/i.test(style) && frame !== "open";
+      const move = flies ? "aerial" : /strik|brawl|fly|lucha/i.test(style) ? "kick" : "power";
       const result = draw
         ? s.finish
         : billing({ ...s, winner: names[win] }, actors.map((a) => a.name)).verdict + " · " + s.finish;
@@ -135,7 +139,9 @@
           context,
           effort: s.effort === "push" || s.effort === "conserve" ? s.effort : "standard",
           stakes: Boolean(s.titleMatch || s.qualifier || s.storyBeat || s.eventFormat === "Pay-per-view"),
-          cage: /cage/i.test(s.matchType || ""),
+          cage: /cage/i.test(s.matchType || "") && frame === "ropes",
+          frame,
+          concrete: context?.concrete === true,
           belt: championship(s, names, winner),
           format: s.matchType || "Singles Match",
           index,
@@ -229,7 +235,8 @@
         [18.395, "pad"],
         [19.155, "release"],
       ])
-        list.push({ at, sound: "corner", options: { kind } });
+        // Up the wire of a cage it is the same climb with another sound.
+        list.push({ at, sound: "corner", options: { kind: m.frame === "cage" && /rope|release/.test(kind) ? "wire" : kind } });
     }
     if (pin(m)) for (const at of count) list.push({ at, sound: "mat" });
     else if (!decision(m)) for (const at of taps) list.push({ at, sound: "tap" });
@@ -477,7 +484,7 @@
     if (t >= 16.75)
       return decision(m)
         ? "Trading blows"
-        : { aerial: "Off the top rope!", kick: "Running high kick!", power: "Overhead slam!" }[m.move];
+        : { aerial: m.frame === "cage" ? "Off the top of the cage!" : "Off the top rope!", kick: "Running high kick!", power: "Overhead slam!" }[m.move];
     if (t >= 15.42) return "Right cross";
     if (t >= 11.92) return m.tags ? "Both teams make the tag" : "Circling the ring";
     if (t >= 10.12) return "Front kick";
@@ -554,6 +561,7 @@
       [10.14, 10.24, 0.2],
       [11, 11.08, 0.3],
     ],
+    flat: 2.85,
     marks: { line: 1.95, floor: 3.05, back: 3.58, drop: 5.66, wall: 8.7, chops: [9.75, 10.6], apron: 12.72, safe: 14.05 },
   };
   function outsideScript(length) {
@@ -868,6 +876,7 @@
             }
             // Back into the ropes or the pads.
             if (drive) cue(start + trade.wall * total, "corner", { kind: trade.to === "corner" ? "pad" : "" });
+            if (drive && m.frame === "cage") cue(start + trade.wall * total + 0.02, "corner", { kind: "wire" });
           }
         } else if (["flurry", "body", "counter"].includes(key)) {
           const n = ai
@@ -896,17 +905,20 @@
           }
         } else if (key === "outside") {
           const { knots, at } = outsideScript(total);
-          const { line, floor, back, drop, wall, chops, apron, safe } = outside.marks;
+          const { line, back, drop, wall, chops, apron, safe } = outside.marks;
+          // Off a ring without ropes they go straight down on to their back.
+          const open = m.frame === "open";
+          const floor = open ? outside.flat : outside.marks.floor;
           hit(at(line) / total, offense, "clothesline");
           for (const chop of chops) hit(at(chop) / total, offense, "chop");
-          cue(start + at(floor), "thud");
-          cue(start + at(back), "slam");
+          cue(start + at(floor), open ? "slam" : "thud");
+          if (!open) cue(start + at(back), "slam");
           cue(start + at(floor) + 0.1, "crowd", { heat: 0.95 });
           cue(start + at(drop), "thud");
           cue(start + at(wall), "slam");
           cue(start + at(wall) + 0.06, "crowd", { heat: 0.9 });
           cue(start + at(safe), "crowd", { heat: 0.7 });
-          script = { knots, wall: at(wall) / total, safe: at(safe) / total };
+          script = { knots, wall: at(wall) / total, safe: at(safe) / total, ...(open && { open }) };
           // The fifth book drives them into the side of the ring on the way back.
           if (m.context?.moves >= 5) {
             script.apron = at(apron) / total;
@@ -940,6 +952,7 @@
             cue(at(-2.8), "corner", { kind: "pad" });
             for (let n = 0; n < 4; n++) cue(at(-2.9 + 0.28 * n), "footstep", { foot: n % 2, gain: 0.55 });
             cue(at(-1.78), "corner", { kind: "pad" });
+            if (m.frame === "cage") for (const s of [-2.8, -1.78]) cue(at(s) + 0.02, "corner", { kind: "wire" });
             cue(at(-1.78), "thud", { gain: 0.6 });
             cue(at(-1.7), "crowd", { heat: way === "crash" ? 0.7 : 0.78 });
           }
@@ -979,7 +992,8 @@
           // The second book adds the cutter as a third turn, and moves the
           // whole order on each week.
           const order = moves >= 2 ? (turn + (week || 0)) % 3 : turn % 2;
-          if (order === 1) form = popup ? "driver" : "spinebuster";
+          // Where there are no ropes to send them into, it stays the plain one.
+          if (order === 1) form = popup ? "driver" : (m.frame ?? "ropes") === "ropes" ? "spinebuster" : form;
           if (order === 2) form = "cutter";
           // The kick that doubles the opponent over. It sets up the throw,
           // so it is heard but never counted as a strike landed.

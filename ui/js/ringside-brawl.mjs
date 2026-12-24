@@ -39,7 +39,10 @@ const quickest = 1.7;
 const apart = 1.17,
   wide = 1.36;
 // The back of somebody leaning on the ropes, and sat back on the pads.
-const against = { ropes: () => ropeLine - 0.15, corner: () => pads.out - 0.36 };
+const against = {
+  ropes: () => ropeLine - 0.15,
+  corner: () => pads.out - (ring.frame === "cage" ? 0.45 : 0.36),
+};
 
 const roll = (seed, n) => {
   const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453;
