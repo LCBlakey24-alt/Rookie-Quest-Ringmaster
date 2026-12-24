@@ -1093,6 +1093,9 @@
   const ownStage = ({ stage, design }) =>
     stage === "custom" && typeof design === "string" && /^own-[0-9a-f]{16}$/.test(design);
 
+  const matSpot = (spot, deal) =>
+    /^(middle|(corner|side)-[1-8])$/.test(spot) && (deal === "mat" || deal === "corners");
+
   function clean(choice) {
     const out = {};
     if (!choice || typeof choice !== "object") return out;
@@ -1101,6 +1104,11 @@
     if (known(MATS, choice.mat)) out.mat = choice.mat;
     if (known(EDGES, choice.edge)) out.edge = choice.edge;
     if (typeof choice.logo === "boolean") out.logo = choice.logo;
+    // Where the mat's sponsors go on it, by their deals. Who they are is with the date.
+    const spots = Object.entries(choice.spots && typeof choice.spots === "object" ? choice.spots : {}).filter(
+      ([spot, deal]) => matSpot(spot, deal),
+    );
+    if (spots.length) out.spots = Object.fromEntries(spots);
     if (typeof choice.ringside === "number" && Number.isFinite(choice.ringside))
       out.ringside = Math.round(Math.max(SPACE.least, Math.min(SPACE.most, choice.ringside)) * 10) / 10;
     // A building is chosen for its size of venue, so going back to a smaller one
@@ -1148,6 +1156,12 @@
       return "Choose an edge for the mat on the list.";
     if (choice.logo !== undefined && typeof choice.logo !== "boolean")
       return "Choose whether the mat has a logo.";
+    if (choice.spots !== undefined) {
+      const chosen =
+        choice.spots && typeof choice.spots === "object" ? Object.entries(choice.spots) : [["", ""]];
+      if (!chosen.every(([spot, deal]) => matSpot(spot, deal)))
+        return "Choose a place on the mat for each sponsor.";
+    }
     if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
     if (choice.stage !== undefined && !known(STAGES, choice.stage) && !ownStage(choice))
       return "Choose a stage on the list.";

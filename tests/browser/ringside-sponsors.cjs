@@ -73,6 +73,21 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
       (name) => document.querySelector("#ringNote")?.textContent.includes(name),
       await nameOf(mat.sponsor),
     );
+    // It starts in the middle and goes wherever it is put on the picture of the ring.
+    const spots = () =>
+      page.$$eval('.spot-map button:not([data-owner=""])', (all) => all.map((b) => b.dataset.spot));
+    const press = (spot) => page.click(`.spot-map [data-spot="${spot}"]`);
+    await page.waitForSelector(".spot-map button");
+    assert.deepEqual(await spots(), ["middle"]);
+    await press("middle");
+    assert.match(await page.textContent("[data-spot-note]"), /paid to be on the mat, so it keeps a place/);
+    assert.deepEqual(await spots(), ["middle"], "nobody who has paid is left off");
+    await press("side-3");
+    await press("corner-2");
+    await press("middle");
+    assert.deepEqual(await spots(), ["corner-2", "side-3"]);
+    if (shots) await page.locator(".hall-setup").screenshot({ path: shots + "/mat-places.png" });
+    assert.equal(await estimate(), start + paid, "where it goes costs nothing");
     await take("barricade");
     assert.doesNotMatch(await page.textContent("#sponsorBrief"), /fan trust/);
     await take("replay");
@@ -118,6 +133,11 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
       await page.evaluate(() => (window.__written.length = 0));
       await at(15.8);
       assert.equal(await canvas.getAttribute("data-sponsors"), expected, label);
+      assert.equal(
+        await canvas.getAttribute("data-mat-spots"),
+        `corner-2:${mat.sponsor} side-3:${mat.sponsor}`,
+        label + " places on the mat",
+      );
       const seen = await page.evaluate(() => window.__written);
       assert.ok(
         seen.includes(`ON THE MAT  ·  ${(await nameOf(mat.sponsor)).toUpperCase()}`),
@@ -193,7 +213,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
     await page.click("#us-finale [data-sponsors] summary");
     assert.match(
       await page.innerText("#us-finale [data-sponsors]"),
-      /sponsors at ringside[^]*Main event[^]*Middle of the mat/i,
+      /sponsors at ringside[^]*Main event[^]*Mat: main sponsor/i,
     );
     if (shots) await page.locator("#us-finale").screenshot({ path: shots + "/world.png" });
     assert.deepEqual(errors, []);

@@ -17,7 +17,7 @@ saves, apply charges, change the booking ledger, or alter a completed report.
   screens, supported over-ring truss and standing-area fences. Every placement
   has a stable ID, fixed dimensions in scene units, named support references
   and a transform. No procedural parts require Meshy credits.
-- Choose four, five or six ring sides. The same inradius (3.2 scene units)
+- Choose four, five, six or eight ring sides. The same inradius (3.2 scene units)
   gives each ring the same center-to-flat-edge distance. A side always faces
   the ramp. Each shape uses a polygon deck and mat, a separate apron panel
   per side, individually supported floor post bases and posts, three
@@ -29,18 +29,26 @@ saves, apply charges, change the booking ledger, or alter a completed report.
   with the side the Ring view faces. A five-sided ring has one pair of
   neighbours alike. The other sides, or all of them, read YOUR PROMOTION. The
   choice is free, is a preview only and is exported as `apronSponsor`.
+- **Sponsors on the ring** puts any of the 100 brands anywhere on a ring of any
+  shape. Pick a brand, then point at a place on the plan of the ring: the middle
+  of the mat, a corner, a side, an apron side or a corner's pads. Point again to
+  clear it, or fill a whole set at once. The plan has the stage at the top and
+  the main camera at the foot, and the **Mat** view shows the ring from above.
+  Sizes follow the shape, so names never touch, even with every place taken. A
+  place the new shape does not have is left empty and comes back with the old
+  shape. The choice is free, is a preview only and is exported as `sponsors`.
   These are procedural scene recipes, not production-ready models, and do not
   simulate different ring shapes in playable matches yet. The exported
   layout v2 adds `ringSides` and includes the individual ring parts.
   Venue changes and style changes preserve the chosen shape and do not charge
   extra for switching it.
-- An 18-foot or a 20-foot ring in place of the usual 16-foot one, with four, five
-  or six sides. Each extra foot adds 0.15 to the inradius. A layout has one ring,
+- An 18-foot or a 20-foot ring in place of the usual 16-foot one, with any number
+  of sides. Each extra foot adds 0.15 to the inradius. A layout has one ring,
   so ticking a size clears the other, and the export gives it as `ringFeet`.
 - A 16:9 MAIN slot and separate portrait BANNER_LEFT / BANNER_RIGHT slots,
   fitted using contain (letterbox/pillarbox), never cropping a different slot.
   These are sample art labels, not video playback yet.
-- Fictional hire estimates, exported versioned layout JSON, three camera
+- Fictional hire estimates, exported versioned layout JSON, four camera
   angles and an equipment list that keeps working if WebGL fails.
 - Static preview rendering on interaction/resize only; no animation loop or
   flashing lights. The layout is game art, not real-world rigging advice.
@@ -74,7 +82,8 @@ centrepiece and scenery, and the 18-foot and 20-foot rings. See [Supplemental pr
 A downloaded Workshop layout still does not reach a match. A stage from the [stage builder](#build-a-stage) does. The match places each
 part on its own stage, so positions can differ from the preview, and the
 over-ring frame hangs from the roof instead of standing on posts. Five and
-six-sided rings and the three starter styles are still Workshop previews.
+six-sided rings, eight-sided rings with ropes and the three starter styles are
+still Workshop previews.
 
 The same [apron artwork](RINGSIDE.md#ring-apron-artwork) hangs in a match, but
 the sponsor there is the one sold as **Name on the ring** on the booking board.
@@ -121,7 +130,8 @@ The pure tests cover every subset of available equipment per tier and ring
 shape (locks, unique placement/support references, room bounds, clear
 entrance, media aspect and cost), plus polygon dimensions, distinct apron
 slots, post clearance, corners and rope-to-pad connections. The browser test
-switches all three shapes in a stadium, changes the apron artwork, checks cost
+switches all four shapes in a stadium, places brands on each by pointing at the
+plan, changes the apron artwork, checks cost
 and exported v2 layout,
 retains the shape on a venue downgrade, verifies 360px width and no career
 writes, and deliberately disables WebGL to verify the form still works. No physical

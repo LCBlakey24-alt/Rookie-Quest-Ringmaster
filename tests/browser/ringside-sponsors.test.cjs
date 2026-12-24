@@ -157,10 +157,7 @@ test("every place pays by the crowd, and each sponsor after the second costs fan
     P.bookingProblems([], { mat: "steelbrook", posts: "steelbrook" }, 70).join(),
     /more than once/,
   );
-  assert.match(
-    P.bookingProblems([], { mat: "comet" }, 50).join(),
-    /will not put its name on the middle of the mat yet/,
-  );
+  assert.match(P.bookingProblems([], { mat: "comet" }, 50).join(), /will not put its name on the mat yet/);
 });
 
 // What each canvas was asked to write.
@@ -228,6 +225,25 @@ test("sponsors are printed on the mat, its corners, the pads and the posts", asy
   assert.match(words(sold.mat.image), /STEELBROOK/);
   assert.doesNotMatch(words(usual.mat.image), /COPPERLINE|STEELBROOK/);
   assert.match(words(sold.cover().image), /NORTHGATE/, "unless somebody has bought them");
+  assert.deepEqual(sold.spots, ["middle:copperline", ...[1, 2, 3, 4].map((n) => `corner-${n}:steelbrook`)]);
+  // Moved out of the middle, it leaves room for the show's own logo.
+  const moved = ringKit(
+    {
+      ...show,
+      sponsors,
+      arena: { logo: true, spots: { "side-3": "mat", "corner-9": "mat", middle: "ring" } },
+    },
+    levels,
+  );
+  assert.deepEqual(moved.look.slice(2), ["logo"]);
+  assert.ok(moved.spots.includes("side-3:copperline") && !moved.spots.some((s) => s.startsWith("middle")));
+  assert.match(words(moved.mat.image), /COPPERLINE/);
+  // A cage has eight of everything.
+  const cage = ringKit({ ...show, sponsors, arena: { frame: "cage" } }, levels);
+  assert.equal(cage.spots.filter((s) => s.endsWith(":steelbrook")).length, 8);
+  assert.match(words(cage.mat.image), /COPPERLINE/);
+  assert.match(words(cage.mat.image), /STEELBROOK/);
+  ringKit(show, levels);
   // A brand that is no longer drawn leaves the ring as it was.
   const gone = ringKit(
     { ...show, sponsors: { mat: { id: "gone", name: "Gone", colour: "#112233" } } },

@@ -60,7 +60,7 @@ export function containMedia(panelWidth, panelHeight, contentAspect) {
   return { x: (1-w)/2, y: (1-h)/2, w, h };
 }
 
-export const RING_SIDES = Object.freeze([4, 5, 6]);
+export const RING_SIDES = Object.freeze([4, 5, 6, 8]);
 // `apothem` is the 16-foot ring's, and `foot` what half of each extra foot adds.
 export const RING_SIZE = Object.freeze({ apothem: 3.2, foot: 0.15, deckHeight: 0.64, matHeight: 0.10, postRadius: 0.075, postBaseRadius: 0.13, padRadius: 0.13, ropeRadius: 0.025 });
 const ROPE_HEIGHTS = Object.freeze([1.04, 1.49, 1.94]);

@@ -777,7 +777,7 @@ Run `npm test` for `tests/browser/apron-art.test.cjs`. It checks:
 
 - every sponsor has its own emblem, inside its box, and an unknown brand has none;
 - names and slogans keep at least 5:1 contrast with the cloth;
-- the sponsor and promotion alternate round four, five and six-sided rings;
+- the sponsor and promotion alternate round four, five, six and eight-sided rings;
 - in the opening shot both near sides and both wrestlers are inside the picture, above the strip, with nothing solid in the way in any of the rooms;
 - the shot and the credit happen once, for singles and tag matches of 3, 12 and 30 minutes.
 
@@ -787,7 +787,7 @@ Known limits.
 
 - The apron is clear for only a second or two. After that the cameras are close and the strip covers it. **Arena** and **Orbit** still show it, partly behind the strip.
 - The sponsor names and emblems were invented here. A web search for 19 of the newest 60 names found no company using them. That is not a trademark check, and the other names were not searched.
-- There is no choice of side, layout or colour, and one sponsor at a time can hold the ring's name.
+- In a match there is no choice of side, layout or colour, and one sponsor at a time can hold the ring's name. The Workshop does let you choose the sides.
 
 ### Sponsors at ringside
 
@@ -795,8 +795,8 @@ Besides **Name on the ring**, brands ask to be seen at a show. Their offers are 
 
 | Place | What you see | Pay, against a presented segment |
 | --- | --- | ---: |
-| Middle of the mat | The emblem and name in the mat's own ink, in place of your logo | 1.5× |
-| Corners of the mat | The emblem in the brand's colour, with the name beside it | 0.8× |
+| Mat: main sponsor | The emblem and name on the mat, in the middle until you move it | 1.5× |
+| Mat: second sponsor | The emblem and name on the mat, in every corner until you move it | 0.8× |
 | Barricade | Panels between your own, or banners on bare rails | 1.2× |
 | Ring posts | The covers or the screens on all four posts | 0.6× |
 | Corner pads | The emblem and name on the turnbuckle pads | 0.6× |
@@ -808,13 +808,16 @@ Besides **Name on the ring**, brands ask to be seen at a show. Their offers are 
 - **Too many.** Fans put up with two sponsors a show, wherever they are. Each one after that costs 1 fan trust. The board says so before you run the show.
 - **Payment.** Everything is paid once, when the show is settled, and listed on the report. A family brand at ringside pays half if a dangerous match is fought that night.
 - **Mats stay plain.** Nothing is printed in the middle unless you put your logo there or sell it.
+- **Where they go on the mat.** Under **Building and ringside**, pick one of the mat's sponsors and point at the picture of the ring: the middle, any corner, any side, or a whole set at once. Point again to take it off. A brand can have as many places as you like, for the same money. A sponsor who has paid always keeps at least one. Move them out of the middle and your logo can go back there. The show keeps the choice, live and in archived replays, and your later shows start from it.
+- **Any ring.** The same places are worked out for a ring with any number of sides, so a cage has eight corners and eight sides. In the [Arena Workshop](ARENA_WORKSHOP.md) you can try any brand anywhere on a ring of four, five, six or eight sides, aprons and pads included. Matches are still fought in four-sided rings and the eight-sided cage, and the underground leagues that use the cage have no sponsors.
 
-The brands are in `ui/js/sponsors.js`, their emblems in `ui/js/sponsor-emblems.mjs` and the prints in `ui/js/sponsor-prints.mjs`. The ready-made companies on [Watch world shows](WORLD_SHOWS.md) carry sponsors too, more of them for a bigger company.
+The brands are in `ui/js/sponsors.js`, their emblems in `ui/js/sponsor-emblems.mjs` the prints in `ui/js/sponsor-prints.mjs` and the places round a ring in `ui/js/ring-spots.mjs`. The ready-made companies on [Watch world shows](WORLD_SHOWS.md) carry sponsors too, more of them for a bigger company.
 
-`tests/browser/ringside-sponsors.test.cjs` checks the offers, saves, payments, prints, contrast on each mat, the presenter's panels and the ready-made shows. `tests/browser/ringside-sponsors.cjs` takes and drops offers in a real career, reads the sponsors from the live 3D match, the report and the archived replay, and checks that they are paid once.
+`tests/browser/ringside-sponsors.test.cjs` checks the offers, saves, payments, prints, contrast on each mat, the presenter's panels and the ready-made shows. `tests/browser/ringside-sponsors.cjs` takes and drops offers in a real career, reads the sponsors from the live 3D match, the report and the archived replay, moves the mat's sponsor about first, and checks that they are paid once. `tests/browser/ring-spots.test.cjs` fills every place at once on rings of four, five, six and eight sides and on the cage, and checks that no two names touch, none leaves the mat, all of them read from the main camera, and nobody who has paid is left off.
 
 Known limits.
 
+- The apron's sponsor is still on two opposite sides in a match, and a pad sponsor on every pad. Only the Workshop lets you choose which.
 - There is no bargaining over an offer, and no deal lasts longer than one show.
 - The sponsor cards on the electronic aprons, posts and barricade were tested but not looked at up close. Reduced motion was not looked at either.
 
@@ -1406,7 +1409,7 @@ In order of how much each one hurts the picture, reviewed again on 23 December 2
 
 1. **Faces.** Eighteen heads, blended in pairs, for a thousand wrestlers. Up close they are still stiff, and some do not match their portrait. The renderer [accepts individual sculpts](#optional-sculpted-wrestlers), but none are included.
 2. **Use of the space.** One [fight at ringside](#fight-at-ringside), always the same exchange, in singles matches only. Nobody uses the steps, the desk or the ramp, there are no tables, chairs or ladders, and a match won by count-out still ends in the ring.
-3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop's layout page does not offer the buildings, the ringside layouts or the stages.
+3. **The Workshop.** Downloaded layouts and roped rings of five, six or eight sides do not reach a match, and the Workshop's layout page does not offer the buildings, the ringside layouts or the stages.
 4. **Empty seats.** The stands are full in 3D whatever the ticket sales were.
 5. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
 6. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
