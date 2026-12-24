@@ -62,6 +62,19 @@
             <p>The rest of the night's takings pays for the building, the wrestlers and the crew.</p>
           </details>`;
     };
+    // Who pays to be there, and where to look for them.
+    const backers = (show) => {
+      const { ringside, presenter } = Shows.sponsors(show),
+        { PLACES } = window.RingmasterSponsors;
+      const list = [
+        ...(presenter ? [["Main event", presenter]] : []),
+        ...Object.entries(ringside).map(([place, brand]) => [PLACES[place].name, brand]),
+      ];
+      return `<details class="purse" data-sponsors="${list.length}">
+            <summary>${list.length === 1 ? "One sponsor" : `${list.length} sponsors`} at ringside</summary>
+            <dl>${list.map(([where, brand]) => `<div data-brand="${brand.id}"><dt>${e(where)}</dt><dd>${e(brand.name)}</dd></div>`).join("")}</dl>
+          </details>`;
+    };
     const row = (show) => {
       const [tier, hall] = Object.entries(show.arena.halls)[0],
         building = Layout.HALLS[tier].find((h) => h.id === hall),
@@ -76,6 +89,7 @@
           <p class="terms">${e(show.format)}${show.forTitle ? ` for the ${e(c.title)}` : ""}</p>
           <p>${e(show.line)}</p>
           ${purse(show)}
+          ${backers(show)}
           <button type="button" class="primary" data-watch="${show.id}">Watch ${e(show.name)}</button>
         </div>
       </article>`;

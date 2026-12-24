@@ -70,6 +70,8 @@
   }
 
   const labelOf = (s) => (s.titleMatch ? s.titleName : s.qualifier ? s.name : s.matchType || s.name);
+  // The sponsor who presents this match, if anybody does.
+  const presenterOf = (s) => window.RingmasterSponsors?.byId(s.sponsorId) ?? null;
   function person(s, name, i, roster, studio) {
     const w = roster.find((w) => w.name.toLowerCase() === name.toLowerCase());
     const uid = s.participantIds?.[i] || T.idOf(w);
@@ -89,7 +91,7 @@
           return { name, uid, look };
         }),
       );
-      return sides.length < 2 ? [] : [{ sides, label: labelOf(s) || "Match", title: Boolean(s.titleMatch) }];
+      return sides.length < 2 ? [] : [{ sides, label: labelOf(s) || "Match", title: Boolean(s.titleMatch), presenter: presenterOf(s) }];
     });
   }
   function bouts(card, roster, studio = S.studio()) {
@@ -142,6 +144,7 @@
           move,
           finish: s.finish || "Decision",
           label: labelOf(s),
+          presenter: presenterOf(s),
         },
       ];
     });

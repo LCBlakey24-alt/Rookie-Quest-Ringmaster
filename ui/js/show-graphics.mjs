@@ -6,9 +6,11 @@
 // Every painter takes the time since its card came up, so the same moment is
 // always the same picture. The light on a card stays level: pictures change and
 // move, but a whole screen never jumps from dark to bright.
+import { hasArt } from "./ring-art.mjs";
 import { brandOf } from "./show-brands.mjs";
 import { fillPattern } from "./show-patterns.mjs";
 import { cuts, pictureAt, smooth, stutter } from "./show-reel.mjs";
+import { emblem } from "./sponsor-emblems.mjs";
 
 const tau = 2 * Math.PI;
 export const cream = "#fff4dc";
@@ -929,30 +931,42 @@ function versus(c, w, h, kit, { s }) {
     set(c, kit.words(name), w * (k ? 0.76 : 0.24), h * 0.72, h * 0.12, { most: w * 0.42 }),
   );
   set(c, kit.words("VS", "metal", css6(pale(kit.show.rgb, 0.3))), w / 2, h * 0.36, h * 0.2);
-  plate(c, w * 0.24, h * 0.875, w * 0.52, h * 0.085, css(kit.show.rgb, 0.9));
-  set(c, kit.words(kit.label), w / 2, h * 0.888, h * 0.058, { most: w * 0.48 });
+  const wide = kit.presenter ? 0.84 : 0.52;
+  plate(c, (w * (1 - wide)) / 2, h * 0.875, w * wide, h * 0.085, css(kit.show.rgb, 0.9));
+  set(c, kit.words([kit.label, kit.presenter].filter(Boolean).join("  -  ")), w / 2, h * 0.888, h * 0.058, {
+    most: w * (wide - 0.04),
+  });
 }
 
-function sponsor(c, w, h, kit, { s }) {
-  const { sponsor: brand } = kit.show;
-  if (!brand) return title(c, w, h, kit, { s });
-  const rgb = rgbOf(brand.colour);
+// How a sponsor is thanked: on a big screen, on a narrow banner and along the
+// side of the ring.
+const thanks = {
+  match: ["THIS MATCH IS PRESENTED BY", "MATCH BY", "PRESENTS THIS MATCH"],
+  ring: ["TONIGHT'S RING IS BROUGHT TO YOU BY", "RING BY", "RING SPONSOR"],
+  show: ["TONIGHT'S SHOW IS BROUGHT TO YOU BY", "SHOW BY", "OFFICIAL SPONSOR"],
+};
+// The sponsor's emblem in one ink, on whatever is behind it.
+function sign(c, { brand }, x, y, size, ink, plate) {
+  if (hasArt(brand)) emblem(c, brand.id, x, y, size, ink, plate);
+}
+
+function sponsor(c, w, h, kit, { s, credit }) {
+  const { brand, why } = credit,
+    [long, short] = thanks[why];
+  const rgb = rgbOf(brand.colour),
+    light = css6(pale(rgb, 0.45)),
+    deep = css(rgb, 0.3);
   backdrop(c, w, h, rgb, "smoke", s);
   const tall = h > w;
-  set(
-    c,
-    kit.words(tall ? "RING BY" : "TONIGHT'S RING IS BROUGHT TO YOU BY"),
-    w / 2,
-    h * (tall ? 0.3 : 0.2),
-    h * 0.055,
-    {
-      most: w * 0.84,
-    },
-  );
+  set(c, kit.words(tall ? short : long), w / 2, h * (tall ? 0.16 : 0.07), h * (tall ? 0.04 : 0.055), {
+    most: w * 0.84,
+  });
+  const size = tall ? w * 0.6 : h * 0.34;
+  sign(c, credit, w / 2, h * (tall ? 0.4 : 0.34), size, light, deep);
   const lines = tall ? splitName(brand.name.toUpperCase()) : [brand.name.toUpperCase()];
-  const size = tall ? h * 0.07 : h * 0.24;
+  const cap = tall ? h * 0.06 : h * 0.19;
   lines.forEach((line, i) =>
-    set(c, kit.words(line, "metal", css6(pale(rgb, 0.45))), w / 2, h * 0.4 + i * size * 1.35, size, {
+    set(c, kit.words(line, "metal", light), w / 2, h * (tall ? 0.62 : 0.57) + i * cap * 1.35, cap, {
       most: w * 0.86,
     }),
   );
@@ -961,7 +975,7 @@ function sponsor(c, w, h, kit, { s }) {
       c,
       kit.words(brand.tagline.toUpperCase(), "solid", css6(pale(rgb, 0.6))),
       w / 2,
-      h * 0.75,
+      h * 0.83,
       h * 0.055,
       {
         most: w * 0.8,
@@ -1035,8 +1049,13 @@ const messages = {
     kit.sides.map(({ folk }) => folk.map((m) => m.last).join(" & ")).join("  VS  "),
     kit.sides.at(-1).folk[0],
     kit.label,
+    kit.presenter,
   ],
-  sponsor: (kit) => (kit.show.sponsor ? [kit.show.sponsor.name.toUpperCase()] : [kit.show.name]),
+  sponsor: (kit, { credit: { brand, why } }) => [
+    brand.name.toUpperCase(),
+    why === "match" && "PRESENTS THIS MATCH",
+    brand.tagline?.toUpperCase(),
+  ],
   noise: () => ["MAKE SOME NOISE"],
   winner: (kit, { team }) => [
     kit.news || (kit.sides[team].folk.length > 1 ? "WINNERS" : "WINNER"),
@@ -1053,9 +1072,7 @@ const messages = {
 // a wrestler the design of their entrance.
 function ground(c, w, h, kit, card) {
   const side = kit.sides[card.team];
-  const rgb =
-    side?.rgb ??
-    (card.card === "sponsor" && kit.show.sponsor ? rgbOf(kit.show.sponsor.colour) : kit.show.rgb);
+  const rgb = side?.rgb ?? (card.credit ? rgbOf(card.credit.brand.colour) : kit.show.rgb);
   const house = rgb === kit.show.rgb;
   const s = kit.motion ? card.s : 0;
   if (side) {
@@ -1114,7 +1131,8 @@ export function ribbon(c, w, h, kit, card) {
       else set(c, one, x, h * 0.24, size, { align: 0, most: long + 0.01 });
       // The company's mark stands between one message and the next.
       const at = x + long + (space * fit + spare) / 2;
-      if (kit.brand.logo || kit.brand.event) mark(c, kit, at, h * 0.5, h * 0.82);
+      if (card.credit) sign(c, card.credit, at, h * 0.5, h * 0.78, css(pale(rgb, 0.45)), css(rgb, 0.4));
+      else if (kit.brand.logo || kit.brand.event) mark(c, kit, at, h * 0.5, h * 0.82);
       else {
         c.fillStyle = css(pale(rgb, 0.35));
         c.fillRect(at - h * 0.03, h * 0.26, h * 0.06, h * 0.5);
@@ -1206,9 +1224,11 @@ export function side(c, w, h, kit, card) {
     const [name] = lines(kit, card);
     const metal = card.card === "sponsor" ? css6(pale(rgb, 0.45)) : gold;
     set(c, say(kit, name, "metal", metal), w / 2, h * 0.17, h * 0.42, { most: w * 0.66 });
-    const under = card.card === "sponsor" && kit.show.sponsor ? "RING SPONSOR" : "LIVE TONIGHT";
+    const under = card.credit ? thanks[card.credit.why][2] : "LIVE TONIGHT";
     set(c, kit.words(under), w / 2, h * 0.7, h * 0.12, { most: w * 0.4 });
-    for (const x of [h * 0.72, w - h * 0.72]) mark(c, kit, x, h * 0.5, h * 0.86);
+    for (const x of [h * 0.72, w - h * 0.72])
+      if (card.credit) sign(c, card.credit, x, h * 0.5, h * 0.78, css(pale(rgb, 0.45)), css(rgb, 0.4));
+      else mark(c, kit, x, h * 0.5, h * 0.86);
   }
   edges(c, w, h, pale(rgb, 0.3));
 }
@@ -1241,8 +1261,8 @@ export function graphics(
       name: String(show.name || "Ringmaster").toUpperCase(),
       lines: showLines(show.name || "Ringmaster"),
       special: Boolean(show.special),
-      sponsor: show.ringSponsor?.name ? show.ringSponsor : null,
     },
+    presenter: match?.presenter ? `PRESENTED BY ${match.presenter.name.toUpperCase()}` : "",
     label: String(match?.label || match?.format || "Match").toUpperCase(),
     news: match?.belt?.awarded ? String(match.belt.news).toUpperCase() : "",
     sides: (match?.teams ?? []).map((team, i) => ({
@@ -1251,11 +1271,31 @@ export function graphics(
       folk: cast(team, colours?.[i] ?? rgbOf(team[0]?.look?.gear, show.colour), photos[i], portraits[i]),
     })),
   };
-  // Without a match there is only the show itself.
-  const ready = (card) =>
-    card.card === "title" || card.card === "noise" || kit.sides.length ? card : { ...card, card: "title" };
-  function paint(c, w, h, card) {
-    const one = ready(card);
+  // Who each board thanks. The one along the barricade, the sides of the ring and
+  // the posts keep to whoever bought that place and whoever presents the match. A
+  // big screen goes through everybody.
+  const { mat, corners, barricade, posts, pads, replay } = show.sponsors ?? {},
+    ring = show.ringSponsor?.name && { brand: show.ringSponsor, why: "ring" },
+    host = match?.presenter && { brand: match.presenter, why: "match" };
+  const others = [mat, barricade, corners, posts, pads, replay].map(
+    (one) => one && { brand: one, why: "show" },
+  );
+  const credits = {
+    all: [host, ring, ...others].filter(Boolean),
+    ribbon: [host, others[1] || ring].filter(Boolean),
+    apron: [host, ring].filter(Boolean),
+    post: [host, others[3] || ring].filter(Boolean),
+  };
+  // Without a match, or a sponsor for this board, there is only the show itself.
+  function ready(card, shape) {
+    if (card.card === "sponsor") {
+      const list = credits[shape] ?? credits.all;
+      if (list.length) return { ...card, credit: list[(card.turn ?? 0) % list.length] };
+    } else if (card.card === "title" || card.card === "noise" || kit.sides.length) return card;
+    return { ...card, card: "title" };
+  }
+  function paint(c, w, h, card, shape) {
+    const one = ready(card, shape);
     if (one.whole) kit.sides[one.team] ? scene(c, w, h, kit, one) : home(c, w, h);
     else if (w > 9 * h) ribbon(c, w, h, kit, one);
     else if (w > 5.8 * h) side(c, w, h, kit, one);
@@ -1263,16 +1303,17 @@ export function graphics(
     else cards[one.card](c, w, h, kit, one);
   }
   // `reel` comes from the programme: a card, and another coming in over it.
-  function draw(c, w, h, { under, over: next, weight }) {
-    if (!next || weight < 1) paint(c, w, h, under);
+  // `shape` is which of the building's boards it is for.
+  function draw(c, w, h, { under, over: next, weight }, shape) {
+    if (!next || weight < 1) paint(c, w, h, under, shape);
     if (!next || weight <= 0) return;
     // A package wipes on. Everything else fades.
     if (next.card === "package" && kit.motion && w <= 2.6 * h)
-      return over(c, w, h, weight, () => paint(c, w, h, next));
-    if (weight >= 1) return paint(c, w, h, next);
+      return over(c, w, h, weight, () => paint(c, w, h, next, shape));
+    if (weight >= 1) return paint(c, w, h, next, shape);
     kit.spare ??= sheet(w, h);
     if (kit.spare.width !== w || kit.spare.height !== h) Object.assign(kit.spare, { width: w, height: h });
-    paint(kit.spare.getContext("2d"), w, h, next);
+    paint(kit.spare.getContext("2d"), w, h, next, shape);
     c.globalAlpha = weight;
     c.drawImage(kit.spare, 0, 0);
     c.globalAlpha = 1;

@@ -78,11 +78,13 @@
     const tv = window.RingmasterTv.preview(date.week);
     const sponsors = window.RingmasterSponsors;
     const deals = card.map(s => sponsors.byId(s.sponsorId)).filter(Boolean);
-    const ring = sponsors.ringFor(date.week);
+    // What was sold at ringside, as { place: brand }.
+    const ringside = sponsors.sold(date.week);
     const history = State.getShowHistory();
     const sponsorTotal = deals.reduce((sum, deal) =>
       sum + sponsors.quote(deal, gate.attendance, "segment", history), 0)
-      + (ring ? sponsors.quote(ring, gate.attendance, "ring", history) : 0);
+      + Object.entries(ringside).reduce((sum, [place, deal]) =>
+        sum + sponsors.quote(deal, gate.attendance, place, history), 0);
     const setup = State.getStaffSetup().productionSetup;
     const production = window.RingmasterSim.productionShowEffects(card, setup);
     const productionPackageCost = production.productionCost + production.overrunFine;
@@ -91,7 +93,7 @@
     const staging = window.RingmasterStaging.preview(date);
     const productionCost = productionPackageCost + moduleHire + staging.cost;
     const due = gate.net - payroll.total + finance.net + (tv?.fee || 0) - productionCost;
-    return { gate, payroll, finance, tv, productionCost, productionPackageCost, moduleHire, staging, deals, ring, sponsorTotal, due, net: due + sponsorTotal };
+    return { gate, payroll, finance, tv, productionCost, productionPackageCost, moduleHire, staging, deals, ringside, sponsorTotal, due, net: due + sponsorTotal };
   }
 
   function status(cash = State.getCampaignState().cash, weeksInRed = read().weeksInRed) {

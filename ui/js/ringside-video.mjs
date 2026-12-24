@@ -170,7 +170,7 @@ export function videoFeed(show, { motion = false } = {}) {
         } else if (shape === "stage") {
           if (!takenBy(now)) continue;
           art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });
-        } else art.draw(c, canvas.width, canvas.height, now);
+        } else art.draw(c, canvas.width, canvas.height, now, shape);
         map.needsUpdate = true;
       }
     },

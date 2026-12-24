@@ -35,7 +35,8 @@ export function pictureAt(s, motion = true) {
 export const stutter = (since, steps = 3, every = 0.14) => Math.min(steps, Math.floor(since / every + 1e-6));
 
 // Between the bells the screens go round a short loop: the show's title, the
-// match, the ring's sponsor and a call to the crowd.
+// match, a sponsor and a call to the crowd. The next time round it is the next
+// sponsor's turn, and a match with a presenter has two sponsors a round.
 export const loop = Object.freeze([
   ["title", 9],
   ["versus", 8],
@@ -43,21 +44,36 @@ export const loop = Object.freeze([
   ["title", 9],
   ["noise", 6],
 ]);
+export const presented = Object.freeze([
+  ["title", 9],
+  ["sponsor", 6],
+  ["versus", 8],
+  ["sponsor", 6],
+  ["noise", 6],
+]);
 export const change = 0.8;
 // The match graphic stays up from the last entrance until this long after.
 export const billed = 21;
 
-function looped(clock, sponsor) {
-  const cards = loop.filter(([card]) => sponsor || card !== "sponsor");
+function looped(clock, sponsors) {
+  const cards = (sponsors > 1 ? presented : loop).filter(([card]) => sponsors || card !== "sponsor");
   const whole = cards.reduce((n, [, length]) => n + length, 0);
   let s = (clock - billed) % whole;
+  // Which sponsor's turn it is, counted from the first after the match graphic.
+  const round = Math.floor((clock - billed) / whole);
+  const up = (k) => {
+    const [card] = cards.at(k);
+    if (card !== "sponsor") return { card };
+    const before = cards.slice(0, k).filter(([one]) => one === card).length;
+    return { card, turn: round * Number(sponsors) + before };
+  };
   const k = cards.findIndex(([, length]) => (s -= length) < 0);
   s += cards[k][1];
-  const [before, length] = cards.at(k - 1);
+  const [, length] = cards.at(k - 1);
   return {
     // The first turn of the loop takes over from the match graphic.
-    under: clock - billed < cards[0][1] ? { card: "versus", s: clock } : { card: before, s: s + length },
-    over: { card: cards[k][0], s },
+    under: clock - billed < cards[0][1] ? { card: "versus", s: clock } : { ...up(k - 1), s: s + length },
+    over: { ...up(k), s },
     weight: smooth(s, 0, change),
   };
 }
@@ -75,8 +91,9 @@ export function takenBy(reel) {
 const whole = (card) => ({ under: card, over: null, weight: 0 });
 
 // `clock` is playback time and `t` the time in the match's own programme.
-// `bell` is when the result may first be shown.
-export function programme(m, sample, t, { bell, clock = sample?.time ?? t, sponsor = false } = {}) {
+// `bell` is when the result may first be shown. `sponsor` is how many sponsors
+// have a turn each time round: none, one, or two when the match has a presenter.
+export function programme(m, sample, t, { bell, clock = sample?.time ?? t, sponsor = 0 } = {}) {
   const beat = sample?.beat;
   if (sample?.practice) return whole({ card: "title", s: clock });
   if (beat?.walk != null) {

@@ -557,6 +557,10 @@ export function arena(show) {
     screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
     screen.dataset.hall = house.room.hall;
+    // Who bought what at ringside.
+    screen.dataset.sponsors = Object.entries(show.sponsors ?? {})
+      .map(([place, { id }]) => place + ":" + id)
+      .join(",");
     screen.dataset.barricade = house.room.barricade;
     screen.dataset.stage = house.room.design.id;
     screen.dataset.ramp = house.room.design.ramp;
@@ -815,7 +819,7 @@ export function arena(show) {
     const reel = programme(m, sample, t, {
       bell: finishTiming.bell,
       clock,
-      sponsor: Boolean(show.ringSponsor?.name),
+      sponsor: m.presenter ? 2 : +Boolean(show.ringSponsor?.name || Object.keys(show.sponsors ?? {}).length),
     });
     screen.dataset.showing = (reel.weight < 0.5 ? reel.under : (reel.over ?? reel.under)).card;
     house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, reel);

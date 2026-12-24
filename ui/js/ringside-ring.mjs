@@ -18,6 +18,7 @@ import {
   printSponsor,
 } from "./ring-art.mjs";
 import { brandOf } from "./show-brands.mjs";
+import { printMatCorners, printMatSponsor, printPadSponsor, printPostSponsor } from "./sponsor-prints.mjs";
 
 const tau = 2 * Math.PI;
 const navy = "#0b1324";
@@ -36,8 +37,9 @@ function hem(c, w, h, inset, colour, width) {
 }
 
 // The mat: plain cloth with its seams, and whatever the show has round the edge.
-// The middle is bare unless the show asks for its logo there.
-function deck(look, design, logo) {
+// The middle is bare unless the show asks for its logo there, or has sold it. A
+// sponsor can have the corners as well.
+function deck(look, design, logo, sponsors) {
   const mat = surface(1536, 1536, (c, w) => {
     const r = w / 2;
     const wash = c.createRadialGradient(r, r, 35, r, r, 1000);
@@ -46,11 +48,13 @@ function deck(look, design, logo) {
     c.fillRect(0, 0, w, w);
     c.translate(r, r);
     look.print(c, r);
-    if (logo) {
+    if (sponsors.corners) printMatCorners(c, sponsors.corners, r);
+    if (logo || sponsors.mat) {
       // Upright from the side of the ring where the main camera stands.
       c.save();
-      c.rotate(tau / 8);
-      printMatLogo(c, 0, 0, 560, design, look.ink);
+      c.rotate(tau / 4);
+      if (sponsors.mat) printMatSponsor(c, sponsors.mat, 820, look.canvas[0]);
+      else printMatLogo(c, 0, 0, 560, design, look.ink);
       c.restore();
     }
     c.translate(-r, -r);
@@ -120,8 +124,9 @@ function cushion() {
   }
   return geo;
 }
-function cover(cloth, accent, design) {
+function cover(cloth, accent, design, sponsor) {
   const map = surface(256, 160, (c, w, h) => {
+    if (sponsor) return printPadSponsor(c, w, h, sponsor);
     c.fillStyle = cloth;
     c.fillRect(0, 0, w, h);
     hem(c, w, h, 14, accent, 9);
@@ -133,8 +138,10 @@ function cover(cloth, accent, design) {
   return new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x394255 });
 }
 
-function postCover(design) {
-  const map = surface(2048, 208, (c, w, h) => printPost(c, w, h, design));
+function postCover(design, sponsor) {
+  const map = surface(2048, 208, (c, w, h) =>
+    sponsor ? printPostSponsor(c, w, h, sponsor) : printPost(c, w, h, design),
+  );
   map.anisotropy = 4;
   return map;
 }
@@ -551,18 +558,21 @@ export function ringKit(show, levels) {
   const name = show.name.toUpperCase();
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   const design = { name, accent, second: show.second, brand: brandOf(show) };
+  // What else has been sold, by its place at ringside.
+  const sold = Object.fromEntries(Object.entries(show.sponsors ?? {}).filter(([, one]) => hasArt(one))),
+    logo = show.arena?.logo === true && !sold.mat;
   return {
-    mat: deck(style, design, show.arena?.logo === true),
+    mat: deck(style, design, logo, sold),
     // The cloth, its edge and whether the logo is on it.
-    look: [style.mat, style.edge, ...(show.arena?.logo === true ? ["logo"] : [])],
+    look: [style.mat, style.edge, ...(logo ? ["logo"] : [])],
     weave: style.weave,
     apron: apron(design, sponsor),
     sponsor: sponsor?.id || "",
-    // The smallest companies leave the steel of the posts bare.
-    cover: design.brand.level === "local" ? null : () => postCover(design),
+    // The smallest companies leave the steel of the posts bare, unless they have sold it.
+    cover: design.brand.level === "local" && !sold.posts ? null : () => postCover(design, sold.posts),
     pad: cushion(),
     // From the lowest rope up.
-    pads: each(style.pads, (cloth) => cover(cloth, style.stitch(cloth), design)),
+    pads: each(style.pads, (cloth) => cover(cloth, style.stitch(cloth), design, sold.pads)),
     ropes: each(style.ropes, cable),
     post: post(style.band, levels, style.post),
     stairs: stairs(style.band),
