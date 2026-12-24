@@ -923,7 +923,7 @@ Three more slams share the powerbomb's place in a match. All are authored keyfra
 | `moves: 2` | Pop-up, driver, cutter | Classic, spinebuster, cutter |
 | `moves: 3` and later | As book 2 | As book 2 |
 
-The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
+The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows) and the [rope runs](#rope-runs). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
 **Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
@@ -971,9 +971,30 @@ Strikes used to be a routine: both wrestlers stood on their marks while one thre
 
 **Which matches show it.** Only shows booked under move book 5 or later, and every match on **World shows**. Archived reports keep the exchanges they were watched with. The plan is drawn from the match, week and exchange, so it is always the same, and a seek rebuilds the same picture. The winner, clock and finish do not change.
 
-`RingsideAI.trade` in `ringside-ai.js` decides who throws what and whether it lands, and `ringside-brawl.mjs` moves the two of them. `tests/browser/ringside-brawl.test.cjs` plays 30 weeks for the rules above. In the 16-foot and 20-foot rings it also checks that a planted boot slides no more than 2 cm, that hips never pass 3.6 metres a second, that everybody stays inside the ropes, that heads, bodies and the referee keep apart and that each blow arrives at its range.
+`RingsideAI.trade` in `ringside-ai.js` decides who throws what and whether it lands, and `ringside-brawl.mjs` moves the two of them. `tests/browser/ringside-brawl.test.cjs` plays 30 weeks for the rules above. In the 16-foot and 20-foot rings it also checks that a planted boot slides no more than 2 cm, that hips never pass 3.6 metres a second (3.3 over all 30 weeks), that everybody stays inside the ropes, that heads, bodies and the referee keep apart and that each blow arrives at its range.
 
-Known limits. The last blow never knocks anybody down. Arms rest near the top rope rather than hooking over it. There is one stumble for each part of the body, sized by the blow. It was checked in headless software WebGL, not on a graphics card.
+Known limits. The last blow never knocks anybody down. Arms rest near the top rope rather than hooking over it. There is one stumble for each part of the body, sized by the blow. A walk from one corner to the opposite one has two seconds, which in a 20-foot ring is a jog: 4 of 1,193 walks passed 3.6 metres a second there. It was checked in headless software WebGL, not on a graphics card.
+
+### Rope runs
+
+A clothesline off the ropes used to be one short run at somebody standing still. Now one sends the other into the ropes and has to deal with them coming back. In **Full match**, open **Moves / practice**, pick a clothesline under **Timeline** and watch it on **Broadcast**, then from **Overhead** for the ropes.
+
+| Moment | What to look for |
+| --- | --- |
+| **The whip** | One takes the other by the wrist, turns them and lets go. They run to the ropes, turn their back into them and lean out on them. The top two strands go with them and ring afterwards. |
+| **The middle** | Three ways past. The one waiting **drops flat** and the runner has to step over them, or **leaps** with the legs apart over a runner who ducks, or swings an arm that the runner **ducks under**. |
+| **The far ropes** | The runner carries on without losing speed, hits the other side and comes back. |
+| **The hit** | After a drop or a leap the one waiting is up again and cuts the runner down. After a duck it is the runner who comes back with the clothesline, and the speed takes them on past the one they hit. |
+
+**Who does what.** The one who takes control in the exchange always gets the clothesline. Only high flyers, luchadors and other air wrestlers leap over, and they run the ropes more often than anybody else. The commentary calls each part as it happens.
+
+**Which matches show it.** Only shows booked under move book 5 or later, and every match on **World shows**. Archived reports keep the short run. The run always takes the same time, so in a bigger ring it is faster: up to about 5 metres a second in 16 feet and 6 in 20.
+
+**Cameras.** Broadcast and Impact hold a wide, still picture for the run and close in for the hit.
+
+`ringside-chase.mjs` has the routes, the footfalls and the poses. `tests/browser/ringside-chase.test.cjs` checks which matches show it, that each boot lands once and does not slide, that the hips meet the ropes at both ends in 16, 18 and 20 feet, that the leap clears the runner's head and the ducking head clears the arm, that no two parts of the bodies overlap by more than 8 cm, that the referee is out of the way and that a seek gives the same picture.
+
+Known limits. The whip is never reversed yet, and every run ends in a clothesline. In the leapfrog a forearm brushes a thigh. On **Orbit** the runner can leave the picture at the ropes in a 20-foot ring. It was checked in headless software WebGL, not on a graphics card.
 
 ### Fight at ringside
 
