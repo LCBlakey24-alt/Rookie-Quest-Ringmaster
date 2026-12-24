@@ -117,6 +117,8 @@ What a company takes to a show follows its size:
 
 The stage follows the money too. A national company's scenery is [built from screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) that each entrance takes over. A touring company paints its scenery, and hires a screen-built centrepiece for special events. A local company builds everything by hand.
 
+National and touring companies sell sides of the ring as well, more of them for a bigger night. A national company sells one at a weekly show and three at its season finale. A touring one sells one at a special event and two at its finale. On screens the names scroll, except on the left of the main camera, where they stay still. Local companies keep every side for themselves.
+
 On World shows, companies hire more for big nights. A touring company has electronic aprons and posts for its season finale only, and a local one hires lamps for its last two events.
 
 When you take over a company it keeps what it owns, at no cost, and uses it at every show in a building with room for it. You can leave any of it out on **Production & Sponsors**. The equipment adds to the show's rating as if you had bought it, so a national company starts with 9.9 points and a touring one with 2.7.

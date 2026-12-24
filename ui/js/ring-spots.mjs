@@ -1,6 +1,6 @@
 // Where a sponsor's name can go on a ring, whatever its shape: the middle of the
-// mat, any corner of it, along any side, on any side of the apron and on the pads
-// of any corner. Plain geometry, free of the renderer, so the match, the booking
+// mat, any corner of it, along any side, on any side of the apron, and on the pads
+// or the post of any corner. Plain geometry, free of the renderer, so the match, the booking
 // board and the Arena Workshop all mean the same place by the same name.
 //
 // A ring is seen from above with the stage at the top. Headings run clockwise
@@ -8,7 +8,13 @@
 // and corner 1 is the first corner clockwise from side 1.
 const tau = 2 * Math.PI;
 
-const names = { corner: "Corner", side: "Side", apron: "Apron side", pad: "Pads on corner" };
+const names = {
+  corner: "Corner",
+  side: "Side",
+  apron: "Apron side",
+  pad: "Pads on corner",
+  post: "Ring post",
+};
 export const onMat = ["middle", "corner", "side"];
 
 // A ring with `sides` equal sides, `apothem` from its middle to each of them. The
@@ -24,7 +30,7 @@ export function ringShape(sides, apothem, cornerFirst = false) {
     out: apothem / Math.cos(step / 2),
     side: 2 * apothem * Math.tan(step / 2),
     // Which way side or corner `n` lies.
-    towards: (kind, n) => first + (n - 1) * step + (kind === "corner" || kind === "pad" ? step / 2 : 0),
+    towards: (kind, n) => first + (n - 1) * step + (["corner", "pad", "post"].includes(kind) ? step / 2 : 0),
   };
 }
 export const reach = (heading, far) => [far * Math.sin(heading), -far * Math.cos(heading)];

@@ -103,10 +103,11 @@
     };
     // Who pays to be there, and where to look for them.
     const backers = (show) => {
-      const { ringside, presenter } = Shows.sponsors(show),
+      const { ringside, presenter, apron } = Shows.sponsors(show),
         { PLACES } = window.RingmasterSponsors;
       const list = [
         ...(presenter ? [["Main event", presenter]] : []),
+        ...Object.values(apron).map((brand) => [PLACES.ring.name, brand]),
         ...Object.entries(ringside).map(([place, brand]) => [PLACES[place].name, brand]),
       ];
       return `<details class="purse" data-sponsors="${list.length}">

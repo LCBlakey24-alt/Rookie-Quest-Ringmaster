@@ -32,7 +32,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       const write=CanvasRenderingContext2D.prototype.fillText;window.__written=[];
       CanvasRenderingContext2D.prototype.fillText=function(text,...rest){if(this.canvas.closest?.("#ringside"))window.__written.push(String(text));return write.call(this,text,...rest)};
     });
-    const watchModules=async(expected,label,sponsor="")=>{
+    const watchModules=async(expected,label,sponsor="",more=async()=>{})=>{
       const before=await snapshot();
       await page.click("#playMatches");
       await page.waitForSelector('#ringside[open] canvas[data-scene="cards"]');
@@ -70,13 +70,14 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       });
       const credits=bell.written.filter(text=>text.startsWith("RING SPONSOR"));
       assert.equal(credits.length,sponsor?1:0,label+" credit");
-      if(sponsor)assert.ok(credits[0].endsWith(sponsor.name.toUpperCase()),credits[0]);
+      if(sponsor)assert.ok(credits[0].includes(sponsor.name.toUpperCase()),credits[0]);
       const [red,,blue]=bell.cloth;
       assert.equal(bell.showing,"versus",label+" screens have the match on them at the bell");
       // An electronic apron is a lit picture where the cloth would be.
       if(expected.includes("led-apron"))assert.ok(bell.bright>.12,label+" electronic apron is lit: "+bell.bright);
       else assert.ok(sponsor?red>blue*1.25:blue>red*1.1,label+" apron cloth "+bell.cloth.map(Math.round));
       if(process.env.PRODUCTION_SCREENSHOTS)await page.screenshot({path:process.env.PRODUCTION_SCREENSHOTS+"/"+label+"-bell.png"});
+      await more();
       await page.click("#returnReport");
       assert.deepEqual(await snapshot(),before,"viewing did not alter save");
       console.log("Actual 3D",label,expected);
@@ -155,11 +156,18 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.deepEqual(await snapshot(),invalid);
     await go(board);await page.selectOption("#venueChoice","home");
     // Sell the ring too. The board previews the artwork, and only while it is sold.
-    assert.equal(await page.locator("#ringPreview").count(),0);
-    await page.selectOption("#ringSponsor","copperline");
+    const part=(root,n,set)=>`#${root}Setup [data-part="${n}"] [data-set="${set}"]`;
+    // Every choice draws the four cards again.
+    const owners=async(root)=>{await page.waitForFunction(id=>document.querySelectorAll(`#${id}Setup .ring-part[data-face]`).length===4,root);return page.$$eval(`#${root}Setup .ring-part`,all=>all.map(card=>card.dataset.part+":"+card.dataset.sponsor+"/"+card.dataset.face).sort().join(" "))};
+    await page.waitForSelector("#apronSetup [data-face]");
+    assert.equal(await owners("apron"),"1:/cloth 2:/cloth 3:/cloth 4:/cloth");
+    await page.selectOption(part("apron",3,"sponsor"),"copperline");
+    await page.selectOption(part("apron",1,"sponsor"),"copperline");
     const copperline=await page.evaluate(()=>RingmasterSponsors.byId("copperline"));
-    assert.equal(await page.getAttribute("#ringPreview","data-sponsor"),"copperline");
-    await page.waitForFunction(()=>{const c=document.getElementById("ringPreview");const [r,,b,a]=c.getContext("2d").getImageData(c.width/2,40,1,1).data;return a===255&&r>b});
+    await page.waitForSelector('#apronSetup [data-part="1"][data-sponsor="copperline"]');
+    assert.equal(await owners("apron"),"1:copperline/cloth 2:/cloth 3:copperline/cloth 4:/cloth");
+    assert.equal(await page.locator(part("apron",3,"made")+" [value=screen]").evaluate(o=>o.disabled),true,"a screen needs the equipment");
+    await page.waitForFunction(()=>{const c=document.querySelector('#apronSetup [data-part="3"] canvas');const [r,,b,a]=c.getContext("2d").getImageData(c.width/2,40,1,1).data;return a===255&&r>b});
     assert.ok(await page.isEnabled("#runShow"));
     await go(report);
     const secondLive=await page.evaluate(()=>window.__moduleManifest);
@@ -181,12 +189,34 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await action("led-barricade","hire").click();
     assert.equal((await current()).hireCost,11000);
     await go(board);assert.ok(await page.isEnabled("#runShow"));
+    // A sponsor for each side and each post, scrolling, still or in print.
+    await page.waitForSelector("#postSetup [data-face]");
+    assert.equal(await owners("apron"),"1:/programme 2:/programme 3:/programme 4:/programme");
+    for(const [root,n,set,value] of [
+      ["apron",3,"sponsor","copperline"],["apron",2,"sponsor","brightwell"],["apron",4,"sponsor","brightwell"],
+      ["apron",2,"motion","still"],["apron",4,"made","cloth"],
+      ["post",3,"sponsor","copperline"],["post",2,"sponsor","big-ottos"],["post",1,"made","cloth"],["post",2,"motion","still"],
+    ])await page.selectOption(part(root,n,set),value);
+    const sides="1:show/programme 2:brightwell/still 3:copperline/scroll 4:brightwell/cloth";
+    const posts="1:show/cloth 2:big-ottos/still 3:copperline/scroll 4:show/programme";
+    assert.equal((await owners("apron")).replace("1:/","1:show/"),sides);
+    assert.equal((await owners("post")).replace("1:/","1:show/").replace("4:/","4:show/"),posts);
+    if(process.env.PRODUCTION_SCREENSHOTS)for(const id of ["apron","post"])await page.locator(`#${id}Setup`).screenshot({path:process.env.PRODUCTION_SCREENSHOTS+`/ring-${id}.png`});
+    // The other way round and back: one press gives every side the same.
+    await page.click('#apronSetup [data-part="2"] [data-all]');
+    assert.equal(await owners("apron"),"1:brightwell/still 2:brightwell/still 3:brightwell/still 4:brightwell/still");
+    assert.match(await page.textContent("[data-ring-sold]"),/costs 1 fan trust/);
+    for(const [n,set,value] of [[1,"sponsor",""],[3,"sponsor","copperline"],[1,"motion","scroll"],[3,"motion","scroll"],[4,"made","cloth"]])
+      await page.selectOption(part("apron",n,set),value);
+    assert.equal((await owners("apron")).replace("1:/","1:show/"),sides);
+    assert.equal(await page.locator("[data-ring-sold]").count(),0);
     await go(report);
-    await watchModules("led-apron,led-posts,led-barricade","week-three-electronic");
+    const ringOf=()=>page.locator("#ringside canvas").evaluate(({dataset:{apron,posts}})=>[apron,posts]);
+    await watchModules("led-apron,led-posts,led-barricade","week-three-electronic",copperline,async()=>assert.deepEqual(await ringOf(),[sides,posts]));
     await page.click("#advanceWeek");await page.waitForURL("**/campaign_dashboard.html");
     assert.equal(second.sponsors.lines.filter(l=>l.placement==="ring").length,1,"the ring is paid for once");
     // A later deal must not repaint an old show's ring.
-    await go(board);await page.selectOption("#ringSponsor","brightwell");
+    await go(board);await page.selectOption(part("apron",3,"sponsor"),"brightwell");
     const archiveBefore=await snapshot();
     await go(report+"?view=last&week=1");
     assert.deepEqual(await page.evaluate(()=>window.__moduleManifest),live);

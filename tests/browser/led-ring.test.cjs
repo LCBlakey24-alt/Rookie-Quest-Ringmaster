@@ -49,6 +49,8 @@ const corners = (T, mesh) => {
     new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld),
   );
 };
+// Four posts with screens that all follow the show.
+const screens = Array(4).fill({ face: "programme" });
 // Which way the words run across a surface, seen by someone in front of it.
 function reading(T, mesh) {
   const { uv } = mesh.geometry.attributes;
@@ -72,7 +74,7 @@ test("electronic aprons cover each side, and the posts run from the floor to the
   };
   const ring = new T.Group();
   const sides = led.sideScreens(ring, display);
-  const posts = led.postScreens(ring, display);
+  const posts = led.dressPosts(ring, screens, { display });
   assert.deepEqual(
     asked.map(([shape]) => shape),
     ["apron", "post"],
@@ -227,13 +229,20 @@ test("what a barricade and the posts are made of goes with the size of the compa
     }
   const show = (more) => ({ name: "A Show", promotion: "A Company", colour: "#c82f3d", ...more });
   const levels = [0.434, 0.858, 1.307];
-  assert.equal(ringKit(show({ brand: "NZ" }), levels).cover, null, "bare posts for a small company");
-  const cover = ringKit(show({ brand: "CA" }), levels).cover();
-  const ring = new T.Group();
-  led.postCovers(ring, cover, 0x141a26);
-  const printed = [];
-  ring.traverse((o) => o.isMesh && o.material.map === cover && printed.push(o));
+  const covered = (more) => {
+    const kit = ringKit(show(more), levels),
+      ring = new T.Group(),
+      printed = [];
+    const posts = led.dressPosts(ring, kit.posts, { cover: kit.cover });
+    ring.traverse((o) => o.isMesh && o.material.map && printed.push(o));
+    return { posts, printed };
+  };
+  const small = covered({ brand: "NZ" });
+  assert.deepEqual(small.posts, [null, null, null, null], "bare posts for a small company");
+  assert.equal(small.printed.length, 0);
+  const { printed } = covered({ brand: "CA" });
   assert.equal(printed.length, 12, "three faces of each post");
+  assert.equal(new Set(printed.map((o) => o.material)).size, 1, "all with the same print");
 });
 
 test("a post is one upright from the floor to above the top rope, on the corner of the ring", async (t) => {
@@ -272,7 +281,7 @@ test("a post is one upright from the floor to above the top rope, on the corner 
   // A screen or a printed cover runs the same height, and never dips under the floor.
   const { house } = build("special", ["led-posts"]);
   const ring = new T.Group();
-  led.postScreens(ring, house.display);
+  led.dressPosts(ring, screens, { display: house.display });
   const box = new T.Box3().setFromObject(ring);
   assert.ok(box.min.y > floorLevel && box.min.y < floorLevel + 0.06 && box.max.y > post.top);
 });

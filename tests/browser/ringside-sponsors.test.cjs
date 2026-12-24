@@ -212,7 +212,7 @@ test("sponsors are printed on the mat, its corners, the pads and the posts", asy
   const show = { name: "Friday Night", brand: "NZ", colour: "#2d8a57", arena: { logo: true } };
   const usual = ringKit(show, levels);
   assert.deepEqual(usual.look.slice(2), ["logo"]);
-  assert.equal(usual.cover, null, "a small company's posts are bare steel");
+  assert.equal(usual.cover(usual.posts[0]), null, "a small company's posts are bare steel");
   const sponsors = {
     mat: brand("copperline"),
     corners: brand("steelbrook"),
@@ -224,7 +224,7 @@ test("sponsors are printed on the mat, its corners, the pads and the posts", asy
   assert.match(words(sold.mat.image), /COPPERLINE/);
   assert.match(words(sold.mat.image), /STEELBROOK/);
   assert.doesNotMatch(words(usual.mat.image), /COPPERLINE|STEELBROOK/);
-  assert.match(words(sold.cover().image), /NORTHGATE/, "unless somebody has bought them");
+  assert.match(words(sold.cover(sold.posts[0]).image), /NORTHGATE/, "unless somebody has bought them");
   assert.deepEqual(sold.spots, ["middle:copperline", ...[1, 2, 3, 4].map((n) => `corner-${n}:steelbrook`)]);
   // Moved out of the middle, it leaves room for the show's own logo.
   const moved = ringKit(

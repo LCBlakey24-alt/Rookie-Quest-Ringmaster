@@ -155,7 +155,7 @@ async function hall(size, shape) {
   useFloorPlan(room);
   const { barricades } = await import("../../ui/js/ringside-barricade.mjs");
   const { breakage, spots, rest } = await import("../../ui/js/ringside-cracks.mjs");
-  const { postScreens, sideScreens } = await import("../../ui/js/ringside-ledring.mjs");
+  const { dressPosts, sideScreens } = await import("../../ui/js/ringside-ledring.mjs");
   const kit = { box() {}, panel() {}, print() {} };
   const faces = barricades(kit, { ...room, accent: 0 }, "screens");
   const display = () =>
@@ -166,7 +166,7 @@ async function hall(size, shape) {
   house.rotation.y = Math.PI / 4;
   scene.add(ring, house);
   sideScreens(ring, display);
-  const posts = postScreens(ring, display);
+  const posts = dressPosts(ring, Array(4).fill({ face: "programme" }), { display });
   const damage = breakage({
     hall: house,
     platform: ring,

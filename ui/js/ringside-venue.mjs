@@ -1745,6 +1745,11 @@ export function venue(scene, show) {
     },
     // The screens on the ring itself, for whoever builds the ring.
     display: board,
+    // The same for one side of the ring, or a post, with a picture of its own (ring-parts.mjs).
+    sideDisplay(face, size, pitch, shape = "apron") {
+      const { map, run } = feed.side(face, shape);
+      return screenMaterial(map, { level: 0.86, size, pitch, run });
+    },
     // The lit panels of the barricade.
     faces,
     // The small picture has no display pass to bring the house lights down, so
@@ -1776,6 +1781,7 @@ export function venue(scene, show) {
       others.tint.value.copy(blue);
       if (tint) others.tint.value.lerp(lamp.setRGB(...(fx.second ?? tint)), fx.wash);
       beam.glow.value = 0.304 * (1 + 0.35 * fx.haze);
+      feed.move(t);
       if (reel) feed.animate(reel);
       if (!motion) t = 0;
       if (tint) light.tint.value.setRGB(...tint);

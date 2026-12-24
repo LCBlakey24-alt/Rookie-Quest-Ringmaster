@@ -11,6 +11,7 @@ const sets = {
   side: "Every side",
   apron: "Every apron side",
   pad: "All the pads",
+  post: "Every post",
 };
 const one = {
   middle: "the middle",
@@ -18,6 +19,7 @@ const one = {
   side: "side",
   apron: "apron side",
   pad: "the pads on corner",
+  post: "post",
 };
 
 // How far out each kind of place is in the picture, in the shape's own units.
@@ -29,6 +31,7 @@ export function farOut(shape, spots = []) {
     side: sizes.side.from,
     apron: shape.apothem * 1.21,
     pad: shape.out + shape.apothem * 0.04,
+    post: shape.out + shape.apothem * 0.24,
   };
 }
 

@@ -5,14 +5,16 @@ import { wrestler, texture } from "./ringside-model.mjs";
 import { highWalk, ramp, rampHeight, useRamp, walkPosition } from "./ringside-footwork.mjs";
 import { positions, official, entrance, stance } from "./ringside-pose.mjs";
 import { activePoses } from "./ringside-contact.mjs";
-import { surface, venue } from "./ringside-venue.mjs";
+import { roomFor, surface, venue } from "./ringside-venue.mjs";
+import { productionModuleIds } from "./arena-kit.mjs";
+import { partBrands } from "./ring-parts.mjs";
 import { contactShadows } from "./ringside-shadows.mjs";
 import { broadcastFocus } from "./ringside-focus.mjs";
 import { standsLight, sweat } from "./ringside-show.mjs";
 import { keyShadows } from "./ringside-keylight.mjs";
 import { floorLens, ringsideLens } from "./ringside-lens.mjs";
 import { broadcastShot } from "./ringside-broadcast.mjs";
-import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
+import { dressPosts, sideScreens } from "./ringside-ledring.mjs";
 import { breakage } from "./ringside-cracks.mjs";
 import { loadBrand } from "./show-brands.mjs";
 import { boardedSides, cageWalls, gateSteps } from "./ringside-platform.mjs";
@@ -152,7 +154,7 @@ const cageLine = () => 2.66 + plan.grow,
 const spot = new T.Vector3();
 function ring(scene, show, hall) {
   const levels = [0.434, 0.858, 1.307];
-  const kit = ringKit(show, levels);
+  const kit = ringKit(show, levels, productionModuleIds(show, roomFor(show).tier));
   const { mat } = kit;
   const metal = new T.MeshPhongMaterial({ color: 0x425371, shininess: 46 });
   const base = new T.MeshPhongMaterial({ color: 0x0e1829, shininess: 31 });
@@ -293,10 +295,12 @@ function ring(scene, show, hall) {
     skirt,
     sponsor: kit.sponsor,
     spots: kit.spots,
+    faces: kit.faces,
+    posts: kit.posts,
     cover: kit.cover,
     mat: kit.look,
     // A post's screens leave the shot with the post.
-    dress: (screens) => screens.forEach((screen, i) => stand(i, screen)),
+    dress: (screens) => screens.forEach((screen, i) => screen && stand(i, screen)),
     // Clear the view of these people from where the camera is now.
     adapt(camera, actors = []) {
       view.look(camera, actors);
@@ -515,10 +519,14 @@ export function arena(show) {
     house = venue(hall, show),
     ref = refereeCast(show.refereeName);
   if (house.productionModules.includes("led-apron")) {
-    set.skirt.hide();
-    sideScreens(platform, house.display);
+    set.skirt.hide((i) => set.faces[i].face !== "cloth");
+    sideScreens(platform, house.display, set.faces.length ? set.faces : null, house.sideDisplay);
   }
-  const posts = house.productionModules.includes("led-posts") ? postScreens(platform, house.display) : null;
+  // A cage has padded posts of its own, and a bare platform none.
+  const posts =
+    plan.frame === "ropes"
+      ? dressPosts(platform, set.posts, { display: house.display, own: house.sideDisplay, cover: set.cover })
+      : [];
   // The marks the matches leave on all of those. They fade with a post.
   const damage = breakage({
     hall,
@@ -526,11 +534,13 @@ export function arena(show) {
     display: house.display,
     faces: house.faces,
     apron: house.productionModules.includes("led-apron"),
-    posts,
+    sides: set.faces,
+    sideDisplay: house.sideDisplay,
+    posts: house.productionModules.includes("led-posts") ? posts : null,
+    postFaces: set.posts,
     turn: eighth,
   });
-  if (posts) set.dress(posts);
-  else if (set.cover && plan.frame === "ropes") set.dress(postCovers(platform, set.cover(), 0x141a26));
+  set.dress(posts);
   scene.background = hall.background;
   scene.fog = hall.fog;
   const shadows = contactShadows(scene);
@@ -646,6 +656,14 @@ export function arena(show) {
       .map(([place, { id }]) => place + ":" + id)
       .join(",");
     screen.dataset.matSpots = set.spots.join(" ");
+    // Each side of the ring and each post by its number: whose it is and what it is made of.
+    const listed = (faces) =>
+      [...faces]
+        .sort((a, b) => a.n - b.n)
+        .map(({ n, brand, face }) => `${n}:${brand?.id ?? "show"}/${face}`)
+        .join(" ");
+    screen.dataset.apron = listed(set.faces);
+    screen.dataset.posts = plan.frame === "ropes" ? listed(set.posts) : "";
     screen.dataset.barricade = house.room.barricade;
     screen.dataset.stage = house.room.design.id;
     screen.dataset.ramp = house.room.design.ramp;
@@ -655,6 +673,8 @@ export function arena(show) {
     screen.dataset.ringFrame = plan.frame;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
+    if (show.apron) screen.dataset.ringSponsors = partBrands(show.apron, "ring").map(({ name }) => name).join("  ·  ");
+    else delete screen.dataset.ringSponsors;
     screen.dataset.ringStyle = show.arena?.ring ?? "house";
     screen.dataset.mat = set.mat.join(" ");
     screen.dataset.brand = house.brand.id;

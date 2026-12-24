@@ -3,6 +3,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
+import { partFaces } from "./ring-parts.mjs";
 import { skirt } from "./ringside-apron.mjs";
 import { denOf } from "./den-plan.mjs";
 import { lookFor } from "./ringside-rooms.mjs";
@@ -10,7 +11,6 @@ import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./h
 import { blend, ringLook } from "./ring-looks.mjs";
 import { cage, floorLevel, frameOf, pads, post as upright, ring, ringSize, useRing } from "./ring-plan.mjs";
 import {
-  apronPlan,
   hasArt,
   panel,
   printMatLogo,
@@ -158,7 +158,7 @@ function wear(c, r) {
 export const pleatDepth = 0.016;
 
 // One pleated cloth, and the print that hangs on each side of the ring.
-function apron(promotion, sponsor) {
+function apron(promotion, faces) {
   // A longer side has more cloth to print on, not larger letters.
   const wide = Math.round(panel.width * skirt.longer);
   const print = (draw, design) =>
@@ -167,8 +167,15 @@ function apron(promotion, sponsor) {
       shininess: 10,
       specular: 0x111a2c,
     });
-  const prints = { promotion: print(printPromotion, promotion) };
-  if (sponsor) prints.sponsor = print(printSponsor, sponsor);
+  // A side that is a screen has the promotion's cloth behind it, where nobody sees it.
+  const prints = new Map();
+  const hung = ({ face, brand }) => {
+    const sponsor = face === "cloth" ? brand : null,
+      id = sponsor?.id ?? "";
+    if (!prints.has(id))
+      prints.set(id, sponsor ? print(printSponsor, sponsor) : print(printPromotion, promotion));
+    return prints.get(id);
+  };
   // Pleats widen below the line of eyelets, keeping the header taut.
   const geometry = new T.PlaneGeometry(skirt.width, skirt.drop, 120, 16);
   const { position, uv } = geometry.attributes;
@@ -180,7 +187,7 @@ function apron(promotion, sponsor) {
     position.setY(i, position.getY(i) + 0.011 * free * fold);
   }
   geometry.computeVertexNormals();
-  return [geometry, apronPlan(4, sponsor).map((side) => prints[side])];
+  return [geometry, faces.map(hung)];
 }
 
 // Clamp each face to an inset box and offset along the curved normal.
@@ -697,7 +704,9 @@ function mats(tint, bare = false) {
   return [geometry, new T.MeshPhongMaterial({ map, shininess: bare ? 2 : 24, specular: 0x1c2436 })];
 }
 
-export function ringKit(show, levels) {
+// `electronic` is the equipment this ring has: "led-apron" for screens on its sides
+// and "led-posts" for its posts.
+export function ringKit(show, levels, electronic = []) {
   useRing(ringSize(show), frameOf(show));
   const accent = show.colour || "#d4af37";
   const style = ringLook(show.arena?.ring, accent, show.second, show.arena);
@@ -712,6 +721,8 @@ export function ringKit(show, levels) {
   const name = show.name.toUpperCase();
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   const design = { name, accent, second: show.second, brand: brandOf(show) };
+  const faces = partFaces("ring", show, electronic.includes("led-apron")),
+    posts = partFaces("posts", show, electronic.includes("led-posts"));
   // What else has been sold, by its place at ringside.
   const sold = Object.fromEntries(Object.entries(show.sponsors ?? {}).filter(([, one]) => hasArt(one)));
   const mat = matShape(),
@@ -726,11 +737,14 @@ export function ringKit(show, levels) {
     look: [style.mat, style.edge, ...(logo ? ["logo"] : [])],
     weave: style.weave,
     // Boards are nailed over the sides of a ring without ropes.
-    apron: ring.frame === "ropes" ? apron(design, sponsor) : null,
+    apron: ring.frame === "ropes" ? apron(design, faces) : null,
+    faces: ring.frame === "ropes" ? faces : [],
     cage: { pads: style.pads, trim: style.trim ?? accent },
     sponsor: sponsor?.id || "",
-    // The smallest companies leave the steel of the posts bare, unless they have sold it.
-    cover: design.brand.level === "local" && !sold.posts ? null : () => postCover(design, sold.posts),
+    // Each post, in the ring's own order. The smallest companies leave the steel bare
+    // where they haven't sold it, and `cover` is null for that.
+    posts,
+    cover: ({ brand }) => (design.brand.level === "local" && !brand ? null : postCover(design, brand)),
     pad: cushion(),
     // From the lowest rope up.
     pads: each(style.pads, (cloth) => cover(cloth, style.stitch(cloth), design, sold.pads)),

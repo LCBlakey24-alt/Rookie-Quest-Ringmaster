@@ -765,13 +765,24 @@ Known limits.
 
 ### Ring apron artwork
 
-Sell **Name on the ring** on the booking board and that sponsor's artwork hangs on the ring in every 3D match of the show.
+The ring has four sides, and each can carry its own sponsor in every 3D match of the show. Choose them under **Ring aprons** on the booking board. The [four posts](#ring-posts-one-at-a-time) work the same way.
 
 - **Artwork.** Each of the 100 invented sponsors has its own panel: an original emblem, the name, the slogan and the brand's colour. The panels are drawn in code by `ui/js/ring-art.mjs`. There are no image files. A very bright brand colour becomes the lettering on dark cloth, so no apron outshines the canvas.
-- **Sides.** The sponsor takes two opposite sides, including the one that faces the main cameras. The promotion keeps the other two. A show without a ring sponsor has the [promotion's own print](WORLD_SHOWS.md#each-companys-design) on all four.
-- **Opening shot.** After the title card, **Broadcast** holds on the whole ring for just over a second, with both near sides above the name strip. Then it pushes in and ends where it always did. The strip credits the ring sponsor for about two seconds, then shows the match type or title. Every match opens this way, with a sponsor or without. The match cards and the other cameras are unchanged.
-- **Replays.** The artwork comes from the sponsor payment saved with the show, so an old replay keeps its own sponsor whatever is sold later. If the brand is no longer on the list, the promotion's print is used.
-- **Elsewhere.** The booking board previews the chosen panel, the sponsor list shows all 100, and the [Arena Workshop](ARENA_WORKSHOP.md) tries them on any ring shape.
+- **Sides.** Seen from above and going clockwise, side 1 is by the stage, side 2 is on the right of the main camera, side 3 faces it and side 4 is on the left. Pick a sponsor for each, or none. A side without one has the [promotion's own print](WORLD_SHOWS.md#each-companys-design). One button gives every side the same choice.
+- **Cloth or electronic panel.** Each side is printed cloth or a screen, in any mix. Screens need the [electronic ring aprons](PRODUCTION_INVENTORY.md), which can be hired from the same place.
+- **Scrolling or still.** On a screen, the sponsor's name either scrolls along at a walking pace, 0.42 metres a second, or stays where it is. A screen without a sponsor plays the show's own graphics. With reduced motion nothing scrolls.
+- **Pay.** Against a presented segment, one side pays a brand's fee 1.2 times, two sides 2 times, three 2.6 times and all four 3 times. Selling every side costs 1 fan trust, because nothing round the ring says whose show it is.
+- **Opening shot.** After the title card, **Broadcast** holds on the whole ring for just over a second, with both near sides above the name strip. Then it pushes in and ends where it always did. The strip credits the ring's sponsors for about two seconds, then shows the match type or title. Every match opens this way, with a sponsor or without. The match cards and the other cameras are unchanged.
+- **Replays.** The sides and their sponsors come from the payment saved with the show, so an old replay keeps its own whatever is sold later. Shows from before each side had a choice keep their one sponsor on sides 1 and 3. If the brand is no longer on the list, the promotion's print is used.
+- **Elsewhere.** The booking board previews every side as it will look, moving if it scrolls. The sponsor list shows all 100, and the [Arena Workshop](ARENA_WORKSHOP.md) tries them on any ring shape.
+
+#### Ring posts, one at a time
+
+Under **Ring posts**, each of the four posts can have a sponsor too, on a printed cover or on a screen from the floor to the top, scrolling or still. Post 1 is between sides 1 and 2, and the others follow clockwise, so posts 2 and 3 are nearest the main camera. One post pays 0.2 of a brand's fee, two 0.36, three 0.5 and all four 0.6. A brand that offers to sponsor the posts starts with all four, and you can then move it or share them out. A sponsor's cover also goes on a small company's bare steel.
+
+`ui/js/ring-parts.mjs` holds the numbering and works out what every side and post shows. The booking board, the match, the damaged boards and the ready-made shows all read it. `ui/js/part-picker.mjs` draws the choices.
+
+Run `node --test tests/browser/ring-parts.test.cjs` for the choices, pay, old saves, where each side and post hangs, and the scrolling: the same moment always gives the same picture.
 
 Run `npm test` for `tests/browser/apron-art.test.cjs`. It checks:
 
@@ -781,35 +792,36 @@ Run `npm test` for `tests/browser/apron-art.test.cjs`. It checks:
 - in the opening shot both near sides and both wrestlers are inside the picture, above the strip, with nothing solid in the way in any of the rooms;
 - the shot and the credit happen once, for singles and tag matches of 3, 12 and 30 minutes.
 
-`tests/browser/production-inventory.cjs` books a sponsor in a real career. It reads the cloth's colour and the credit from the live 3D match and its archived replay, checks that the ring is paid for once, and checks that a later deal does not change the old replay.
+`tests/browser/production-inventory.cjs` books sponsors in a real career, with cloth beside screens, scrolling beside still, and different brands on the sides and posts. It reads the cloth's colour, the credit, and every side and post from the live 3D match. It checks that the ring is paid for once and that a later deal does not change the archived replay.
 
 Known limits.
 
 - The apron is clear for only a second or two. After that the cameras are close and the strip covers it. **Arena** and **Orbit** still show it, partly behind the strip.
 - The sponsor names and emblems were invented here. A web search for 19 of the newest 60 names found no company using them. That is not a trademark check, and the other names were not searched.
-- In a match there is no choice of side, layout or colour, and one sponsor at a time can hold the ring's name. The Workshop does let you choose the sides.
+- A brand's panel has one layout and its own colours. Your own sponsors and artwork cannot be uploaded yet.
+- Each scrolling name runs at one speed, and always the way it reads.
 
 ### Sponsors at ringside
 
-Besides **Name on the ring**, brands ask to be seen at a show. Their offers are on the booking board under **Sponsors at ringside**, each with its place and what it pays. Take one and the brand appears there in every 3D match of that show, live and in archived replays.
+Besides the sides of the ring, brands ask to be seen at a show. Their offers are on the booking board under **Sponsors at ringside**, each with its place and what it pays. Take one and the brand appears there in every 3D match of that show, live and in archived replays.
 
 | Place | What you see | Pay, against a presented segment |
 | --- | --- | ---: |
 | Mat: main sponsor | The emblem and name on the mat, in the middle until you move it | 1.5× |
 | Mat: second sponsor | The emblem and name on the mat, in every corner until you move it | 0.8× |
 | Barricade | Panels between your own, or banners on bare rails | 1.2× |
-| Ring posts | The covers or the screens on all four posts | 0.6× |
+| Ring posts | The covers or the screens on all four posts until you [share them out](#ring-posts-one-at-a-time) | 0.6× |
 | Corner pads | The emblem and name on the turnbuckle pads | 0.6× |
 | Replays | "Replay brought to you by" with the emblem, whenever a replay is shown | 0.5× |
 
-**Name on the ring** pays 2×. A sponsor that **presents a match** also takes the match panels on the barricade, the title card and a turn on the screens while that match is on, then gives them back.
+The [ring's sides](#ring-apron-artwork) are yours to sell, and pay from 1.2× to 3×. A sponsor that **presents a match** also takes the match panels on the barricade, the title card and a turn on the screens while that match is on, then gives them back.
 
 - **Offers.** The more popular you are, the more brands ask, and more ask about a special event: just over one for a weekly show at popularity 10 to 30, nearly four at 80. The offers for a date are fixed by the career and the date. Looking again never changes them.
-- **Too many.** Fans put up with two sponsors a show, wherever they are. Each one after that costs 1 fan trust. The board says so before you run the show.
+- **Too many.** Fans put up with two sponsors a show. A brand counts once, however many places it has. Each one after that costs 1 fan trust. The board says so before you run the show.
 - **Payment.** Everything is paid once, when the show is settled, and listed on the report. A family brand at ringside pays half if a dangerous match is fought that night.
 - **Mats stay plain.** Nothing is printed in the middle unless you put your logo there or sell it.
 - **Where they go on the mat.** Under **Building and ringside**, pick one of the mat's sponsors and point at the picture of the ring: the middle, any corner, any side, or a whole set at once. Point again to take it off. A brand can have as many places as you like, for the same money. A sponsor who has paid always keeps at least one. Move them out of the middle and your logo can go back there. The show keeps the choice, live and in archived replays, and your later shows start from it.
-- **Any ring.** The same places are worked out for a ring with any number of sides, so a cage has eight corners and eight sides. In the [Arena Workshop](ARENA_WORKSHOP.md) you can try any brand anywhere on a ring of four, five, six or eight sides, aprons and pads included. Matches are still fought in four-sided rings and the eight-sided cage, and the underground leagues that use the cage have no sponsors.
+- **Any ring.** The same places are worked out for a ring with any number of sides, so a cage has eight corners and eight sides. In the [Arena Workshop](ARENA_WORKSHOP.md) you can try any brand anywhere on a ring of four, five, six or eight sides, aprons, pads and posts included. Matches are still fought in four-sided rings and the eight-sided cage, and the underground leagues that use the cage have no sponsors.
 
 The brands are in `ui/js/sponsors.js`, their emblems in `ui/js/sponsor-emblems.mjs` the prints in `ui/js/sponsor-prints.mjs` and the places round a ring in `ui/js/ring-spots.mjs`. The ready-made companies on [Watch world shows](WORLD_SHOWS.md) carry sponsors too, more of them for a bigger company.
 
@@ -817,9 +829,9 @@ The brands are in `ui/js/sponsors.js`, their emblems in `ui/js/sponsor-emblems.m
 
 Known limits.
 
-- The apron's sponsor is still on two opposite sides in a match, and a pad sponsor on every pad. Only the Workshop lets you choose which.
+- A pad sponsor is on every pad in a match. Only the Workshop lets you choose which.
 - There is no bargaining over an offer, and no deal lasts longer than one show.
-- The sponsor cards on the electronic aprons, posts and barricade were tested but not looked at up close. Reduced motion was not looked at either.
+- The sponsor cards on the electronic barricade were tested but not looked at up close.
 
 ### Impact timing
 
@@ -1156,7 +1168,7 @@ An electronic barricade, apron or ring post is a screen, and a body thrown into 
 | Shoulder or chest into the post | When a [charge into the corner](#into-the-corner) finds nobody there |
 | A splash in the corner, or a chop against the barricade | A little each time |
 
-**Which shows.** Only those that have the electronic boards, bought or hired, and only the kind they have. A printed barricade, a cloth apron and a plain post do not break. Shows booked under move book 5 or later and **World shows** have it; archived reports keep their boards whole. Over 210 nights of the ready-made shows with such boards, 188 ended with at least one marked. They had 96 broken sections between them (65 posts, 30 barricade, 1 apron) and 310 cracked ones.
+**Which shows.** Only those that have the electronic boards, bought or hired, and only the kind they have. A printed barricade, a cloth apron and a printed or plain post do not break, even beside others that are screens. Shows booked under move book 5 or later and **World shows** have it; archived reports keep their boards whole. Over 210 nights of the ready-made shows with such boards, 188 ended with at least one marked. They had 96 broken sections between them (65 posts, 30 barricade, 1 apron) and 310 cracked ones.
 
 **It is only seen and heard.** Nothing is saved, no wrestler is hurt by it, the equipment is whole again at the next show and there is no bill. The commentary calls a new crack or break, there is a sound for each, and **TV cut** keeps the exchange that did the worst of it. **Highlights** shows what earlier matches left and breaks nothing itself. With reduced motion the section is simply broken: no pieces fly and there are no sparks.
 

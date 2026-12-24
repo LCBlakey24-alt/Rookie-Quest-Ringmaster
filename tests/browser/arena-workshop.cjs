@@ -34,11 +34,11 @@ await page.locator('[data-angle="mat"]').click();await page.waitForTimeout(160);
 for(const sides of [4,5,8,6]){
   await page.locator("#ring-shape").selectOption(String(sides));
   const bare=await picture();
-  assert.equal(await page.locator(".spot-map button").count(),1+4*sides);
+  assert.equal(await page.locator(".spot-map button").count(),1+5*sides);
   await put("halcyon");await press("middle");await put("ironjaw");await page.locator("[data-set=corner]").click();
-  await put("copperline");await press("side-2");await press("pad-"+sides);await press("corner-1");
+  await put("copperline");await press("side-2");await press("pad-"+sides);await press("corner-1");await press("post-"+sides);await press("post-1");
   assert.match(await told(),/Halcyon Mutual on the middle/);assert.ok((await told()).includes(`Ironjaw Energy on ${sides-1} corners`));
-  assert.match(await told(),/Copperline Tools on 1 corner, 1 side of the mat, 1 corner's pads/);
+  assert.match(await told(),/Copperline Tools on 1 corner, 1 side of the mat, 1 corner's pads, 2 ring posts/);
   await page.waitForTimeout(160);assert.notDeepEqual(await picture(),bare,sides+" sides: the names are on the ring");
   await shot(page,"ringmaster-ring-sponsors-"+sides);
   await page.locator("#clear-spots").click();assert.doesNotMatch(await told(),/Copperline|Halcyon|Ironjaw/);
@@ -50,7 +50,16 @@ const cloth=await picture();
 for(const id of ["led-apron","led-posts","led-barricade"])await page.locator(`input[value="${id}"]`).check();
 await page.waitForTimeout(200);assert.equal(await page.locator("#cost").innerText(),"$26,000");
 assert.notDeepEqual(await picture(),cloth,"the electronic parts show");await shot(page,"ringmaster-ring-electronic");
+// Every side and post has a screen of its own, which can run, stand still or give way to print.
+assert.equal(await page.locator("[data-screen]").count(),12);
+await put("ironjaw");await press("post-1");
+const running=await picture();
+await page.locator('[data-screen="apron-2"]').selectOption("still");await page.waitForTimeout(160);
+const standing=await picture();assert.notDeepEqual(standing,running,"a still name isn't a running one");
+await page.locator('[data-screen="apron-2"]').selectOption("cloth");await page.locator('[data-screen="post-1"]').selectOption("still");await page.waitForTimeout(160);
+assert.notDeepEqual(await picture(),standing,"cloth hangs beside the screens");await shot(page,"ringmaster-ring-mixed");
 for(const id of ["led-apron","led-posts","led-barricade"])await page.locator(`input[value="${id}"]`).uncheck();
+assert.equal(await page.locator("#ring-screens").isVisible(),false);
 assert.equal(await page.locator("#cost").innerText(),"$15,000");
 // One ring at a time: the bigger one takes the place of the other.
 const small=await picture();
@@ -63,7 +72,7 @@ assert.notDeepEqual(await picture(),small,"the ring grows");await shot(page,"rin
 await page.locator('input[value="ring-20"]').uncheck();
 assert.match(await page.locator("#preview-summary").innerText(),/16-foot, 6-sided ring/);
 await page.locator('[data-angle="stage"]').click();await page.waitForTimeout(200);await shot(page,"ringmaster-arena-stage");
-const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.apronSponsor,"redline");assert.deepEqual(data.sponsors,{middle:"halcyon","side-2":"copperline","apron-2":"redline","apron-4":"redline","apron-6":"redline"});assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
+const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.apronSponsor,"redline");assert.deepEqual(data.sponsors,{middle:"halcyon","side-2":"copperline","apron-2":"redline","apron-4":"redline","apron-6":"redline","post-1":"ironjaw"});assert.deepEqual([data.ringFaces["apron-2"],data.ringFaces["post-1"]],["cloth","cloth"],"no screens on this one");assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
 await page.locator("#venue").selectOption("school");assert.equal(await page.locator("#cost").innerText(),"$600");assert.equal(await page.locator('input[value="over-ring"]').isDisabled(),true);assert.equal(await page.locator('input[value="main-screen"]').isDisabled(),true);assert.equal(await page.locator("#ring-shape").inputValue(),"6");
 await page.locator("#preset").selectOption("underground");assert.equal(await page.locator("#cost").innerText(),"$1,300");
 await page.locator('[data-angle="arena"]').click();await page.waitForTimeout(250);await shot(page,"ringmaster-arena-underground");

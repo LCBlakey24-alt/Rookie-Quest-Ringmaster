@@ -75,7 +75,7 @@ const Promotion = {
     const resolved = this.resolve(card);
     const errors = RingmasterSim.validateCard(resolved, rules).concat(
       RingmasterRoster.bookingProblems(resolved),
-      RingmasterSponsors.bookingProblems(resolved, RingmasterSponsors.sold(RingmasterState.getWeek())),
+      RingmasterSponsors.bookingProblems(resolved, RingmasterSponsors.deals(RingmasterState.getWeek())),
       RingmasterFinance.bookingProblems(),
       RingmasterOwner.bookingProblems(),
     );

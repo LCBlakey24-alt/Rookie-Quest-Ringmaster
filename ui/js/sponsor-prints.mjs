@@ -232,3 +232,73 @@ export function printBarrierSponsor(c, w, h, sponsor) {
   c.lineWidth = 6;
   c.strokeRect(3, 3, w - 6, h - 6);
 }
+
+// The name of a sponsor running along a screen, as one length of it. Its end meets its
+// start, so a screen can go round it for ever: the emblem, the name, the slogan and a
+// few strokes before it comes round again. `canvas` is made as long as it needs to be.
+export function printLoop(canvas, h, sponsor) {
+  const inks = apronInks(sponsor.colour),
+    [face] = settings[sponsor.id],
+    font = faces[face],
+    gap = h * 0.42;
+  let c = canvas.getContext("2d");
+  const line = (text, px, y, fill) => {
+    c.font = font(px);
+    return {
+      long: c.measureText(text)?.width || px * text.length * 0.6,
+      draw(x) {
+        c.font = font(px);
+        c.fillStyle = fill;
+        c.fillText(text, x, y);
+      },
+    };
+  };
+  const badge = {
+    long: h * 0.72,
+    draw(x) {
+      c.fillStyle = inks.ink;
+      c.beginPath();
+      c.arc(x + h * 0.36, h / 2, h * 0.36, 0, 2 * Math.PI);
+      c.fill();
+      emblem(c, sponsor.id, x + h * 0.36, h / 2, h * 0.52, inks.field, inks.ink);
+    },
+  };
+  const strokes = {
+    long: h * 0.86,
+    draw(x) {
+      [0, 0.3, 0.6].forEach((at, i) => {
+        c.fillStyle = i === 1 ? inks.ink : inks.trim;
+        c.beginPath();
+        c.moveTo(x + h * (at + 0.16), h * 0.16);
+        c.lineTo(x + h * (at + 0.3), h * 0.16);
+        c.lineTo(x + h * (at + 0.14), h * 0.84);
+        c.lineTo(x + h * at, h * 0.84);
+        c.fill();
+      });
+    },
+  };
+  const parts = [
+    badge,
+    line(sponsor.name.toUpperCase(), h * 0.6, h * 0.715, inks.ink),
+    strokes,
+    line(sponsor.tagline.toUpperCase(), h * 0.34, h * 0.622, inks.small),
+    strokes,
+  ];
+  canvas.width = Math.ceil(parts.reduce((sum, { long }) => sum + long + gap, 0));
+  canvas.height = h;
+  c = canvas.getContext("2d");
+  const fill = c.createLinearGradient(0, 0, 0, h);
+  [inks.shade, inks.field, inks.field, inks.shade].forEach((tone, i) =>
+    fill.addColorStop([0, 0.3, 0.75, 1][i], tone),
+  );
+  c.fillStyle = fill;
+  c.fillRect(0, 0, canvas.width, h);
+  c.textAlign = "left";
+  let x = gap / 2;
+  for (const part of parts) {
+    part.draw(x);
+    x += part.long + gap;
+  }
+  c.fillStyle = inks.trim;
+  for (const y of [0, h * 0.955]) c.fillRect(0, y, canvas.width, h * 0.045);
+}
