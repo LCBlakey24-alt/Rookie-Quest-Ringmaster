@@ -96,6 +96,32 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.ok(bare[0] > 1.3 * bare[2] && bare[0] > 60, "bare chest in trunks: " + bare);
     assert.ok(fair[1] > 1.8 * dark[1], "fair hair: " + dark + " to " + fair);
     assert.ok(Math.abs(beard[1] - shaven[1]) > 12, "beard on the jaw: " + shaven + " to " + beard);
+    // A second colour in a print, and the name across the back of the trunks.
+    await page.fill("#ringName", "Lux Warden");
+    assert.equal(await page.inputValue("#lettering"), "Name");
+    await tint("#second", "#f0e020");
+    await page.selectOption("#print", "halves");
+    await page.selectOption("#lettering", "Plain");
+    assert.equal(await page.locator("#badge").isDisabled(), true);
+    assert.equal(await page.locator("#letters").isDisabled(), true);
+    await page.click("#turnModel");
+    await page.getByText("See the front").waitFor();
+    await shown();
+    const shot = () =>
+      page.locator("#model").evaluate((c) => {
+        const { data } = c.getContext("2d").getImageData(290, 330, 140, 90);
+        return Array.from(data).filter((_, i) => i % 4 < 3);
+      });
+    const changed = (a, b) => a.filter((v, i) => Math.abs(v - b[i]) > 60).length / a.length;
+    const plain = await shot();
+    await page.selectOption("#lettering", "Name");
+    await shown();
+    const named = await shot();
+    assert.ok(changed(plain, named) > 0.01, "a name on the back: " + changed(plain, named));
+    await page.selectOption("#print", "");
+    await shown();
+    assert.ok(changed(named, await shot()) > 0.05, "a print in the second colour");
+    await page.click("#turnModel");
     await page.selectOption("#frame", "female");
     assert.equal(await page.inputValue("#wear"), "Singlet");
     assert.equal(await page.inputValue("#beard"), "None");

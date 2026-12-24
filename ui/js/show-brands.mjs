@@ -77,6 +77,19 @@ const fontOf = (code) =>
     document.fonts.add(await face.load());
     return face;
   });
+// The lettering of one of the companies, for somebody who has it as their own.
+// Like loadBrand(), it does not wait for ever.
+export async function lettering(code) {
+  const look = Object.hasOwn(looks, code) ? looks[code] : null;
+  if (look && typeof document !== "undefined" && typeof FontFace !== "undefined")
+    await Promise.race([fontOf(code).wait, new Promise((done) => setTimeout(done, 4000))]);
+  return {
+    stretch: look?.stretch ?? 1,
+    lean: look?.lean ?? 0,
+    font: (px) =>
+      look ? `${px}px "Ringmaster ${code}", Arial, sans-serif` : `900 ${px}px Inter, Arial, sans-serif`,
+  };
+}
 const logoOf = (code) => at(`world/promotions/${code.toLowerCase()}.webp`);
 
 const known = (show) =>

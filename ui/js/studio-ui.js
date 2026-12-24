@@ -23,6 +23,14 @@
   fill("hair", A.haircuts);
   fill("attire", S.studioAttire);
   fill("beard", S.studioBeards);
+  for (const [id, list] of [
+    ["print", S.studioPrints],
+    ["badge", S.studioLogos],
+    ["letters", S.studioLetters],
+  ])
+    $(id).replaceChildren(...Object.entries(list).map(([key, label]) => new Option(label, key)));
+  const onGear = { Name: "Their name", Initials: "Their initials", Logo: "Only the logo", Plain: "Nothing" };
+  $("lettering").replaceChildren(...S.studioLettering.map((key) => new Option(onGear[key], key)));
   // Offer only what the chosen body model can wear, and keep the choice if it can.
   function dressing() {
     const offer = (id, list) => {
@@ -38,6 +46,8 @@
     if (smooth) $("beard").value = "None";
     $("beard").disabled = smooth;
     $("hairColour").disabled = $("hair").value === "Mask";
+    $("letters").disabled = ["Logo", "Plain"].includes($("lettering").value);
+    $("badge").disabled = $("lettering").value === "Plain";
   }
   $("hair").value = "Mask";
   for (const key of ["arena", "stadium", "fieldhouse", "hall", "school", "theatre"])
@@ -88,7 +98,8 @@
     },
   };
   let photo = "",
-    modelView = false;
+    modelView = false,
+    turned = false;
   const head = (key) => "../assets/portraits/studio/" + key + ".webp";
   const choices = [...S.studioPhotos, ""].map((key) => {
     const button = document.createElement("button");
@@ -104,11 +115,20 @@
     $("photoSets").append(button);
     return button;
   });
+  // The clothes in the studio photos have nothing on them.
+  const unprinted = { second: "#121019", accent: "#f6f3e3", print: "", lettering: "Plain" };
   function selectPhoto(key) {
+    if (photo && !key && $("lettering").value === "Plain") $("lettering").value = "Name";
     photo = key;
     modelView = false;
     if (key) {
-      const look = { wear: "Singlet", beard: "None", hairColour: "#2b1d15", ...photoLooks[key] };
+      const look = {
+        ...unprinted,
+        wear: "Singlet",
+        beard: "None",
+        hairColour: "#2b1d15",
+        ...photoLooks[key],
+      };
       $("frame").value = key === "rush" ? "female" : "male";
       dressing();
       for (const [field, value] of Object.entries(look)) {
@@ -132,6 +152,10 @@
       if (button.value) button.title = button.firstChild.alt + (used ? " · Already signed" : "");
     }
   }
+  $("turnModel").onclick = () => {
+    turned = !turned;
+    draw();
+  };
   $("swapView").onclick = () => {
     modelView = !modelView;
     draw();
@@ -199,6 +223,12 @@
         "build",
         "wear",
         "gear",
+        "second",
+        "accent",
+        "print",
+        "lettering",
+        "letters",
+        "badge",
         "attire",
         "style",
         "personality",
@@ -206,6 +236,9 @@
       ].map((k) => [k, $(k).value]),
     );
     if (!o.cut) delete o.cut; // Under a mask.
+    // What is not on the gear is not part of the design.
+    if (o.lettering === "Plain") delete o.badge;
+    if (["Logo", "Plain"].includes(o.lettering)) delete o.letters;
     return { ...o, name: $("ringName").value.trim(), rating: Number($("rating").value) };
   }
   let preview,
@@ -223,8 +256,16 @@
       look.build,
       look.wear,
       look.gear,
+      look.second,
+      look.accent,
+      look.print,
+      look.lettering,
+      look.letters,
+      look.badge,
       look.attire,
       look.photo,
+      ["Name", "Initials"].includes(look.lettering) && look.name,
+      turned,
     ]);
     if (previewKey === key) return;
     previewKey = key;
@@ -233,8 +274,10 @@
     c.canvas.dataset.scene = "loading";
     // Delay model work until the preview is visible. Ignore late loads after a gear change.
     preview ??= import("./ringside-model.mjs").then((m) => m.studioCamera());
-    preview
-      .then((render) => render(look, () => current === revision))
+    // Somebody typing a name should not have a model made for every letter.
+    new Promise((ready) => setTimeout(ready, 120))
+      .then(() => preview)
+      .then((render) => current === revision && render(look, () => current === revision, turned))
       .then((frame) => {
         if (current !== revision) return;
         if (!frame) throw Error("Preview unavailable");
@@ -268,6 +311,8 @@
     $("pressPhoto").hidden = !showPhoto;
     $("model").style.visibility = showPhoto ? "hidden" : "visible";
     $("swapView").hidden = !photo;
+    $("turnModel").hidden = showPhoto;
+    $("turnModel").textContent = turned ? "See the front" : "See the back";
     $("swapView").textContent = showPhoto ? "Ring model" : "Studio photo";
     $("viewLabel").textContent = showPhoto ? "Studio photo" : "Ring model";
     if (!showPhoto) ringModel({ ...o, photo });
@@ -386,6 +431,12 @@
         "build",
         "skin",
         "gear",
+        "second",
+        "accent",
+        "print",
+        "lettering",
+        "letters",
+        "badge",
         "attire",
         "wear",
         "head",

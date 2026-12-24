@@ -233,14 +233,18 @@
   filter: drop-shadow(0 8px 15px #03070faa);
 }
 .workshop #viewLabel,
-.workshop #swapView {
+.workshop .views {
   z-index: 1;
   text-shadow: 0 2px 4px #000;
 }
-.workshop #swapView {
+.workshop .views {
   position: absolute;
   right: 14px;
   top: 14px;
+  display: flex;
+  gap: 8px;
+}
+.workshop .views button {
   color: var(--text);
   background: #080e19df;
   border: 1px solid #ffffff40;
@@ -287,8 +291,11 @@
     left: 10px;
     font-size: 10px;
   }
-  .workshop #swapView {
+  .workshop .views {
     right: 8px;
+    gap: 6px;
+  }
+  .workshop .views button {
     padding: 6px;
   }
 }

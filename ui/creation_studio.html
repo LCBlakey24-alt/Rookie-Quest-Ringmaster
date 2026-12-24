@@ -26,7 +26,10 @@
         <aside class="panel">
           <div id="preview">
             <div id="viewLabel" class="eyebrow">Ring model</div>
-            <button id="swapView" type="button" hidden>Ring model</button>
+            <div class="views">
+              <button id="turnModel" type="button">See the back</button>
+              <button id="swapView" type="button" hidden>Ring model</button>
+            </div>
             <div class="figure">
               <img id="pressPhoto" alt="Full-length studio photograph" hidden />
               <canvas
@@ -105,7 +108,16 @@
             <label>Ring wear<select id="wear"></select></label>
             <label>Skin tone<input id="skin" type="color" value="#bd714a" /></label>
             <label>Waist gear<select id="attire"></select></label>
-            <label>Gear colour<input id="gear" type="color" value="#00afbf" /></label>
+          </div>
+          <div class="eyebrow part">03 &nbsp; / &nbsp; Gear design</div>
+          <div class="pair">
+            <label>Main colour<input id="gear" type="color" value="#00afbf" /></label>
+            <label>Second colour<input id="second" type="color" value="#121019" /></label>
+            <label>Trim colour<input id="accent" type="color" value="#f6f3e3" /></label>
+            <label>Print<select id="print"></select></label>
+            <label>On the gear<select id="lettering"></select></label>
+            <label>Lettering style<select id="letters"></select></label>
+            <label>Logo<select id="badge"></select></label>
           </div>
           <label
             >Portrait · optional<input id="portrait" type="file" accept="image/png,image/jpeg,image/webp"
