@@ -157,7 +157,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await go(board);await page.selectOption("#venueChoice","home");
     // Sell the ring too. The board previews the artwork, and only while it is sold.
     const part=(root,n,set)=>`#${root}Setup [data-part="${n}"] [data-set="${set}"]`;
-    const owners=(root)=>page.$$eval(`#${root}Setup .ring-part`,all=>all.map(card=>card.dataset.part+":"+card.dataset.sponsor+"/"+card.dataset.face).sort().join(" "));
+    // Every choice draws the four cards again.
+    const owners=async(root)=>{await page.waitForFunction(id=>document.querySelectorAll(`#${id}Setup .ring-part[data-face]`).length===4,root);return page.$$eval(`#${root}Setup .ring-part`,all=>all.map(card=>card.dataset.part+":"+card.dataset.sponsor+"/"+card.dataset.face).sort().join(" "))};
     await page.waitForSelector("#apronSetup [data-face]");
     assert.equal(await owners("apron"),"1:/cloth 2:/cloth 3:/cloth 4:/cloth");
     await page.selectOption(part("apron",3,"sponsor"),"copperline");
