@@ -589,7 +589,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     // Sponsors and the broadcast card: deals are quoted on the board, shown on the match card and paid once.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Sponsor Test Wrestling", mode: "booker", starting_cash: 100000 }));
     await go("sponsors.html");
-    assert.equal(await page.locator(".sponsor-card").count(), 40);
+    assert.equal(await page.locator(".sponsor-card").count(), 100);
     assert.equal(await page.locator('.sponsor-card[data-open="false"]').count(), await page.evaluate(() => RingmasterSponsors.SPONSORS.length - RingmasterSponsors.available().length));
     await go("booking_board_v2.html");
     await page.locator("#resetDefault").click();

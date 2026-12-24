@@ -448,7 +448,7 @@ Every screen in the building plays what a wrestling show would put on it, in the
 | Before the entrances | The match: both wrestlers, their names and what it is for. |
 | An entrance | That wrestler's own video, in their colours. |
 | The first few seconds of the match | The match again. |
-| The rest of the match | In turn: the show's title, the match, the ring sponsor if there is one, the title again, and a call for noise. |
+| The rest of the match | In turn: the show's title, the match, one of the night's sponsors if there are any, the title again, and a call for noise. |
 | After the bell | The winner. A match with no winner keeps the running order above. |
 
 A wrestler's video is a run of seven pictures, like the entrance videos in older wrestling games. It opens on the name, goes through close-ups and poses in two tones and in full colour, and holds on the last one. A new picture comes every 0.6 seconds or more, on a slanted wipe, and pushes in by small steps. There are six moving backgrounds, and a wrestler always gets the same one. Tag partners share a video.
@@ -695,11 +695,11 @@ Known limits.
 
 Sell **Name on the ring** on the booking board and that sponsor's artwork hangs on the ring in every 3D match of the show.
 
-- **Artwork.** Each of the 40 invented sponsors has its own panel: an original emblem, the name, the slogan and the brand's colour. The panels are drawn in code by `ui/js/ring-art.mjs`. There are no image files. A very bright brand colour becomes the lettering on dark cloth, so no apron outshines the canvas.
+- **Artwork.** Each of the 100 invented sponsors has its own panel: an original emblem, the name, the slogan and the brand's colour. The panels are drawn in code by `ui/js/ring-art.mjs`. There are no image files. A very bright brand colour becomes the lettering on dark cloth, so no apron outshines the canvas.
 - **Sides.** The sponsor takes two opposite sides, including the one that faces the main cameras. The promotion keeps the other two. A show without a ring sponsor has the [promotion's own print](WORLD_SHOWS.md#each-companys-design) on all four.
 - **Opening shot.** After the title card, **Broadcast** holds on the whole ring for just over a second, with both near sides above the name strip. Then it pushes in and ends where it always did. The strip credits the ring sponsor for about two seconds, then shows the match type or title. Every match opens this way, with a sponsor or without. The match cards and the other cameras are unchanged.
 - **Replays.** The artwork comes from the sponsor payment saved with the show, so an old replay keeps its own sponsor whatever is sold later. If the brand is no longer on the list, the promotion's print is used.
-- **Elsewhere.** The booking board previews the chosen panel, the sponsor list shows all 40, and the [Arena Workshop](ARENA_WORKSHOP.md) tries them on any ring shape.
+- **Elsewhere.** The booking board previews the chosen panel, the sponsor list shows all 100, and the [Arena Workshop](ARENA_WORKSHOP.md) tries them on any ring shape.
 
 Run `npm test` for `tests/browser/apron-art.test.cjs`. It checks:
 
@@ -714,8 +714,37 @@ Run `npm test` for `tests/browser/apron-art.test.cjs`. It checks:
 Known limits.
 
 - The apron is clear for only a second or two. After that the cameras are close and the strip covers it. **Arena** and **Orbit** still show it, partly behind the strip.
-- The sponsor names and emblems were invented here. They were not checked against real trademarks.
-- There is no choice of side, layout or colour, and a show has one ring sponsor.
+- The sponsor names and emblems were invented here. A web search for 19 of the newest 60 names found no company using them. That is not a trademark check, and the other names were not searched.
+- There is no choice of side, layout or colour, and one sponsor at a time can hold the ring's name.
+
+### Sponsors at ringside
+
+Besides **Name on the ring**, brands ask to be seen at a show. Their offers are on the booking board under **Sponsors at ringside**, each with its place and what it pays. Take one and the brand appears there in every 3D match of that show, live and in archived replays.
+
+| Place | What you see | Pay, against a presented segment |
+| --- | --- | ---: |
+| Middle of the mat | The emblem and name in the mat's own ink, in place of your logo | 1.5× |
+| Corners of the mat | The emblem in the brand's colour, with the name beside it | 0.8× |
+| Barricade | Panels between your own, or banners on bare rails | 1.2× |
+| Ring posts | The covers or the screens on all four posts | 0.6× |
+| Corner pads | The emblem and name on the turnbuckle pads | 0.6× |
+| Replays | "Replay brought to you by" with the emblem, whenever a replay is shown | 0.5× |
+
+**Name on the ring** pays 2×. A sponsor that **presents a match** also takes the match panels on the barricade, the title card and a turn on the screens while that match is on, then gives them back.
+
+- **Offers.** The more popular you are, the more brands ask, and more ask about a special event: just over one for a weekly show at popularity 10 to 30, nearly four at 80. The offers for a date are fixed by the career and the date. Looking again never changes them.
+- **Too many.** Fans put up with two sponsors a show, wherever they are. Each one after that costs 1 fan trust. The board says so before you run the show.
+- **Payment.** Everything is paid once, when the show is settled, and listed on the report. A family brand at ringside pays half if a dangerous match is fought that night.
+- **Mats stay plain.** Nothing is printed in the middle unless you put your logo there or sell it.
+
+The brands are in `ui/js/sponsors.js`, their emblems in `ui/js/sponsor-emblems.mjs` and the prints in `ui/js/sponsor-prints.mjs`. The ready-made companies on [Watch world shows](WORLD_SHOWS.md) carry sponsors too, more of them for a bigger company.
+
+`tests/browser/ringside-sponsors.test.cjs` checks the offers, saves, payments, prints, contrast on each mat, the presenter's panels and the ready-made shows. `tests/browser/ringside-sponsors.cjs` takes and drops offers in a real career, reads the sponsors from the live 3D match, the report and the archived replay, and checks that they are paid once.
+
+Known limits.
+
+- There is no bargaining over an offer, and no deal lasts longer than one show.
+- The sponsor cards on the electronic aprons, posts and barricade were tested but not looked at up close. Reduced motion was not looked at either.
 
 ### Impact timing
 
