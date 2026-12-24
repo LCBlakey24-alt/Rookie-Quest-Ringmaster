@@ -554,7 +554,7 @@
       [10.14, 10.24, 0.2],
       [11, 11.08, 0.3],
     ],
-    marks: { line: 1.95, floor: 3.05, back: 3.58, drop: 5.66, wall: 8.7, chops: [9.75, 10.6], safe: 14.05 },
+    marks: { line: 1.95, floor: 3.05, back: 3.58, drop: 5.66, wall: 8.7, chops: [9.75, 10.6], apron: 12.72, safe: 14.05 },
   };
   function outsideScript(length) {
     const spare = Math.max(0, length - outside.length);
@@ -896,7 +896,7 @@
           }
         } else if (key === "outside") {
           const { knots, at } = outsideScript(total);
-          const { line, floor, back, drop, wall, chops, safe } = outside.marks;
+          const { line, floor, back, drop, wall, chops, apron, safe } = outside.marks;
           hit(at(line) / total, offense, "clothesline");
           for (const chop of chops) hit(at(chop) / total, offense, "chop");
           cue(start + at(floor), "thud");
@@ -907,6 +907,12 @@
           cue(start + at(wall) + 0.06, "crowd", { heat: 0.9 });
           cue(start + at(safe), "crowd", { heat: 0.7 });
           script = { knots, wall: at(wall) / total, safe: at(safe) / total };
+          // The fifth book drives them into the side of the ring on the way back.
+          if (m.context?.moves >= 5) {
+            script.apron = at(apron) / total;
+            cue(start + at(apron), "slam");
+            cue(start + at(apron) + 0.05, "crowd", { heat: 0.8 });
+          }
           // No count-out, no count. Otherwise it is even, starts once both are
           // down there and would reach nine just after the second is back in.
           if (!/no dq|hardcore|last man standing|falls count anywhere/i.test(m.format)) {

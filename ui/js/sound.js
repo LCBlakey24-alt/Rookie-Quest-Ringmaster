@@ -175,6 +175,23 @@
       noise(ctx, {start: start + 0.008, length: 0.32, gain: 0.68, low: 108, high: 1460, swell: 0.004});
       tone(ctx, {start: start + 0.029, freq: 79, to: 41, length: 0.65, gain: 0.54});
     },
+    // A screen at ringside splits, and if it gives out the pieces come down after.
+    crack(ctx, { broken = false } = {}) {
+      const start = ctx.currentTime;
+      noise(ctx, { start, length: 0.05, gain: 0.5, low: 1900, high: 8200, swell: 0.001 });
+      noise(ctx, { start: start + 0.03, length: 0.16, gain: 0.24, low: 2600, high: 9000, swell: 0.002 });
+      tone(ctx, { type: "triangle", freq: 1480, to: 620, start, length: 0.07, gain: 0.12 });
+      if (!broken) return;
+      noise(ctx, { start: start + 0.05, length: 0.5, gain: 0.34, low: 1500, high: 7800, swell: 0.01 });
+      for (let i = 0; i < 6; i++)
+        tone(ctx, {
+          freq: 2300 + ((i * 787) % 1900),
+          to: 1500 + ((i * 431) % 900),
+          start: start + 0.2 + 0.085 * i + 0.03 * (i % 2),
+          length: 0.09,
+          gain: 0.05,
+        });
+    },
     count(ctx) {
       // A short, hollow canvas slap for a contested fall.
       tone(ctx,{freq:165,to:61,start:ctx.currentTime,length:.18,gain:.43});

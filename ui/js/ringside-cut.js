@@ -57,6 +57,8 @@
     const include = (wanted) => {
       if (!selected.some(wanted)) choose(wanted);
     };
+    // Whatever breaks in a match is seen to break.
+    for (const at of full.breaks ?? []) include((b) => at >= b.start && at < end(b));
     include((b) => b.attempt?.counts);
     include((b) => b.attempt && !b.attempt.counts);
     include(swing);

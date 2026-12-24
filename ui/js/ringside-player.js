@@ -144,19 +144,23 @@
       length.add(new Option("TV cut", "tv"), 0);
       length.value = "tv";
     }
+    // What the matches do to the electronic boards, over the whole card.
+    const whole = (i) => (full[i] ??= M.program(list[i], true));
+    const boards = window.RingsideBreaks?.night(list, { ...show, venueTier }, whole);
+    const heard = [];
     let schedule,
       chaptersFor,
       chaptersIn3D,
       cueIndex = 0;
     function loadProgram(i) {
-      const whole = () => (full[i] ??= M.program(list[i], true));
+      const told = () => (heard[i] ??= boards?.heard(whole(i), i) ?? whole(i));
       const next =
         i < 0
           ? titles
           : length.value === "tv"
-            ? (cuts[i] ??= window.RingsideCut.program(list[i], whole()))
+            ? (cuts[i] ??= window.RingsideCut.program(list[i], told()))
             : length.value === "full"
-              ? whole()
+              ? told()
               : short[i];
       if (schedule === next) return;
       schedule = next;
@@ -283,6 +287,13 @@
       const frame = replay ? replay.source.at(replay.time) : schedule.at(time);
       if (replay) frame.replay = true;
       const sample = { ...frame };
+      if (boards) {
+        // Highlights are too short for a match to break anything of its own.
+        const now = length.value === "short" ? -1 : sample.time;
+        sample.boards = boards.at(index, now);
+        const line = sample.desk && boards.line(index, now);
+        if (line) sample.desk = { ...sample.desk, line, view: line };
+      }
       if (use3D && cover.value !== "auto" && !(sample.beat?.attempt && sample.beat.form))
         sample.coverStyle = cover.value;
       if (use3D && scripted) sample.scriptedLandings = true;

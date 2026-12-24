@@ -1574,7 +1574,7 @@ export function venue(scene, show) {
   const barrier = productionModules.includes("led-barricade")
     ? "screens"
     : { local: "rails", touring: "printed", national: "printed" }[brand.level];
-  barricades(set, room, barrier);
+  const faces = barricades(set, room, barrier);
   const light = stageLight(scene, look);
   const floors = (room.design.ramp === "high" ? raisedWalk : runway)(scene, room, set, light, feed);
   // What stands on the stage takes its height from there.
@@ -1702,6 +1702,8 @@ export function venue(scene, show) {
     },
     // The screens on the ring itself, for whoever builds the ring.
     display: board,
+    // The lit panels of the barricade.
+    faces,
     // The small picture has no display pass to bring the house lights down, so
     // there the crowd is drawn dimmer instead.
     dimmed(full) {

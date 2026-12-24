@@ -923,7 +923,7 @@ Three more slams share the powerbomb's place in a match. All are authored keyfra
 | `moves: 2` | Pop-up, driver, cutter | Classic, spinebuster, cutter |
 | `moves: 3` and later | As book 2 | As book 2 |
 
-The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows), the [rope runs](#rope-runs), the [charges into the corner](#into-the-corner) and the [time on the mat](#time-on-the-mat). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. The length of the match, the finish, the results and saves are the same in every book; the chapter title, caption and picture are what change. In the first four books each chapter also starts at the same time. The fifth moves the chapters in between, because a wrestler who stays down takes their time out of the match. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
+The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows), the [rope runs](#rope-runs), the [charges into the corner](#into-the-corner), the [time on the mat](#time-on-the-mat) and the [boards that break](#boards-that-break). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. The length of the match, the finish, the results and saves are the same in every book; the chapter title, caption and picture are what change. In the first four books each chapter also starts at the same time. The fifth moves the chapters in between, because a wrestler who stays down takes their time out of the match. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
 **Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
@@ -1052,7 +1052,7 @@ Some full matches spill out of the ring. The attacker clotheslines the opponent 
 | **Going out** | The attacker leans on the ropes to look, turns, steps out between them on to the apron and drops to the floor. The referee comes across. |
 | **The count** | It starts when both are on the floor. The referee's arm comes down on each number and the caption shows it. |
 | **The barricade** | Pulled up by the neck and shoulder, shoved with both hands, back first into the wall with the arms thrown over it. Two chops across the chest. |
-| **Back in** | Marched to the apron by the neck, rolled in under the bottom rope, with the attacker behind them. Both are up again before nine would be called. |
+| **Back in** | Marched to the apron by the neck, driven into the side of the ring (from move book 5), rolled in under the bottom rope, with the attacker behind them. Both are up again before nine would be called. |
 
 **Which matches show it.** Only shows booked under move book 4 or later, so archived reports keep the match they were watched with. A match has one at most. Over 200 booked weeks, 35% of matches between a technical and a quick wrestler had one, 60% with one brawler and 86% with two. In a Hardcore Match it was 87%, and there the referee does not count. Tag, cage, ladder and squash matches and battle royals never leave the ring. It takes the time of two ordinary exchanges. The booked winner, the finish and the length of the match do not change.
 
@@ -1061,6 +1061,25 @@ Some full matches spill out of the ring. The attacker clotheslines the opponent 
 Known limits: every fight at ringside is this one, or its mirror image over the other near ropes. Nobody is counted out here. With capsules round the bones over four build pairings, a hand goes up to 6 cm into the other wrestler in the shove. The attacker's own forearms pass up to 14 cm into their trunk while they duck through the ropes. Tag partners use the same steps. It was checked in headless software WebGL, not on a graphics card.
 
 `tests/browser/ringside-fight.test.cjs` checks which matches have one, that nothing else changes, the count, the floor, apron and barricade, planted boots, each blow, clear heads, shuffled seeks and both cameras for four build pairings from both corners. With the server running, `node tests/browser/ringside-fight.cjs` books one from the management screens and checks every camera, the captions, the still cards and that nothing is saved.
+
+### Boards that break
+
+An electronic barricade, apron or ring post is a screen, and a body thrown into it leaves a mark. The first hard hits crack that section: the picture runs on behind the cracks, a little out of place, with some lamps dead. More hits on the same section break it: there is a hole with the circuit boards behind it, small pieces fly and lie on the floor, and a few sparks go out. **It stays that way for the rest of the card.** What breaks in the first match is still broken in the main event, and a cracked section is easier to finish off. In **World shows**, watch **Drums of War** from the first match.
+
+| What hits it | How hard |
+| --- | --- |
+| Thrown into the barricade | The hardest. It cracks the section, and the next one on the same spot usually breaks it |
+| Driven into the side of the ring | New in the [fight at ringside](#fight-at-ringside): before they are rolled back in, the opponent is run into the apron |
+| Shoulder or chest into the post | When a [charge into the corner](#into-the-corner) finds nobody there |
+| A splash in the corner, or a chop against the barricade | A little each time |
+
+**Which shows.** Only those that have the electronic boards, bought or hired, and only the kind they have. A printed barricade, a cloth apron and a plain post do not break. Shows booked under move book 5 or later and **World shows** have it; archived reports keep their boards whole. Over 210 nights of the ready-made shows with such boards, 188 ended with at least one marked. They had 96 broken sections between them (65 posts, 30 barricade, 1 apron) and 310 cracked ones.
+
+**It is only seen and heard.** Nothing is saved, no wrestler is hurt by it, the equipment is whole again at the next show and there is no bill. The commentary calls a new crack or break, there is a sound for each, and **TV cut** keeps the exchange that did the worst of it. **Highlights** shows what earlier matches left and breaks nothing itself. With reduced motion the section is simply broken: no pieces fly and there are no sparks.
+
+`ringside-breaks.js` works the damage out from the resolved matches of the card, in order. The luck in it comes from the match and the moment, so opening the matches in any order gives the same boards. `ringside-cracks.mjs` draws it: one patch over each spot that can be hit, with the board's own picture in it. `tests/browser/ringside-breaks.test.cjs` checks that nothing mends during a card, that older books and shows without the boards are untouched, that a TV cut shows a break, that the cracks are where the body hits in 16, 18 and 20 feet and for all three barricades, that the pieces land and lie still, and that any moment gives the same picture. With the server running, `node tests/browser/ringside-breaks.cjs` watches a ready-made show over two matches, with and without reduced motion.
+
+Known limits. There are six spots: two on the barricade, two on the apron and two posts, because that is where the fights go. The pieces are swept up between matches. Main screens, the ramp and the announcers' desk do not break. On a post the damage is small from the Broadcast camera. Drawing it made no measurable difference in headless software WebGL, 733 ms a picture against 746 without; it was not checked on a graphics card.
 
 ### Standing pop-up (viewer only)
 

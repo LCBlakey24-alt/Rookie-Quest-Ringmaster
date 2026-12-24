@@ -13,6 +13,7 @@ import { keyShadows } from "./ringside-keylight.mjs";
 import { floorLens, ringsideLens } from "./ringside-lens.mjs";
 import { broadcastShot } from "./ringside-broadcast.mjs";
 import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
+import { breakage } from "./ringside-cracks.mjs";
 import { loadBrand } from "./show-brands.mjs";
 import { ringKit, stairSpots } from "./ringside-ring.mjs";
 import { useFloorPlan } from "./hall-plan.mjs";
@@ -472,7 +473,18 @@ export function arena(show) {
     set.skirt.hide();
     sideScreens(platform, house.display);
   }
-  if (house.productionModules.includes("led-posts")) set.dress(postScreens(platform, house.display));
+  const posts = house.productionModules.includes("led-posts") ? postScreens(platform, house.display) : null;
+  // The marks the matches leave on all of those. They fade with a post.
+  const damage = breakage({
+    hall,
+    platform,
+    display: house.display,
+    faces: house.faces,
+    apron: house.productionModules.includes("led-apron"),
+    posts,
+    turn: eighth,
+  });
+  if (posts) set.dress(posts);
   else if (set.cover) set.dress(postCovers(platform, set.cover(), 0x141a26));
   scene.background = hall.background;
   scene.fog = hall.fog;
@@ -633,6 +645,7 @@ export function arena(show) {
       pyro: null,
       aim: null,
     };
+    damage.show();
     house.animate(s, 0.5, null, cue, { under: { card: "title", s: 9 }, over: null, weight: 0 });
     zoom(view.lens);
     camera.near = 0.3;
@@ -673,6 +686,7 @@ export function arena(show) {
     screen.dataset.showing = card.card;
     screen.dataset.action = "opening";
     screen.dataset.shot = "opening";
+    damage.show();
     house.animate(s, 0.75 + 0.25 * glow, null, cue, { under: card, over: null, weight: 0 });
     const view = openingView(room, house.screenTop, pyrotechnics.size, s, allowShake);
     zoom(view.lens);
@@ -849,6 +863,8 @@ export function arena(show) {
       sponsor: m.presenter ? 2 : +Boolean(show.ringSponsor?.name || Object.keys(show.sponsors ?? {}).length),
     });
     screen.dataset.showing = (reel.weight < 0.5 ? reel.under : (reel.over ?? reel.under)).card;
+    damage.show(sample?.boards, allowShake);
+    screen.dataset.broken = (sample?.boards ?? []).map(({ id, stage }) => id + "/" + stage).join(" ");
     house.animate(clock, walk ? 0.83 : practice ? 0.04 : heat, sample, cue, reel);
     const parted = pair ? gaps(m, sample?.since ?? t - M.tagAt, finale?.entry) : [];
     set.stretch(action, m, t, sample, parted);
