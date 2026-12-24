@@ -1,0 +1,29 @@
+name: Ringmaster screenshot proof
+on:
+  push:
+    branches:
+      - dot/ringmaster-screenshot-proof-20261224
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Capture actual candidate screenshots
+        run: |
+          python3 -m http.server 3000 > /tmp/ringmaster-server.log 2>&1 &
+          RINGMASTER_URL=http://127.0.0.1:3000/ui/ node scripts/capture-one-screen.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ringmaster-one-screen-actual
+          path: screenshots-proof/
+          if-no-files-found: error
+          retention-days: 2
