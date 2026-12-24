@@ -203,13 +203,13 @@ test("what a barricade and the posts are made of goes with the size of the compa
       );
       assert.equal(house.brand.level, level);
       assert.equal(house.barrier, level === "local" ? "rails" : "printed", brand);
-      const [logo, words] = ["logo", "words"].map((name) =>
+      const [logo, ...words] = ["logo", "sponsor", "match"].map((name) =>
         scene.getObjectByName("Printed barricade " + name),
       );
       assert.ok(logo, `${brand} has its logo at ringside`);
       // Bare rails have a banner here and there, and padded ones are covered all the way round.
-      assert.equal(!!words, level !== "local", brand);
-      for (const mesh of [logo, words].filter(Boolean)) {
+      for (const banner of words) assert.equal(banner.visible, level !== "local", brand);
+      for (const mesh of [logo, ...words]) {
         const at = corners(T, mesh),
           along = mesh.geometry.attributes.uv;
         for (let i = 0; i < at.length; i += 4) {

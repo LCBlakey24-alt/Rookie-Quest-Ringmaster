@@ -11,6 +11,7 @@
   Styles:
     default   - the board's default card every week, home arena, standard tickets
     sponsored - default card, two presented segments and a ring sponsor
+    ringside  - default card, every sponsor who asks for a place at ringside
     cheap     - community hall, value tickets
     premium   - civic centre, premium tickets, sponsors
   Every style signs a TV deal when the network offers one.
@@ -89,6 +90,7 @@ async function play(browser, style) {
       // Every style signs a TV deal when one is offered, as a player would.
       if (RingmasterTv.offer().available) RingmasterTv.accept();
       const date = RingmasterCalendar.dateFor(week);
+      if (style === "ringside") RingmasterSponsors.offers(date).forEach(({ place, sponsor }) => RingmasterSponsors.accept(date, place, sponsor.id));
       if (!date.special) {
         if (style === "cheap") RingmasterCalendar.setPlan(week, { venue: "hall", price: "value" });
         if (style === "premium") RingmasterCalendar.setPlan(week, { venue: "civic", price: "premium" });

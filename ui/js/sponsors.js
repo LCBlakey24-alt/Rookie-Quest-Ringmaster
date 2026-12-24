@@ -254,6 +254,17 @@
     return out;
   }
 
+  // What has been sold for a date and what is still on the table, by place and in
+  // the order of PLACES: [{ place, sponsor, accepted }]. A deal already made stays
+  // on the list whatever has happened to the company since.
+  function atRingside(date) {
+    const deals = sold(date.week),
+      asking = new Map(offers(date).map(({ place, sponsor }) => [place, sponsor]));
+    return ASKED.map((place) => ({ place, sponsor: deals[place] ?? asking.get(place), accepted: Boolean(deals[place]) })).filter(
+      ({ sponsor }) => sponsor,
+    );
+  }
+
   // Takes an offer for a date that has not run, or turns it down again with "".
   function accept(date, place, id) {
     const week = Number(date.week);
@@ -382,6 +393,7 @@
     onRing,
     setRing,
     offers,
+    atRingside,
     accept,
     sold,
     placed,

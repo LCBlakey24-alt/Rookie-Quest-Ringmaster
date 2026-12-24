@@ -18,7 +18,14 @@ const window = {
 };
 const context = vm.createContext({ window, console, localStorage: window.localStorage });
 window.window = window;
-for (const file of ["world-art", "arena-layout", "ringmaster-state", "ringmaster-sim", "world-shows"])
+for (const file of [
+  "world-art",
+  "arena-layout",
+  "ringmaster-state",
+  "ringmaster-sim",
+  "sponsors",
+  "world-shows",
+])
   vm.runInContext(read(`ui/js/${file}.js`), context, { filename: file });
 const World = vm.runInContext("RingmasterWorld", context);
 const { RingmasterShows: Shows, RingmasterArenaLayout: Layout } = window;
