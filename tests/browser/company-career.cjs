@@ -45,6 +45,10 @@ const shots = process.env.COMPANY_SCREENSHOTS;
         hall: c.dataset.hall,
         stage: c.dataset.stage,
         ring: c.dataset.ringStyle,
+        mat: c.dataset.mat,
+        brand: c.dataset.brand,
+        barrier: c.dataset.barrier,
+        modules: c.dataset.productionModules,
       }));
       await picture(label);
       await page.click("#returnReport");
@@ -89,14 +93,25 @@ const shots = process.env.COMPANY_SCREENSHOTS;
       names.join(" | "),
     );
     assert.ok(!/Raven Blade|Victor Kane|Kayla Stone/.test(card + names), "no founders on the board");
+    await page.waitForSelector("#ringChoice");
     assert.equal(await page.inputValue("#ringChoice"), "velvet");
+    assert.equal(await page.inputValue("#matChoice"), "white");
+    assert.equal(await page.isChecked("#logoChoice"), false);
     assert.equal(await page.textContent("#stageName"), await stageName(page, company.weekly.arena.stage));
+    // A company known all over the country owns its electronic ring and barricade.
+    const ownLook = {
+      mat: "white border",
+      brand: "GB",
+      barrier: "screens",
+      modules: "stage-lamps,main-screen,led-apron,led-posts,led-barricade",
+    };
     await go(report);
     assert.match(await page.innerText("body"), /RBW Ruckus/);
     assert.deepEqual(await watch("weekly"), {
       hall: "brick",
       stage: company.weekly.arena.stage,
       ring: "velvet",
+      ...ownLook,
     });
     await page.click("#advanceWeek");
     await page.waitForURL("**/campaign_dashboard.html");
@@ -113,15 +128,27 @@ const shots = process.env.COMPANY_SCREENSHOTS;
       await page.locator("#ppvEdition option:checked").textContent(),
       new RegExp(`^${company.first.name} · Royal British Wrestling$`),
     );
+    await page.waitForSelector("#ringChoice");
     await page.selectOption("#ringChoice", "steel");
-    assert.match(await page.textContent("#ringNote"), /steel ropes/);
+    assert.match(await page.textContent("#ringNote"), /steel ropes/i);
+    // A plain black mat with a border and the company's logo on it.
+    await page.selectOption("#matChoice", "black");
+    await page.selectOption("#edgeChoice", "border");
+    await page.check("#logoChoice");
+    assert.match(
+      await page.getAttribute("#matPicture", "aria-label"),
+      /faded black mat, border, with the logo/,
+    );
+    await picture("mat");
     await go(report);
     assert.match(await page.innerText("body"), new RegExp(company.first.name));
     const event = await watch("event");
     assert.deepEqual([event.stage, event.ring], [company.first.arena.stage, "steel"]);
+    assert.deepEqual([event.mat, event.brand], ["black border logo", "GB"]);
     await page.click("#advanceWeek");
     await page.waitForURL("**/campaign_dashboard.html");
     await go(board);
+    await page.waitForSelector("#ringChoice");
     assert.equal(await page.inputValue("#ringChoice"), "velvet", "next week is the weekly show again");
 
     // Finished shows keep the look they had, and the whole career moves in one file.
@@ -130,6 +157,7 @@ const shots = process.env.COMPANY_SCREENSHOTS;
       hall: "brick",
       stage: company.weekly.arena.stage,
       ring: "velvet",
+      ...ownLook,
     });
     const same = await page.evaluate(() => {
       const save = RingmasterState.exportPrototypeSave(),

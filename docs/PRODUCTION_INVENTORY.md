@@ -15,7 +15,7 @@ levels and the per-show crew/equipment packages:
 | Standing area by the ramp (`fence`) | Community hall | $5,600 | $700 | +0.4 |
 | Electronic ring aprons (`led-apron`) | Home arena | $25,600 | $3,200 | +1.5 |
 | Electronic ring posts (`led-posts`) | Home arena | $14,400 | $1,800 | +0.8 |
-| Electronic barricade (`led-barricade`) | Special event arena | $48,000 | $6,000 | +2 |
+| Electronic barricade (`led-barricade`) | Home arena | $48,000 | $6,000 | +2 |
 
 Hire costs match the Arena Workshop's estimates, and buying costs eight hires.
 Points from several modules add up to one decimal place.
@@ -32,6 +32,12 @@ and contributes the displayed presentation points when used. A smaller booked
 venue can invalidate a reservation; Run and Watch are blocked until it is
 removed or the venue upgraded. Selecting an independent arena design cannot
 override the financial venue.
+
+A [ready-made company](WORLD_SHOWS.md#equipment) you take over already owns some of
+these. They are recorded as owned at a cost of $0, and `house.equipment` in the
+brand profile lists them. They go to every show with room for them until you
+remove them from that show. Equipment you buy yourself is still chosen week by
+week.
 
 The optional version-1 `ringmaster_production_inventory` save section stores
 stable owned IDs and purchase week/cost plus current dated reservations.
@@ -69,10 +75,14 @@ of the printed cloth, and the on-air credit stays.
 **Electronic ring posts** put a screen on the outside of all four posts, from the
 floor to the top. Names and faces run up them.
 
+A show without electronic posts has printed covers on them, or bare steel posts
+if it is a small company.
+
 **Electronic barricade** is one screen all the way round the inside of the
 barricade and up both sides of the ramp. It follows the circle, hexagon or
 rounded square chosen on the booking board, and one message carries on from
-panel to panel. The only break is at the ramp.
+panel to panel. The only break is at the ramp. Without it, the barricade is padded
+and printed in the company's colours, or bare steel rails for a small company.
 
 **Over-ring lighting frame** is a square truss turned to match the ring, hung
 from the roof on cables. The Workshop preview stands the same frame on posts.

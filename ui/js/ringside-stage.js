@@ -432,7 +432,7 @@
       for (const shot of shots) image(shot.file || shot.sheet);
       canvas.dataset.scene = use3D ? "loading" : "cards";
       if (!use3D) return;
-      context ??= import("./ringside-arena.mjs").then((mod) => mod.arena(show)).catch(() => null);
+      context ??= import("./ringside-arena.mjs").then((mod) => mod.open(show)).catch(() => null);
       context
         .then(async (a) => {
           if (!a || request !== version) return null;

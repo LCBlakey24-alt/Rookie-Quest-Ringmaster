@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 // The printed ring apron: one piece of artwork for each sponsor on the list,
 // which side of the ring it hangs on, and the opening shot that shows it.
-const art = () => import("../../ui/js/ringside-apronart.mjs");
+const art = () => import("../../ui/js/ring-art.mjs");
 function brands() {
   const context = { window: { RingmasterState: { getShowHistory: () => [] } } };
   vm.runInNewContext(fs.readFileSync(require.resolve("../../ui/js/sponsors.js"), "utf8"), context);
@@ -38,10 +38,13 @@ function recorder() {
       });
     },
   };
-  for (const name of ["translate scale fillRect beginPath moveTo lineTo arc fill stroke"]
-    .join(" ")
-    .split(" "))
+  const quiet =
+    "translate scale rotate transform rect roundRect clip strokeRect clearRect fillRect beginPath closePath";
+  for (const name of `${quiet} moveTo lineTo arc ellipse quadraticCurveTo bezierCurveTo setLineDash fill stroke`.split(
+    " ",
+  ))
     ctx[name] = () => {};
+  ctx.strokeText = () => {};
   return { ctx, drawn, depth: () => depth };
 }
 
@@ -124,7 +127,14 @@ test("each panel prints the sponsor's name and slogan inside its lettering", asy
   assert.deepEqual(twoLines("Solo"), ["Solo"]);
   const { ctx, drawn } = recorder();
   printPromotion(ctx, panel.width, panel.height, { name: "NORTH STAR", accent: "#d4af37" });
-  assert.equal(drawn[0].text, "NORTH STAR");
+  // The name of the show between the promotion's initials.
+  assert.deepEqual(
+    drawn
+      .slice(0, 3)
+      .map((d) => d.text)
+      .sort(),
+    ["NORTH STAR", "NS", "NS"],
+  );
 });
 
 test("a sponsor takes every other side, whatever the ring's shape", async () => {

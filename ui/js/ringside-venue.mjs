@@ -7,6 +7,8 @@ import { inSection, seating, spectators, standers, standRow } from "./ringside-c
 import { barricade, barricadeFor, facing, reach, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { barricades, ringside } from "./ringside-barricade.mjs";
 import { grandstands, wallSpots } from "./ringside-bowl.mjs";
+import { printBarrier } from "./ring-art.mjs";
+import { brandOf } from "./show-brands.mjs";
 import { bowl, longRamp, stadium, stadiumPlan } from "./ringside-stadium.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
 import { stagePlan } from "./stage-plan.mjs";
@@ -636,6 +638,13 @@ function scenery(scene) {
     place(panels, x, y, z, width, height, 1, white, angle, 0, roll);
     runs.push(along);
   };
+  // Printed cloth or vinyl, by the name of its artwork. A narrow piece is cut
+  // from the middle of the print, never squeezed.
+  const prints = new Map();
+  const print = (name, x, y, z, width, height, angle) => {
+    if (!prints.has(name)) prints.set(name, []);
+    prints.get(name).push([x + origin.x, y + origin.y, z + origin.z, width, height, angle]);
+  };
   // A board that stands alone and shows one line at a time.
   const boards = [];
   const plate = (x, y, z, width, height, angle) =>
@@ -646,12 +655,31 @@ function scenery(scene) {
   const glow = (x, y, z, w, h, d, color, angle = 0) => place(glows, x, y, z, w, h, d, color, angle);
   const stepLight = (x, y, z, angle) => place(steps, x, y, z, 0.13, 0.05, 0.03, 0xb98a55, angle);
   const edgeLight = (x, y, z, color, pitch) => place(chase, x, y, z, 0.217, 0.021, 0.113, color, 0, pitch);
-  function finish(ribbon, cloth, sign) {
+  function finish(ribbon, cloth, sign, artwork) {
     instances(batch, new T.BoxGeometry(), new T.MeshBasicMaterial());
     instances(walls, new T.PlaneGeometry(), new T.MeshBasicMaterial());
     const row = new T.PlaneGeometry();
     row.setAttribute("along", new T.InstancedBufferAttribute(Float32Array.from(runs), 1));
     instances(panels, row, ribbon).name = "Ribbon boards";
+    for (const [name, list] of prints) {
+      const { map, shape } = artwork(name);
+      const at = [], uv = [], index = [];
+      list.forEach(([x, y, z, width, height, angle], i) => {
+        const half = Math.min(0.5, width / height / shape / 2);
+        for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          at.push(x + Math.cos(angle) * u * width / 2, y + v * height / 2, z - Math.sin(angle) * u * width / 2);
+          uv.push(0.5 + u * half, 0.5 + v / 2);
+        }
+        index.push(...[0, 1, 2, 0, 2, 3].map((k) => 4 * i + k));
+      });
+      const cloths = new T.BufferGeometry();
+      cloths.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+      cloths.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      cloths.setIndex(index);
+      const hung = new T.Mesh(cloths, new T.MeshBasicMaterial({ map, color: 0xb4b4b4 }));
+      hung.name = "Printed barricade " + name;
+      scene.add(hung);
+    }
     for (const [at, width, height, angle] of boards) {
       const face = new T.Mesh(new T.PlaneGeometry(width, height), sign(width, height));
       face.name = "Message board";
@@ -670,7 +698,7 @@ function scenery(scene) {
     if (glows.length) instances(glows, new T.BoxGeometry(), strip).name = "House lamps";
     return { lights, glow: halo };
   }
-  return { box, wall, panel, plate, curtain, flare, glow, edgeLight, stepLight, finish, from };
+  return { box, wall, panel, print, plate, curtain, flare, glow, edgeLight, stepLight, finish, from };
 }
 
 // A fieldhouse hangs pennant banners from the top of its walls, cut to a
@@ -1513,7 +1541,11 @@ export function venue(scene, show) {
   let sky = null;
   if (room.outdoors) sky = stadium(scene, room, set, { surface, shaft, board });
   else grandstands(scene, room, set);
-  barricades(set, room, productionModules.includes("led-barricade"));
+  const brand = brandOf(show);
+  const barrier = productionModules.includes("led-barricade")
+    ? "screens"
+    : { local: "rails", touring: "printed", national: "printed" }[brand.level];
+  barricades(set, room, barrier);
   const light = stageLight(scene, look);
   const floors = (room.design.ramp === "high" ? raisedWalk : runway)(scene, room, set, light, feed);
   // What stands on the stage takes its height from there.
@@ -1559,6 +1591,12 @@ export function venue(scene, show) {
   const front = screenMaterial(feed.screen("ribbon"), { level: 0.72, pitch: 0.014, ribbon: true });
   const { lights, glow } = set.finish(front, look.cloth, (width, height) =>
     screenMaterial(feed.screen(width / height), { level: 0.78, size: [width, height], pitch: 0.012 }),
+    (name) => {
+      const design = { name: show.name.toUpperCase(), accent: show.colour || "#d4af37", second: show.second, brand };
+      const map = surface(1024, 416, (c, w, h) => printBarrier(c, w, h, design, name === "logo"));
+      map.anisotropy = 4;
+      return { map, shape: 1024 / 416 };
+    },
   );
   glow.base.value.setRGB(...look.lamp);
   const fire = motion ? pyro(stage, room) : null;
@@ -1585,6 +1623,8 @@ export function venue(scene, show) {
   };
   return {
     tier,
+    brand,
+    barrier,
     restage,
     places: stagePlaces(room, main),
     look,

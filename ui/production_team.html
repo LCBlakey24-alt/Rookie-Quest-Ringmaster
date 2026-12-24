@@ -27,7 +27,7 @@
   </section>
   <section class="panel gold">
     <h2>Extra production modules</h2>
-    <p class="small">Supplemental equipment, separate from the package above and Touring upgrades. Buy permanently with fictional campaign funds, or reserve a one-show hire payable only when the show settles. Choose which owned modules to use each week. Reserved modules are recorded for the show presentation.</p>
+    <p class="small">Supplemental equipment, separate from the package above and Touring upgrades. Buy permanently with fictional campaign funds, or reserve a one-show hire payable only when the show settles. Choose which owned modules to use each week. A company you took over takes its own equipment to every show that has room for it, unless you remove it. Reserved modules are recorded for the show presentation.</p>
     <p id="moduleQuote" role="status"></p>
     <p id="moduleStatus" role="status"></p>
     <div class="grid" id="moduleInventory"></div>
@@ -117,13 +117,13 @@ const Inventory = window.RingmasterProductionInventory;
 const money = amount => "$" + amount.toLocaleString("en-US");
 function renderInventory(){
   const data = Inventory.read(), date = RingmasterCalendar.dateFor(State.getWeek()),
-    modes = data.plan?.week === date.week ? data.plan.modes : {}, preview = Inventory.preview(date),
+    modes = Inventory.modes(date), house = State.getHouse()?.equipment || [], preview = Inventory.preview(date),
     cash = State.getCampaignState().cash;
   document.getElementById("moduleQuote").textContent =
     `Week ${date.week} · ${date.venue} · Bank ${money(cash)} · Extra hire ${money(preview.hireCost)} · Presentation +${preview.rating}. ${preview.problems.join(" ")}`;
   document.getElementById("moduleInventory").innerHTML = Object.values(Inventory.modules).map(item=>{
     const owned = Object.hasOwn(data.owned, item.id), fit = Inventory.fits(date, item.id), mode = modes[item.id];
-    const status = owned ? "Owned permanently" : "Not owned";
+    const status = !owned ? "Not owned" : house.includes(item.id) ? "The company's own, used at every show it fits" : "Owned permanently";
     const lock = fit ? "" : Inventory.problem(date, item.id);
     return `<article class="card" data-module="${item.id}"><h3>${item.name}</h3>
       <p>${item.detail}</p>

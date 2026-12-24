@@ -28,9 +28,9 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
   fs.mkdirSync(folder, { recursive: true });
   for (const id of all.filter((show) => !only.length || only.includes(show))) {
     const picture = await page.evaluate(async (id) => {
-      const { arena } = await import("./js/ringside-arena.mjs");
+      const { open } = await import("./js/ringside-arena.mjs");
       const night = RingmasterShows.night(RingmasterShows.find(id), await RingmasterTalent.load());
-      const hall = arena(night.show),
+      const hall = await open(night.show),
         { rise, run } = hall.room;
       const large = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
       large.dataset.quality = "full";

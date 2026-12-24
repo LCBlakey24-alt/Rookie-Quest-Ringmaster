@@ -207,7 +207,12 @@ On the booking board, **Building and ringside** sets up the floor for a date. A 
 - **Barricade.** A circle, a hexagon or a rounded square. Every shape has a gap for the ramp, with a rail down each side of it, and posts where its panels meet. The seats, floor and grandstands follow the shape.
 - **Space.** From 2.8 to 5 metres between the ring and the barricade, in steps of 10 cm. The usual gap is 3.6 metres. The desks, seats, cameras and the [fight at ringside](#fight-at-ringside) move with it.
 
-- **Ring.** Eighteen looks for the canvas, ropes, pads and posts, from **Usual ring** to **Red earth** and **Night club**, in the show's colours. The canvas stays a middling tone in every one, so wrestlers and ropes are easy to see against it. `ui/js/ringside-ringlook.mjs` draws them.
+- **Ropes, pads and posts.** Eighteen looks, from **Usual ring** to **Hemp and timber** and **Night club**, in the show's colours.
+- **Mat.** Faded blue, faded black or greyish white. The mat is plain cloth with nothing written on it.
+- **Edge of the mat.** Plain, one line, two lines, a border or coloured corners.
+- **Logo.** Off unless you tick it. The company's logo is then printed in the middle of the mat, faded into the cloth. A promotion of your own has its initials.
+
+A picture of the ring from above shows the choice. `ui/js/ring-looks.mjs` holds the looks and `ui/js/ring-picker.mjs` the controls.
 
 Until something is chosen, the community hall and the arena have a hexagon and the home arena and civic centre a circle. A choice stays for later dates until it is changed. It is free, and changes no ticket sales, ratings or results. It is saved with the show, so an old show replays with the layout it had. Shows held before this change have no layout saved and replay with their venue's usual one, including the turned hall.
 
@@ -401,7 +406,7 @@ Known limits. The pyro is particles and streaks, not smoke or fire, and casts on
 
 ### Screens and wrestler videos
 
-Every screen in the building plays what a wrestling show would put on it, and none of them names the week. The main screen, the ribbons on the stage and stands, the message boards, the bell table and any [hired screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) follow one running order:
+Every screen in the building plays what a wrestling show would put on it, in the [company's own lettering, colours and pattern](WORLD_SHOWS.md#each-companys-design), and none of them names the week. The main screen, the ribbons on the stage and stands, the message boards, the bell table and any [hired screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) follow one running order:
 
 | When | What is on |
 | --- | --- |
@@ -429,7 +434,7 @@ Every wrestler used to walk out in ring gear, past the same black doorway, filme
 
 - **Clothes.** Most wrestlers wear something over their gear: a sleeveless vest, a biker jacket, a track jacket, a long coat, a hooded robe or a full robe, in leather, satin, velvet or cotton. The colours come from their own ring gear. About one in eleven walks out bare. The clothes are off when the bell rings.
 - **Cloth.** Long coats and robes swing with each stride, trail behind the walk and give way to the legs. The cloth keeps its length instead of stretching: it gives by at most 3 cm at the seam on the hips and half a millimetre below it. A champion's coat is cut wider at the waist to sit over the belt.
-- **The doorway.** The fieldhouse, arena and stadium have a light wall, and each wrestler has one of six soft designs on it: arches, shafts, columns, chevrons, smoke or a lattice. The school, hall and theatre keep their curtain and light it from the floor. Between entrances the doorway glows quietly in the show's colour. The winner's design comes back after the bell.
+- **The doorway.** The fieldhouse, arena and stadium have a light wall, and each wrestler has one of six soft designs on it: arches, shafts, columns, square frames, smoke or a lattice. The school, hall and theatre keep their curtain and light it from the floor. Between entrances the doorway glows quietly in the show's colour. The winner's design comes back after the bell.
 - **Colour on the body.** The stage colour catches the edges of the wrestler and their clothes, and fades as they reach the ring.
 - **Cameras.** Four ways to film the pose: from the front, from low down, circling round and from beside the ramp. Each eases into the walk. The camera now stops short of the ring. Before, it passed through the ropes at the end of the walk and a rope could cover the wrestler.
 
@@ -655,8 +660,8 @@ Known limits.
 
 Sell **Name on the ring** on the booking board and that sponsor's artwork hangs on the ring in every 3D match of the show.
 
-- **Artwork.** Each of the 40 invented sponsors has its own panel: an original emblem, the name, the slogan and the brand's colour. The panels are drawn in code by `ui/js/ringside-apronart.mjs`. There are no image files. A very bright brand colour becomes the lettering on dark cloth, so no apron outshines the canvas.
-- **Sides.** The sponsor takes two opposite sides, including the one that faces the main cameras. The promotion keeps the other two. A show without a ring sponsor has the promotion's own print on all four, as before.
+- **Artwork.** Each of the 40 invented sponsors has its own panel: an original emblem, the name, the slogan and the brand's colour. The panels are drawn in code by `ui/js/ring-art.mjs`. There are no image files. A very bright brand colour becomes the lettering on dark cloth, so no apron outshines the canvas.
+- **Sides.** The sponsor takes two opposite sides, including the one that faces the main cameras. The promotion keeps the other two. A show without a ring sponsor has the [promotion's own print](WORLD_SHOWS.md#each-companys-design) on all four.
 - **Opening shot.** After the title card, **Broadcast** holds on the whole ring for just over a second, with both near sides above the name strip. Then it pushes in and ends where it always did. The strip credits the ring sponsor for about two seconds, then shows the match type or title. Every match opens this way, with a sponsor or without. The match cards and the other cameras are unchanged.
 - **Replays.** The artwork comes from the sponsor payment saved with the show, so an old replay keeps its own sponsor whatever is sold later. If the brand is no longer on the list, the promotion's print is used.
 - **Elsewhere.** The booking board previews the chosen panel, the sponsor list shows all 40, and the [Arena Workshop](ARENA_WORKSHOP.md) tries them on any ring shape.

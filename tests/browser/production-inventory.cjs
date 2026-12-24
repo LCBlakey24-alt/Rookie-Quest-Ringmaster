@@ -60,8 +60,9 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await page.evaluate(()=>{window.__written.length=0});
       await page.locator("#timecode").evaluate(el=>{el.value=15.8;el.dispatchEvent(new Event("input"))});
       assert.equal(await canvas.getAttribute("data-shot"),"broadcast");
+      // Read the middle of that side, clear of the mat above it and the posts.
       const bell=await canvas.evaluate(c=>{
-        const d=c.getContext("2d").getImageData(560,430,330,60).data,sum=[0,0,0];
+        const d=c.getContext("2d").getImageData(600,470,240,60).data,sum=[0,0,0];
         for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)sum[k]+=d[i+k];
         let bright=0;
         for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])>150)bright++;
@@ -174,15 +175,14 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(second.ledger.filter(r=>r.id==="module-hire").length,1);
     assert.equal(await cash(),secondBefore+second.fallout.cash);
     await go(production);assert.equal((await current()).items.length,0);
-    // The electronic ring. Its barricade needs the special event's arena.
+    // The electronic ring.
     await action("led-apron","hire").click();
     await action("led-posts","hire").click();
-    assert.ok(await action("led-barricade","hire").isDisabled());
-    assert.match(await page.locator('[data-module="led-barricade"]').textContent(),/special event arena/i);
-    assert.equal((await current()).hireCost,5000);
+    await action("led-barricade","hire").click();
+    assert.equal((await current()).hireCost,11000);
     await go(board);assert.ok(await page.isEnabled("#runShow"));
     await go(report);
-    await watchModules("led-apron,led-posts","week-three-electronic");
+    await watchModules("led-apron,led-posts,led-barricade","week-three-electronic");
     await page.click("#advanceWeek");await page.waitForURL("**/campaign_dashboard.html");
     assert.equal(second.sponsors.lines.filter(l=>l.placement==="ring").length,1,"the ring is paid for once");
     // A later deal must not repaint an old show's ring.

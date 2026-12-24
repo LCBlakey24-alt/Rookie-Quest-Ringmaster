@@ -1,6 +1,7 @@
 // Screens on the ring itself: one along each side in place of the cloth, and a
 // column on every post from the floor to the top. Both are hired or bought
-// with the show's other equipment and carry the building's picture.
+// with the show's other equipment and carry the building's picture. A company
+// that can't run to screens on its posts has printed covers the same shape.
 import * as T from "../vendor/three/three.module.min.js";
 import { skirt } from "./ringside-apron.mjs";
 
@@ -23,6 +24,7 @@ export const postScreen = {
 };
 
 const housing = 0x0b0f17;
+const { wide } = postScreen;
 
 export function sideScreens(parent, display) {
   const group = new T.Group();
@@ -50,7 +52,7 @@ export function sideScreens(parent, display) {
 // The picture runs up a post, so each face is a strip of it on its end, taken
 // from as far up as the face starts. Narrow faces show the middle of the strip.
 function upright(width, from, to) {
-  const { wide, floor } = postScreen;
+  const { floor } = postScreen;
   const height = to - from;
   const geometry = new T.PlaneGeometry(width, height);
   const { uv } = geometry.attributes;
@@ -64,14 +66,21 @@ function upright(width, from, to) {
 }
 
 export function postScreens(parent, display) {
-  const { radius, top, deck, floor, wide, back, front, corner, thick } = postScreen;
-  const shell = new T.MeshPhongMaterial({ color: housing, shininess: 24 });
-  const face = display("post", [10 * wide, wide], 0.01);
+  return casing(parent, display("post", [10 * wide, wide], 0.01), housing, "Electronic post");
+}
+// `print` is the cover's artwork, on its side with the foot at the left.
+export function postCovers(parent, print, colour) {
+  return casing(parent, new T.MeshPhongMaterial({ map: print, shininess: 14 }), colour, "Padded post");
+}
+
+function casing(parent, face, colour, name) {
+  const { radius, top, deck, floor, back, front, corner, thick } = postScreen;
+  const shell = new T.MeshPhongMaterial({ color: colour, shininess: 24 });
   const posts = [];
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
     const post = new T.Group();
-    post.name = "Electronic post";
+    post.name = name;
     post.position.set(Math.sin(a) * radius, 0, Math.cos(a) * radius);
     post.rotation.y = a;
     // One flat screen on its housing, facing `turn` from straight out.
@@ -85,7 +94,7 @@ export function postScreens(parent, display) {
       const screen = new T.Mesh(upright(width, from, to), face);
       screen.position.set(x + u * 0.003, y, z + v * 0.003);
       screen.rotation.y = turn;
-      screen.name = "Electronic post screen";
+      screen.name = name + (name.startsWith("E") ? " screen" : " cover");
       post.add(box, screen);
     };
     const deep = front - back;

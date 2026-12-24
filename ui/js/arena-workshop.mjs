@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { apronPlan, hasArt, panel, printPanel } from "./ringside-apronart.mjs";
+import { apronPlan, hasArt, panel, printPanel } from "./ring-art.mjs";
 import { graphics } from "./show-graphics.mjs";
 import { TIERS, OPTIONS, PRESETS, available, presetOptions, layout, containMedia } from "./arena-kit.mjs";
 

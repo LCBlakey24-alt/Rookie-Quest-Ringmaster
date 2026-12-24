@@ -44,7 +44,7 @@ test("every country has a promotion of its own with a name, initials and a logo"
 });
 
 test("a ring style for every choice on the booking board, and no two promotions with the same ring", async () => {
-  const { ringStyles, ringLook } = await import(path.join(root, "ui/js/ringside-ringlook.mjs"));
+  const { ringStyles, ringLook } = await import(path.join(root, "ui/js/ring-looks.mjs"));
   assert.deepEqual([...ringStyles].sort(), plain(Layout.RINGS.map((r) => r.id)).sort());
   // Something nobody has heard of is the usual ring, never a broken one.
   const plainLook = (id, ...colours) => JSON.stringify(ringLook(id, ...colours));
@@ -330,7 +330,7 @@ test("a career of your own has the founders and the usual rivals, and a rebrand 
   const { State, take, Calendar, Territory } = careers();
   State.startCampaign({ brand_name: "Fictional Foundry", country: "US", starting_cash: 200000 });
   assert.equal(State.getHouse(), null);
-  assert.equal(State.showLook(), undefined);
+  assert.deepEqual(plain(State.showLook()), { promotion: "Fictional Foundry" }, "in the house colours");
   assert.equal(State.getRoster()[0].name, "Raven Blade");
   assert.deepEqual(plain(Calendar.dateFor(1).arena), { barricade: "circle", ringside: 3.6, hall: "brick" });
   assert.equal(Calendar.RIVALS[0], "American Wrestling Union");
@@ -339,10 +339,14 @@ test("a career of your own has the founders and the usual rivals, and a rebrand 
   assert.equal(State.getHouse(), null);
 
   const { house } = take("MX");
-  assert.deepEqual(plain(State.showLook()), { colour: house.colours[0], second: house.colours[1] });
+  const [colour, second] = house.colours,
+    own = { brand: "MX", promotion: "Lucha Nacional Mexicana" };
+  assert.deepEqual(plain(State.showLook()), { colour, second, ...own });
+  // A design from the Studio brings its colour. The logo and lettering stay the company's.
   assert.deepEqual(plain(State.showLook({ name: "Mine", colour: "#123456" })), {
     name: "Mine",
     colour: "#123456",
+    ...own,
   });
   const before = JSON.stringify(Territory.read());
   State.setBrandProfile({ brand_name: "A New Name", show_name: "A New Show" });
@@ -373,6 +377,8 @@ test("a save with a broken ready-made company is refused", () => {
     (h) => (h.rivals[1].roster[0] = h.rivals[0].roster[0]),
     (h) => (h.rivals[1].name = h.rivals[0].name),
     (h) => (h.country = 7),
+    (h) => (h.equipment = ["constructor"]),
+    (h) => (h.equipment = "led-posts"),
   ]) {
     const bad = plain(good),
       key = Object.keys(bad.keys).find((k) => bad.keys[k]?.house);

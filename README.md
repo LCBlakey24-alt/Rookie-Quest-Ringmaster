@@ -14,7 +14,7 @@ Start with the [opening month walkthrough](docs/SHOW_NIGHT.md). Edit the running
 
 ### Shows around the world
 
-Choose **Watch world shows** on the main menu to browse 20 companies and watch any of their 80 shows, or **Take over a brand** to run one with its own wrestlers, champion, stages and rivals. See [the companies and their shows](docs/WORLD_SHOWS.md).
+Choose **Watch world shows** on the main menu to browse 20 companies and watch any of their 80 shows, or **Take over a brand** to run one with its own wrestlers, champion, stages and rivals. Each company has its own lettering, pattern and equipment, from electronic rings for the biggest to bare posts and rails for the smallest. See [the companies and their shows](docs/WORLD_SHOWS.md).
 
 ### Plan a rivalry
 

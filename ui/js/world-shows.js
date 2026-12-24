@@ -1280,28 +1280,29 @@
     return event.main[0].length === 1 && left[0].length > 3 ? [singles, take(0, 2)] : [singles, take(0, 1)];
   }
 
-  // What is brought in for a night, on top of the building and the stage. It is
-  // the same equipment a career can hire, and only what fits the building.
-  const EQUIPMENT = Object.freeze({
-    weekly: Object.freeze(["stage-lamps", "led-apron"]),
-    first: Object.freeze(["stage-lamps", "main-screen", "led-apron", "led-posts"]),
-    second: Object.freeze(["stage-lamps", "main-screen", "over-ring", "led-barricade"]),
-    finale: Object.freeze([
-      "stage-lamps",
-      "main-screen",
-      "side-banners",
-      "over-ring",
-      "fence",
-      "led-apron",
-      "led-posts",
-      "led-barricade",
-    ]),
+  // What a company owns and takes to every show it fits. One known all over its
+  // country has electronic aprons, posts and a barricade. One that tours a few
+  // states has a big screen, with printed covers on its posts and barricade. A
+  // local one has bare posts and steel rails.
+  const WALL = ["stage-lamps", "main-screen"],
+    RING = ["led-apron", "led-posts"];
+  const OWNED = freeze({ national: [...WALL, ...RING, "led-barricade"], touring: WALL, local: [] });
+  // What it hires on top for a big night.
+  const HIRED = freeze({
+    national: {
+      first: ["side-banners"],
+      second: ["over-ring"],
+      finale: ["side-banners", "over-ring", "fence"],
+    },
+    touring: { second: ["fence"], finale: [...RING, "side-banners", "fence"] },
+    local: { second: ["stage-lamps"], finale: ["stage-lamps", "fence"] },
   });
 
   const NEEDS = { hall: "hall", home: "fieldhouse", civic: "theatre", special: "arena", stadium: "stadium" };
-  function equipment({ kind, tier }) {
+  function equipment({ kind, tier, country }) {
     const modules = window.RingmasterState.PRODUCTION_MODULES;
-    return EQUIPMENT[kind].filter(
+    const { size } = promotions[country];
+    return [...OWNED[size], ...(HIRED[size][kind] ?? [])].filter(
       (id) => TIERS.indexOf(tier) >= TIERS.indexOf(NEEDS[modules[id].minimumVenue]),
     );
   }
@@ -1351,6 +1352,7 @@
         .map((id) => ({ id, name: people.get(id)?.name ?? id, role: people.get(id)?.style })),
       show: {
         name: event.name,
+        brand: event.country,
         promotion,
         week,
         colour: colours[0],
@@ -1460,6 +1462,7 @@
         shows: Object.fromEntries(shows.map((s) => [s.kind, { name: s.name, arena: s.arena }])),
         regulars: [holder, hopeful, rest[0], champion, challenger].map(name),
         rivals,
+        equipment: [...OWNED[promotions[country].size]],
       },
       roster: order.map((id, i) => {
         const { popularity, morale, fatigue, momentum, notes: usual } = line(i),

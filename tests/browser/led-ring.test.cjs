@@ -27,7 +27,7 @@ async function setup(t) {
     venueTier,
     items: ids.map((id) => ({ id, mode: "hire" })),
   });
-  const build = (venueTier, ids, arena) => {
+  const build = (venueTier, ids, arena, more) => {
     const scene = new T.Scene();
     const show = {
       name: "North Star",
@@ -36,6 +36,7 @@ async function setup(t) {
       venueTier,
       arena,
       productionModules: manifest(venueTier, ids),
+      ...more,
     };
     return { scene, house: venue(scene, show) };
   };
@@ -182,8 +183,55 @@ test("an electronic barricade is one screen all the way round, whatever its shap
     assert.ok(joined >= boards.length - 3, `${barricade}: ${joined} joins for ${boards.length} panels`);
   }
   // A smaller building cannot hold it, whatever a manifest says.
-  assert.deepEqual(build("fieldhouse", ["led-barricade", "led-apron"]).house.productionModules, [
-    "led-apron",
+  assert.deepEqual(build("fieldhouse", ["led-barricade", "over-ring"]).house.productionModules, [
+    "led-barricade",
   ]);
   assert.deepEqual(build("hall", ["led-apron", "led-posts"]).house.productionModules, []);
+});
+
+test("what a barricade and the posts are made of goes with the size of the company", async (t) => {
+  const { T, led, build } = await setup(t);
+  const { ringKit } = await import("../../ui/js/ringside-ring.mjs");
+  const kinds = { US: "national", CA: "touring", NZ: "local" };
+  for (const [brand, level] of Object.entries(kinds))
+    for (const barricade of ["circle", "hexagon", "square"]) {
+      const { scene, house } = build(
+        "arena",
+        [],
+        { barricade },
+        { brand, promotion: "A Company", second: "#fff" },
+      );
+      assert.equal(house.brand.level, level);
+      assert.equal(house.barrier, level === "local" ? "rails" : "printed", brand);
+      const [logo, words] = ["logo", "words"].map((name) =>
+        scene.getObjectByName("Printed barricade " + name),
+      );
+      assert.ok(logo, `${brand} has its logo at ringside`);
+      // Bare rails have a banner here and there, and padded ones are covered all the way round.
+      assert.equal(!!words, level !== "local", brand);
+      for (const mesh of [logo, words].filter(Boolean)) {
+        const at = corners(T, mesh),
+          along = mesh.geometry.attributes.uv;
+        for (let i = 0; i < at.length; i += 4) {
+          const middle = at
+            .slice(i, i + 4)
+            .reduce((sum, p) => sum.add(p.clone().multiplyScalar(0.25)), new T.Vector3());
+          const right = at[i + 1].clone().sub(at[i]),
+            up = at[i + 3].clone().sub(at[i]),
+            out = right.clone().cross(up).normalize();
+          assert.ok(middle.clone().setY(0).dot(out) < -3.5, `${brand} ${barricade} faces the ring`);
+          assert.ok(at[i].y > -1.03 && at[i + 2].y < -0.1, "between the floor and the top");
+          assert.ok(along.getX(i) < along.getX(i + 1) && along.getY(i) < along.getY(i + 3), "reads forwards");
+        }
+      }
+    }
+  const show = (more) => ({ name: "A Show", promotion: "A Company", colour: "#c82f3d", ...more });
+  const levels = [0.434, 0.858, 1.307];
+  assert.equal(ringKit(show({ brand: "NZ" }), levels).cover, null, "bare posts for a small company");
+  const cover = ringKit(show({ brand: "CA" }), levels).cover();
+  const ring = new T.Group();
+  led.postCovers(ring, cover, 0x141a26);
+  const printed = [];
+  ring.traverse((o) => o.isMesh && o.material.map === cover && printed.push(o));
+  assert.equal(printed.length, 20, "five faces of each post");
 });

@@ -70,8 +70,15 @@
       ? `${name} requires the ${room}.`
       : `${name} requires the ${room} or a larger booked venue.`;
   }
+  // What a show uses. A ready-made company's own equipment goes to every show it
+  // fits until it is taken off; anything else is chosen week by week.
+  function showModes(date, data = readInventory()) {
+    if (data.plan?.week === date.week) return { ...data.plan.modes };
+    const own = (State.getHouse()?.equipment || []).filter((id) => Object.hasOwn(data.owned, id) && moduleFits(date, id));
+    return Object.fromEntries(own.map((id) => [id, "owned"]));
+  }
   function inventoryPreview(date = dateFor(State.getWeek())) {
-    const data = readInventory(), modes = data.plan?.week === date.week ? data.plan.modes : {};
+    const data = readInventory(), modes = showModes(date, data);
     const items = [], problems = [];
     for (const id of Object.keys(modules)) {
       if (!modes[id]) continue;
@@ -90,7 +97,7 @@
       if (!State.hasCampaign() || !Object.hasOwn(modules, id))
         throw new Error("Choose an available production module in a career.");
       const item = modules[id], data = readInventory(), week = State.getWeek(),
-        date = dateFor(week), modes = data.plan?.week === week ? { ...data.plan.modes } : {};
+        date = dateFor(week), modes = showModes(date, data);
       if (action !== "remove" && !moduleFits(date, id)) throw new Error(moduleProblem(date, id));
       const alreadyOwned = Object.hasOwn(data.owned, id);
       if (action === "buy") {
@@ -114,7 +121,7 @@
     });
   }
   window.RingmasterProductionInventory = Object.freeze({
-    modules, read: readInventory, preview: inventoryPreview, fits: moduleFits, problem: moduleProblem,
+    modules, read: readInventory, modes: showModes, preview: inventoryPreview, fits: moduleFits, problem: moduleProblem,
     buy: id => editInventory(id, "buy"),
     hire: id => editInventory(id, "hire"),
     useOwned: id => editInventory(id, "owned"),
