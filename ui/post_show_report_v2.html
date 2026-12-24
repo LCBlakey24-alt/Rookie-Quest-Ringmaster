@@ -702,7 +702,9 @@
         const productionShow = Sim.productionShowEffects(card, production);
         const touring = Touring.benefits(State.getCampaignState(), card[0]?.eventFormat === "Pay-per-view");
         const moduleManifest = RingmasterProductionInventory.preview(showDate);
-        const overall = Math.min(99, Math.round((Sim.averageScore(results) + touring.rating + moduleManifest.rating)*10)/10),
+        // The stage, its lights and the fireworks, at the price they had on the night.
+        const { problem: stagingProblem, ...staging } = RingmasterStaging.preview(showDate);
+        const overall = Math.min(99, Math.round((Sim.averageScore(results) + touring.rating + moduleManifest.rating + staging.rating)*10)/10),
           wrestlerScore = Sim.averageScore(results, (s) => s.type === "Match");
         const commentary = Sim.clamp(
           commentator.knowledge * 0.4 +
@@ -830,6 +832,10 @@
         if (moduleManifest.items.length) fallout.notes.push(
           "Production add-ons: " + moduleManifest.items.map(i => i.name + " (" + i.mode + ")").join(", ") +
           " added " + moduleManifest.rating + " presentation points and cost $" + moduleManifest.hireCost.toLocaleString() + " in show hire.");
+        fallout.cash -= staging.cost;
+        if (staging.items.length) fallout.notes.push(
+          "Stage and effects: " + staging.items.map(i => i.name).join(", ") + " added " + staging.rating +
+          " presentation points and cost $" + staging.cost.toLocaleString() + ".");
         const paidAd=Commercial.currentAd(State.getCampaignState(),week);
         if(paidAd){fallout.popularity+=paidAd.buzz;fallout.notes.push(paidAd.name+": $"+paidAd.cost.toLocaleString()+" prepaid advertising, +"+paidAd.buzz+" popularity.");}
         if(touring.rating) fallout.notes.push("Touring equipment added "+touring.rating+" presentation points (overall capped at 99).");
@@ -957,6 +963,7 @@
           ppvCash && { id: "ppv", label: ppvCash > 0 ? "Pay-per-view buys" : "Pay-per-view shortfall", amount: ppvCash },
           productionNet && { id: "production", label: "Production", amount: productionNet, sub: `${production.crew.name}, ${production.equipment.name}` },
           moduleManifest.hireCost && { id: "module-hire", label: "Extra module hire", amount: -moduleManifest.hireCost, sub: moduleManifest.items.filter(i=>i.mode==="hire").map(i=>i.name).join(", ") },
+          staging.cost && { id: "staging", label: "Stage, lights and fireworks", amount: -staging.cost, sub: staging.items.map(i => i.name).join(", ") },
           onTheNight && { id: "incidents", label: "On the night", amount: onTheNight, sub: "medical bills, repairs and pre-show buzz" },
           { id: "hire", label: "Venue hire", amount: -gate.hireDue, sub: gate.depositPaid ? `deposit of $${gate.depositPaid.toLocaleString()} paid earlier` : "" },
           { id: "payroll", label: "Payroll", amount: -payroll.total, sub: `${payroll.count} wrestlers under contract` },
@@ -1442,6 +1449,7 @@
               productionNet,
               productionShow,
               productionModules: moduleManifest,
+              staging,
               finishStats,
               matchTypeStats,
               titleResults,
@@ -1484,6 +1492,7 @@
               referee: refereeScore,
               productionNet,
               productionModules: moduleManifest,
+              staging,
               finishStats,
               matchTypeStats,
               titleResults,

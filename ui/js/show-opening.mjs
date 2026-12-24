@@ -10,6 +10,7 @@ import {
   glows,
   pyroGlow,
   pyroPlan,
+  displaySize,
   pyroSize,
   pyroSounds,
   shotStarts,
@@ -88,7 +89,8 @@ export function shotAt(size, t) {
 }
 
 // The arena of the match cards: a photograph with the stage along the back.
-// Fireworks are placed for it as if it were a hall of the same size.
+// Fireworks are placed for it as if it were a hall of the same size, whatever
+// display the show has paid for.
 const flatStage = (size) => ({
   deck: 0,
   front: -7,
@@ -109,7 +111,8 @@ export function opening(
   matches,
   { image, fullBody, portrait, artwork, poster = artwork, theme, motion = true } = {},
 ) {
-  const size = pyroSize[show.venueTier] ?? 1;
+  const size = displaySize(show),
+    stage = flatStage(pyroSize[show.venueTier] ?? 1);
   const special = Boolean(show.special);
   const rgb = rgbOf(show.colour),
     second = show.second ? rgbOf(show.second) : null;
@@ -122,7 +125,7 @@ export function opening(
   const lines = words.length < 2 ? ["", name] : [words.slice(0, -1).join(" "), words.at(-1)];
   const metal = special ? "#e8c25a" : css6(pale(rgb, 0.4));
   const live = show.archive ? "FROM THE ARCHIVE" : "LIVE TONIGHT";
-  const plan = motion ? pyroPlan(size, flatStage(size), rgb) : [];
+  const plan = motion ? pyroPlan(size, stage, rgb) : [];
   const flat = sparks(plan, 0.35),
     soft = glows(plan);
   const colourOf = (star) => rgbOf(star.look?.gear, show.colour);
@@ -637,7 +640,7 @@ export function opening(
     { at: times.name + 0.34, sound: "slam" },
     { at: times.name + 0.5, sound: "crowd", options: { heat: 0.7 } },
     { at: times.arena + 0.05, sound: "crowd", options: { heat: 1 } },
-    ...pyroSounds(pyroPlan(size, flatStage(size), rgb)).map(({ at, gain }) => ({
+    ...pyroSounds(pyroPlan(size, stage, rgb)).map(({ at, gain }) => ({
       at: times.arena + at,
       sound: "firework",
       options: { gain },

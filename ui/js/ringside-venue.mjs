@@ -1640,7 +1640,8 @@ export function venue(scene, show) {
     },
   );
   glow.base.value.setRGB(...look.lamp);
-  const fire = motion ? pyro(stage, room) : null;
+  // Without fireworks there are no sparks at the entrances either.
+  const fire = motion && show.arena?.fireworks !== "none" ? pyro(stage, room) : null;
   const air = haze(stage, room.pitch && room.design.ramp !== "high" ? Math.tan(ramp.pitch) : 0);
   useRamp(room.design.ramp);
   const dim = new T.Color(trim),

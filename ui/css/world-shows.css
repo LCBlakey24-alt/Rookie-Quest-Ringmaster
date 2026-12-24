@@ -213,3 +213,41 @@
     gap: 16px;
   }
 }
+.purse {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.purse summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.purse > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 4px 28px;
+}
+.purse dl {
+  margin: 8px 0;
+}
+.purse dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+.purse dt,
+.purse p {
+  color: var(--muted);
+}
+.purse .head {
+  color: var(--text);
+  font-weight: 700;
+}
+.purse dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.purse p {
+  margin: 0;
+}

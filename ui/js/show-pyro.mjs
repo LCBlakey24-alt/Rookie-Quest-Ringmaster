@@ -21,6 +21,15 @@ const gold = [1, 0.7, 0.28],
 // How big a night it is: a training school's roof is too low for any, and a
 // special event in a stadium uses the sky.
 export const pyroSize = { school: 0, hall: 1, fieldhouse: 2, theatre: 2, arena: 3, stadium: 4 };
+// The displays a show can pay for (FIREWORKS in arena-layout.js), by size.
+export const displays = ["none", "small", "big", "full", "sky"];
+// What a show fires: the display it chose, if the building has the height for it.
+// A show from before there was a choice has all that its building can take.
+export function displaySize({ venueTier, arena }) {
+  const most = pyroSize[venueTier] ?? 1,
+    chosen = displays.indexOf(arena?.fireworks);
+  return chosen < 0 ? most : Math.min(most, chosen);
+}
 
 // What each size fires. `place` gives the room: `deck` and `front` for the
 // stage floor and its front edge, `half` its half width, `back` the wall of the

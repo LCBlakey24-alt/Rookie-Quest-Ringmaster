@@ -90,7 +90,7 @@ const flags = ["--no-sandbox", "--enable-unsafe-swiftshader"];
     if (shots) await page.screenshot({ path: `${shots}/narrow.png` });
     await page.setViewportSize({ width: 1400, height: 900 });
 
-    // It is on the booking page, with its picture and its own ramp, and costs nothing.
+    // It is on the booking page, with its picture, its own ramp and its price.
     await page.goto(base + "booking_board_v2.html");
     await page.waitForSelector("#stageArt");
     const money = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
@@ -99,7 +99,10 @@ const flags = ["--no-sandbox", "--enable-unsafe-swiftshader"];
     assert.equal(await page.inputValue("#floorChoice"), "squares");
     assert.equal(await page.inputValue("#beamsChoice"), "sky");
     assert.equal(await page.isDisabled("#stageReset"), true);
-    assert.equal(await page.getAttribute("[data-night-estimate]", "data-night-estimate"), money);
+    const cost = Number(await page.getAttribute("#stageCost", "data-cost"));
+    assert.ok(cost > 0, "it has to be built");
+    const left = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
+    assert.equal(Number(money) - Number(left), cost, "and the night pays for it");
 
     // The show is held on it. From here a General Manager's show is live, and every other page leads to it.
     await page.goto(base + "post_show_report_v2.html");
@@ -141,7 +144,7 @@ const flags = ["--no-sandbox", "--enable-unsafe-swiftshader"];
     await plain.close();
   }
   console.log(
-    "PASS: frames first, tube slid and turned on its frame, ramp chosen and undone, nothing saved until asked, design booked with its picture at no cost, shown in the 3D match, narrow screen, no 3D graphics",
+    "PASS: frames first, tube slid and turned on its frame, ramp chosen and undone, nothing saved until asked, design booked with its picture and its price, shown in the 3D match, narrow screen, no 3D graphics",
   );
 })().catch((error) => {
   console.error(error);

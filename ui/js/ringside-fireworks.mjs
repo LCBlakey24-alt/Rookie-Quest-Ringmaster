@@ -5,7 +5,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { ramp, wayHeight } from "./ringside-footwork.mjs";
 import { clearance } from "./hall-plan.mjs";
-import { glows, pyroGlow, pyroPlan, pyroSize, sparks } from "./show-pyro.mjs";
+import { displaySize, glows, pyroGlow, pyroPlan, sparks } from "./show-pyro.mjs";
 import { shotAt } from "./show-opening.mjs";
 
 const smooth = (x, a, b) => {
@@ -144,8 +144,9 @@ function glowMesh(list) {
   return mesh;
 }
 
-export function fireworks(hall, room, screenTop, colour) {
-  const size = pyroSize[room.tier] ?? 1;
+// `arena` is the show's set-up, which says what display it has paid for.
+export function fireworks(hall, room, screenTop, colour, arena) {
+  const size = displaySize({ venueTier: room.tier, arena });
   const plan = pyroPlan(size, firingPoints(room, screenTop), colour);
   const list = sparks(plan);
   const parts = list.length ? [glowMesh(glows(plan)), sparkMesh(list)] : [];

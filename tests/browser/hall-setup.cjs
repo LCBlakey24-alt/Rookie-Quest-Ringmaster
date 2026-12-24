@@ -61,7 +61,7 @@ const shots = process.env.HALL_SCREENSHOTS;
     );
     await go(board);
     // Untouched, each venue has its own usual set-up.
-    assert.deepEqual(await date(), { barricade: "square", ringside: 3.6, hall: "brick" });
+    assert.deepEqual(await date(), { barricade: "square", ringside: 3.6, hall: "brick", fireworks: "small" });
     await page.selectOption("#venueChoice", "hall");
     assert.equal(await page.inputValue("#barricadeChoice"), "square");
     const buildings = () => page.locator("#hallChoice option").allTextContents();
@@ -92,7 +92,12 @@ const shots = process.env.HALL_SCREENSHOTS;
     );
     assert.equal(await page.textContent("#ringsideMetres"), "4.4 m");
     assert.match(await page.getAttribute("#hallPlan svg", "aria-label"), /4\.4 metres/);
-    assert.deepEqual(await date(), { barricade: "circle", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await date(), {
+      barricade: "circle",
+      ringside: 4.4,
+      hall: "armoury",
+      fireworks: "small",
+    });
     assert.equal(
       await page.getAttribute("[data-night-estimate]", "data-night-estimate"),
       money,
@@ -110,16 +115,26 @@ const shots = process.env.HALL_SCREENSHOTS;
     const [first] = (await saved()).ringmaster_show_history;
     assert.deepEqual(
       first.calendar.arena,
-      { barricade: "circle", ringside: 4.4, hall: "armoury" },
+      { barricade: "circle", ringside: 4.4, hall: "armoury", fireworks: "small" },
       "saved with the show",
     );
 
     // The next show starts from the same set-up, and can change it.
     await go(board);
-    assert.deepEqual(await date(), { barricade: "circle", ringside: 4.4, hall: "armoury" });
+    assert.deepEqual(await date(), {
+      barricade: "circle",
+      ringside: 4.4,
+      hall: "armoury",
+      fireworks: "small",
+    });
     await page.selectOption("#barricadeChoice", "hexagon");
     await slide(2.8);
-    assert.deepEqual(await date(), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
+    assert.deepEqual(await date(), {
+      barricade: "hexagon",
+      ringside: 2.8,
+      hall: "armoury",
+      fireworks: "small",
+    });
     await go(report);
     assert.deepEqual(await watch("hexagon"), { barricade: "hexagon", ringside: 2.8, hall: "armoury" });
     // The first show replays in the hall it was held in.
@@ -161,6 +176,7 @@ const shots = process.env.HALL_SCREENSHOTS;
       barricade: "hexagon",
       ringside: 2.8,
       hall: "armoury",
+      fireworks: "small",
       stage: "castle",
       ramp: "runway",
       floor: "screen",
@@ -169,7 +185,10 @@ const shots = process.env.HALL_SCREENSHOTS;
       parts: { lasers: "stage" },
     };
     assert.deepEqual(await date(), castle);
-    assert.equal(await page.getAttribute("[data-night-estimate]", "data-night-estimate"), before, "free");
+    const cost = Number(await page.getAttribute("#stageCost", "data-cost"));
+    assert.ok(cost > 0, "a castle has a price");
+    const left = await page.getAttribute("[data-night-estimate]", "data-night-estimate");
+    assert.equal(Number(before) - Number(left), cost, "and the night pays it");
     if (shots) await page.locator("#stageSetup").screenshot({ path: `${shots}/stage-picker.png` });
     await page.reload();
     await page.waitForSelector("#stageArt");

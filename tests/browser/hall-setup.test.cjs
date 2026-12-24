@@ -24,18 +24,22 @@ test("a set-up belongs to its date, and later dates keep it until it changes", (
   const { calendar } = career("booker");
   const at = (week) => plain(calendar.dateFor(week).arena);
   const usual = at(1);
-  const hall = usual.hall;
+  const { hall, fireworks } = usual;
   calendar.setPlan(3, { arena: { barricade: "circle" } });
   calendar.setPlan(3, { arena: { ringside: 4.4 } });
-  assert.deepEqual(at(3), { barricade: "circle", ringside: 4.4, hall }, "one part changes without the other");
+  assert.deepEqual(
+    at(3),
+    { barricade: "circle", ringside: 4.4, hall, fireworks },
+    "one part changes without the other",
+  );
   assert.deepEqual(at(2), usual, "earlier dates are untouched");
   assert.deepEqual(at(5), at(3));
   // Changing the venue or the price keeps the set-up.
   calendar.setPlan(5, { venue: "hall", price: "premium" });
   assert.deepEqual(at(5), { ...at(3), hall: "timber" }, "in the usual building of that size");
   calendar.setPlan(4, { arena: { ringside: 3 } });
-  assert.deepEqual(at(5), { barricade: "circle", ringside: 3, hall: "timber" });
-  assert.deepEqual(at(3), { barricade: "circle", ringside: 4.4, hall });
+  assert.deepEqual(at(5), { barricade: "circle", ringside: 3, hall: "timber", fireworks });
+  assert.deepEqual(at(3), { barricade: "circle", ringside: 4.4, hall, fireworks });
 });
 
 test("each size of venue remembers the building you like, and a building belongs to its size", () => {

@@ -354,7 +354,9 @@
       if (next < schedule.duration) music.follow(schedule.sounds, next);
       while (cueIndex < schedule.sounds.length && schedule.sounds[cueIndex].at <= next) {
         const cue = schedule.sounds[cueIndex++];
-        window.RingmasterSound.play(cue.sound, cue.options);
+        // A show without fireworks has no sparks at the entrances to be heard.
+        if (cue.sound !== "pyro" || show.arena?.fireworks !== "none")
+          window.RingmasterSound.play(cue.sound, cue.options);
       }
       if (next >= schedule.duration && index < list.length - 1) seek(index + 1, 0);
       else {

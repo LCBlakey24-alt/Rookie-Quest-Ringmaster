@@ -623,7 +623,7 @@ export function arena(show) {
     const screen = c.canvas,
       width = setUp(screen);
     const { room } = house;
-    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour);
+    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour, show.arena);
     clear(s);
     set.stretch([], m, 0, null);
     // The fireworks light the hall in one slow swell however many go up.

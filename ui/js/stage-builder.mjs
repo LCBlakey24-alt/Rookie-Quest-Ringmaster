@@ -915,7 +915,7 @@ function save() {
   $("name").value = build.name;
   saved = now();
   mine();
-  say("Saved. It's on the booking board now, under Stage, ramp and lights.");
+  say("Saved. It's on the booking board now, under Stage, lights and fireworks.");
   redraw();
 }
 

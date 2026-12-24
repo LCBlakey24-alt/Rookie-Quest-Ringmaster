@@ -45,6 +45,23 @@
             `<span class="side">${side.map(face).join("")}<b>${side.map(name).join(" & ")}</b></span>`,
         )
         .join('<i aria-label="versus">vs</i>');
+    // What the night takes, and what goes on the way it looks.
+    const money = (n) => "$" + n.toLocaleString("en-US");
+    const purse = (show) => {
+      const { gate, television, budget, items, spent } = Shows.budget(show);
+      const line = ([label, amount]) => `<div><dt>${e(label)}</dt><dd>${money(amount)}</dd></div>`;
+      return `<details class="purse" data-budget="${budget}" data-spent="${spent}">
+            <summary>Spends ${money(spent)} of a ${money(budget)} budget on its look</summary>
+            <div><dl><dt class="head">Coming in</dt>${[
+              ["Tickets", gate],
+              ...(television ? [["Television", television]] : []),
+            ]
+              .map(line)
+              .join("")}</dl>
+            <dl><dt class="head">Spent on the look</dt>${items.map(({ name, cost }) => line([name, cost])).join("")}</dl></div>
+            <p>The rest of the night's takings pays for the building, the wrestlers and the crew.</p>
+          </details>`;
+    };
     const row = (show) => {
       const [tier, hall] = Object.entries(show.arena.halls)[0],
         building = Layout.HALLS[tier].find((h) => h.id === hall),
@@ -58,6 +75,7 @@
           <div class="bill">${billing(show)}</div>
           <p class="terms">${e(show.format)}${show.forTitle ? ` for the ${e(c.title)}` : ""}</p>
           <p>${e(show.line)}</p>
+          ${purse(show)}
           <button type="button" class="primary" data-watch="${show.id}">Watch ${e(show.name)}</button>
         </div>
       </article>`;

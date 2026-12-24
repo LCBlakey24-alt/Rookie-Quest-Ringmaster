@@ -44,7 +44,7 @@ saves, apply charges, change the booking ledger, or alter a completed report.
 
 ## Build a stage
 
-Open **Arena Workshop → Build your own stage, piece by piece**, or **Stage, ramp and lights → Build a stage** on the booking board. The page shows the real 3D building, and everything in it is what a match will draw.
+Open **Arena Workshop → Build your own stage, piece by piece**, or **Stage, lights and fireworks → Build a stage** on the booking board. The page shows the real 3D building, and everything in it is what a match will draw.
 
 1. **Pick a building and a start.** Begin with nothing or with any of the ready-made stages that are made of separate pieces.
 2. **Put up a frame.** Screens, lamps and tubes stay switched off until there is a frame to hold them.
@@ -52,9 +52,9 @@ Open **Arena Workshop → Build your own stage, piece by piece**, or **Stage, ra
 4. **Clip lights on.** A lamp or tube can go anywhere along its frame, at any angle, and moves with it. A lamp keeps still or follows one of seven movements. A tube keeps still, breathes, runs or waves.
 5. **Set the ramp.** Choose its shape, its floor (metal, video screen, lighting squares and more) and the lights along it.
 6. **Hang things over the ring.** The **Over the ring** area holds frames, screens and lamps on cables from the roof. Low buildings have no room for it.
-7. **Save.** The stage goes to the booking board under **Stage, ramp and lights → Your own stages**, with a picture of it.
+7. **Save.** The stage goes to the booking board under **Stage, lights and fireworks → Your own stages**, with a picture of it.
 
-A promotion can keep twelve stages, each with up to 160 pieces. They are free and change no result, ticket sale or bill. A show keeps the stage it was held on, even if you change or delete the design later. A stage made in a big building is cut down to fit a smaller one, and the page says how many pieces were left out. On a computer without 3D graphics the page says so and leads back to the booking board.
+A promotion can keep twelve stages, each with up to 160 pieces. Designing is free. Using a stage at a show costs [by the piece](RINGSIDE.md#what-a-look-costs), and a quarter of that when it is used again. It changes no match result or ticket sale. A show keeps the stage it was held on, even if you change or delete the design later. A stage made in a big building is cut down to fit a smaller one, and the page says how many pieces were left out. On a computer without 3D graphics the page says so and leads back to the booking board.
 
 The rules are game art, not rigging advice. A screen always sits flat against its frame. If a change would push a frame through a screen, the screen comes out in front on brackets, or the change is refused with a reason.
 

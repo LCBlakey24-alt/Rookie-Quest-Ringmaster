@@ -21,6 +21,27 @@
   // events. A local company runs its weekly show in a sports hall and saves up
   // for an ordinary arena once a season. Smallest building first.
   const TIERS = Object.freeze(["school", "hall", "fieldhouse", "theatre", "arena", "stadium"]);
+  // The ordinary building of each size: seats, and what one costs.
+  const HOUSE = Object.freeze({
+    school: [250, 12],
+    hall: [600, 20],
+    fieldhouse: [1200, 20],
+    theatre: [2500, 20],
+    arena: [5000, 35],
+    stadium: [20000, 30],
+  });
+  // What the television pays for a weekly show and for a special event, how much
+  // of the building fills up, and the fireworks each kind of show has the money
+  // for (FIREWORKS in arena-layout.js). A local company has no television, and
+  // fires nothing at all on an ordinary night.
+  const MEANS = Object.freeze({
+    national: { tv: [40000, 60000], fill: 0.95, weekly: "big", first: "full", second: "full", finale: "sky" },
+    touring: { tv: [5000, 12000], fill: 0.85, weekly: "small", first: "big", second: "big", finale: "full" },
+    local: { tv: [0, 0], fill: 0.75, weekly: "none", first: "small", second: "small", finale: "big" },
+  });
+  // The share of a night's takings that goes on how it looks. The rest pays the
+  // building, the wrestlers and the crew. The finale is what a company saves for.
+  const SHARE = Object.freeze({ weekly: 0.15, first: 0.2, second: 0.2, finale: 0.3 });
   const SIZES = Object.freeze({
     national: Object.freeze({
       name: "National company",
@@ -305,7 +326,7 @@
           "school",
           "gym",
           "letters",
-          { floor: "matting", beams: "ramp", moves: "sweep" },
+          { floor: "matting", beams: "off" },
           3.4,
           [[105], [103]],
           "A technician’s match, for people who bring their own notebook.",
@@ -897,7 +918,8 @@
           "fieldhouse",
           "armoury",
           "craneyard",
-          { colours: ["#c65a1e", "#f2c21a"] },
+          // The crane takes most of the money, so there are fewer fireworks.
+          { colours: ["#c65a1e", "#f2c21a"], fireworks: "small" },
           3.4,
           [[101], [47]],
           "Lux Keel built the cage himself. Soren Gannet has checked the bolts.",
@@ -944,7 +966,7 @@
           "school",
           "gym",
           "tunnel",
-          { floor: "boards", beams: "ramp", moves: "still" },
+          { floor: "boards" },
           3,
           [
             [99, 186],
@@ -1117,7 +1139,7 @@
           "school",
           "gym",
           "concert",
-          { floor: "squares", beams: "ramp", moves: "wave" },
+          { floor: "boards" },
           3.4,
           [[45], [120]],
           "Shale Dovetail has brought dancers. Lux Crowfoot plans to land on them.",
@@ -1239,7 +1261,7 @@
             roster,
             shows: p.shows.map((s) => ({
               ...s,
-              arena: { ...s.arena, ring: p.ring },
+              arena: { fireworks: MEANS[p.size][s.kind], ...s.arena, ring: p.ring },
               id: country.toLowerCase() + "-" + s.kind,
               country,
               main: s.main.map((side) => side.map(idAt)),
@@ -1304,6 +1326,38 @@
     return [...OWNED[size], ...(HIRED[size][kind] ?? [])].filter(
       (id) => TIERS.indexOf(tier) >= TIERS.indexOf(NEEDS[modules[id].minimumVenue]),
     );
+  }
+
+  // What a ready-made show takes on the night, how much of it can go on the way it
+  // looks, and what that is spent on. A weekly show's stage goes from town to town
+  // in the truck; an event builds its own. Equipment the company owns is paid for.
+  function budget(event) {
+    const { kind, tier, country, arena } = event,
+      { size } = promotions[country],
+      { tv, fill } = MEANS[size],
+      [seats, ticket] = HOUSE[tier],
+      weekly = kind === "weekly",
+      gate = Math.round((seats * fill * ticket) / 50) * 50,
+      television = tv[weekly ? 0 : 1],
+      gear = equipment(event);
+    const look = window.RingmasterArenaLayout.bill(arena, tier, {
+      built: weekly,
+      screens: gear.includes("led-scenery"),
+    });
+    const hired = gear
+      .filter((id) => !OWNED[size].includes(id))
+      .map((id) => window.RingmasterState.PRODUCTION_MODULES[id])
+      .map(({ id, name, hire }) => ({ id, name, cost: hire }));
+    const items = [...look.items.map(({ id, name, cost }) => ({ id, name, cost })), ...hired],
+      takings = gate + television;
+    return {
+      gate,
+      television,
+      takings,
+      budget: Math.round((takings * SHARE[kind]) / 50) * 50,
+      items,
+      spent: items.reduce((sum, { cost }) => sum + cost, 0),
+    };
   }
 
   // The whole night as a finished card: two matches and the main event, with
@@ -1495,6 +1549,7 @@
     TIERS,
     SIZES,
     equipment,
+    budget,
     promotions,
     all: Object.freeze(Object.values(promotions).flatMap((p) => p.shows)),
     find: (id) =>

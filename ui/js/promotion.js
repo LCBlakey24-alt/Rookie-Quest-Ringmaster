@@ -87,6 +87,8 @@ const Promotion = {
       const fit = RingmasterCalendar.equipmentProblem(date, RingmasterState.getStaffSetup().productionSetup);
       if (fit) errors.push(fit);
       errors.push(...window.RingmasterProductionInventory.preview(date).problems);
+      const { problem } = window.RingmasterStaging.preview(date);
+      if (problem) errors.push(problem);
     }
     const titles = RingmasterState.getTitles(), stories = RingmasterState.getStories();
     const defences = new Set(), payoffs = new Set(), chapters = new Set(), departures = new Set();
