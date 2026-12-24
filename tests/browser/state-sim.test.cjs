@@ -2863,20 +2863,24 @@ test("the paired solver tracks different heights, preserves misses and is indepe
     });
   for (let pass = 0; pass < 2; pass++) {
     rigs.reverse();
-    // Turning into a cover keeps the hooked knee clear of the hips
-    // without pulling the wrist off its target. Check both pinning sides.
+    // The far leg comes up in front of the shoulder, held behind the knee, and
+    // the near one stays down. Check both pinning sides.
     for (const offense of [0, 1]) {
       const beat = { ...moves.find((b) => b.key === "cover"), offense };
       for (const u of beat.attempt.counts) {
         const pair = read({ ...run.at(beat.start + u * beat.length), beat, u });
         const top = pair[offense],
-          knee = pair[1 - offense][offense ? 15 : 9];
-        assert.ok(top[0].distanceTo(knee) > 0.22, "raised knee crosses the covering pelvis");
+          pinned = pair[1 - offense],
+          knee = pinned[offense ? 9 : 15];
         const arm = offense ? 11 : 5;
-        const far = offense ? 5 : 11;
-        assert.ok(top[arm].distanceTo(knee) < top[far].distanceTo(knee), "reaches across the body");
-        assert.ok(top[arm + 2].y < knee.y - 0.08, "wrist should pass under the calf");
-        assert.ok(top[offense ? 40 : 25].distanceTo(knee) < 0.155, "fingers lose the hooked knee");
+        assert.ok(knee.y > pinned[offense ? 15 : 9].y + 0.2, "raises the near leg");
+        assert.ok(pinned[offense ? 16 : 10].y < 0.21, "near boot leaves the mat");
+        const spine = top[3].clone().sub(top[1]).normalize();
+        const ahead = knee.clone().sub(top[arm]).dot(spine);
+        assert.ok(ahead > 0.1, "knee sits beside the armpit, not in front of the shoulder: " + ahead);
+        const across = (joint) => top[joint].clone().sub(knee).dot(spine);
+        assert.ok(across(arm + 1) < -0.08 && across(arm + 2) > 0.06, "arm should pass behind the knee");
+        assert.ok(top[offense ? 40 : 25].distanceTo(knee) < 0.22, "fingers lose the hooked knee");
         const frame = { ...run.at(beat.start + u * beat.length), beat, u };
         const press = read({ ...frame, coverStyle: "press" });
         const back = press[1 - offense];

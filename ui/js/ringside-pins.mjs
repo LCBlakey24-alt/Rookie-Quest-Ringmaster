@@ -45,13 +45,17 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   const beside = !near && m.move === "power";
   const lift = tired
     ? 0
-    : ease(dt, near ? 0.58 : 0.36, near ? 1.28 : 0.87) * (1 - ease(out, near ? -0.09 : 0, 0.33));
+    : ease(dt, near ? 0.58 : 0.36, near ? 1.28 : 0.87) *
+      (1 - ease(out, near ? 0.076 : 0.218, near ? 0.42 : 0.8));
+  // The hand goes in behind the knee before the leg comes up, and the arm only
+  // slides through as far as the elbow once it is there. Out again first.
+  const thread = ease(lift, 0.636, 1) * (1 - ease(out, near ? -0.173 : 0, near ? 0.16 : 0.232));
   const reach = ease(dt, near ? 0.18 : 0.085, near ? 0.84 : 0.58) * (1 - ease(out, near ? -0.085 : 0, 0.34));
 
   // Plant the hips on the approach side. An exhausted wrestler leaves
   // their hips low, then slides diagonally over the far shoulder.
-  top.x = mix(top.x, tired ? 0.515 : 0.676, hold);
-  top.z = mix(top.z, dir * (tired ? 0.421 : 0.463), hold);
+  top.x = mix(top.x, tired ? 0.515 : 0.703 - 0.083 * (scale.x - 0.92), hold);
+  top.z = mix(top.z, dir * (tired ? 0.421 : 0.494), hold);
   top.yaw = mix(top.yaw, dir * (tired ? 1.12 : 1.49), hold);
   top.pitch = mix(top.pitch, tired ? 1.176 : 1.446, hold);
   top.spine = mix(top.spine, tired ? 0.224 : 0.025, hold);
@@ -102,7 +106,11 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   const falling = beside && back.tumble;
   const outer = body(falling ? { ...back, tumble: null } : back, rigs[1 - lead], 1 - lead);
   const aloft = falling ? outer.origin.clone().sub(world(0.33, 0.142 * lower.y, 0)) : v(0, 0, 0);
+  // The arm on the side of the defender's feet reaches across for the far leg.
   const inside = dir > 0 ? 0 : 1;
+  // The other arm posts beyond the shoulders.
+  const far = 1 - inside,
+    post = far;
   for (const i of [0, 1]) {
     const side = i === inside ? 1 : -1;
     if (near) {
@@ -117,17 +125,21 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     const sweep = 0.7 * ease(lay, 0, 0.2) * (1 - ease(lay, 0.4, 1));
     back.elbows[i].lerp(v((i ? -1 : 1) * 1.25, -0.5, -0.63), lay);
     back.elbows[i].lerp(v((i ? -1 : 1) * 0.6, 0.3, -1), sweep);
-    const take = i === inside ? lift : 0;
-    const ankle = world(-0.092 + 0.62 * (1 - lower.y), 0.785, 0.213);
+    // Folded up past the front of the other wrestler's shoulder, with the
+    // shin hanging back over the arm that holds it.
+    const take = i === far ? lift : 0;
+    // It swings wide of him as the shoulder comes up.
+    const clearing = near ? ease(out, -0.09, 0.03) : 0;
+    const ankle = world(0.154 + 0.62 * (1 - lower.y), 0.827, -0.387);
+    ankle.add(world(-0.084, 0.015, -0.19).multiplyScalar(clearing));
     outer.reach(back.feet[i], ankle, take);
-    back.knees[i].lerp(v(dir * (0.12 + (near ? 0.12 * ease(out, -0.048, 0.044) : 0)), 0, 1), take);
+    back.knees[i].lerp(v(-dir * (0.133 + 0.082 * clearing), 1.095, 1), take);
     back.shoe[i] = mix(back.shoe[i], 0.36, take);
   }
 
   const actor = body(top, rigs[lead], lead);
-  // The same-side shoulder sits towards the defender's feet. Its arm
-  // goes under the near knee. The opposite hand stays outside the head.
-  const post = 1 - inside;
+  // The same-side shoulder sits towards the defender's feet. Its arm goes
+  // behind the far knee. The opposite hand stays outside the head.
   const release = ease(out, -0.094, 0.165) * (1 - ease(out, 0.18, 0.586));
   const clear = Math.max(transfer, step * (dive || beside ? ease(dt, 0, 0.19) : near ? 1 : 0.55));
   for (const i of [0, 1]) {
@@ -159,35 +171,41 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   } else if (reach) {
     // Retarget to the solved knee (including the actor's scale) every
     // frame. Contact closes around the calf only after the scoop.
-    const knee = outer.knees[inside];
+    const knee = outer.knees[far];
     // A smaller hand closes nearer the calf.
     const cuff =
-      0.023 +
-      (0.065 + 1.2 * (1 - lower.y)) * (scale.x - 0.92) +
+      0.131 +
+      (0.108 + 0.56 * (1 - lower.y)) * (scale.x - 0.92) +
       0.043 * (lower.x - 0.92) +
       kneeDepth(lower) -
       0.4 * (1 - scale.y) * (1.14 - scale.x);
-    const wrist = knee.clone().add(world(-0.145, -0.119, cuff));
-    const slide = ease(lift, 0.29, 0.83);
-    const scoop = world(0.112, 0.602, -0.29)
-      .lerp(world(-0.068, 0.337 - 0.048 * broad, 0.088 + 0.069 * broad * ease(lift, 0.804, 0.939)), slide)
-      .lerp(wrist, ease(lift, 0.78, 1));
-    gripSurface(actor, inside, scoop, knee, 0.082 + kneeDepth(lower), reach);
-    top.elbows[inside].lerp(v(dir * 0.96, 0.1, -0.047), reach);
-    // The scoop sweeps the arm through that line. Ride the elbow up and over
-    // it, so it comes down on the outside of the leg without flipping.
-    top.elbows[inside].lerp(v(dir * 0.5, 0.8, -0.8), ease(lift, 0, 0.2) * (1 - ease(lift, 0.8, 1)));
-    top.roll[inside] = mix(top.roll[inside], -0.14, lift);
-    top.curl[inside] = mix(top.curl[inside], 0.74, lift);
-    top.tension[inside] = lift;
+    const wrist = world(-0.35, -0.109, 0.124)
+      .lerp(world(-0.201, -0.048, -cuff), thread)
+      .add(knee);
+    const scoop = world(-0.005, 0.531, 0.103).lerp(wrist, ease(lift, 0.186, 0.636));
+    // Clear of the leg again, the hand comes back over the waist.
+    const away = near ? world(0.06, 0.67, -0.04) : world(0.054, 0.634, -0.1);
+    scoop.lerp(away, ease(out, near ? -0.061 : 0, near ? 0.138 : 0.233));
+    // It slides through flat, below the calf, and closes at the far side.
+    const arch = 4 * thread * (1 - thread);
+    const close = reach * ease(thread, 0.498, 1);
+    scoop.add(world(-0.029 * arch, -0.116 * arch, 0));
+    actor.reach(top.hands[inside], scoop, reach);
+    gripSurface(actor, inside, scoop, knee, 0.086 + kneeDepth(lower), close);
+    const elbow = v(mix(1.3, 0.997, thread), -0.6 * thread, mix(-0.39, 0.21, thread));
+    elbow.x *= dir;
+    top.elbows[inside].lerp(elbow, reach);
+    top.roll[inside] = mix(top.roll[inside], -0.14, close);
+    top.curl[inside] = mix(top.curl[inside], 0.74, close);
+    top.tension[inside] = close;
   }
-  // Post over the head on entry. On release, unwind the fingers
-  // below the calf before lifting the arm with the rising torso.
+  // Post over the head on entry, and lift the hands with the rising torso.
+  // The arm that held the leg has its own way out, above.
   for (const i of [inside, post]) {
-    const under = !tired && i === inside;
-    const high = under ? ease(out, 0.075, 0.22) : 1;
     const turn = clear * (1 - clear) * 4;
-    const palm = i === inside ? world(0.12, 0.66, tired ? -0.42 : -0.285) : world(0.858, 0.68, -0.5);
+    // Over the far leg to begin with, and back on this side before it rises.
+    const over = tired ? -0.42 : mix(-0.285, -0.1, ease(dt, 0.2, 0.4));
+    const palm = i === inside ? world(0.12, 0.66, over) : world(0.858, 0.68, -0.5);
     actor.reach(top.hands[i], palm, clear);
     if (i === post && dive)
       actor.reach(
@@ -199,11 +217,6 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     // Both palms stay ahead of the chest as the body steps round the legs.
     actor.reach(top.hands[i], i === inside ? world(0.125, 1.112, 0.33) : world(0.22, 0.95, 0.59), tackle);
     const free = world(i === inside ? 0.485 : 0.94, 0.587, -0.545);
-    const slip = world(0.051, 0.28, 0.167 + 0.93 * (scale.x - 0.92) * ease(lower.x, 0.92, 1.1)).lerp(
-      world(-0.083, 0.36 + 0.34 * high, -0.022 - 0.21 * high),
-      ease(out, -0.058, 0.094),
-    );
-    actor.reach(top.hands[i], under ? slip : free, release);
-    if (under) top.elbows[i].lerp(v(dir * 0.33, 1.67, -0.25), release);
+    if (tired || i === post) actor.reach(top.hands[i], free, release);
   }
 }

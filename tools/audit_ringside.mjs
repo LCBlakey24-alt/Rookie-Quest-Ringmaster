@@ -177,8 +177,8 @@ for (const model of ["male", "female"]) {
           const f = frame(u);
           const a = actor(offense, f),
             d = actor(defender, f);
-          // Measure the gripping fingers. The wrist passes under the shin.
-          note("grip to knee", a[offense ? 40 : 25].distanceTo(d[offense ? 15 : 9]), where);
+          // Measure the gripping fingers, behind the knee of the far leg.
+          note("grip to knee", a[offense ? 40 : 25].distanceTo(d[offense ? 9 : 15]), where);
           note("shoulder imbalance", Math.abs(d[5].y - d[11].y), where);
           const hand = ring(ref(f), 0, new Vector3(1, 1, 1))[offense ? 13 : 7];
           note("slap height", hand.y, where);
@@ -466,7 +466,7 @@ for (const model of ["male", "female"]) {
 // Hinge caps and floor clearance apply to pivots. The step budgets include
 // high-speed falling bodies and are regression thresholds, not clinical norms.
 const limits = {
-  "grip to knee": 0.155,
+  "grip to knee": 0.22,
   "shoulder imbalance": 0.015,
   "slap height": 0.08,
   "shoulder lift shortfall": 0,
