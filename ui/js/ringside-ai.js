@@ -499,6 +499,12 @@
   // each exchange the seconds both of them need, or null where nobody goes down.
   function punishment(m, beats, middle) {
     let toll = [0, 0];
+    const chance = (i, salt) => {
+      let seed = 2166136261;
+      for (const ch of [salt, m.context.week, m.index, i, ...m.teams.flat().map((a) => a.uid)].join("|"))
+        seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+      return ((Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    };
     return beats.map((turn, i) => {
       // Two fresh wrestlers after the tag.
       if (m.tags && i === middle) toll = [0, 0];
@@ -515,9 +521,19 @@
       if (m.concrete && key === "outside") toll[beaten] += 0.2;
       if (m.frame === "cage" && key === "rebound") toll[beaten] += 0.05;
       if (!fall) return null;
+      const wait = level.map((n, side) => n && n * (0.6 + 11.5 * hurt[side] ** 1.6));
+      // From the sixth book the one standing may go after them on the mat, and that
+      // keeps them there. More often when the match is about to turn, because that
+      // is when somebody rolls out of the way.
+      if (m.context.moves >= 6 && !level[offense] && wait[1 - offense]) {
+        const next = i + 1 < beats.length ? beats[i + 1]?.offense : m.winner;
+        const turns = next != null && next >= 0 && next !== offense && !(m.tags && i + 1 === middle);
+        if (chance(i, "floor") < (turns ? 0.62 : 0.36))
+          wait[1 - offense] = Math.max(wait[1 - offense], 6.2 + 1.4 * chance(i, "long"));
+      }
       return {
         hurt,
-        wait: level.map((n, side) => n && n * (0.6 + 11.5 * hurt[side] ** 1.6)),
+        wait,
         slow: level.map((n, side) => n && 0.2 + 1.9 * hurt[side]),
       };
     });
@@ -526,7 +542,7 @@
   // What the other one does with the time. They put the boots in, play to the
   // crowd, catch their breath or walk round and wait. `from` is when they are back
   // on their feet and `to` when the one on the mat starts to get up.
-  function meanwhile(m, { offense, ai }, { index, member, from, to, end, flat }) {
+  function meanwhile(m, { offense, ai }, { index, member, from, to, end, flat, supine, next }) {
     const free = to - from;
     if (free < 1.2) return null;
     let seed = 2166136261;
@@ -537,6 +553,35 @@
     const kind = discipline(m.context.workers[offense * m.teams[offense].length + member].style);
     const rough = { brawl: 0.8, power: 0.62, strike: 0.66, tag: 0.5, mat: 0.4, mixed: 0.5 }[kind] ?? 0.3;
     const draw = random();
+    // From the sixth book they drop an elbow on somebody who is flat on their back.
+    // Whoever is about to take the match over sees it coming and rolls out of the way:
+    // the elbow finds the mat, and they are the first one up.
+    if (m.context.moves >= 6 && supine) {
+      const turns = next != null && next !== offense;
+      const pick = random(),
+        when = random();
+      // Late enough to have been coming, and early enough for the one who missed to
+      // be back on their feet when the exchange goes on.
+      const dodge = Math.min(to - 0.4, end - 4.2);
+      if (turns && dodge - from >= 2.3 && pick < 0.72)
+        return {
+          act: "drop",
+          kind: seed % 5 < 2 ? "knees" : "elbow",
+          from,
+          at: dodge,
+          miss: true,
+          seed: seed % 9973,
+        };
+      const last = Math.min(to - 1, end - (seed % 5 < 2 ? 3.1 : 2.5));
+      if (last - from >= 2.3 && pick < 0.2 + 0.45 * rough)
+        return {
+          act: "drop",
+          kind: seed % 5 < 2 ? "knees" : "elbow",
+          from,
+          at: Math.min(last, from + 2.3 + 1.2 * when),
+          seed: seed % 9973,
+        };
+    }
     if (flat && draw < rough) {
       // Round to the side first, then one boot after another, and clear of them
       // again before they are up.
@@ -676,10 +721,20 @@
       const s = floor[1 - offense];
       const first = Math.min(...floor.map((x) => x?.up ?? Infinity));
       const last = s.tries.findLast((n) => at >= n.at + 0.25);
+      if (idle?.miss && at >= idle.at - 0.1)
+        return at < idle.at + 1.5 ? `${rival} rolls out of the way!` : `${rival} is up first!`;
       // Slowly at first, so not until they are off the mat.
       if (at >= s.up + 0.4 * (s.done - s.up))
         return s.up - s.from > 4 ? `${rival} finally gets back up.` : `${rival} is getting back up.`;
       if (idle?.stomps && at >= idle.stomps[0] - 0.6) return `${who} puts the boots in!`;
+      if (idle?.act === "drop") {
+        const since = at - idle.at;
+        const knees = idle.kind === "knees";
+        if (!idle.miss && since >= -0.1 && since < 2.4)
+          return knees ? `${who} drops both knees!` : `${who} drops the elbow!`;
+        if (since >= -1.3 && since < -0.1)
+          return knees ? `${who} measures ${rival}.` : `${who} lines up the elbow.`;
+      }
       if (last && at < last.at + last.lift + last.held) return `${rival} tries to get up.`;
       if (last && at < last.at + last.lift + last.held + 2)
         return `${rival} can’t do it, and goes back down.`;
@@ -874,9 +929,11 @@
     const M = window.RingsideMatch;
     if (t < 1.5 || t >= M.bell || b?.walk != null) return;
     if (b?.ai) {
-      const lead = u + 1e-9 < turnover(b) ? b.offense : b.ai.lead;
-      const energy = percent(b.ai.energy.map((n, i) => n + (b.ai.after[i] - n) * u));
       const at = u * b.length + held;
+      // Whoever rolls out from under an elbow has the match from then on.
+      const dodged = b.down?.idle?.miss && at >= b.down.idle.at;
+      const lead = dodged ? 1 - b.offense : u + 1e-9 < turnover(b) ? b.offense : b.ai.lead;
+      const energy = percent(b.ai.energy.map((n, i) => n + (b.ai.after[i] - n) * u));
       return {
         lead,
         energy,
