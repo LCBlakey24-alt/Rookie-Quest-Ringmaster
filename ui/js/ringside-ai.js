@@ -63,6 +63,275 @@
   const frames = ["open", "cage"];
   const roped = (m) => !frames.includes(m.frame);
 
+  // Every wrestler has a move that is theirs, which they go to late in a match, and a
+  // name for the way they finish one. Both are worked out from who they are and what
+  // they do: nothing is saved, and no result ever depends on either. The names are made
+  // up from a word and what the move is, so that no two rosters share a list.
+  const coined = [
+    "Gravel",
+    "Harbour",
+    "Foundry",
+    "Copper",
+    "Marrow",
+    "Thistle",
+    "Ballast",
+    "Mortar",
+    "Quarry",
+    "Tallow",
+    "Juniper",
+    "Keystone",
+    "Lodestone",
+    "Nettle",
+    "Oxbow",
+    "Pylon",
+    "Rivet",
+    "Saltwater",
+    "Tidewater",
+    "Wicker",
+    "Yardarm",
+    "Zephyr",
+    "Bramble",
+    "Driftwood",
+    "Furnace",
+    "Girder",
+    "Hailstone",
+    "Ironbark",
+    "Jetty",
+    "Kiln",
+    "Limestone",
+    "Millrace",
+    "Northgate",
+    "Quicklime",
+    "Redbrick",
+    "Sawmill",
+    "Turnpike",
+    "Viaduct",
+    "Longshore",
+    "Backroad",
+    "Coalyard",
+    "Dockside",
+    "Floodgate",
+    "Headland",
+    "Icehouse",
+    "Lighthouse",
+    "Midwinter",
+    "Nightjar",
+    "Overpass",
+    "Powderkeg",
+    "Railhead",
+    "Thunderhead",
+    "Watchtower",
+    "Deadbolt",
+    "Firebreak",
+    "Groundswell",
+    "Downpour",
+    "Landfall",
+    "Rockslide",
+    "Stormglass",
+    "Hard Rain",
+    "High Water",
+    "Bellows",
+    "Carbide",
+    "Fathom",
+    "Gantry",
+    "Hawser",
+    "Inkwell",
+    "Jackdaw",
+    "Kerosene",
+    "Lockgate",
+    "Mainsail",
+    "Narrowboat",
+    "Quayside",
+    "Ratchet",
+    "Sandbar",
+    "Tarmac",
+    "Underpass",
+    "Whetstone",
+    "Blackthorn",
+    "Clocktower",
+    "Dustbowl",
+    "Eastgate",
+    "Fogbank",
+    "Gaslight",
+    "Ironside",
+    "Kingfisher",
+    "Moorland",
+    "Nightshift",
+    "Oilskin",
+    "Pinewood",
+    "Riverbend",
+    "Slipway",
+    "Tinder",
+    "Westgate",
+    "Windbreak",
+    "Nightfall",
+    "First Light",
+    "Long Road",
+    "Night Mail",
+    "Short Fuse",
+    "Slow Burn",
+    "Open Road",
+    "Side Street",
+    "Black Ice",
+    "Dry Dock",
+    "Cold Snap",
+    "Hairpin",
+    "Switchback",
+    "Gridlock",
+    "Bottleneck",
+    "Tailwind",
+    "Headwind",
+    "Jetstream",
+    "Overtime",
+    "Deadline",
+    "Windfall",
+    "Tremor",
+    "Faultline",
+    "Sinkhole",
+    "Bedrock",
+    "Flagstone",
+    "Milestone",
+    "Grindstone",
+    "Sandstone",
+    "Cornerstone",
+    "Capstone",
+    "Trestle",
+    "Culvert",
+    "Spillway",
+    "Causeway",
+    "Towpath",
+    "Drawbridge",
+    "Parapet",
+    "Rampart",
+    "Bulwark",
+    "Gatehouse",
+    "Boatyard",
+    "Steelyard",
+    "Brickfield",
+    "Saltmarsh",
+    "Ropewalk",
+    "Tollgate",
+    "Wharfside",
+    "Mainline",
+    "Coldstore",
+    "Sluice Gate",
+    "Night Bus",
+    "Ferry Road",
+    "Mill Lane",
+  ];
+  // What they can make their own: the exchange it takes the place of, the throw it is
+  // when that is one of several, what it is in plain words, and how its name ends.
+  const owned = {
+    chokeslam: {
+      key: "chokeslam",
+      plain: "chokeslam",
+      ends: ["Slam", "Drop", "Plant", "Grip", "Lift", "Heave", "Fall"],
+    },
+    powerbomb: {
+      key: "powerbomb",
+      plain: "powerbomb",
+      ends: ["Bomb", "Drop", "Crash", "Fold", "Landing", "Stack", "Fall"],
+    },
+    spinebuster: {
+      key: "powerbomb",
+      form: "spinebuster",
+      plain: "spinebuster",
+      ends: ["Buster", "Turn", "Plant", "Spin", "Pivot", "Swing", "Wheel"],
+    },
+    driver: {
+      key: "powerbomb",
+      form: "driver",
+      plain: "back-to-back driver",
+      ends: ["Driver", "Drop", "Sit-Out", "Hitch", "Carry", "Turnover", "Spike"],
+    },
+    cutter: {
+      key: "powerbomb",
+      form: "cutter",
+      plain: "pop-up cutter",
+      ends: ["Cutter", "Snap", "Catch", "Clip", "Drag", "Trap", "Hook"],
+    },
+    suplex: {
+      key: "suplex",
+      plain: "vertical suplex",
+      ends: ["Suplex", "Throw", "Hoist", "Arc", "Bridge", "Toss", "Launch"],
+    },
+    dropkick: {
+      key: "dropkick",
+      plain: "dropkick",
+      ends: ["Dropkick", "Shot", "Flight", "Boots", "Strike", "Leap", "Dart"],
+    },
+    clothesline: {
+      key: "rebound",
+      plain: "running clothesline",
+      ends: ["Lariat", "Line", "Charge", "Sweep", "Run", "Arm", "Rush"],
+    },
+  };
+  const taste = {
+    air: ["cutter", "dropkick", "driver"],
+    mat: ["suplex", "driver", "spinebuster"],
+    power: ["chokeslam", "powerbomb", "spinebuster"],
+    strike: ["cutter", "driver", "clothesline"],
+    brawl: ["clothesline", "spinebuster", "powerbomb"],
+    tag: ["suplex", "clothesline", "cutter"],
+    show: ["cutter", "dropkick", "spinebuster"],
+    mixed: ["suplex", "cutter", "clothesline", "spinebuster"],
+  };
+  const closes = [
+    "Verdict",
+    "Curfew",
+    "Toll",
+    "Hour",
+    "Notice",
+    "Bell",
+    "Mile",
+    "Watch",
+    "Signal",
+    "Stand",
+    "Call",
+    "Warning",
+    "Whistle",
+    "Lesson",
+    "Sentence",
+    "Ruling",
+  ];
+  // The three ways a match is finished, as bouts() in ringside-match.js picks them.
+  const finishes = { aerial: "dive off the top", kick: "running high kick", power: "overhead slam" };
+  function repertoire(uid, style) {
+    let h = 2166136261;
+    for (const ch of "moves|" + uid) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const list = taste[discipline(style || "")];
+    const move = list[(h >>> 8) % list.length];
+    const { key, form, plain, ends } = owned[move];
+    // A wrestler's number picks the names. Each number lands on a different word and ending,
+    // so no two of the game's wrestlers share a name, and the two words are never the same:
+    // an ending that two moves share is in the same place in both lists.
+    const n = /^RM\d+$/.test(uid) ? Number(String(uid).slice(2)) : h >>> 4;
+    const mine = (n * 479 + 131) % (coined.length * ends.length),
+      last = (n * 1009 + 7) % (coined.length * closes.length);
+    const kind = /fly|lucha/i.test(style) ? "aerial" : /strik|brawl/i.test(style) ? "kick" : "power";
+    return {
+      signature: {
+        move,
+        key,
+        ...(form && { form }),
+        plain,
+        name: coined[mine % coined.length] + " " + ends[Math.floor(mine / coined.length)],
+      },
+      finisher: {
+        plain: finishes[kind],
+        name: coined[last % coined.length] + " " + closes[Math.floor(last / coined.length)],
+      },
+    };
+  }
+  // Whether there is room for it here: never two big moves in a row, and nothing that
+  // needs ropes where there are none.
+  function canSign(m, { key, move }, recent, last) {
+    // It is theirs because it is not seen every other minute.
+    if (recent.includes(key) || heavy(recent.at(-1))) return false;
+    if (key === "rebound" && last) return false;
+    return roped(m) || (move !== "spinebuster" && move !== "clothesline");
+  }
+
   function chooseMove(actor, opponent, chaining, recent, progress, intensity, random, book, last, without) {
     const previous = recent.at(-1);
     const { kind, energy } = actor;
@@ -150,6 +419,12 @@
     let lock = canBreak,
       cover = canPin,
       earlier = canPin && m.stakes && m.minutes >= 18;
+    // From the sixth book each of them goes to their own move once, late on.
+    const theirs =
+      m.context.moves >= 6
+        ? m.teams.flat().map((a, n) => repertoire(a.uid, workers[n].style).signature)
+        : null;
+    const signed = new Set();
     const dropWindow = Math.floor(count * (0.24 + 0.36 * random()));
     let airborne = people.some((w) => w.kind === "air");
     const spills = spill(m, count, middle, seconds);
@@ -239,6 +514,20 @@
           m.frame === "open" ? "rebound" : null,
         );
       }
+      let sign;
+      const me = lead * m.teams[lead].length + member;
+      if (
+        theirs &&
+        key in moves &&
+        progress >= 0.68 &&
+        !signed.has(me) &&
+        pair[lead].energy > 0.2 &&
+        canSign(m, theirs[me], recent, i === middle - 1 || i === count - 1)
+      ) {
+        sign = theirs[me];
+        key = sign.key;
+        signed.add(me);
+      }
       if (key === "dropkick") airborne = false;
       const swing = leader !== null && lead !== leader && (run >= 2 || key === "counter");
       const offense = key === "counter" ? 1 - lead : lead;
@@ -278,7 +567,7 @@
         rest,
         run: lead === leader ? run + 1 : 1,
       };
-      beats.push({ key, offense, ai, ...(slots > 1 && { slots }) });
+      beats.push({ key, offense, ai, ...(slots > 1 && { slots }), ...(sign && { sign }) });
       pressure = limit((lead === leader ? pressure * 0.6 : 0) + cost * 0.45);
       leader = lead;
       run = ai.run;
@@ -753,6 +1042,15 @@
         }[idle.act];
       if (s.up - at > 1.2) return `${rival} is still on the mat.`;
     }
+    // Their own move is called by its name, on the way in and when it lands.
+    if (b.sign) {
+      // A clothesline counts from the arm, not from when they hit the mat.
+      const left = ((b.chase || b.charge ? b.hits[0][0] : b.landing) - u) * b.length;
+      // Nothing written over the 3D picture names a move, so there it is only "the signature".
+      const it = named ? b.sign.name : "signature";
+      if (left <= 0 && left > -2.6) return `${who} hits the ${it}!`;
+      if (u < 0.31) return `${who} calls for the ${it}!`;
+    }
     if (b.chase) {
       const t = (u - b.hits[0][0]) * b.length,
         { pass, leg } = b.chase;
@@ -995,6 +1293,13 @@
       lead = m.winner;
       const who = lead ? z : a;
       line = who + " goes on the attack.";
+      // From the sixth book the way they end it has a name.
+      const ender =
+        m.context?.moves >= 6 &&
+        repertoire(
+          m.teams[lead][incoming].uid,
+          m.context.workers[lead * m.teams[lead].length + incoming].style,
+        ).finisher.name;
       if (t >= 20.82)
         line = M.pin(m)
           ? who + " presses the shoulders to the mat."
@@ -1013,6 +1318,14 @@
       else if (m.move === "kick" && t >= 19.65) line = who + " lands the high kick!";
       // The same moments without the name of the move.
       if (m.move === "kick" && t >= 19.65 && t < 20.25) view = who + " connects!";
+      if (ender && t < 20.82) {
+        const landed = m.move === "kick" ? 19.65 : 20.25;
+        const called =
+          m.move === "aerial" ? [17.9, 19.155] : m.move === "power" ? [16.75, 17.6] : [16.75, 18.4];
+        if (t >= landed) [line, view] = [ender, "finisher"].map((it) => `${who} hits the ${it}!`);
+        else if (t >= called[0] && t < called[1])
+          [line, view] = [ender, "finisher"].map((it) => `${who} calls for the ${it}!`);
+      }
       if (t >= M.locked && t < M.taps[0] && !M.pin(m)) view = who + " leans back on the arm.";
     }
     return { lead, energy: percent(last.ai.after), line, view: view ?? line, phase: "Closing" };
@@ -1028,5 +1341,6 @@
     blows,
     summary,
     desk,
+    repertoire,
   });
 })();

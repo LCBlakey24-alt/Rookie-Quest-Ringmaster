@@ -822,7 +822,7 @@
         const turn = plan ? plan[i] : legacy(i, active, progress);
         // The exchange before this one is still going on.
         if (!turn) continue;
-        const { key, offense, ai, fatigue: base, slots = 1 } = turn;
+        const { key, offense, ai, fatigue: base, slots = 1, sign } = turn;
         const total = slot * slots;
         const fatigue = ai ? ai.energy.map((n) => 1 - n) : base;
         const heavy = /power|brawl/i.test(m.teams[offense][active].look.style);
@@ -995,7 +995,11 @@
         // Newer reports take turns between the slams. One who likes to kick
         // has the kick caught, one who stands and fights is run off the
         // ropes. Each attacker's own turn sets which comes first.
-        if (key === "powerbomb" && m.context?.moves >= 1) {
+        if (sign && key === "powerbomb") {
+          // Their own move, whichever throw's turn it would have been.
+          form = sign.form ?? form;
+          if (form === "cutter") cue(start + landing * total - 3.36, "strike", { gain: 0.8 });
+        } else if (key === "powerbomb" && m.context?.moves >= 1) {
           const { moves, week } = m.context;
           const { uid } = m.teams[offense][active];
           const turn = (bombs[uid] = (bombs[uid] ?? tally(uid)) + 1);
@@ -1018,6 +1022,8 @@
         if (script?.charge) variant = (offense ? -1 : 1) * (script.charge.way === "crash" ? -1 : 1);
         const title = formTitles[form] || titles[key];
         add(start, title);
+        // The building knows what is coming, and comes up for it.
+        if (sign && landing != null) cue(start + landing * total + 0.05, "crowd", { heat: 0.95 });
         // How long it keeps them down, and what the other one does about it.
         const edge = script?.knots ? 1 / total : 0.12;
         const down =
@@ -1049,6 +1055,7 @@
           variant,
           title,
           ...(form && { form }),
+          ...(sign && { sign }),
           ...(down && { down }),
           // A shorter fade at both ends: there is a long way to go.
           ...(script && { ...script, ...(script.knots && { edge: 1 / total }) }),

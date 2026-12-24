@@ -1081,6 +1081,25 @@ The time a wrestler spends flat on their back is a chance for the other one, and
 
 Known limits. At the moment it lands the forearm and the near thigh can be up to 13 cm into the body under them, and the attacker's head pushes them up off the chest by a few centimetres straight after. An elbow or a knee can land up to 26 cm to one side of the middle of the chest on a much bigger or smaller opponent. The one who rolls always rolls once, the same way, away from the attacker; there is no kick-up and no roll towards the ropes. The landing of a miss is authored, not physics. Checked in headless software WebGL, on contact sheets of an elbow that lands, an elbow that misses and both knees landing; a miss with both knees was only measured, not looked at.
 
+### A signature and a finisher for every wrestler
+
+Every wrestler has a move that is theirs and a name for the way they end a match. Open a wrestler in the **Locker room** and both are on their profile, under the record: hold the pointer over either to see what the move is.
+
+| | What it is | When it happens |
+| --- | --- | --- |
+| **Signature** | One of the moves the ring already has: chokeslam, powerbomb, spinebuster, back-to-back driver, pop-up cutter, vertical suplex, dropkick or running clothesline. Which one follows what they do: a powerhouse slams, a flyer kicks or cuts, a technician throws. | Once in a match, in the last third, on an exchange that is theirs. Never straight after another big throw, and never a move they have just done. The crowd comes up as it lands. |
+| **Finisher** | The dive off the top, the running high kick or the overhead slam that already ends a match, with the winner's own name on it. | At the end, by the winner. Nobody has one in a draw, a count-out or a disqualification. |
+
+**The names.** A name is one word from a list of 150 (places, weather, materials: *Harbour*, *Ballast*, *Midwinter*) and what the move is (*Slam*, *Cutter*, *Lariat*), or for a finisher how it ends (*Verdict*, *Curfew*, *Toll*). So Kayla Stone, a technician, has the Backroad Suplex and finishes with the Sandbar Lesson, and J. Strike, a brawler, has the Capstone Charge, a running clothesline. They are worked out from the wrestler's permanent ID and style every time they are wanted. Nothing is saved, old saves need nothing, and no result, rating or injury ever reads them. All of them are invented: no wrestler's own name is in theirs, and none is taken from a real wrestler's move. No two of the 1,000 wrestlers in the game share a signature name or a finisher name: a wrestler's number picks the word and the ending, and every number lands on a different pair. A wrestler made outside that list (a custom or legacy one) gets theirs from their ID the same way, and could share one. A wrestler whose style changes can get a different move with a different ending.
+
+**What you read.** The desk and the match card call it by name: "Kayla Stone calls for the Backroad Suplex!", then "Kayla Stone hits the Backroad Suplex!". Over the 3D picture, where nothing names a move, it is "calls for the signature!" and "hits the finisher!".
+
+**It changes nothing else.** The signature takes the place of the exchange that would have been there, so the match is as long as it was and the bell comes at the same second. It only happens in shows booked under move book 6 and in **World shows**; older shows and archived reports play back exactly as they did. Where there are no ropes (an open platform or a cage underground) nobody's signature sends anybody into them: those wrestlers keep theirs for a ring that has some.
+
+`repertoire(uid, style)` in `ringside-ai.js` gives both; `plan` puts the signature in, and `call` and `desk` say it. `tests/browser/own-moves.test.cjs` checks that all 1,000 wrestlers have both, that no two share either name, that the names are built only from the lists and never from the wrestler's own name, who gets which move, that each signs at most once, late, on their own offence and not after the same move, the desk lines and the plain ones over the picture, the cheer, the finisher's lines for all three finishes, rings without ropes, and that books 0 to 5 have neither and the same length, bell and closing.
+
+Known limits. A signature is one of the moves everybody can do: it looks the same as that move, and there is no pose yet for calling for it. The finisher is still one of three endings, so two flyers finish with the same dive under different names. There is no slow motion or flash of cameras on either yet. In a tag match each of the four can sign once. Nothing counts how often a signature has been hit, and nobody kicks out of one because of what it is.
+
 ### Fight at ringside
 
 Some full matches spill out of the ring. The attacker clotheslines the opponent over the top rope, follows them out, throws them back into the barricade, lands two chops there and rolls them back in under the bottom rope. The keyframes are in `ui/js/ringside-outside.mjs`.
