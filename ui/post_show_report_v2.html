@@ -349,7 +349,7 @@
             onclick="location.href = 'campaign_dashboard.html'"
           >
             Dashboard</button
-          ><button class="primary" id="advanceWeek" data-pad-primary>Advance Week</button>
+          ><button class="primary" id="advanceWeek" data-pad-primary disabled>Advance Week</button>
         </div>
       </section>
       <section class="panel headline gold" id="headline" aria-label="Tonight's result">
@@ -1571,6 +1571,8 @@
             alert("The show could not be saved. " + error.message);
           }
         };
+        // Until now a click would have been lost while the page was still loading.
+        advance.disabled = false;
       })();
     </script>
   </body>

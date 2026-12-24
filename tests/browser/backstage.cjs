@@ -48,8 +48,17 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await p.selectOption("#effort", "push");
       if (!gm) await p.selectOption("#finish", "Dirty Pinfall");
       await p.click("#addSegment");
+      // Quicker than the page: both buttons wait for the last script instead of losing the click.
+      const late = "**/js/{ring-picker.mjs,ringside-player.js,ringside-stage.js}";
+      await p.route(late, async (route) => {
+        await new Promise((done) => setTimeout(done, 700));
+        await route.continue();
+      });
+      await p.reload({ waitUntil: "commit" });
       await p.click("#runShow");
+      await p.waitForURL("**/post_show_report_v2.html", { waitUntil: "commit" });
       await advance();
+      await p.unroute(late);
       const show = (await snapshot()).ringmaster_show_history[0];
       assert.equal(show.ledger.find((r) => r.id === "payroll").amount, -11230);
       const spotlight = await p.evaluate(() => RingmasterInbox.open().find((m) => m.type === "spotlight"));
