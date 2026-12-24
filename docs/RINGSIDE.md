@@ -215,7 +215,7 @@ Choose one for a date under **Building and ringside** on the booking board, or b
 - **What moves with the size.** The mat, ropes, posts, apron, steps and floor mats. The barricade and seats move out too, so the space at ringside stays as booked. The hard and overhead cameras stand further back.
 - **What the wrestlers do.** Anything in the middle of the ring is the same in all three. In a bigger ring they run further to the ropes, walk further to a tag, dive further from the corner and have more ground to cover in a [fight at ringside](#fight-at-ringside). They take the same time over it, so they move faster: a run to the ropes for the spinebuster peaks at 3.0 metres a second in the 20-foot ring and 2.3 in the 16-foot one. Results and timing never change.
 
-From the hard camera a near post can stand in front of a wrestler. It fades while it does.
+**Seeing past it.** A rope, corner post or cage wall fades where it crosses in front of a wrestler, and only there. The rest of it stays, and it comes back as they move on. A rope somebody leans on or holds is part of the move and stays. A corner goes as one piece with its pads and ropes. The fade is worked out from the picture on screen, so a pause or a seek shows the same thing, and it is gradual, so nothing blinks. `ui/js/ringside-clearview.mjs` does it for every camera, and `tests/browser/clear-view.test.cjs` checks it.
 
 The measurements come from [Wikipedia](https://en.wikipedia.org/wiki/Wrestling_ring), [Dimensions.com](https://dimensions.com/element/professional-wrestling-ring), [WWE's own look at its ring](https://www.wwe.com/classics/deconstructing-the-wwe-ring) and a [16-foot ring sold by Prolast](https://prolast.com/pro-wrestling-ring-16-x-16-made-in-usa). They agree on 20 feet for the largest companies and 16 to 18 for smaller ones. The length of a turnbuckle has one weak source.
 
@@ -418,37 +418,47 @@ Known limits. The fans are still simple figures, and in the front rows it shows.
 
 ### Hair, beards and ring wear
 
-A wrestler in the 3D match now looks more like their portrait. To see it, book **Brick Hollow vs. Gus Marlow**, or **Kit Sable vs. Milo Crane**, and compare the ring with the pictures on the match cards.
+A wrestler in the 3D match is meant to look like their portrait. To see it, book **Brick Hollow vs. Gus Marlow**, or **Kit Sable vs. Milo Crane**, and compare the ring with the pictures on the match cards.
 
-- **Hair, brows and beards.** The 44 wrestlers with photographs carry the hair and brow colour read from their picture, and stubble or a full beard where the picture has one. Kit Sable has a painted cheek, and three others a band of paint across the eyes. The 956 with drawn portraits take the hair colour and beard sampled from the drawing by `tools/scan-scouting-looks.cjs`. A bearded portrait always gets the male body, which changed the body of some of those wrestlers.
-- **Ring wear.** Everyone used to wear a singlet. There are now five kinds: singlet, trunks, tights, shorts, and a top with tights. Trunks and shorts come with knee pads, and some of the drawn wrestlers have elbow pads. The female body always wears a singlet or a top. Photographed wrestlers wear what suits their picture, which mostly stops at the chest, so the lower half is a guess. The rest are dressed from their style and permanent ID.
-- **Long hair.** It rests on the back and hangs by its own weight, and spreads past the head on the mat. It used to turn with the head as one stiff piece and go through the back. It also keeps its colour to the ends. The painted sheet fades to black, so blonde hair was black below the nape. `ringside-hair.mjs` works out the fall from the pose alone.
-- **Bare skin.** The skin pictures only cover the head, arms and shoulders. `ringside-skin.mjs` spreads the nearest painted colour over the rest of the body, once for each body and skin picture. Muscle lines are pressed into the surface by the shader, less on a heavy build.
-- **Creases.** Skin folds in shade used to turn black, most visibly between the shoulder blades and under an arm. They now stop at a dark red-brown.
+- **Heads.** There are ten heads for men and eight for women. Everybody is one of them with a share of a second, so two people cast from the same head still differ. The 44 wrestlers with photographs were cast to match them, and the rest from their complexion and permanent ID.
+- **Skin.** Fifteen photographed skins of different ages and complexions, each tinted to the wrestler's own. They share one relief map for the muscles, pores and body hair. Muscle shows more on a strong, lean body than on a soft one.
+- **Hair, brows and beards.** Seventeen haircuts, from bald and a buzz cut to locs, braids and a ponytail. Ten of them, from curls to locs and braids, are grown lock by lock and kept out of the head and back. The 44 with photographs carry the hair and brow colour read from their picture, and stubble or a full beard where the picture has one. Kit Sable has a painted cheek, and three others a band of paint across the eyes. The 956 with drawn portraits take the hair colour and beard sampled from the drawing by `tools/scan-scouting-looks.cjs`. A bearded portrait always gets the male body.
+- **Long hair** rests on the back and hangs by its own weight, and spreads past the head on the mat. `ringside-hair.mjs` works out the fall from the pose alone.
+- **Ring wear** comes in five kinds: singlet, trunks, tights, shorts, and a top with tights. Women always wear a singlet, or a top with tights. Photographed wrestlers wear what suits their picture, which mostly stops at the chest, so the lower half is a guess. The rest are dressed from their style and permanent ID.
 
-**Creation Studio → Wrestler** has matching choices for **Hair colour**, **Facial hair** and **Ring wear**. Designs saved before this have none of the three and keep the hair and singlet they were signed with.
+**Creation Studio → Wrestler** has matching choices for **Face**, **Haircut**, **Hair colour**, **Facial hair** and **Ring wear**. Designs saved before a choice existed keep the look they were signed with.
 
-The look is worked out when a match is shown and is not stored in the report, so an archived show also displays the new hair and gear. Results, timing and saved shows are unchanged.
+The look is worked out when a match is shown and is not stored in the report, so an archived show also displays it. Results, timing and saved shows are unchanged.
 
-Known limits. The two bodies still share two faces with small variations, so a wrestler is recognisable by colour, beard and gear, not by face. Hair has four shapes, and a braid or an undercut in the picture becomes the nearest one. There are no tattoos, jewellery, jackets or robes. Gear is painted on the skin with a few millimetres of thickness, so shorts do not swing. Muscle lines do not change as a muscle tightens. Beards are a raised patch with painted strands, and look flat in the closest shots. All of this was checked in headless software WebGL, not on a graphics card.
+Known limits. Some portraits and models still disagree: a few drawn portraits show a man where the name and model are a woman's, or no mask where the model has one. Beards are a raised patch with painted strands, and look flat in the closest shots. There are no tattoos or jewellery. All of this was checked in headless software WebGL, not on a graphics card.
 
-To check a change, run `node --test tests/browser/{ring-wear,looks}.test.cjs` in Bash. With the server running, `node tests/browser/studio-play.cjs` also compares the chest, hair and jaw on the rendered ring model before and after a change of gear.
+To check a change, run `node --test tests/browser/{wrestler-look,ring-wear,looks}.test.cjs` in Bash. With the server running, `node tests/browser/studio-play.cjs` also compares the chest, hair and jaw on the rendered ring model before and after a change of gear.
 
 ### Bodies and builds
 
-Lean, Athletic and Heavy used to be one body stretched sideways, head included, so from the side a flyer and a giant were the same person. Each build now has its own neck, shoulders, trunk, arms and legs. To compare them, open **Creation Studio → Wrestler** and change **Build**, or put a Heavy and a Lean wrestler in the same match and look from the side in **Orbit**.
+Lean, Athletic and Heavy used to be one body stretched sideways, head included. Now a flyer, an all-rounder, a powerhouse, a brawler with a belly and a giant are different bodies, for men and for women. To compare them, open **Creation Studio → Wrestler** and change **Build** and **Style**, or put a Heavy and a Lean wrestler in the same match and look from the side in **Orbit**.
 
-- **Lean** is narrower through the waist and limbs. **Athletic** has broad shoulders over a trim waist. **Heavy** has a thick neck, a deep chest and belly, and heavy thighs. The head stays head-sized on all three.
-- **The women's body** has an athlete's chest, waist and hips under the same ring wear.
-- **Shoulders** rise with the arm. A raised arm used to leave a notch at the top of the shoulder.
-- **Boots** are one tall laced shaft that closes on the shin, on a smaller foot. The toes bend at the ball.
-- **Muscle lines** are softer, and faintest on a heavy build.
+- **Shape.** Six real shapes, from spare to full muscle and to a big belly, are blended until the volume of the body times 1.04 kilograms a litre comes to the wrestler's weight. Muscle follows strength. Heads hardly grow with height.
+- **Height, weight, strength and belly.** No wrestler in the game has these, so they are worked out from the permanent ID, style and build. They are for drawing only. They are never saved or shown, and the match never reads them. Men come out at 66 to 189 kg and women at 48 to 120.
+- **Joints.** The 47 joints the moves are made on have not moved, so holds, landings and results are the same. The skin hangs on 63: collarbones, shoulder blades and halfway joints at the shoulders, elbows, hips and knees are worked out from the finished pose. An arm now keeps its length and thickness whichever way it points, and the turn of a forearm is spread along it.
+- **Everybody is drawn equally tall**, a man at 1.87 m and a woman at 1.82. Different heights, arms and legs need every hold checked again, and are still to come.
 
-`ringside-physique.mjs` works each body out once from the packed mesh. The skeleton is untouched, so holds, landings, results and saves do not change. The width used for contacts is the same as before.
+`ringside-physique.mjs` shapes the body and `ringside-flesh.mjs` hangs the skin. `tests/browser/body-joints.test.cjs` measures the chest, waist, hips, thighs, calves and neck of all ten kinds against [ANSUR II](https://www.openlab.psu.edu/ansur2/), a survey of about 6,000 people, for the same height and weight. It also checks that arms do not change size as they move and that hands, feet, chest and hips stay where the match has them. `tests/browser/physique.test.cjs` checks weights, seams, folds, mirroring, covers and boots.
 
-Known limits: there are still three builds for two bodies and no height setting. Flesh does not swing or press flat. Checked in headless software WebGL, not on a graphics card.
+Known limits. Flesh does not swing or press flat. In a cover, the lightest woman's hooking arm brushes the leg for a few frames when she pins the heaviest men, so `npm run test:pins -- --builds --strict` does not pass. The ordinary `npm run test:pins` does. The military press was fitted to the old bodies and has not been fitted again to a big belly.
 
-`tests/browser/physique.test.cjs` checks that the builds differ in depth as well as width, that no seam opens or fold turns inside out, that left mirrors right, that covers allow for the body, that only a raised arm lifts the shoulder, that the boot closes on every shin, and that paint stays in place.
+### Ring gear
+
+Gear is a layer of cloth over the skin. It used to be painted on.
+
+- Each piece is cut from the wearer's own body along its hem, stood a few millimetres off, stretched across the hollows and closed at the edge with a thickness. It has a waistband or trim, seams, and creases where the body folds.
+- Trunks, tights and shorts are worn at the waist, just over the navel and level all round. They used to sit on the hips.
+- Pads, wrist tape and laced boots are solid pieces fixed to their joint.
+- Skin that is always under gear is left out, so it cannot come through.
+
+`ringside-outfit.mjs` cuts the pieces and `ringside-wear.mjs` holds the fabrics and trim. The checks are in `body-joints.test.cjs` and `wrestler-look.test.cjs`.
+
+Known limits. Shorts do not swing yet. Gear follows the body closely, so it does not lift or bunch in a hold.
 
 ### Entrance pyro, haze and finish lights
 
@@ -486,7 +496,7 @@ Known limits. The pyro is particles and streaks, not smoke or fire, and casts on
 
 ### Screens and wrestler videos
 
-Every screen in the building plays what a wrestling show would put on it, in the [company's own lettering, colours and pattern](WORLD_SHOWS.md#each-companys-design), and none of them names the week. The main screen, the ribbons on the stage and stands, the message boards, the bell table and any [hired screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) follow one running order:
+Every screen in the building plays what a wrestling show would put on it, in the [company's own lettering, colours and pattern](WORLD_SHOWS.md#each-companys-design), and none of them names the week or what kind of wrestler somebody is. The main screen, the ribbons on the stage and stands, the message boards, the bell table and any [hired screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) follow one running order:
 
 | When | What is on |
 | --- | --- |
@@ -608,7 +618,7 @@ In **Full match**, choose **Moves / practice** and look in **Timeline**. Try **B
 
 | Exchange | What to look for |
 | --- | --- |
-| Jab, cross or kick | The supporting ankle steadies as the strike reaches the other wrestler. A jab or cross lands on the nose or cheekbone with the arm almost straight, behind the fist, whichever wrestler is bigger. A jab and a cross turn the head in different directions. A body shot brings the guard down. A missed cross still passes over a duck. |
+| Jab, cross or kick, in shows booked before [exchanges of blows](#exchanges-of-blows) | The supporting ankle steadies as the strike reaches the other wrestler. A jab or cross lands on the nose or cheekbone with the arm almost straight, behind the fist, whichever wrestler is bigger. A jab and a cross turn the head in different directions. A body shot brings the guard down. A missed cross still passes over a duck. |
 | Lock-up and side headlock | Hands follow the opponent’s shoulders in the tie-up. In the headlock the attacker turns to the hard camera, takes an arm over the head, clasps both hands and cranks twice while the opponent pushes back. The standing arm hold it replaces read as a hug. |
 | Powerbomb and chokeslam | The lifter braces with both feet apart. Watch the eyes follow the lift, the hands drive down, then the hips rise as the receiver’s legs settle. On the classic powerbomb the lifter drives down on to both knees at the landing and comes back up through a half kneel. The chokeslam lifter stays on their feet. |
 | Vertical suplex | Both wrestlers go down. After the receiver lands on the far side, each takes a different path back to guard. |
@@ -911,9 +921,9 @@ Three more slams share the powerbomb's place in a match. All are authored keyfra
 | None | Pop-up powerbomb | Classic powerbomb |
 | `moves: 1` | Pop-up, driver | Classic, spinebuster |
 | `moves: 2` | Pop-up, driver, cutter | Classic, spinebuster, cutter |
-| `moves: 3`, stamped by this build | As book 2 | As book 2 |
+| `moves: 3` and later | As book 2 | As book 2 |
 
-The third book changes pins, not throws: see [Sunset flip](#sunset-flip). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
+The third book changes pins, not throws: see [Sunset flip](#sunset-flip). The fourth adds the [fight at ringside](#fight-at-ringside), and the fifth, which this build stamps, the [exchanges of blows](#exchanges-of-blows). Each wrestler's powerbombs take turns through their row. The wrestler's own ID decides which comes first, and from the second book the week moves the order on, so the same wrestler does not open with the same throw every show. There is no new random draw. Chapter times, the clock, results and saves are the same in every book; the chapter title, caption and picture are what change. The cutter also adds one sound, the kick that sets it up. That kick is not counted as a strike in the match statistics.
 
 **Landing physics.** The spinebuster is a flat back landing, so [landing physics](#landing-physics) takes over from the contact as it does for the classic powerbomb. The other two are not. The attacker still has hold of the body in a sit-out, and the cutter lands the opponent on the front, so both stay authored throughout.
 
@@ -943,6 +953,27 @@ A pin that comes out of a leap instead of a takedown. It takes the place of the 
 Known limits: limbs still brush. With capsules round the bones over six build pairings, the deepest overlap is 12.0 cm, where the attacker's thighs pass the opponent's upper arms in the dive. Through the count the attacker leans on the backs of the thighs with both palms, and the opponent's arms lie overhead inside the legs. During the count the shoulder blades are between 1 and 4 cm above the canvas, depending on the build, and the head is about 1 cm above it. The rig's neck does not bend as far as a person's, so the hips are lower than in a real one. The move is authored throughout, with no landing physics. It was checked in headless software WebGL, not on a graphics card.
 
 `tests/browser/flips.test.cjs` checks which matches show it, that nothing else in the match moves, the captions and count, the vault, fold and hold for four build pairings from both corners, the mirror image down to the fingers, per-frame steps and shuffled seeks. `tests/browser/pin-canvas.test.cjs` skins the real body meshes and checks that neither goes more than 6 mm into the moving deck from the landing to the knees, and that the shoulders are down at both slaps. `npm run test:motion` and `tests/browser/joint-limits.test.cjs` include it.
+
+### Exchanges of blows
+
+Strikes used to be a routine: both wrestlers stood on their marks while one threw and the other took it. Now both of them fight for the exchange. In **Full match**, open **Moves / practice**, pick a strike exchange under **Timeline** and watch it at 0.5× on **Broadcast**, then from the side in **Orbit**.
+
+| What | What to look for |
+| --- | --- |
+| **Who throws** | Either of them. Most exchanges change hands at least once, and nobody throws two in the time of one. There are eight blows: jab, cross, forearm, chop, hook to the body, front kick, low kick and high kick. Which ones depends on the style. |
+| **Hit** | The part that is hit gives. A blow to the head turns or snaps it. One to the body folds the waist and brings the arms in. A low kick buckles the leg. |
+| **Stumble** | A blow drives them back, a hard one further. The feet go after the falling weight, and the attacker has to step in to land the next one. |
+| **Block and slip** | About a fifth are answered. A block takes it on the forearms. A slip leans out sideways while the punch goes over the top, and the one who missed falls in a little. The caption and commentary say so, and only what lands makes the sound of landing. |
+| **Turning it round** | A counter comes off a blow that missed. |
+| **Where it ends** | In the middle, against the ropes or in a corner. On the ropes they give and bring the wrestler back. In a corner the wrestler hits the pads and sinks. The referee gets out of the way. |
+
+**Cameras.** Broadcast and Impact start wide, come in once the two have settled, and pull out for the last big one.
+
+**Which matches show it.** Only shows booked under move book 5 or later, and every match on **World shows**. Archived reports keep the exchanges they were watched with. The plan is drawn from the match, week and exchange, so it is always the same, and a seek rebuilds the same picture. The winner, clock and finish do not change.
+
+`RingsideAI.trade` in `ringside-ai.js` decides who throws what and whether it lands, and `ringside-brawl.mjs` moves the two of them. `tests/browser/ringside-brawl.test.cjs` plays 30 weeks for the rules above. In the 16-foot and 20-foot rings it also checks that a planted boot slides no more than 2 cm, that hips never pass 3.6 metres a second, that everybody stays inside the ropes, that heads, bodies and the referee keep apart and that each blow arrives at its range.
+
+Known limits. The last blow never knocks anybody down. Arms rest near the top rope rather than hooking over it. There is one stumble for each part of the body, sized by the blow. It was checked in headless software WebGL, not on a graphics card.
 
 ### Fight at ringside
 
@@ -1199,7 +1230,7 @@ python3 tools/pack_motion.py "$motion"
 
 ## Constraints
 
-This is a browser prototype. The wrestlers use two body meshes with five groups of facial targets and a shared selection of skin textures, hairstyles and outfits. Jaw, cheeks, nose, mouth and under-eye shapes vary with the wrestler's identity. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
+This is a browser prototype. The wrestlers use two body meshes, shaped to each wrestler, with a shared selection of heads, skins, haircuts and outfits. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
 
 Venues share the same ramp alignment, and a ring has [one of three sizes](#the-ring). Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
 
@@ -1207,26 +1238,26 @@ Venues share the same ramp alignment, and a ring has [one of three sizes](#the-r
 
 In order of how much each one hurts the picture, reviewed again on 23 December 2026 against 77 clips of the entrances, stage effects, arenas, moves and finishes:
 
-1. **Faces.** Two base faces, shared with the referee. Individual sculpts are the strongest fix. The renderer [accepts them](#optional-sculpted-wrestlers), but none are included. Hair has four shapes, so some wrestlers do not match a portrait closely.
+1. **Faces.** Eighteen heads, blended in pairs, for a thousand wrestlers. Up close they are still stiff, and some do not match their portrait. The renderer [accepts individual sculpts](#optional-sculpted-wrestlers), but none are included.
 2. **Use of the space.** One [fight at ringside](#fight-at-ringside), always the same exchange, in singles matches only. Nobody uses the steps, the desk or the ramp, there are no tables, chairs or ladders, and a match won by count-out still ends in the ring.
 3. **The Workshop.** Downloaded layouts and five or six-sided rings do not reach a match, and the Workshop's layout page does not offer the buildings, the ringside layouts or the stages.
 4. **Empty seats.** The stands are full in 3D whatever the ticket sales were.
 5. **Fans up close.** The front rows can be seen, and their faces and hands are very simple.
 6. **Entrances.** Clothes vanish at the bell instead of being taken off, and nobody carries a prop.
 7. **Contact.** Holds overlap by up to about 10 cm where flesh would give. A wrestler's own forearm can still pass up to 7 cm into their thigh in the pop-up powerbomb and 4 cm getting up from a dropkick, and further while covering a pin. A hand can brush up to 8 cm into the thigh on the run off the ropes.
-8. **Tiredness.** A worn-out wrestler stands lower, breathes harder and hurts for longer. They still sell every move with the same few poses, with no limp or stumble.
+8. **Tiredness.** A worn-out wrestler stands lower, breathes harder and hurts for longer. They stumble in an [exchange of blows](#exchanges-of-blows), and still sell every hold and throw with the same few poses, with no limp.
 9. **The opening tie-up.** The first one of a match is still upright with the arms out. The lean is only in the lock-ups that follow.
 
 Limbs passing through each other in the lifts, stepped edges, black creases, stiff hair and cameras behind the action were on this list and are fixed. So were the belt at the entrance, the end of the match, the dark crowd, the plain entrances and the snapping hands. See [throw technique and clipping](#throw-technique-and-clipping), [show lighting and sweat](#show-lighting-and-sweat), [belts and the celebration](#belts-and-the-celebration), [light on the stands](#light-on-the-stands), [walkout clothes, light walls and cameras](#walkout-clothes-light-walls-and-cameras) and [hands and grips](#hands-and-grips).
 
-Tattoos, cloth that swings on shorts, and sweat that drips are smaller items after these.
+Tattoos, cloth that swings on shorts, different heights, and sweat that drips are smaller items after these.
 
 ## Code and checks
 
 - `ringside-context.js` records versioned pre-show ratings and immutable identities on the report copy of the resolved card. `ringside-ai.js` plans the exchanges and derives commentary and statistics. `ringside-cut.js` selects whole exchanges and maps picture and audio to the full clock. With the server running, `node tests/browser/match-night.cjs` checks Booker and GM one-night tags, time mapping, replay links, settlement and archive fidelity.
-- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-wear.mjs` paints the ring wear, pads and muscle lines, `ringside-skin.mjs` spreads the skin colour and `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-physique.mjs` shapes each build. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell. `show-opening.mjs` holds the running order of the show opening and paints its titles and match list, `show-pyro.mjs` works out every spark of the fireworks without the renderer, and `ringside-fireworks.mjs` draws them in the arena and places the cameras.
+- `ringside-lens.mjs` frames the active pair from the solved pose. `ringside-shadows.mjs` projects the joints onto the deck. `ringside-focus.mjs` applies the depth effect, contact shading, house lights and grade before the overlay. `ringside-show.mjs` holds the lighting plan, the light on the stands and the sweat curve, free of the renderer. `ringside-stagefx.mjs` works out the entrance and finish cues from the match clock, also free of the renderer. `ringside-keylight.mjs` draws the cast from the key light for the shadows on the wrestlers. `ringside-outfit.mjs` cuts the ring gear and `ringside-wear.mjs` gives it fabric and trim. `ringside-skin.mjs` picks a skin, `ringside-face.mjs` a head and haircut, and `ringside-locks.mjs` grows the hair. `ringside-sculpt.mjs` reads an optional model. `ringside-broadcast.mjs` holds the broadcast camera's path for each move. `ringside-hair.mjs` hangs long hair. `ringside-physique.mjs` shapes each body and `ringside-flesh.mjs` hangs the skin on it. `ringside-clearview.mjs` fades ropes, posts and cage walls in front of a wrestler. `ringside-jacket.mjs` cuts the walkout clothes, `ringside-portal.mjs` lights the doorway, `ringside-belt.mjs` models the championship belts and `ringside-finale.mjs` moves everyone after the bell. `show-opening.mjs` holds the running order of the show opening and paints its titles and match list, `show-pyro.mjs` works out every spark of the fireworks without the renderer, and `ringside-fireworks.mjs` draws them in the arena and places the cameras.
 - `ringside-match.js` reads resolved singles and tag bouts, tracks, timing, cue points, inserts and captions. `ringside-player.js` owns controls, clock and sound. The renderer never settles a match or writes a save.
-- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `stage-plan.mjs` lists the stages, `ringside-stages.mjs` builds them from the shapes and finishes in `ringside-solids.mjs`, and `ringside-stageparts.mjs` adds the lights along the ramp and the stage. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-gaits.mjs` holds the walk, the run and the guard. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
+- `ringside-stage.js` composites the broadcast overlay and imports WebGL modules on demand. `ringside-arena.mjs` manages the ring, cast and cameras. `ringside-ring.mjs` builds the printed deck and skirt, the padded lip, the hardware and the floor mats. `ringside-apron.mjs` swings the skirt after landings. `ringside-canvas.mjs` computes deck movement and support heights. `ringside-collision.mjs` checks the active pair for overlap. `ringside-ragdoll.mjs` calculates the receiver’s response and times the facial reaction. `hall-plan.mjs` and `hall-desks.mjs` hold the ringside layout as plain numbers, shared with the booking page. `stage-plan.mjs` lists the stages, `ringside-stages.mjs` builds them from the shapes and finishes in `ringside-solids.mjs`, and `ringside-stageparts.mjs` adds the lights along the ramp and the stage. `ringside-venue.mjs`, `ringside-bowl.mjs`, `ringside-barricade.mjs` and `ringside-crowd.mjs` build the venue from it. `ringside-model.mjs` loads geometry, facial features and shaders. `ringside-pose.mjs` samples the motion curves and solves the limbs. It also walks each wrestler from one exchange into the next and adds the hunch after a landing. `ringside-gaits.mjs` holds the walk, the run and the guard. `ringside-footwork.mjs` plans steps, ramp height and sole clearance using the same outline as the geometry in `ringside-boots.mjs`. `ringside-hands.mjs` turns the wrists and bends the fingers. The keyframes for single moves are in `ringside-suplex.mjs`, `ringside-chokeslam.mjs`, `ringside-headlock.mjs`, `ringside-press.mjs`, `ringside-submission.mjs`, `ringside-slams.mjs`, `ringside-flips.mjs` and `ringside-outside.mjs`, `ringside-brawl.mjs` moves an exchange of blows, and `ringside-corner.mjs` runs the tag partners. `ringside-contact.mjs` adjusts both active poses before the meshes are drawn. `ringside-viewer.mjs` runs the opt-in standing pop-up viewer, `ringside_viewer.html`, on the same pose code without the arena.
 - `npm test` checks results, compatibility, poses, joint limits, movement curves, partner continuity, facial identity, referee counts, elbow motion, the ring skirt and mats, and the entrance and finish lights. With the server running, `node tests/browser/studio-play.cjs` checks the Studio preview, cameras, move selection, pause and seek, replay, locked GM result and fallback. `node tests/browser/key-shadows.cjs` renders the cast shadows without opening a career, and `node tests/browser/standing-viewer.cjs` checks the standing pop-up viewer. Run `npm run test:browser` for the full browser suite. The tests use disposable careers.
 
 
@@ -1251,6 +1282,17 @@ The asset files in `assets/ringside` are ready to use. The arena and three actio
 The ring canvas uses a WebP conversion of [Rough Linen](https://polyhaven.com/a/rough_linen), photographed by colormass and processed by Rico Cilliers, from [Poly Haven under CC0](https://polyhaven.com/license). The [1K diffuse map](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg) supplies the weave over local show graphics. Reproduce the local file with `magick rough_linen_diff_1k.jpg -strip -quality 84 assets/ringside/rough-linen.webp`. No external download is needed at runtime.
 
 The runtime meshes, joints and texture crops derive from [MakeHuman community data](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data) and the [MakeHuman CC0 system asset pack](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/). The source mesh, targets, skeleton, weights and pack are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Source headers credit Data Collection AB, Joel Palmius, Jonas Hauquier, Manuel Bastioni and MakeHuman contributors.
+
+The bodies, heads, brows, lashes, extra haircuts and most of the skins come from the same two sources. Five of the skins, and the relief map, come from the CC0 packs [Skins 01](https://static.makehumancommunity.org/assets/assetpacks/skins01.html) and [Skins 02](https://static.makehumancommunity.org/assets/assetpacks/skins02.html):
+
+| File | Source skin | Author |
+| --- | --- | --- |
+| `skin-male-dark.webp`, `skin-relief.webp` | `mindfront_skin_male_african_middleage` | Mindfront |
+| `skin-male-freckled.webp`, `skin-male-tan.webp` | `toigo_light_skin_male_freckles`, `toigo_light_skin_male_bronze` | MargaretToigo |
+| `skin-female-freckled.webp` | `toigo_light_skin_female_freckles` | MargaretToigo |
+| `skin-female-tan.webp` | `cutoff3d_indian_female_skin` | CutOff3D |
+
+Only skin that ring gear leaves bare is in these files. Everything under clothing was replaced by plain colour before they were written. Curls, tight coils, ringlets, waves, locs, braids and the shag, tousled, slicked-back and pixie cuts are grown by the game and need no file.
 
 To regenerate the numerical geometry and mapped textures, use Bash, Python 3 with NumPy, curl, unzip, Node, the project's installed Playwright and Chromium. Run from the repository root. Set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`. The unpacked sources and intermediate UV coordinates stay outside the repository.
 
@@ -1277,6 +1319,18 @@ done
 python3 tools/build_ringside.py "$work"
 node scripts/pack_ringside_textures.cjs "$work"
 ```
+
+Then, with the same data folder, the unpacked system pack and the two skin packs:
+
+```bash
+python3 tools/build_faces.py DATA EYES          # *-heads.bin
+python3 -I tools/build_bodies.py DATA           # *-shapes.bin
+python3 tools/build_joints.py "$work"           # body-joints.bin
+python3 tools/build_hair.py DATA PACK           # brows, lashes, the bob and the ponytail
+python3 tools/bake_skin.py SKINS                # skin-*.webp
+```
+
+The top of each script says what its folders must hold. `*-shapes.bin` keeps six whole bodies as differences from the packed one, for one half, with a table that says which point each vertex uses. `*-heads.bin` does the same for the points of the head and the top of the neck. `body-joints.bin` holds four drawn joints and four weights for each vertex and serves both bodies.
 
 Each mesh binary contains a little-endian 32-bit vertex count followed by interleaved vertices and then 16-bit triangle indices. Positions, normals and UVs are eight signed 16-bit values divided by 12,000. Each body vertex adds four one-byte joint indices and four one-byte weights that sum to 255. The head accessories use the head transform directly. The adjacent JSON contains 47 rest pivots. The first 17 keep their previous body indices. Indices 17–31 form the left hand and 32–46 the right, with three consecutive joints per digit from thumb to little finger. The mesh binary, JSON and shader must use the same joint layout. Rebuild both meshes together when changing this order.
 
