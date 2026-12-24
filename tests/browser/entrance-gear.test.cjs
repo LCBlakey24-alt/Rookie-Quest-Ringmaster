@@ -16,15 +16,16 @@ async function setup(t) {
   const T = await import("../../ui/vendor/three/three.module.min.js");
   const { wrestler } = await import("../../ui/js/ringside-model.mjs");
   const jacket = await import("../../ui/js/ringside-jacket.mjs");
+  const { rigJoint } = await import("../../ui/js/ringside-flesh.mjs");
   const { entrance } = await import("../../ui/js/ringside-pose.mjs");
   t.mock.method(T.TextureLoader.prototype, "loadAsync", async () => new T.Texture());
   t.mock.method(globalThis, "fetch", async (file) => new Response(readFileSync("ui/" + file)));
-  const dress = (frame, wear = "Trunks") =>
+  const dress = (frame, wear = "Trunks", build = "Athletic") =>
     wrestler({
       uid: "RM001",
-      look: { frame, wear, build: "Athletic", hair: "Short", skin: "#bd714a", gear: "#00afbf" },
+      look: { frame, wear, build, hair: "Short", skin: "#bd714a", gear: "#00afbf" },
     });
-  return { T, dress, entrance, ...jacket };
+  return { T, dress, entrance, rigJoint, ...jacket };
 }
 // The first entrance of a real match, from the pose to the foot of the ramp.
 function walk() {
@@ -95,9 +96,9 @@ test("everybody has their own walkout clothes, wall and camera, worked out afres
 });
 
 test("jackets fit over both bodies with the front open, and leave room for a belt", async (t) => {
-  const { T, dress, pattern, cuts } = await setup(t);
+  const { T, dress, pattern, cuts, rigJoint } = await setup(t);
   for (const frame of ["male", "female"]) {
-    const { body, rig } = await dress(frame);
+    const { body, drawn } = await dress(frame);
     const skin = body.children[0].geometry;
     const { position, normal } = skin.attributes;
     // The skin, sorted into boxes so the nearest point is quick to find.
@@ -113,8 +114,8 @@ test("jackets fit over both bodies with the front open, and leave room for a bel
       q = new T.Vector3(),
       n = new T.Vector3();
     for (const cut of Object.keys(cuts)) {
-      const worn = pattern(skin, rig.joints, cut, frame === "female");
-      assert.equal(pattern(skin, rig.joints, cut, frame === "female"), worn, "cut once and shared");
+      const worn = pattern(skin, drawn.joints, cut, frame === "female");
+      assert.equal(pattern(skin, drawn.joints, cut, frame === "female"), worn, "cut once and shared");
       const { position: cloth, joints, weights, tag } = worn.geometry.attributes;
       let under = 0;
       for (let i = 0; i < cloth.count; i++) {
@@ -123,7 +124,7 @@ test("jackets fit over both bodies with the front open, and leave room for a bel
         for (let j = 0; j < 4; j++) {
           total += weights.getComponent(i, j);
           if (weights.getComponent(i, j) > 0)
-            assert.ok(joints.getComponent(i, j) < 17, "no cloth on the fingers");
+            assert.ok(rigJoint(joints.getComponent(i, j)) < 17, "no cloth on the fingers");
         }
         assert.ok(Math.abs(total - 1) < 1e-4);
         if (tag.getW(i) > 0) continue;
@@ -150,7 +151,7 @@ test("jackets fit over both bodies with the front open, and leave room for a bel
         if (cloth.getZ(i) > 0.05 && cloth.getY(i) < 0.45)
           assert.ok(Math.abs(cloth.getX(i)) > 0.035, `${frame} ${cut} is closed at the front`);
       // The champion's is wider at the waist and no different at the shoulders.
-      const wide = pattern(skin, rig.joints, cut, frame === "female", true).geometry.attributes.position;
+      const wide = pattern(skin, drawn.joints, cut, frame === "female", true).geometry.attributes.position;
       assert.equal(wide.count, cloth.count);
       for (let i = 0; i < cloth.count; i++) {
         const out =
@@ -163,8 +164,98 @@ test("jackets fit over both bodies with the front open, and leave room for a bel
   }
 });
 
+test("a jacket goes on over the ring gear of every build", async (t) => {
+  const { T, dress, pattern, cuts } = await setup(t);
+  const [p, out, facing, edge, hit] = Array.from({ length: 5 }, () => new T.Vector3());
+  const ray = new T.Ray(),
+    corners = [0, 1, 2].map(() => new T.Vector3());
+  const size = 0.04;
+  // Points of the ring gear with the jacket somewhere underneath them, and how many
+  // places they are in: along a seam several points share one.
+  function through(gear, jacket) {
+    const { index } = jacket.geometry,
+      { position: at } = jacket.geometry.attributes,
+      boxes = new Map();
+    for (let k = 0; k < index.count; k += 3) {
+      corners.forEach((c, i) => c.fromBufferAttribute(at, index.getX(k + i)));
+      const span = ["x", "y", "z"].map((a) => {
+        const n = corners.map((c) => c[a]);
+        return [Math.min(...n), Math.max(...n)].map((v) => Math.floor(v / size));
+      });
+      for (let x = span[0][0]; x <= span[0][1]; x++)
+        for (let y = span[1][0]; y <= span[1][1]; y++)
+          for (let z = span[2][0]; z <= span[2][1]; z++) {
+            const key = [x, y, z].join();
+            if (!boxes.has(key)) boxes.set(key, []);
+            boxes.get(key).push(k);
+          }
+    }
+    // Whether there is jacket within reach from a point, facing the same way.
+    const meets = (way, reach) => {
+      ray.set(p, way);
+      const near = new Set();
+      for (const step of [0, reach / 2, reach])
+        for (const k of boxes.get(
+          p
+            .toArray()
+            .map((v, a) => Math.floor((v + step * way.getComponent(a)) / size))
+            .join(),
+        ) ?? [])
+          near.add(k);
+      return [...near].some((k) => {
+        corners.forEach((c, n) => c.fromBufferAttribute(at, index.getX(k + n)));
+        if (!ray.intersectTriangle(...corners, false, hit) || hit.distanceTo(p) > reach) return false;
+        // Not the far side of an arm.
+        facing.subVectors(corners[1], corners[0]).cross(edge.subVectors(corners[2], corners[0])).normalize();
+        return facing.dot(out) > 0.5;
+      });
+    };
+    const { position: cloth, normal, cloth: tag } = gear.geometry.attributes;
+    let count = 0;
+    const places = [];
+    for (let i = 0; i < cloth.count; i++) {
+      if (tag.getY(i) < 0.004) continue; // The hem turns in to the skin.
+      p.fromBufferAttribute(cloth, i);
+      out.fromBufferAttribute(normal, i);
+      // A hood folds back inside, but the jacket is over that again.
+      if (!meets(out.clone().negate(), 0.02) || meets(out, 0.06)) continue;
+      count++;
+      if (places.every((q) => q.distanceTo(p) > 0.01)) places.push(p.clone());
+    }
+    return { count, places: places.length };
+  }
+  const patterns = new Set();
+  let before = 0;
+  for (const [frame, wears] of [
+    ["male", ["Singlet", "Trunks"]],
+    ["female", ["Singlet", "Top and tights"]],
+  ])
+    for (const build of ["Lean", "Athletic", "Heavy"])
+      for (const wear of wears) {
+        const { body, drawn } = await dress(frame, wear, build);
+        const skin = body.children[0].geometry,
+          gear = body.children.find((part) => part.userData.fit);
+        for (const cut of Object.keys(cuts)) {
+          const make = () => pattern(skin, drawn.joints, cut, frame === "female", false, gear);
+          const jacket = make(),
+            label = [frame, build, wear, cut].join(" ");
+          assert.equal(make(), jacket, "cut once and shared");
+          assert.ok(!patterns.has(jacket), label + " is somebody else's size");
+          patterns.add(jacket);
+          // Up to three places lie in the fold where a hood is sewn to the collar,
+          // under the hood itself. A jacket cut for bare skin has over a thousand.
+          const showing = through(gear, jacket).places;
+          assert.ok(showing < 4, label + " has the ring gear showing through it: " + showing);
+          // What this looks for: the same jacket cut for bare skin.
+          if (wear === "Singlet" && cut === "biker")
+            before += through(gear, pattern(skin, drawn.joints, cut, frame === "female")).count;
+        }
+      }
+  assert.ok(before > 1000, "only " + before);
+});
+
 test("the loose cloth clears the legs at every step, does not stretch and depends only on the clock", async (t) => {
-  const { T, dress, entrance, wearJacket, cuts } = await setup(t);
+  const { T, dress, entrance, wearJacket, cuts, rigJoint } = await setup(t);
   const { walkPosition } = await import("../../ui/js/ringside-footwork.mjs");
   const { at, gait } = walk();
   const speed = (s) => (walkPosition(s - gait.start + 0.05) - walkPosition(s - gait.start - 0.05)) / 0.1;
@@ -174,7 +265,7 @@ test("the loose cloth clears the legs at every step, does not stretch and depend
     ["female", "Tights"],
   ]) {
     const actor = await dress(frame, ringWear);
-    const palette = actor.rig.bones;
+    const palette = actor.drawn.matrices;
     const skin = actor.body.children[0].geometry;
     // Loose shorts stand away from the thigh, as in the shader that draws them.
     const shift = (v) =>
@@ -185,7 +276,7 @@ test("the loose cloth clears the legs at every step, does not stretch and depend
     for (let i = 0; i < skin.attributes.position.count; i++) {
       let share = 0;
       for (let j = 0; j < 4; j++) {
-        const bone = skin.attributes.joints.getComponent(i, j);
+        const bone = rigJoint(skin.attributes.joints.getComponent(i, j));
         if ([8, 9, 14, 15].includes(bone)) share += skin.attributes.weights.getComponent(i, j);
       }
       if (share > 0.9) legs.push(i);

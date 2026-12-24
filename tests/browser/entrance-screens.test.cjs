@@ -220,6 +220,14 @@ test("each screen is painted in its own shape with the right names, and never th
   for (const map of Object.values(maps)) assert.match(words(map.image).join(" "), /SABLE/);
   // No real show tells its crowd what week of the season it is.
   for (const canvas of written.keys()) assert.doesNotMatch(words(canvas).join(" "), /\bWEEK\b/i);
+  // Nor what kind of wrestler somebody is: that is for the office. Every
+  // picture of both packages, on every shape of screen.
+  for (const side of [0, 1])
+    for (const s of between(0.1, 6.9, 0.2)) {
+      show(walking(s, side));
+      for (const canvas of written.keys())
+        assert.doesNotMatch(words(canvas).join(" "), /power|house|strik/i, `side ${side} at ${s.toFixed(1)}`);
+    }
   // A picture is cropped to fit, never stretched.
   const photos = jobs.filter(({ img }) => img.src);
   assert.ok(photos.length > 10);

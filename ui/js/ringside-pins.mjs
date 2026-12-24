@@ -62,8 +62,10 @@ export function fitCover(poses, rigs, frame, m, M, body) {
   top.twist = mix(top.twist, dir * (tired ? -0.078 : -0.024), hold);
   top.look = mix(top.look, dir * (tired ? -1.03 : -0.34), hold);
   top.nod = mix(top.nod, tired ? 0.15 : -0.1, hold);
-  const depth =
-    (tired ? 0.306 : 0.369) + (tired ? 0.005 : 0.003) * breathe + chestDepth(scale) + chestDepth(lower);
+  const between = chestDepth(scale) + chestDepth(lower);
+  const depth = (tired ? 0.306 : 0.369) + (tired ? 0.005 : 0.003) * breathe + between - 0.15 * (1 - lower.y);
+  // On two flat chests the arm that hooks the leg goes round the thigh.
+  const flat = ease(-between + 0.15 * (1 - lower.y), -0.005, 0.07);
   top.y = mix(top.y, (back.y * lower.y + depth) / scale.y, hold);
 
   // Leave the near leg a clear lane. Step around the ankles before
@@ -133,7 +135,7 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     const ankle = world(0.154 + 0.62 * (1 - lower.y), 0.827, -0.387);
     ankle.add(world(-0.084, 0.015, -0.19).multiplyScalar(clearing));
     outer.reach(back.feet[i], ankle, take);
-    back.knees[i].lerp(v(-dir * (0.133 + 0.082 * clearing), 1.095, 1), take);
+    back.knees[i].lerp(v(-dir * (0.325 + 0.082 * clearing), 1.095, 1), take);
     back.shoe[i] = mix(back.shoe[i], 0.36, take);
   }
 
@@ -162,7 +164,8 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     top.curl[i] = mix(top.curl[i], 0.08, load);
   }
   actor.reach(top.hands[post], world(0.844, 0.134, -0.595), reach);
-  top.elbows[post].lerp(v(-dir * 0.24, 0.99, -0.5), reach);
+  // Coming down from a dive the elbow swings forward past the head, the short way.
+  top.elbows[post].lerp(v(-dir * 0.24, 0.99, dive ? 0.2 : -0.5), reach);
   // A hand that drops to take the weight turns its palm down on the way.
   top.posting = [0, 1].map((i) => (i === post || tired ? reach : 0));
   if (tired) {
@@ -172,27 +175,24 @@ export function fitCover(poses, rigs, frame, m, M, body) {
     // Retarget to the solved knee (including the actor's scale) every
     // frame. Contact closes around the calf only after the scoop.
     const knee = outer.knees[far];
-    // A smaller hand closes nearer the calf.
+    // The further apart the two chests, the more the arm hangs over the leg and
+    // the nearer the hand comes to the calf by itself.
     const cuff =
-      0.131 +
-      (0.108 + 0.56 * (1 - lower.y)) * (scale.x - 0.92) +
-      0.043 * (lower.x - 0.92) +
-      kneeDepth(lower) -
-      0.4 * (1 - scale.y) * (1.14 - scale.x);
-    const wrist = world(-0.35, -0.109, 0.124)
-      .lerp(world(-0.201, -0.048, -cuff), thread)
+      0.1482 + 0.1375 * (scale.x - 1.14) - 0.242 * Math.max(between, 0) - 0.009 * flat - 0.13 * (1 - lower.y);
+    const wrist = world(-0.3047, -0.1141, 0.1361)
+      .lerp(world(-0.18, -0.0394, -cuff), thread)
       .add(knee);
-    const scoop = world(-0.005, 0.531, 0.103).lerp(wrist, ease(lift, 0.186, 0.636));
+    const scoop = world(-0.005, 0.5058, 0.103).lerp(wrist, ease(lift, 0.186, 0.636));
     // Clear of the leg again, the hand comes back over the waist.
     const away = near ? world(0.06, 0.67, -0.04) : world(0.054, 0.634, -0.1);
     scoop.lerp(away, ease(out, near ? -0.061 : 0, near ? 0.138 : 0.233));
     // It slides through flat, below the calf, and closes at the far side.
     const arch = 4 * thread * (1 - thread);
     const close = reach * ease(thread, 0.498, 1);
-    scoop.add(world(-0.029 * arch, -0.116 * arch, 0));
+    scoop.add(world(-0.024 * arch, -0.1425 * arch, 0));
     actor.reach(top.hands[inside], scoop, reach);
     gripSurface(actor, inside, scoop, knee, 0.086 + kneeDepth(lower), close);
-    const elbow = v(mix(1.3, 0.997, thread), -0.6 * thread, mix(-0.39, 0.21, thread));
+    const elbow = v(mix(1.3, 0.997, thread), -0.6 * thread, mix(-0.39, 0.21 - 0.6 * flat, thread));
     elbow.x *= dir;
     top.elbows[inside].lerp(elbow, reach);
     top.roll[inside] = mix(top.roll[inside], -0.14, close);

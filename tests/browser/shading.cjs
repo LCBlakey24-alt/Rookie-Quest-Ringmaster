@@ -22,7 +22,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       const at = (file) => new URL(file, location.href).href;
       const T = await import(at("vendor/three/three.module.min.js"));
       const { broadcastFocus } = await import(at("js/ringside-focus.mjs"));
-      const { wrestler } = await import(at("js/ringside-model.mjs"));
+      const { wrestler, likeness } = await import(at("js/ringside-model.mjs"));
       const { stance } = await import(at("js/ringside-pose.mjs"));
       const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true });
       renderer.setSize(1280, 720, false);
@@ -99,7 +99,10 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
           hairColour: "#d6c9a8",
           frame,
         };
-        const actor = await wrestler({ uid: "TEST", look });
+        // Two people whose long hair hangs down the back as one painted sheet.
+        const uid = frame === "male" ? "TEST-19" : "TEST-14";
+        if (likeness({ uid, look }).cut !== "long01") throw new Error(frame + " hair is not the long sheet");
+        const actor = await wrestler({ uid, look });
         actor.update(stance(), 0, 0);
         actor.light(1, 0);
         const scene = new T.Scene();

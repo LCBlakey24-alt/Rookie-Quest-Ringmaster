@@ -113,30 +113,6 @@ def encode(name, v, uv, tri, skin=None):
         file.write(faces.astype("<u2").tobytes())
 
 
-def features(kind, v, tri, scale):
-    """Pack sparse facial targets in the same UV seam order as the body."""
-    vi = np.unique(tri.reshape(-1, 2), axis=0)[:, 0]
-    shapes = [
-        {"chin-bones": .55, "chin-width": .68, "chin-prominent": .41},
-        {"l-cheek-bones": .6, "r-cheek-bones": .6, "l-cheek-volume": .5, "r-cheek-volume": .5},
-        {"nose-scale-depth": .74, "nose-width2": .83},
-        {"mouth-scale-horiz": .43, "mouth-upperlip-volume": .63, "mouth-lowerlip-volume": .58},
-        {"l-eye-bag": .63, "r-eye-bag": .63},
-    ]
-    original = normals(v, tri[:, :, 0])
-    with (out / (kind + "-face.bin")).open("wb") as file:
-        for group in shapes:
-            shift = np.zeros_like(v)
-            for name, strength in group.items():
-                data = np.loadtxt(src / "face" / (name + "-incr.target"))
-                shift[data[:, 0].astype(int)] += data[:, 1:] * strength * scale
-            dn = normals(v + shift, tri[:, :, 0]) - original
-            packed = np.column_stack((shift[vi] * 30000, dn[vi] * 12000)).round().astype("<i2")
-            changed = np.flatnonzero(packed.any(axis=1))
-            np.array([len(changed)], dtype="<u2").tofile(file)
-            np.column_stack((changed, packed[changed])).astype("<i2").tofile(file)
-
-
 def build(kind):
     v, uv, tri = obj(src / "base.obj", True)
     for key, influence in [(f"caucasian-{kind}-young", 0.58), (f"african-{kind}-young", 0.42),
@@ -168,15 +144,11 @@ def build(kind):
         v[toes,1] = np.maximum(v[toes,1], -.99)
         v[foot,0] = (v[foot,0] - pivots[i,0])*1.08 + pivots[i,0]
     encode(kind, v, uv, tri, skin)
-    features(kind, v, tri, np.array([1.11, 1, 1.12]) / height)
     (out / (kind+".json")).write_text(json.dumps(pivots.round(6).tolist()))
     # Source accessory offsets are in original model units. wrap() applies the
     # same scaling as the base through the reference vertices.
-    for group in ["eyes/low-poly", "eyebrows/eyebrow005", "hair/short04", "hair/short01", "hair/long01", "hair/afro01"]:
+    for group in ["eyes/low-poly", "hair/short04", "hair/short01", "hair/long01"]:
         encode(kind+"-"+group.split("/")[1], *wrap(group, v))
-    # Record only the UV triangles of the exposed head, neck, arms and hands.
-    exposed = (v[:,1] > .59) | ((abs(v[:,0]) > .20) & (v[:,1] > .04)) | (abs(v[:,0]) > .47)
-    np.asarray(uv[tri[exposed[tri[:,:,0]].any(1),:,1]], dtype="<f4").tofile(src / (kind + ".uv"))
     print(kind, pivots[:11].round(3))
 
 

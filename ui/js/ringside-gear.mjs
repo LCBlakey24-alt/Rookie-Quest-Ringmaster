@@ -12,11 +12,18 @@ import {
 const rows = 9;
 const steps = 10;
 const columns = 6;
-// Shared body topology, ordered from back to front on each hip.
-const seam = [
-  [11848, 11847, 11850, 11849, 11851, 11852],
-  [4679, 4678, 4681, 4680, 4682, 4683],
-];
+// Points of the body under the waistband on the left hip and on the right, each
+// ordered from back to front.
+export const seam = {
+  male: [
+    [11776, 11716, 11717, 11714, 11715, 11713],
+    [4591, 4522, 4523, 4520, 4521, 4519],
+  ],
+  female: [
+    [11748, 11747, 11750, 11749, 11751, 11752, 11744],
+    [4557, 4556, 4559, 4558, 4560, 4561, 4553],
+  ],
+};
 
 // Capture both rig poses before fitting the fabric. Each capsule is in the
 // wearer's pelvis frame, including on a mirrored or differently scaled rig.
@@ -81,10 +88,15 @@ function contactSet() {
       const d2 = distanceSq(at, p),
         r = p.radius;
       if (d2 >= r * r) continue;
-      // Soften the correction near a centreline crossing. Keep the panel
-      // under the grabbing hand even when a fingertip reaches through it.
+      if (p.hand) {
+        // A hand is flat and presses from outside. Keep the panel between the
+        // palm and the leg, even where a fingertip reaches through it.
+        const under = 0.5 * Math.sqrt(Math.max(0, r * r - d2 + delta.x * delta.x));
+        at.x -= sign * Math.max(0, under + sign * delta.x);
+        continue;
+      }
+      // Soften the correction near a centreline crossing.
       const d = Math.sqrt(d2);
-      if (p.hand) delta.x = -sign * Math.max(0.46 * r, -sign * delta.x);
       at.addScaledVector(delta, Math.min(0.015, r - d) / Math.max(r * 0.68, d));
     }
     // Allow up to 14 mm of compression against the soft outer thigh.
@@ -93,40 +105,57 @@ function contactSet() {
   return { fit, select, push };
 }
 
-// The outside of the thigh the panels slide over, from the hip joint.
-function outerThigh({ position, rest = position }, packed) {
-  let now = 0,
-    was = 0;
+// The outline of the hip and thigh the panels slide over, taken from the body
+// itself: how far it stands out to the side of the bone at each height below the
+// hip joint, and how deep it is from front to back.
+const top = -0.18,
+  rung = 0.04;
+function outline({ position, rest = position }, hip, knee) {
+  const lean = (knee.x - hip.x) / (hip.y - knee.y);
+  const wide = new Array(17).fill(0);
+  let back = 0,
+    front = 0;
   for (let i = 0; i < position.count; i++) {
-    const x = Math.abs(rest.getX(i));
-    if (x > 0.3 || Math.abs(rest.getY(i) + 0.15) > 0.03 || x < was) continue;
-    was = x;
-    now = Math.abs(position.getX(i));
+    if (rest.getX(i) < 0.01 || rest.getX(i) > 0.3) continue;
+    const down = hip.y - position.getY(i),
+      x = position.getX(i) - hip.x - lean * Math.max(0, down),
+      z = position.getZ(i) - hip.z;
+    for (let k = 0; k < wide.length; k++)
+      if (Math.abs(top + rung * k - down) < 0.025) wide[k] = Math.max(wide[k], x);
+    if (Math.abs(down - 0.15) < 0.03) {
+      back = Math.min(back, z);
+      front = Math.max(front, z);
+    }
   }
-  return packed + now - was;
+  const middle = (front + back) / 2,
+    half = (front - back) / 2 + slack;
+  // Where the cloth lies this far below the joint and in front of it.
+  return (down, depth) => {
+    const at = Math.max(0, Math.min(wide.length - 1.001, (down - top) / rung)),
+      k = Math.floor(at);
+    const side = wide[k] + (wide[k + 1] - wide[k]) * (at - k) + slack;
+    return side * Math.cbrt(1 - Math.min(1, Math.abs(depth - middle) / half) ** 3);
+  };
 }
+const slack = 0.008;
 
-export function waistGear(attire, model, mesh) {
+export function waistGear(attire, model, mesh, joints) {
   const fringe = attire === "Fringe";
   if (!fringe && attire !== "Sash") return;
   const uv = [],
     indices = [],
     panels = [];
   const vertex = (i) => {
-    const { position, joints, weights } = mesh.attributes;
-    const index = i + (model === "female" ? 6 : 0);
+    const { position, joints: j, weights } = mesh.attributes;
     return {
-      bind: new Vector3().fromBufferAttribute(position, index),
-      weights: Array.from({ length: 4 }, (_, k) => [
-        joints.getComponent(index, k),
-        weights.getComponent(index, k),
-      ]),
+      bind: new Vector3().fromBufferAttribute(position, i),
+      weights: Array.from({ length: 4 }, (_, k) => [j.getComponent(i, k), weights.getComponent(i, k)]),
       at: new Vector3(),
     };
   };
-  for (const [side, ids] of seam.entries()) {
+  for (const side of [0, 1]) {
     const sign = side ? -1 : 1;
-    const anchors = ids.map(vertex);
+    const anchors = seam[model][side].map(vertex);
     const strips = [];
     for (let j = 0; j < (fringe ? columns : 1); j++) {
       const width = fringe ? 1 : columns;
@@ -155,7 +184,9 @@ export function waistGear(attire, model, mesh) {
   const delta = new Vector3(),
     tmp = new Vector3(),
     pelvis = new Vector3(),
-    leg = new Vector3();
+    leg = new Vector3(),
+    ahead = new Vector3(),
+    across = new Vector3(1, 0, 0);
   const constrain = (a, b, length, share) => {
     delta.subVectors(a, b);
     delta.multiplyScalar(1 - length / Math.max(0.00001, delta.length()));
@@ -163,7 +194,7 @@ export function waistGear(attire, model, mesh) {
     b.addScaledVector(delta, 1 - share);
   };
   const contacts = contactSet();
-  const thigh = outerThigh(mesh.attributes, model === "female" ? 0.113 : 0.098);
+  const side = outline(mesh.attributes, joints[8], joints[9]);
   function update(palette, pivots, pose, time = 0, body, opponent) {
     contacts.fit(palette, pivots, body, opponent);
     for (const { anchors, strips, sign, hip } of panels) {
@@ -180,6 +211,15 @@ export function waistGear(attire, model, mesh) {
         .sub(pelvis)
         .normalize();
       contacts.select(pelvis, leg);
+      ahead.crossVectors(leg, across).normalize();
+      // How far a point is inside the thigh, or the hip above it.
+      const inside = (at) => {
+        delta.subVectors(at, pelvis);
+        const down = Math.min(0.43, delta.dot(leg));
+        let out = side(down, delta.dot(ahead)) + leg.x * sign * Math.max(0, down);
+        if (delta.y > 0) out = Math.max(out, side(-delta.y, delta.z));
+        return out - delta.x * sign;
+      };
       for (const { grid, length, j } of strips) {
         const step = length / rows;
         const width = grid[0].length - 1;
@@ -198,7 +238,8 @@ export function waistGear(attire, model, mesh) {
               v = r / rows;
             pt.span = span * (1 - (fringe ? 0.05 : 0.23) * v);
             pt.at.copy(pin).addScaledVector(leg, v * length);
-            pt.at.x += sign * (0.05 + 0.016 * sway) * v;
+            // Laid over the leg to begin with, or it would be thrown off it.
+            pt.at.x += sign * (Math.max(0, inside(pt.at)) + (0.02 + 0.016 * sway) * v);
             pt.last.copy(pt.at);
             pt.last.z -= v * (0.0025 * sway + 0.009 * pose.twist * sign - 0.008 * hit);
             pt.last.x -= v * sign * hit * 0.018;
@@ -223,10 +264,8 @@ export function waistGear(attire, model, mesh) {
                 // The contacts describe the current pose. Apply them during
                 // the final constraint passes so they cannot add velocity.
                 const press = frame + 1 === steps ? contacts.push(at, sign) : 0;
-                // Slide over the outside of the tapered thigh and the canvas.
-                const along = Math.max(0, Math.min(0.43, delta.subVectors(at, pelvis).dot(leg)));
-                const radius = thigh - 0.03 * along;
-                const clearance = radius - press - (at.x - pelvis.x - leg.x * along) * sign;
+                // Slide over the outside of the thigh and the canvas.
+                const clearance = inside(at) - press;
                 if (clearance > 0) at.x += sign * clearance * Math.min(1, r * 0.31);
                 at.y = Math.max(at.y, (pose.floor || 0) + 0.005 - pose.y);
               }

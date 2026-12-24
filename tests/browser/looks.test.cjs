@@ -122,11 +122,22 @@ for (const mode of ["gm", "booker"]) {
         { beard: "Goatee" },
         { hairColour: "red" },
         { hairColour: null },
+        { head: "Titan" }, // One of the men's.
+        { head: null },
+        { cut: "Bald" }, // Not under a mask.
+        { hair: "Long", cut: "Buzz cut" },
+        { hair: "Long", cut: null },
       ])
         await assert.rejects(C.sign({ ...design, ...bad }), /Invalid Creation Studio/, JSON.stringify(bad));
       assert.equal(S.getCampaignState().cash, 150000);
-      const dressed = { wear: "Top and tights", hairColour: "#aa3311", beard: "None" };
-      const created = await C.sign({ ...design, attire: "Fringe", ...dressed });
+      const dressed = {
+        wear: "Top and tights",
+        head: "Queen",
+        cut: "Braids",
+        hairColour: "#aa3311",
+        beard: "None",
+      };
+      const created = await C.sign({ ...design, hair: "Long", attire: "Fringe", ...dressed });
       assert.equal(S.getCampaignState().cash, 132500);
       const payload = S.exportPrototypeSave();
       const { RingmasterState: restored } = studio();

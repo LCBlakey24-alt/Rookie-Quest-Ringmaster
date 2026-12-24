@@ -32,10 +32,10 @@ test("studio gear stays sewn to both hips through a kick, impact and replay seek
       }
       const { position, uv } = fabric.geometry.attributes;
       const { position: skin, joints, weights } = actor.body.children[0].geometry.attributes;
-      const palette = actor.body.children[0].material.uniforms.bones.value;
+      const palette = actor.drawn.matrices;
       const waist = [];
       for (let j = 0; j < skin.count; j++) {
-        if (skin.getY(j) >= 0.035 && skin.getY(j) <= 0.061 && Math.abs(skin.getX(j)) >= 0.15) waist.push(j);
+        if (skin.getY(j) >= 0.115 && skin.getY(j) <= 0.185 && Math.abs(skin.getX(j)) >= 0.1) waist.push(j);
       }
       function draw(p, t) {
         actor.update(p, 1, t);
@@ -134,17 +134,24 @@ test("the powerbomb grip presses a sash under the hand in either draw order", as
       [38, 40, 0.026],
     ].map(([a, b, r]) => [new T.Line3(at(a), at(b)), r]);
     const { position, uv } = fabric.attributes;
+    const wearer = receiver.body.matrix.clone().invert();
+    // How far the fabric inside the hand lies over it rather than under it,
+    // seen from the hip.
     const error = () => {
-      let overlap = 0;
+      let over = 0;
       const p = new T.Vector3(),
         nearest = new T.Vector3();
       for (let i = 0; i < position.count; i++) {
         if (uv.getY(i) === 0) continue;
         p.fromBufferAttribute(position, i).applyMatrix4(receiver.body.matrix);
-        for (const [part, r] of parts)
-          overlap += Math.max(0, r - part.closestPointToPoint(p, true, nearest).distanceTo(p));
+        for (const [part, r] of parts) {
+          if (part.closestPointToPoint(p, true, nearest).distanceTo(p) > r) continue;
+          const hand = nearest.applyMatrix4(wearer).x,
+            sash = position.getX(i);
+          over += Math.max(0, (sash - hand) * Math.sign(sash));
+        }
       }
-      return overlap;
+      return over;
     };
     receiver.drape(poses[1], frame.time);
     const free = error();

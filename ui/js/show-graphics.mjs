@@ -326,7 +326,7 @@ function cast(team, rgb, photos = [], portraits = []) {
     return {
       first,
       last,
-      style: String(member.look?.style ?? "").toUpperCase(),
+      full: [first, last].filter(Boolean).join(" "),
       shots,
       two: (name) => tone(name, "two"),
       dark: (name) => tone(name, "dark"),
@@ -444,10 +444,10 @@ const wide = [
     if (member.shots.close) figure(c, member.two("close"), x, h * 1.1, h * 1.24);
     else photograph(c, member, x, h * 0.5, h * 0.84, -0.04, side.rgb, 1.1 + 0.1 * s);
   },
-  // What they do, in rows of words, with the pose in front.
+  // Their name, in rows of words, with the pose in front.
   (c, w, h, kit, side, s) => {
     const member = side.folk.at(-1);
-    runners(c, w, h, kit, member.style || member.last, css(pale(side.rgb, 0.55)), s + 1, 3, 0.8);
+    runners(c, w, h, kit, member.full, css(pale(side.rgb, 0.55)), s + 1, 3, 0.8);
     if (member.shots.flex) figure(c, member.shots.flex, w * 0.5, h * 1.02, h * (1.04 + 0.05 * stutter(s)));
     else photograph(c, member, w * 0.5, h * 0.46, h * 0.74, 0.06, side.rgb, 1 + 0.08 * stutter(s));
   },
@@ -534,16 +534,11 @@ function packageTall(c, w, h, kit, side, shot, s) {
     folk.forEach((one, i) => hang(one.shots.hero, w * (0.3 + 0.4 * i), w * 1.36, { flip: i > 0 }));
   else hang(picture, w / 2, w * 1.56 * step);
   foot(c, w, h, 0.6, 0.94);
-  if (shot === 2 && member.style)
-    set(c, kit.words(member.style, "solid", css6(pale(rgb, 0.4))), w / 2, h * 0.84, h * 0.07, {
+  folk.forEach((one, i) =>
+    set(c, kit.words(one.last), w / 2, h * (folk.length > 1 ? 0.79 + 0.09 * i : 0.84), h * 0.075, {
       most: w * 0.9,
-    });
-  else
-    folk.forEach((one, i) =>
-      set(c, kit.words(one.last), w / 2, h * (folk.length > 1 ? 0.79 + 0.09 * i : 0.84), h * 0.075, {
-        most: w * 0.9,
-      }),
-    );
+    }),
+  );
   c.fillStyle = css(pale(rgb, 0.2));
   c.fillRect(w * 0.04, h * 0.016, w * 0.92, h * 0.014);
   c.fillRect(w * 0.04, h * 0.968, w * 0.92, h * 0.014);
@@ -814,9 +809,7 @@ const messages = {
   ],
   package: (kit, { team }) => {
     const { folk } = kit.sides[team];
-    return folk.length > 1
-      ? folk.flatMap((m) => [m, m.last])
-      : [folk[0], [folk[0].first, folk[0].last].filter(Boolean).join(" "), folk[0].style || folk[0].last];
+    return folk.length > 1 ? folk.flatMap((m) => [m, m.last]) : [folk[0], folk[0].full, folk[0].last];
   },
 };
 // The moving bars behind the words of a long board.

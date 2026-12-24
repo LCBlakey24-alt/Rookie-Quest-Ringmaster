@@ -7,7 +7,7 @@
 // the hips down it is loose cloth, hung again from the pose on every frame.
 import * as T from "../vendor/three/three.module.min.js";
 import { castLayer, gelLight, keyLight } from "./ringside-keylight.mjs";
-import { roundUniforms } from "./ringside-physique.mjs";
+import { fleshUniforms, rigJoint } from "./ringside-flesh.mjs";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x, a, b) => {
@@ -182,12 +182,34 @@ export function walkoutWear(actor) {
 // Cutting the cloth
 // ----------------------------------------------------------------------------
 
-const armJoints = (j) => (j >= 5 && j <= 7) || (j >= 11 && j <= 13) || j >= 17;
-const legJoints = (j) => (j >= 8 && j <= 10) || (j >= 14 && j <= 16);
+const limb = (from, to) => (joint) => {
+  const j = rigJoint(joint);
+  return j > 16 ? from === 5 : (j >= from && j <= to) || (j >= from + 6 && j <= to + 6);
+};
+const armJoints = limb(5, 7),
+  legJoints = limb(8, 10);
 const marks = { neck: 1, front: 2, hem: 4, cuff: 8 };
 
+const spotOf = (attribute, i) =>
+  [attribute.getX(i), attribute.getY(i), attribute.getZ(i)].map((x) => Math.round(x * 24000)).join();
+
+// Where the ring gear lies over each point of the skin.
+function layer(clothes) {
+  const spots = new Map();
+  if (!clothes) return spots;
+  const { position, rest, cloth } = clothes.attributes;
+  for (let i = 0; i < position.count; i++) {
+    if (cloth.getY(i) < 0) continue; // Turned in at the hem.
+    const key = spotOf(rest, i);
+    if (!spots.has(key)) spots.set(key, []);
+    spots.get(key).push([position.getX(i), position.getY(i), position.getZ(i)]);
+  }
+  return spots;
+}
+
 // Join the body's vertices across its texture seams.
-function weld({ attributes: { position, normal, joints, weights }, index }) {
+function weld({ attributes: { position, normal, joints, weights, rest }, index }, clothes) {
+  const spots = layer(rest && clothes);
   const seen = new Map(),
     ids = new Uint32Array(position.count),
     points = [];
@@ -203,7 +225,14 @@ function weld({ attributes: { position, normal, joints, weights }, index }) {
           j = joints.getComponent(i, k);
         if (w) bones.set(j, (bones.get(j) || 0) + w);
       }
-      points.push({ at, n: [0, 0, 0], bones, mark: 0 });
+      points.push({
+        at,
+        n: [0, 0, 0],
+        bones,
+        mark: 0,
+        worn: 0,
+        over: spots.size && spots.get(spotOf(rest, i)),
+      });
     }
     ids[i] = id;
     const n = points[id].n;
@@ -219,6 +248,11 @@ function weld({ attributes: { position, normal, joints, weights }, index }) {
   for (const p of points) {
     const l = Math.hypot(...p.n) || 1;
     p.n = p.n.map((x) => x / l);
+    for (const spot of p.over || [])
+      p.worn = Math.max(
+        p.worn,
+        spot.reduce((sum, x, k) => sum + (x - p.at[k]) * p.n[k], 0),
+      );
     p.arm = 0;
     for (const [j, w] of p.bones) if (armJoints(j)) p.arm += w;
   }
@@ -248,6 +282,7 @@ function trim({ points, faces }, inside, mark) {
         n: n.map((x) => x / l),
         bones,
         arm: mix(p.arm, q.arm, u),
+        worn: mix(p.worn, q.worn, u),
         mark: (p.mark & q.mark) | mark,
       });
       edges.set(key, id);
@@ -284,6 +319,7 @@ function refine({ points, faces }) {
         n: n.map((x) => x / l),
         bones,
         arm: (p.arm + q.arm) / 2,
+        worn: (p.worn + q.worn) / 2,
         mark: p.mark & q.mark,
       });
     }
@@ -349,12 +385,12 @@ function hang(points, centre, top, bottom, ease, taper) {
   const rows = Math.ceil((top - bottom) / step) + 1;
   const table = Array.from({ length: rows }, () => new Float32Array(sectors));
   const turn = (x, z) => ((Math.atan2(x, z - centre) / (2 * Math.PI) + 1) % 1) * sectors;
-  for (const { at, arm } of points) {
+  for (const { at, arm, worn } of points) {
     if (arm > 0.35) continue;
     const row = (top - at[1]) / step;
     if (row < -1.2 || row > rows) continue;
     const s = turn(at[0], at[2]),
-      r = Math.hypot(at[0], at[2] - centre) + ease;
+      r = Math.hypot(at[0], at[2] - centre) + ease + worn;
     for (let i = Math.max(0, Math.floor(row - 0.2)); i <= Math.min(rows - 1, Math.ceil(row + 0.2)); i++)
       for (const j of [Math.floor(s), Math.floor(s) + 1])
         table[i][j % sectors] = Math.max(table[i][j % sectors], r);
@@ -387,9 +423,10 @@ function hang(points, centre, top, bottom, ease, taper) {
 }
 
 const made = new Map();
-// The pattern for one body and one cut, shared by everybody who wears it.
-export function pattern(geometry, pivots, name, female = false, belted = false) {
-  const key = name + (female ? "-f" : "-m") + (belted ? "-belt" : "");
+// The pattern for one body and one cut, shared by everybody who wears it. It
+// goes on over the ring gear: `under` is that mesh, whose `fit` says who it fits.
+export function pattern(geometry, pivots, name, female = false, belted = false, under = null) {
+  const key = name + (female ? "-f" : "-m") + (belted ? "-belt" : "") + (under?.userData.fit ?? "");
   if (made.has(key)) return made.get(key);
   const cut = cuts[name];
   const neck = pivots[3],
@@ -409,7 +446,7 @@ export function pattern(geometry, pivots, name, female = false, belted = false) 
     const b = spot.dot(lower) / lower.lengthSq();
     return Math.min(a, 1) + Math.max(b, 0);
   };
-  let cloth = weld(geometry);
+  let cloth = weld(geometry, under?.geometry);
   cloth = trim(cloth, ({ at }) => at[1] - waist, marks.hem);
   cloth = trim(
     cloth,
@@ -433,14 +470,14 @@ export function pattern(geometry, pivots, name, female = false, belted = false) 
     const limb = d < 1 ? mix(body, sleeve, smooth(d, 0, 0.7)) : mix(sleeve, cuff, smooth(d, 1.1, 1.9));
     return mix(body, limb, smooth(arm, 0.2, 0.8));
   });
-  const target = points.map(({ at: [x, y, z], n, arm }, i) => {
-    const out = [x + n[0] * room[i], y + n[1] * room[i], z + n[2] * room[i]];
+  const target = points.map(({ at: [x, y, z], n, arm, worn }, i) => {
+    const out = [x, y, z].map((p, k) => p + n[k] * (room[i] + worn));
     const share = (1 - smooth(arm, 0.05, 0.4)) * (1 - smooth(y, chest - 0.05, chest + 0.05));
     if (!share) return out;
     const r = Math.hypot(x, z - centre) || 1;
     // A title belt goes on underneath.
     const belt = belted ? 0.03 * (1 - smooth(y, 0.2, 0.34)) : 0;
-    const scale = (Math.max(r + body, fall(x, y, z)) + belt) / r;
+    const scale = (Math.max(r + body + worn, fall(x, y, z)) + belt) / r;
     return [
       mix(out[0], x * scale, share),
       mix(out[1], y, share),
@@ -462,14 +499,14 @@ export function pattern(geometry, pivots, name, female = false, belted = false) 
   // Cloth does not show every muscle under it.
   for (let pass = 0; pass < 24; pass++) {
     const from = target.map((p) => [...p]);
-    points.forEach(({ at, n, mark }, i) => {
+    points.forEach(({ at, n, mark, worn }, i) => {
       if (!near[i].size || (mark & (mark - 1)) !== 0 || (pass > 13 && !mark)) return;
       const mean = [0, 0, 0];
       for (const j of near[i]) for (let k = 0; k < 3; k++) mean[k] += from[j][k] / near[i].size;
       const p = target[i];
       for (let k = 0; k < 3; k++) if (!(mark & marks.hem && k === 1)) p[k] = mix(from[i][k], mean[k], 0.55);
       const off = (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1] + (p[2] - at[2]) * n[2];
-      const least = room[i] * 0.72;
+      const least = room[i] * 0.72 + worn;
       if (off < least) for (let k = 0; k < 3; k++) p[k] += (least - off) * n[k];
     });
   }
@@ -480,7 +517,7 @@ export function pattern(geometry, pivots, name, female = false, belted = false) 
     const w = new Map();
     let total = 0;
     for (const [j, share] of bones) {
-      const to = legJoints(j) ? 0 : j;
+      const to = legJoints(j) || !rigJoint(j) ? 0 : j;
       w.set(to, (w.get(to) || 0) + share);
       total += share;
     }
@@ -613,7 +650,7 @@ function legSizes({ attributes: { position, joints, weights } }, pivots) {
         if (Math.abs(position.getY(i) - y) > 0.028) continue;
         let share = 0;
         for (let j = 0; j < 4; j++) {
-          const bone = joints.getComponent(i, j);
+          const bone = rigJoint(joints.getComponent(i, j));
           if (bone >= hip && bone <= hip + 2) share += weights.getComponent(i, j);
         }
         const x = position.getX(i) * side,
@@ -859,10 +896,9 @@ export function skirt({ cut, hem, geometry, legs }, under = 0) {
 
 const vertexShader = `
 #ifdef WORN
-uniform mat4 bones[BONES];
 attribute vec4 weights, joints;
-${roundUniforms}
 #endif
+${fleshUniforms}
 attribute vec4 tag;
 attribute vec3 bind;
 varying vec3 n, world, flat3;
@@ -870,14 +906,13 @@ varying vec4 part;
 void main(){
   mat4 bone=mat4(1.);
   #ifdef WORN
-  bone=bones[int(joints.x)]*weights.x+bones[int(joints.y)]*weights.y+
-       bones[int(joints.z)]*weights.z+bones[int(joints.w)]*weights.w;
-  bone=rounded(bone);
+  bone=jointed(joints,weights);
   #endif
   part=tag;
   flat3=bind;
-  vec4 here=modelMatrix*bone*vec4(position,1.);
-  n=(normalMatrix*mat3(bone)*normal)*mat3(viewMatrix);
+  mat4 whole=modelMatrix*bone;
+  vec4 here=whole*vec4(position,1.);
+  n=faced(whole,normal);
   world=here.xyz;
   gl_Position=projectionMatrix*viewMatrix*here;
 }`;
@@ -1006,9 +1041,10 @@ export function wearJacket(actor, wear, belted = false) {
   const skin = actor.body.children[0];
   const { geometry, material } = skin;
   if (!wear || !geometry.attributes.joints || material.defines.SCULPT) return null;
-  const { stage, gel, shadowMap, toLight, bones, turns, cap, surfaceTile, eyeLine } = material.uniforms;
-  const pivots = actor.rig.joints;
-  const shape = pattern(geometry, pivots, wear.cut, eyeLine.value > 0.8, belted);
+  const { stage, gel, shadowMap, toLight, bones, surfaceTile, eyeLine } = material.uniforms;
+  const pivots = actor.drawn.joints;
+  const gear = actor.body.children.find((part) => part.userData.fit);
+  const shape = pattern(geometry, pivots, wear.cut, eyeLine.value > 0.8, belted, gear);
   // Shorts stand up to 19 mm off the thigh. Cloth tied at the waist needs more.
   const { wear: ringWear, attire } = material.uniforms;
   const loose = skirt(shape, attire?.value > 0 ? 0.036 : ringWear?.value === 3 ? 0.022 : 0);
@@ -1040,7 +1076,7 @@ export function wearJacket(actor, wear, belted = false) {
     cut: { value: Object.keys(cuts).indexOf(wear.cut) },
   };
   const meshes = [
-    [shape.geometry, { ...defines, WORN: 1, BONES: bones.value.length }, { ...uniforms, bones, turns, cap }],
+    [shape.geometry, { ...defines, WORN: 1 }, { ...uniforms, bones }],
     [loose.geometry, defines, uniforms],
   ].map(([geometry, defines, uniforms]) => {
     const make = (fragmentShader) =>
@@ -1053,12 +1089,16 @@ export function wearJacket(actor, wear, belted = false) {
     actor.body.add(mesh);
     return mesh;
   });
+  // Long hair goes inside the collar, which stands 4 cm up the neck.
+  const hair = actor.body.children.map((part) => part.material.uniforms).filter((u) => u?.strands?.value);
+  const [closed, open] = [new T.Vector2(pivots[3].y + 0.03, pivots[3].z), new T.Vector2(-9, 0)];
   return {
     wear,
     show(on) {
       for (const mesh of meshes) mesh.visible = on;
+      for (const { collar } of hair) collar.value = on ? closed : open;
     },
-    update: (time, stride, flow) => loose.update(bones.value, pivots, time, stride, flow),
+    update: (time, stride, flow) => loose.update(actor.drawn.matrices, pivots, time, stride, flow),
     dispose() {
       // The upper part is shared. Only the loose cloth belongs to one wearer.
       loose.geometry.dispose();

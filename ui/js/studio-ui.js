@@ -25,10 +25,15 @@
   fill("beard", S.studioBeards);
   // Offer only what the chosen body model can wear, and keep the choice if it can.
   function dressing() {
-    const list = S.studioWear[$("frame").value],
-      chosen = $("wear").value;
-    fill("wear", list);
-    $("wear").value = list.includes(chosen) ? chosen : list[0];
+    const offer = (id, list) => {
+      const chosen = $(id).value;
+      fill(id, list);
+      if (list.length) $(id).value = list.includes(chosen) ? chosen : list[0];
+    };
+    offer("wear", S.studioWear[$("frame").value]);
+    offer("head", S.studioFaces[$("frame").value]);
+    offer("cut", S.studioCuts[$("hair").value]);
+    $("cut").disabled = $("hair").value === "Mask";
     const smooth = $("frame").value === "female";
     if (smooth) $("beard").value = "None";
     $("beard").disabled = smooth;
@@ -42,11 +47,20 @@
   $("slot").add(new Option("All weekly shows", "weekly"));
   $("slot").add(new Option("All pay-per-views", "special"));
   const photoLooks = {
-    tempest: { gear: "#00afbf", skin: "#bd714a", hair: "Mask", build: "Athletic", style: "Luchador" },
+    tempest: {
+      gear: "#00afbf",
+      skin: "#bd714a",
+      head: "Matador",
+      hair: "Mask",
+      build: "Athletic",
+      style: "Luchador",
+    },
     rush: {
       gear: "#eb193b",
       skin: "#844531",
+      head: "Queen",
       hair: "Long",
+      cut: "Braids",
       build: "Athletic",
       style: "Technician",
       hairColour: "#b3122a",
@@ -54,7 +68,9 @@
     summit: {
       gear: "#d3a14a",
       skin: "#99593b",
+      head: "Rhino",
       hair: "Shaved",
+      cut: "Bald",
       build: "Heavy",
       style: "Powerhouse",
       hairColour: "#1d1716",
@@ -63,7 +79,9 @@
     frost: {
       gear: "#276cea",
       skin: "#e9ac80",
+      head: "Hawk",
       hair: "Crest",
+      cut: "Tousled",
       build: "Lean",
       style: "Striker",
       hairColour: "#dcd3b3",
@@ -93,8 +111,10 @@
       const look = { wear: "Singlet", beard: "None", hairColour: "#2b1d15", ...photoLooks[key] };
       $("frame").value = key === "rush" ? "female" : "male";
       dressing();
-      for (const [field, value] of Object.entries(look)) $(field).value = value;
-      dressing();
+      for (const [field, value] of Object.entries(look)) {
+        $(field).value = value;
+        if (field === "hair") dressing(); // Offers the cuts for it.
+      }
       $("attire").value = A.attireFor(photoLooks[key].style);
       $("pressPhoto").src = "../assets/portraits/figures/" + key + ".webp";
       delete designs.portrait;
@@ -170,7 +190,9 @@
     const o = Object.fromEntries(
       [
         "frame",
+        "head",
         "hair",
+        "cut",
         "hairColour",
         "beard",
         "skin",
@@ -183,6 +205,7 @@
         "alignment",
       ].map((k) => [k, $(k).value]),
     );
+    if (!o.cut) delete o.cut; // Under a mask.
     return { ...o, name: $("ringName").value.trim(), rating: Number($("rating").value) };
   }
   let preview,
@@ -191,7 +214,9 @@
   function ringModel(look) {
     const key = JSON.stringify([
       look.frame,
+      look.head,
       look.hair,
+      look.cut,
       look.hairColour,
       look.beard,
       look.skin,
@@ -356,9 +381,19 @@
   $("clearSlot").onclick = () => schedule("");
   $("talentForm").oninput = (e) => {
     if (
-      ["frame", "build", "skin", "gear", "attire", "wear", "hair", "hairColour", "beard"].includes(
-        e.target.id,
-      )
+      [
+        "frame",
+        "build",
+        "skin",
+        "gear",
+        "attire",
+        "wear",
+        "head",
+        "hair",
+        "cut",
+        "hairColour",
+        "beard",
+      ].includes(e.target.id)
     )
       modelView = true;
     dressing();

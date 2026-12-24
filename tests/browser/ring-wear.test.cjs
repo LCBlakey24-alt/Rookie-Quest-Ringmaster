@@ -46,7 +46,7 @@ test("ring wear and hair follow the look, and looks without them stay as they we
     ["CAW-1", 0],
   ]) {
     const old = settings(await wrestler({ uid, look }));
-    assert.deepEqual([old.wear, old.hairLevel, old.whiskers, old.pads], [0, 0, 0, 0]);
+    assert.deepEqual([old.wear, old.hairLevel, old.whiskers], [0, 0, 0]);
     assert.ok(Math.abs(old.beardTone.r - 1.26 * beard) < 1e-9 && old.beard === Number(beard > 0));
   }
   const dyed = settings(
@@ -56,38 +56,6 @@ test("ring wear and hair follow the look, and looks without them stay as they we
   assert.deepEqual([dyed.beard, dyed.whiskers], [1, 1]);
   const smooth = settings(await wrestler({ look: { ...look, frame: "female", beard: "Full" } }));
   assert.deepEqual([smooth.beard, smooth.whiskers], [0, 0]);
-});
-
-test("bare skin spreads from the painted map to every vertex, with no dark patch", async () => {
-  const T = await import("../../ui/vendor/three/three.module.min.js");
-  const { spreadSkin } = await import("../../ui/js/ringside-skin.mjs");
-  // A torso-high sheet. The map is painted on the left third, unpainted (black)
-  // elsewhere, with a stray black hole inside the paint.
-  const sheet = new T.PlaneGeometry(1, 1, 40, 40);
-  const size = 256,
-    pixels = new Uint8Array(size * size * 4),
-    skin = [190, 130, 100];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const hole = Math.hypot(x - 40, y - 128) < 12;
-      if (x < size / 3 && !hole) pixels.set([...skin, 255], 4 * (y * size + x));
-    }
-  // An island of the mesh that no paint reaches must not turn up elsewhere.
-  const tone = spreadSkin(sheet, pixels);
-  assert.equal(tone.count, sheet.attributes.position.count);
-  let trusted = 0;
-  for (let i = 0; i < tone.count; i++) {
-    for (let j = 0; j < 3; j++)
-      assert.ok(Math.abs(tone.array[4 * i + j] - skin[j]) <= 2, "vertex " + i + " lost the skin colour");
-    const u = sheet.attributes.uv.getX(i),
-      v = 1 - sheet.attributes.uv.getY(i);
-    const inHole = Math.hypot(u * size - 40, v * size - 128) < 11;
-    if (tone.array[4 * i + 3]) {
-      trusted++;
-      assert.ok(u < 0.34 && !inHole, "unpainted map trusted at " + u);
-    }
-  }
-  assert.ok(trusted > 300);
 });
 
 // The smallest file that meets the contract: one textured triangle on the rig.

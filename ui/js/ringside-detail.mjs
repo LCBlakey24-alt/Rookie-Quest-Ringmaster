@@ -87,7 +87,8 @@ function layout(base) {
   return { indices, count, edges: Uint16Array.from(edges), coords, bones, skin };
 }
 
-function refine(base) {
+export function refine(base) {
+  sharedLayout ??= layout(base);
   const { count, edges, indices, coords, bones, skin } = sharedLayout;
   const { position, normal } = base.attributes;
   const points = new Float32Array(3 * count),
@@ -121,13 +122,15 @@ function refine(base) {
       .toArray(normals, 3 * i);
   }
   const g = new BufferGeometry();
+  // Where the waist sits, for whatever is fastened round it.
+  Object.assign(g.userData, base.userData);
   g.setIndex(new BufferAttribute(indices, 1));
   g.setAttribute("position", new BufferAttribute(points, 3));
   g.setAttribute("normal", new BufferAttribute(normals, 3));
   g.setAttribute("uv", new BufferAttribute(coords, 2));
   g.setAttribute("joints", new BufferAttribute(bones, 4));
   g.setAttribute("weights", new BufferAttribute(skin, 4));
-  const { tone, rest } = base.attributes;
+  const { rest } = base.attributes;
   if (rest) {
     const origin = new Float32Array(3 * count);
     origin.set(rest.array);
@@ -136,13 +139,14 @@ function refine(base) {
         origin[3 * i + j] = (rest.array[3 * edges[k] + j] + rest.array[3 * edges[k + 1] + j]) / 2;
     g.setAttribute("rest", new BufferAttribute(origin, 3));
   }
-  if (tone) {
-    const hues = new Uint8Array(4 * count);
-    hues.set(tone.array);
+  for (const name of ["under", "crown"]) {
+    const plain = base.attributes[name]?.array;
+    if (!plain) continue;
+    const between = new Float32Array(count);
+    between.set(plain);
     for (let i = position.count, k = 0; i < count; i++, k += 2)
-      for (let j = 0; j < 4; j++)
-        hues[4 * i + j] = (tone.array[4 * edges[k] + j] + tone.array[4 * edges[k + 1] + j]) / 2;
-    g.setAttribute("tone", new BufferAttribute(hues, 4, true));
+      between[i] = (plain[edges[k]] + plain[edges[k + 1]]) / 2;
+    g.setAttribute(name, new BufferAttribute(between, 1));
   }
   return g;
 }

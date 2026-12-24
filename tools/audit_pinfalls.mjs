@@ -2,21 +2,23 @@
 // and canvas movement, each in the shape its build is drawn in. No facial
 // morphs, live shader bulge, hair or gear.
 //   node tools/audit_pinfalls.mjs near hook 0 male female .446 --gaps
-//   node tools/audit_pinfalls.mjs power press 1 female:1.14 male:0.92 21.25
+//   node tools/audit_pinfalls.mjs power press 1 female:giant male:flyer 21.25
 //   node tools/audit_pinfalls.mjs --all [near|kick|power|aerial] [hook|press] [--counts] [--strict]
-// --all checks both sides and both meshes with opposing lean/heavy builds.
-// Add --builds for all nine build combinations, --counts for mat slaps only.
+// --all checks both sides and both meshes, the lightest flyer against the heaviest
+// brawler and the other way round. Add --builds for every pairing of flyer,
+// rounder, power, brawler and giant, --counts for mat slaps only.
 // --strict fails for any crossings, a hook hand >25 mm from the knee at a count,
 // the near leg raised instead of the far one, or the far knee not in front of
 // the shoulder that holds it.
 // The times are exchange fractions for near falls and seconds for finishes.
-// Widths default to a lean pinner against a heavy opponent, in that order.
+// The bodies default to a flyer who pins a brawler.
 // Side and limb indices match poseRig. Counts are triangle pairs, not depth.
 import { readFileSync } from "node:fs";
 import { Box3, Matrix4, Ray, Triangle, Vector3 } from "../ui/vendor/three/three.module.min.js";
 import { poseRig } from "../ui/js/ringside-pose.mjs";
 import { activePoses } from "../ui/js/ringside-contact.mjs";
-import { girth, physique, unpack } from "../ui/js/ringside-physique.mjs";
+import { girth, physique, stature, typical, unpack, unpackShapes } from "../ui/js/ringside-physique.mjs";
+import { flesh, restJoints, rigJoint } from "../ui/js/ringside-flesh.mjs";
 import { landing, footprints, canvasDeck, followCanvas } from "../ui/js/ringside-canvas.mjs";
 
 globalThis.window = {};
@@ -64,22 +66,48 @@ function detailed(node) {
   return node.tris;
 }
 
-function mesh(model, width) {
+// The bodies to try: the build each belongs to, and how far up its range it is.
+const bodies = {
+  flyer: ["Lean", 0],
+  rounder: ["Athletic", 0.5],
+  power: ["Heavy", 0.5],
+  brawler: ["Heavy", 1],
+  giant: ["Heavy", 1],
+};
+function mesh(model, kind) {
   const data = read(model + ".bin");
   const pivots = JSON.parse(read(model + ".json"));
   const joints = pivots.map((p) => new Vector3(...p));
-  const build = Object.keys(girth).find((k) => girth[k] === width) ?? "Athletic";
-  const shape = physique(unpack(data), pivots, model === "female", build).position;
+  const female = model === "female";
+  const [build, at] = bodies[kind];
+  const packed = {
+    ...unpack(data),
+    form: new Int8Array(read("body-form.bin")),
+    shapes: unpackShapes(read(model + "-shapes.bin")),
+  };
+  const figure = physique(packed, pivots, female, build, typical(build, female, kind, at));
+  const shape = figure.position;
   const matrices = joints.map(() => new Matrix4());
-  const scale = new Vector3(width, model === "female" ? 0.93 : 1, 1);
+  const scale = new Vector3(girth[build], stature(female), 1);
+  Object.assign(scale, { chest: figure.chest, knee: figure.knee });
+  // The skin hangs on more joints than the rig that is posed.
+  const drawn = flesh(joints, restJoints(joints, female, build, scale), scale);
+  const finer = read("body-joints.bin");
   const n = data.readUInt32LE(0);
   const vertices = Array.from({ length: n }, (_, i) => {
     const offset = 4 + 24 * i;
     const position = new Vector3().fromArray(shape, 3 * i);
     const weights = [0, 1, 2, 3]
-      .map((k) => [matrices[data[offset + 16 + k]], data[offset + 20 + k] / 255])
-      .filter(([, w]) => w);
-    return { position, point: position.clone(), name: part(data[offset + 16]), weights };
+      .map((k) => [finer[8 * i + k], finer[8 * i + 4 + k] / 255])
+      .filter(([, w]) => w)
+      .sort((a, b) => b[1] - a[1]);
+    const name = part(rigJoint(weights[0][0]));
+    return {
+      position,
+      point: position.clone(),
+      name,
+      weights: weights.map(([j, w]) => [drawn.matrices[j], w]),
+    };
   });
   const triangles = [];
   for (let offset = 4 + n * 24; offset < data.length; offset += 6) {
@@ -104,6 +132,7 @@ function mesh(model, width) {
   const tmp = new Vector3();
   function skin(p, side) {
     poseRig(matrices, joints, p);
+    drawn.update(matrices);
     const sign = side ? -1 : 1;
     const world = new Matrix4()
       .makeRotationY(p.yaw + (sign * Math.PI) / 2)
@@ -265,10 +294,10 @@ const teams = [
 ];
 
 function player(person, name) {
-  const [model, width = person === 0 ? 0.92 : 1.14] = name.split(":");
-  if (!["male", "female"].includes(model) || !(Number(width) > 0)) throw Error("Invalid rig: " + name);
-  const key = person + model + Number(width);
-  if (!cache.has(key)) cache.set(key, mesh(model, Number(width)));
+  const [model, kind = person === 0 ? "flyer" : "brawler"] = name.split(":");
+  if (!["male", "female"].includes(model) || !bodies[kind]) throw Error("Invalid body: " + name);
+  const key = person + model + kind;
+  if (!cache.has(key)) cache.set(key, mesh(model, kind));
   return cache.get(key);
 }
 
@@ -371,12 +400,12 @@ function* pairs() {
     yield [attacker, receiver];
     return;
   }
-  const widths = [0.92, 1.01, 1.14];
+  const kinds = Object.keys(bodies);
   const sizes = builds
-    ? widths.flatMap((a) => widths.map((b) => [a, b]))
+    ? kinds.flatMap((a) => kinds.map((b) => [a, b]))
     : [
-        [0.92, 1.14],
-        [1.14, 0.92],
+        ["flyer", "brawler"],
+        ["brawler", "flyer"],
       ];
   for (const a of ["male", "female"])
     for (const b of ["male", "female"]) for (const [x, y] of sizes) yield [a + ":" + x, b + ":" + y];

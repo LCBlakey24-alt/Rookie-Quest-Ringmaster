@@ -48,26 +48,29 @@ export function soleCorners(bend = 0) {
 const layers = [
   [-0.084, 0.25, -soleDepth, -soleDepth, 0, -0.55, 0, 0.05],
   [-0.084, 0.25, -0.083, -0.083, 0, -0.35, 0, 0.05],
-  [-0.083, 0.249, -0.08, -0.08, 0, 0, 0.58, 0.05],
-  [-0.083, 0.249, -0.077, -0.077, 0, 0, 0.38, 0.05],
-  [-0.083, 0.249, -0.074, -0.074, 0, 0, 0, 0.05],
-  [-0.082, 0.246, -0.052, -0.057, 0.05, 0, 0, 0.05],
-  [-0.081, 0.232, -0.026, -0.044, 0.14, 0, 0, 0.049],
-  [-0.079, 0.196, -0.004, -0.031, 0.28, 0.4, 0, 0.048],
-  [-0.077, 0.156, 0.016, -0.015, 0.44, 0.85, 0, 0.047],
-  [-0.075, 0.12, 0.034, 0.006, 0.62, 0.85, 0, 0.046],
-  [-0.073, 0.091, 0.052, 0.033, 0.78, 0.85, 0, 0.045],
-  [-0.068, 0.068, 0.07, 0.061, 0.91, 0.85, 0, 0.042],
-  [-0.065, 0.055, 0.089, 0.086, 1, 0.85, 0, 0.04],
-  [-0.063, 0.048, 0.108, 0.107, 1, 0.85, 0, 0.038],
-  [-0.061, 0.043, 0.128, 0.128, 1, 0.85, 0, 0.0365],
-  [-0.048, 0.031, 0.142, 0.142, 1, 0.85, 0, 0.026],
+  [-0.0835, 0.2495, -0.079, -0.079, 0, 0, 0.58, 0.05],
+  [-0.083, 0.249, -0.076, -0.076, 0, 0, 0.2, 0.05],
+  [-0.0825, 0.248, -0.0745, -0.0745, 0, 1, 0, 0.05],
+  [-0.084, 0.247, -0.056, -0.06, 0.05, 1, 0, 0.05],
+  [-0.0835, 0.236, -0.036, -0.046, 0.14, 1, 0, 0.049],
+  [-0.0795, 0.2, -0.016, -0.034, 0.27, 1, 0, 0.0475],
+  [-0.0725, 0.16, 0.003, -0.018, 0.43, 1, 0, 0.0455],
+  [-0.064, 0.122, 0.021, 0.004, 0.61, 1, 0, 0.0435],
+  [-0.0565, 0.091, 0.038, 0.028, 0.78, 1, 0, 0.0415],
+  [-0.0505, 0.069, 0.055, 0.051, 0.91, 1, 0, 0.04],
+  [-0.046, 0.056, 0.072, 0.071, 1, 1, 0, 0.0385],
+  [-0.043, 0.048, 0.09, 0.09, 1, 1, 0, 0.0375],
+  [-0.041, 0.043, 0.11, 0.11, 1, 1, 0, 0.0365],
+  [-0.032, 0.031, 0.142, 0.142, 1, 1, 0, 0.026],
 ];
 
 // The leg leans in a little by the top of the loft.
 const lean = 0.025;
 
-export function boots(pivots) {
+// `scale` is the stretch of the figure that wears them, which a boot takes no
+// part in: it is as wide for its length on every build.
+export function boots(pivots, scale = { x: 1, y: 1, z: 1 }) {
+  const [broad, long] = [scale.y / scale.x, scale.y / scale.z];
   const positions = [],
     uv = [],
     joints = [],
@@ -82,7 +85,7 @@ export function boots(pivots) {
     const pivot = pivots[ankle];
     function point(x, y, z, colour, trim) {
       const index = positions.length / 3;
-      positions.push(pivot.x + sign * x, pivot.y + y, pivot.z + z);
+      positions.push(pivot.x + sign * broad * x, pivot.y + y, pivot.z + long * z);
       uv.push(colour, trim);
       // Toe and outsole follow the foot rigidly. The collar rides up
       // the shin, so a crouch does not open a seam at the instep.
@@ -109,7 +112,7 @@ export function boots(pivots) {
       }),
     );
     const sole = point(0, -soleDepth, 0.09, -0.67, 0);
-    const collar = point(-lean * 0.13, 0.13, 0, 0.85, 0);
+    const collar = point(-lean * 0.13, 0.13, 0, 1, 0);
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       face(sole, rings[0][i], rings[0][j]);
@@ -119,27 +122,6 @@ export function boots(pivots) {
           b = rings[k];
         face(a[i], b[i], a[j]);
         face(a[j], b[i], b[j]);
-      }
-    }
-    // Cross the tongue in short strips following its curved surface.
-    const lace = (k, i, r) => {
-      const a = rings[k][i] * 3,
-        b = rings[k + 1][i] * 3;
-      const at = (j) => T.MathUtils.lerp(positions[a + j], positions[b + j], r);
-      return point((at(0) - pivot.x) * sign, at(1) - pivot.y + 0.002, at(2) - pivot.z + 0.002, 0.15, 0.85);
-    };
-    for (let k = 8; k < 13; k++) {
-      for (const d of [-1, 1]) {
-        let last;
-        for (let i = 10; i <= 14; i++) {
-          const u = 0.5 + d * 0.185 * (i - 12);
-          const edge = [lace(k, i, u - 0.09), lace(k, i, u + 0.09)];
-          if (last) {
-            face(last[0], last[1], edge[0]);
-            face(edge[0], last[1], edge[1]);
-          }
-          last = edge;
-        }
       }
     }
   }

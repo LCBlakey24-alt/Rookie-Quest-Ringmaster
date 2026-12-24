@@ -259,9 +259,6 @@ export function opening(
       most: w * 0.54,
       alpha: seen,
     });
-    const style = String(star.look?.style ?? "").toUpperCase();
-    if (style)
-      set(c, kit.words(style), w * at - slide, h * 0.895, h * 0.034, { align, most: w * 0.4, alpha: seen });
   }
 
   // The name of the show arrives with a burst of sparks behind it.
