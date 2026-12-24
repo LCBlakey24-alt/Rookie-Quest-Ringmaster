@@ -686,6 +686,8 @@
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return Math.floor((n * seed) / 4294967296);
     }
+    // What each side comes out to, where the page has the recordings.
+    const themes = window.RingmasterSoundtrack?.themesFor(m.teams) ?? [];
     if (full) {
       for (let s = 0; s < 2; s++) {
         const actor = m.teams[s][0],
@@ -699,7 +701,7 @@
           if (landing >= 7) break;
           cue(start + landing, "footstep", { foot: n % 2, gain: Math.min(1, 0.25 + n * 0.23) });
         }
-        cue(start, "stinger", { seed: actor.uid || actor.name });
+        cue(start, "stinger", { seed: actor.uid || actor.name, theme: themes[s] });
         cue(start + 1.22, "crowd", { heat: 0.78 });
         cue(start + 1.28, "pyro");
       }
@@ -884,7 +886,7 @@
       // The chapter list is on screen from the start, so it gives nothing away.
       add(start, "After the bell");
       append(start, party.length, closing, { finale: party });
-      cue(start + 0.05, "stinger", { seed: lead.uid || lead.name });
+      cue(start + 0.05, "stinger", { seed: lead.uid || lead.name, theme: themes[m.winner] });
       cue(start + party.raised - 0.25, "crowd", { heat: party.title ? 1 : 0.82 });
       if (party.title) cue(start + party.hand, "crowd", { heat: 0.6 });
     }

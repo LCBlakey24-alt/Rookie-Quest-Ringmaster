@@ -104,7 +104,7 @@ const flatStage = (size) => ({
 export function opening(
   show,
   matches,
-  { image, fullBody, portrait, artwork, poster = artwork, motion = true } = {},
+  { image, fullBody, portrait, artwork, poster = artwork, theme, motion = true } = {},
 ) {
   const size = pyroSize[show.venueTier] ?? 1;
   const special = Boolean(show.special);
@@ -614,7 +614,7 @@ export function opening(
 
   // The sounds that go with it.
   const sounds = [
-    { at: 0.12, sound: "stinger", options: { seed: name } },
+    { at: 0.12, sound: "stinger", options: { seed: name, theme } },
     ...stars.map((_, i) => ({ at: times.night + i * times.each, sound: "whoosh" })),
     { at: times.name, sound: "whoosh" },
     { at: times.name + 0.34, sound: "slam" },

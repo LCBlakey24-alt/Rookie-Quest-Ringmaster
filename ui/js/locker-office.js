@@ -263,6 +263,29 @@
     return grouped;
   }
 
+  // What they come out to. One without a permanent ID keeps the automatic choice.
+  const Soundtrack = window.RingmasterSoundtrack;
+  let listening = null;
+  function stopListening() {
+    clearTimeout(listening?.timer);
+    listening?.voice?.stop(0.2);
+    listening = null;
+  }
+  const comesOut = (w, id) => ({ uid: id, name: w.name, look: RingsideArt.appearance(id, w.role) });
+  function music(w, id) {
+    if (id.startsWith("legacy:")) return "";
+    const chosen = S.studio().themes?.[id] || "";
+    const auto = Soundtrack.THEMES.find((t) => t.id === Soundtrack.styleTheme(comesOut(w, id)));
+    return `<h3>Entrance music</h3>
+      <div class="theme-row"><select id="theme" aria-label="Entrance music">
+        ${option("", `Suits their style · ${auto.name}`)}
+        ${Soundtrack.THEMES.map((t) => option(t.id, t.name)).join("")}
+      </select><button class="secondary" id="playTheme">Listen</button></div>`.replace(
+      `value="${chosen}"`,
+      `value="${chosen}" selected`,
+    );
+  }
+
   function connections(w, roster, d) {
     const id = L.id(w);
     const linkTo = (x) => (x ? `<a href="${link(L.id(x))}">${display(x)}</a>` : "Off roster");
@@ -418,6 +441,7 @@
             <small>${e(goal.row.claim?.reason || (goal.skips ? "Passed over once. Another missed shot makes this challenge mandatory." : goal.row.rank === 1 ? "First in line for a title shot" : "A winning streak will help their case."))}</small></div>`
               : ""
           }
+          ${music(w, id)}
           <h3>Personality</h3>
           <div class="traits">${stat("Ambition", p.ambition)}${stat("Ego", p.ego)}${stat("Loyalty", p.loyalty)}${stat("Professionalism", p.professionalism)}</div>
           <small>${!gm && p.ego >= 75 ? "Below 43 morale, they refuse an unprotected singles loss." : "Ambition raises pay demands. Loyalty and professionalism soften the blow of a missed title shot."}</small>
@@ -556,6 +580,37 @@
       focusAfterPick = "";
     }
     if (focusAfterPick) focusSelection();
+    if ($("theme")) {
+      // A new choice stops the last one, and a listen ends by itself.
+      const sample = $("playTheme");
+      const quiet = () => {
+        stopListening();
+        sample.textContent = "Listen";
+      };
+      $("theme").onchange = () => {
+        quiet();
+        try {
+          S.setTheme(id, $("theme").value);
+          $("notice").textContent = `${w.name}’s entrance music is saved.`;
+        } catch (error) {
+          fail(error);
+          $("theme").value = S.studio().themes?.[id] || "";
+        }
+      };
+      sample.onclick = async () => {
+        if (listening) return quiet();
+        const theme = $("theme").value || Soundtrack.themeFor(comesOut(w, id));
+        const mine = (listening = {});
+        sample.textContent = "Stop";
+        await Soundtrack.load(theme);
+        if (listening !== mine) return;
+        mine.voice = Soundtrack.start(theme, { gain: 0.8, last: 15 });
+        if (!mine.voice) {
+          quiet();
+          $("notice").textContent = "Turn on sound in the main menu’s settings to listen.";
+        } else mine.timer = setTimeout(quiet, 15000);
+      };
+    }
     $("profile").onclick = (event) => {
       if (event.target.closest('a[href^="#backstage/"]')) focusAfterPick = "profile";
     };

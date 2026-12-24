@@ -71,6 +71,22 @@ Known limits. A big opening is long when all you want is a match, hence the skip
 
 To check a change, run `node --test tests/browser/show-opening.test.cjs` and, with the server running, `node tests/browser/show-opening.cjs`.
 
+### Entrance music and sound
+
+Every wrestler comes out to a theme of their own. It starts with their entrance, plays until the next wrestler starts to enter, and stops at the opening bell. After the finish the winner's theme plays again. A tag team uses the theme of the member listed first. The show opening has music of its own.
+
+There are 27 themes, from metal and punk to brass funk, flamenco and dark orchestra. A wrestler who has not been given one gets one that suits their wrestling style, and keeps it from show to show. If both sides would have the same one, the side that enters first gets its next choice. To pick one yourself, open **Rankings → Locker room**, choose the wrestler and use **Entrance music**. **Listen** plays 15 seconds. The choice costs nothing and is saved with the career.
+
+The bell, the cheers, falls, punches and fireworks are recordings too, over a low murmur from the crowd. A school, hall, fieldhouse or theatre has a small crowd, an arena or stadium a large one. Pausing stops the music, and playing on picks it up at the right place in the entrance. **Highlights** shows no entrances and no celebration, so it has no music.
+
+**Sound effects** in the main menu's settings turns everything off, and then nothing is downloaded. A show with sound downloads just under 1 MB of crowd and effects, and about 0.4 MB for each theme it uses. If a recording is slow or missing, the sound made in the browser plays instead.
+
+All of it is offered as CC0. [Audio credits](AUDIO_CREDITS.md) lists every file with its maker, page and changes, and what to check before a commercial release.
+
+Known limits. Nobody has listened to all of it: the themes were picked from their pages and measured, so some may not suit. The falls were recorded on wood, not a ring. Weapon hits have no recordings in the game yet.
+
+To check a change, run `node --test tests/browser/soundtrack.test.cjs` and, with the server running, `node tests/browser/entrance-music.cjs`.
+
 ### Reading the match
 
 The gold corner marker shows who has the initiative. A flurry can draw a duck and a counter. Control switches on the reply. The active wrestler’s energy falls with workload. A worn-out wrestler favours slower holds. Incoming partners bring their own energy and style. Tag specialists have a short-lived advantage during the handoff, whether they give or receive the tag. **Push the pace** leads to more exchanges and faster depletion. **Conserve energy** gives the wrestlers more time between moves. The energy shown here describes the bout. The management simulation applies the actual roster changes on advancing the week.

@@ -82,6 +82,7 @@
       toggle = find("togglePlay"),
       selector = find("bout");
     const announcement = player.querySelector("span");
+    const music = window.RingmasterSoundtrack;
     const venueTier = card.find((s) => s.venueTier)?.venueTier || show.venueTier;
     const special = card.some((s) => s.eventFormat === "Pay-per-view");
     const draw = window.RingsideStage(canvas, { ...show, venueTier, special }, () => {
@@ -125,6 +126,7 @@
           portrait,
           artwork: hall,
           poster: show.image ? window.RingmasterState.showArtwork(show) : hall,
+          theme: music.showTheme(show.name, special),
           motion: window.RingmasterMotion.enabled(),
         }) ?? null);
     }
@@ -159,6 +161,7 @@
       schedule = next;
       cueIndex = 0;
       range.max = next.duration;
+      music.prepare(next.sounds, venueTier);
     }
     function timedOption(at, title) {
       const mm = Math.floor(at / 60),
@@ -312,6 +315,8 @@
     }
     function seek(i, t) {
       if (index !== i || t === 0) loadingTime = 0;
+      // The music goes to its place in the entrance with the next tick.
+      music.follow(null);
       index = i;
       selector.value = i < 0 ? "opening" : i;
       time = t;
@@ -345,6 +350,7 @@
       if (canvas.dataset.camera === "ring" && elapsed > 0.075) slowFrames++;
       let next = time + Math.min(0.25, elapsed) * Number(find("speed").value);
       if (canvas.dataset.scene === "loading" && time < gate - 0.05 && loadingTime < 5) next = Math.min(next, gate - 0.05);
+      if (next < schedule.duration) music.follow(schedule.sounds, next);
       while (cueIndex < schedule.sounds.length && schedule.sounds[cueIndex].at <= next) {
         const cue = schedule.sounds[cueIndex++];
         window.RingmasterSound.play(cue.sound, cue.options);
@@ -352,7 +358,10 @@
       if (next >= schedule.duration && index < list.length - 1) seek(index + 1, 0);
       else {
         time = Math.min(next, schedule.duration);
-        if (time === schedule.duration) playing = false;
+        if (time === schedule.duration) {
+          playing = false;
+          music.follow(null);
+        }
         render();
       }
       if (playing) raf = requestAnimationFrame(tick);
@@ -360,6 +369,7 @@
     function play(on) {
       cancelAnimationFrame(raf);
       playing = on;
+      if (!on) music.follow(null);
       if (on) {
         if (time === schedule.duration) seek(index, 0);
         last = performance.now();
@@ -559,6 +569,7 @@
       leaveReplay();
       leavePractice();
       playing = false;
+      music.follow(null);
       cancelAnimationFrame(raf);
       if (use3D) switchView(false);
       find("viewStatus").hidden = true;
