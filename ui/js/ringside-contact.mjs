@@ -566,7 +566,7 @@ export function contact(poses, rigs, frame, m, M, sample) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
   for (const [at, side, type, miss, blow] of beat.hits) {
-    if (blow && !miss) {
+    if (blow) {
       const dt = (u - at) * beat.length;
       const [from, to] = [actors[side], actors[1 - side]];
       if (landBlow(from, to, dt, type, blow)) continue;

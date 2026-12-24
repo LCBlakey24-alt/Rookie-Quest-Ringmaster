@@ -101,7 +101,7 @@ function layout(beat, scales) {
     const [f2, s2, type2] = hits[n + 1] ?? [];
     if (f2 && !drive) {
       const time = f2 * length - before(type2) - t - (legs.includes(type) ? 0.42 : 0.26);
-      const nearer = range + (answer === "slip" ? -0.13 : 0) - blows[type2].range;
+      const nearer = range + (answer === "slip" ? -0.05 : 0) - blows[type2].range;
       away = Math.max(0.03, Math.min(away, quickest * time - nearer));
     }
     // One step for a knock, and another for every thirty centimetres.
@@ -111,7 +111,7 @@ function layout(beat, scales) {
     put(other, t + (answer === "slip" ? 0.16 : time), lands);
     free[other] = t + time;
     // Someone who swings and misses falls in after it.
-    if (answer === "slip") put(side, t + 0.24, at[side] + back(other) * 0.13);
+    if (answer === "slip") put(side, t + 0.3, at[side] + back(other) * 0.05);
     free[side] = t + (legs.includes(type) ? 0.42 : 0.26);
     const next = hits.slice(n + 1);
     const hit = {
@@ -458,11 +458,11 @@ function defend(p, h, dt) {
     }
     return;
   }
-  // Under it and out the other side, watching the arm go over.
-  const low = span(dt, -0.36, -0.05, 0.12, 0.46);
-  p.spine += 0.6 * low;
-  p.twist -= h.turn * 0.55 * low;
-  p.chestRoll -= h.turn * 0.16 * low;
+  // Under it to the outside of the arm, and up again once it has gone by.
+  const low = span(dt, -0.36, -0.07, 0.17, 0.52);
+  p.spine += 0.5 * low;
+  p.twist -= h.turn * 0.42 * low;
+  p.chestRoll -= h.turn * 0.42 * low;
   p.nod -= 0.12 * low;
   p.y -= 0.21 * low;
   for (const hand of p.hands) hand.z += 0.12 * low;
@@ -571,6 +571,7 @@ export function tradePose(stance, beat, side, u, scale, { attack, clips, slump, 
 // the head are fitted where the older strikes are. True when it is one of these.
 const up = new Vector3(0, 1, 0);
 export function landBlow(a, b, dt, type, { answer }) {
+  if (answer === "slip") return throwOver(a, b, dt, type);
   if (!["forearm", "chop", "low"].includes(type)) return false;
   const w = type === "low" ? span(dt, -0.24, -0.05, 0.04, 0.24) : span(dt, -0.12, -0.02, 0.035, 0.16);
   if (!w) return true;
@@ -600,6 +601,26 @@ export function landBlow(a, b, dt, type, { answer }) {
     const thigh = b.hips[0].clone().lerp(b.knees[0], answer ? 1 : 0.72);
     a.reach(a.p.feet[1], thigh.addScaledVector(axis, 0.1).addScaledVector(left, -0.06), w);
   }
+  return true;
+}
+
+// Thrown at where the head was a moment ago. A cross goes straight over the top
+// and a forearm swings right round after it.
+function throwOver(a, b, dt, type) {
+  const cross = type === "cross";
+  const w = cross ? span(dt, -0.17, -0.04, 0.06, 0.26) : span(dt, -0.18, -0.07, 0.14, 0.34);
+  if (!w) return true;
+  const ahead = b.origin.clone().sub(a.origin).setY(0).normalize(),
+    left = up.clone().cross(ahead);
+  const shoulder = a.shoulders[1];
+  const arm = a.arms[1] * a.scale.x * (cross ? 0.97 : 0.62);
+  const round = cross ? 0.2 : mix(-0.7, 1.15, smooth(dt, -0.16, 0.2));
+  const target = shoulder
+    .clone()
+    .addScaledVector(ahead, arm * Math.cos(round))
+    .addScaledVector(left, arm * Math.sin(round));
+  target.y = Math.min(shoulder.y + 0.3 * a.scale.y, 1.66 * b.scale.y);
+  a.reach(a.p.hands[1], target, w);
   return true;
 }
 

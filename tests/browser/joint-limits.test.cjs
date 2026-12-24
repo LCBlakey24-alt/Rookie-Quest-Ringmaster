@@ -9,7 +9,8 @@ const vm = require("node:vm");
 // way; hips keep their rotation and swing; forearms turn the hand only as far
 // as a real forearm can.
 const window = {};
-vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
+for (const file of ["ai", "match"])
+  vm.runInNewContext(fs.readFileSync(`ui/js/ringside-${file}.js`, "utf8"), { window });
 const M = window.RingsideMatch;
 const match = {
   teams: [
@@ -212,6 +213,32 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
         }
       }
   }
+
+  // And the exchanges of blows of a match booked with the latest move book.
+  let blows = 0;
+  for (const [n, pairing] of pairings.entries()) {
+    const rigs = pairing.map(([name, bulk, height]) => {
+      const joints = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
+      return { joints, scale: new Vector3(bulk, height, 1), limbs: limbs(joints), hands: hands(joints) };
+    });
+    const workers = ["Striker", n ? "Brawler" : "Powerhouse"].map((style) => ({
+      style,
+      technique: 62,
+      momentum: 60,
+      morale: 60,
+      fatigue: 30,
+    }));
+    const booked = { ...match, minutes: 9, context: { version: 1, week: 4 + n, workers, moves: 5 } };
+    const program = M.program(booked, true),
+      both = [M.timeline(booked, 0), M.timeline(booked, 1)];
+    for (let k = 17 * 15; k < program.closing * 15; k++) {
+      const frame = program.at(k / 15);
+      if (!frame.beat?.trade) continue;
+      blows++;
+      inspect(rigs, activePoses(booked, both, rigs, frame, M), `blows ${n} t=${(k / 15).toFixed(2)}`);
+    }
+  }
+  assert.ok(blows > 1500, "the fixture has plenty of them");
 
   const limits = {
     "knee flexion": 0.5,
