@@ -343,7 +343,7 @@ const elbow = {
   step: 0.3,
   roll: 0.95,
   hips: 0.4,
-  ankle: 0.16,
+  ankle: 0.1,
   knee: 0.07,
   sole: 0.08,
 };
@@ -757,8 +757,16 @@ function dropping(p, { drop, target }, t, scale, below, joints) {
     p.hands[free].lerp(v(-d * 0.42, 0.3, 0.3), wind);
   }
   // Down over the heels.
-  const hips = (elbow.hips - (miss ? 0.04 : 0)) / scale.y + lift;
-  p.y = mix(p.y, hips, low) - 0.03 * jolt * low;
+  // Never so low that the knees would have to fold further than knees do: the shins lie back
+  // along the mat, so the thighs have to stand a good way up from them.
+  const upper = joints[9].distanceTo(joints[8]),
+    lower = joints[10].distanceTo(joints[9]);
+  const knee = elbow.knee / scale.y + lift,
+    ankle = elbow.ankle / scale.y + lift;
+  const least = knee + upper * Math.sin(Math.asin((ankle - knee) / lower) + (48 * PI) / 180);
+  const hips = Math.max(elbow.hips / scale.y + lift, least);
+  p.y = mix(p.y, hips, low);
+  p.spine += 0.05 * jolt * low;
   // Up off the mat first, when it is the knees.
   if (both) p.y += (0.16 / scale.y) * span(s, -0.42, -0.26, -0.2, -0.04);
   const lean = both ? (miss ? 0.75 : 0.34) : miss ? 1.3 : 1.15;
@@ -771,10 +779,6 @@ function dropping(p, { drop, target }, t, scale, below, joints) {
     p.exertion = Math.max(p.exertion || 0, hurt);
   }
   // Both knees on the mat, and one foot under them again before the other.
-  const upper = joints[9].distanceTo(joints[8]),
-    lower = joints[10].distanceTo(joints[9]);
-  const knee = elbow.knee / scale.y + lift,
-    ankle = elbow.ankle / scale.y;
   const ahead = Math.sqrt(Math.max(0, upper * upper - (hips - knee) ** 2)),
     behind = Math.sqrt(Math.max(0, lower * lower - (ankle - knee) ** 2));
   for (const i of [0, 1]) {
@@ -805,7 +809,8 @@ function dropping(p, { drop, target }, t, scale, below, joints) {
     );
     p.shoe[i] = mix(p.shoe[i], 1.45, kneel * (1 - leave));
     p.toe[i] = mix(p.toe[i], 0, kneel);
-    p.knees[i].lerp(v(e * 0.2, 0, 1), kneel);
+    // Shins straight back from the knees: a knee wider than its boot turns the hip out past its range.
+    p.knees[i].lerp(v(e * 0.08, 0, 1), kneel);
   }
   if (both) {
     // Arms out for balance. After a miss both hands have hold of a knee.
