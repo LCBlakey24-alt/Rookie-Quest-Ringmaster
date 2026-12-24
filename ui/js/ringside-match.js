@@ -69,6 +69,29 @@
     };
   }
 
+  const labelOf = (s) => (s.titleMatch ? s.titleName : s.qualifier ? s.name : s.matchType || s.name);
+  function person(s, name, i, roster, studio) {
+    const w = roster.find((w) => w.name.toLowerCase() === name.toLowerCase());
+    const uid = s.participantIds?.[i] || T.idOf(w);
+    const design = studio.wrestlers.find((x) => x.id === uid);
+    const look = design || A.appearance(uid || name, s.roles?.[i] || w?.role);
+    return { w, name: s.aliases?.[i] || w?.ringName || name, uid, look };
+  }
+  // Every match on the card as it was billed, with the kinds that ringside
+  // cannot replay. Nothing in it says how any of them ended.
+  function billed(card, roster, studio = S.studio()) {
+    return card.flatMap((s) => {
+      if (s.type !== "Match") return [];
+      let seat = 0;
+      const sides = window.RingmasterBroadcast.sides(s.participants).map((side) =>
+        side.map((billed) => {
+          const { name, uid, look } = person(s, billed, seat++, roster, studio);
+          return { name, uid, look };
+        }),
+      );
+      return sides.length < 2 ? [] : [{ sides, label: labelOf(s) || "Match", title: Boolean(s.titleMatch) }];
+    });
+  }
   function bouts(card, roster, studio = S.studio()) {
     return card.flatMap((s, index) => {
       if (s.type !== "Match") return [];
@@ -82,14 +105,11 @@
       if (names.length !== 2 && !tags) return [];
       const context = window.RingsideAI?.context(s.matchContext, names.length);
       const actors = names.map((name, i) => {
-        const w = roster.find((w) => w.name.toLowerCase() === name.toLowerCase());
-        const uid = s.participantIds?.[i] || T.idOf(w);
-        const design = studio.wrestlers.find((x) => x.id === uid);
-        const original = design || A.appearance(uid || name, s.roles?.[i] || w?.role);
+        const { w, uid, look: original, name: billedAs } = person(s, name, i, roster, studio);
         const report = context?.workers[i];
         const look = report ? { ...original, style: report.style } : original;
         const fatigue = report?.fatigue ?? (Number(s.startFatigue?.[i] ?? w?.fatigue ?? 20) || 0);
-        return { fatigue, name: s.aliases?.[i] || w?.ringName || name, uid, look };
+        return { fatigue, name: billedAs, uid, look };
       });
       const draw = /no contest|time limit/i.test(s.finish) || !s.winner || s.winner === "—";
       const win = names.findIndex(
@@ -121,7 +141,7 @@
           minutes: Math.max(1, Math.min(180, Number(s.mins) || 10)),
           move,
           finish: s.finish || "Decision",
-          label: s.titleMatch ? s.titleName : s.qualifier ? s.name : s.matchType || s.name,
+          label: labelOf(s),
         },
       ];
     });
@@ -995,6 +1015,7 @@
     crowned,
     billing,
     bouts,
+    billed,
     timeline,
     pose,
     caption,

@@ -132,6 +132,17 @@
         tone(ctx,{freq:139,to:34,start:start+offset,length:.62,gain:.44});
       }
     },
+    // One salvo of the fireworks that open a show: the thump, then the crackle.
+    firework(ctx, { gain = 0.7 } = {}) {
+      const start = ctx.currentTime, g = Math.max(0, Math.min(1, Number(gain) || 0));
+      tone(ctx, { freq: 96, to: 31, start, length: 0.75, gain: 0.5 * g });
+      noise(ctx, { start, length: 0.55, gain: 0.34 * g, low: 90, high: 1700, swell: 0.006 });
+      noise(ctx, { start: start + 0.12, length: 1.05, gain: 0.07 * g, low: 3200, high: 9000, swell: 0.12 });
+    },
+    // One picture sweeping over another in the titles.
+    whoosh(ctx) {
+      noise(ctx, { start: ctx.currentTime, length: 0.42, gain: 0.13, low: 700, high: 5200, swell: 0.2 });
+    },
     footstep(ctx, {foot = 0, gain = 1} = {}) {
       // The low deck resonance follows the short heel tap.
       const start = ctx.currentTime;

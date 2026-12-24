@@ -34,7 +34,9 @@ import {
   wideEntrance,
   finishTiming,
 } from "./ringside-stagefx.mjs";
+import { fireworks, openingView } from "./ringside-fireworks.mjs";
 import { photograph } from "./ringside-photos.mjs";
+import { rgbOf } from "./show-graphics.mjs";
 import { programme } from "./show-reel.mjs";
 
 // Animate the ring strands along local Y. The ends stay anchored to
@@ -456,11 +458,13 @@ export function arena(show) {
     ready = null,
     generation = 0,
     pressure = null,
+    pyrotechnics = null,
     tracks,
     impacts,
     finishes;
   const M = window.RingsideMatch;
   const allowShake = window.RingmasterMotion?.enabled() ?? false;
+  const stageColour = rgbOf(show.colour);
   const lens = camera.fov;
   function zoom(degrees) {
     if (camera.fov === degrees) return;
@@ -533,15 +537,9 @@ export function arena(show) {
     ready = m;
     return true;
   }
-  function draw(c, m, t, sample) {
-    if (m !== ready || context.isContextLost()) return false;
+  function setUp(screen) {
     useFloorPlan(house.room);
     useRamp(house.room.design.ramp);
-    // The celebration runs on from the last moment of the finish.
-    sample = afterBell(sample, M);
-    const party = sample?.finale;
-    if (party) t = sample.t;
-    const screen = c.canvas;
     const width = screen.dataset.quality === "half" ? 640 : 1280;
     if (canvas.width !== width) renderer.setSize(width, (width * 9) / 16, false);
     screen.dataset.crowd = house.count;
@@ -555,6 +553,67 @@ export function arena(show) {
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.referee = ref.uid;
+    return width;
+  }
+  // The empty hall `s` seconds into the display that opens the show, with the
+  // show's title on every screen. Nobody is in the ring yet.
+  function open(c, m, s) {
+    if (m !== ready || context.isContextLost()) return false;
+    const screen = c.canvas,
+      width = setUp(screen);
+    const { room } = house;
+    pyrotechnics ??= fireworks(hall, room, house.screenTop, stageColour);
+    hall.rotation.y = 0;
+    platform.rotation.y = -eighth;
+    hall.position.set(0, 0, 0);
+    platform.position.set(0, 0, 0);
+    scene.updateMatrixWorld();
+    for (const { body } of [...cast, ...belts]) body.visible = false;
+    set.fence.visible = false;
+    shadows.begin(true, null, null);
+    shadows.end();
+    set.canvas.update(null);
+    set.stretch([], m, 0, null);
+    set.skirt.update(s, [], allowShake ? 1 : 0);
+    // The fireworks light the hall in one slow swell however many go up.
+    const glow = allowShake ? pyrotechnics.fire(s) : 0;
+    const cue = {
+      colour: stageColour.map((v, i) => v + ([1, 0.72, 0.4][i] - v) * 0.6 * glow),
+      design: "shafts",
+      wash: 0.4 + 0.4 * glow,
+      haze: 0.25 + 0.75 * glow,
+      pyro: null,
+      aim: null,
+      phones: 0.8,
+    };
+    const card = { card: "title", s };
+    screen.dataset.showing = card.card;
+    screen.dataset.action = "opening";
+    screen.dataset.shot = "opening";
+    house.animate(s, 0.75 + 0.25 * glow, null, cue, { under: card, over: null, weight: 0 });
+    const view = openingView(room, house.screenTop, pyrotechnics.size, s, allowShake);
+    zoom(view.lens);
+    camera.near = 0.075;
+    camera.updateProjectionMatrix();
+    camera.position.set(...view.from);
+    camera.lookAt(axis.set(...view.aim));
+    set.adapt(camera, false, false);
+    house.dimmed(width === 1280);
+    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
+    stands.lift = view.light * (1 + 0.35 * glow);
+    film(camera, 20, width, 0, null, stands, hall);
+    c.drawImage(canvas, 0, 0, 1280, 720);
+    return true;
+  }
+  function draw(c, m, t, sample) {
+    if (m !== ready || context.isContextLost()) return false;
+    pyrotechnics?.hide();
+    // The celebration runs on from the last moment of the finish.
+    sample = afterBell(sample, M);
+    const party = sample?.finale;
+    if (party) t = sample.t;
+    const screen = c.canvas,
+      width = setUp(screen);
     const action = [];
     const beat = sample?.beat,
       walk = beat?.walk != null;
@@ -869,5 +928,5 @@ export function arena(show) {
     c.drawImage(canvas, 0, 0, 1280, 720);
     return true;
   }
-  return { prepare, draw };
+  return { prepare, draw, open };
 }

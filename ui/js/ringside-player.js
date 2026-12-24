@@ -29,6 +29,7 @@
       <input type="range" id="timecode" min="0" step=".01" max="${M.duration}" value="0" aria-label="Match time">
       <div class="playbar">
         <button class="primary" id="togglePlay">Play</button>
+        <button class="secondary" id="skipOpening" hidden>Skip opening</button>
         <select id="bout" aria-label="Choose match"></select>
         <select id="length" aria-label="Match coverage"><option value="short">Highlights</option><option value="full">Full match</option></select>
         <button class="secondary" id="matchView" aria-haspopup="dialog">Try 3D</button>
@@ -87,6 +88,7 @@
       if (player.open) render();
     });
     const teams = (m) => m.teams.map((team) => team.map((a) => a.name).join(" & ")).join(" vs. ");
+    selector.add(new Option("Show opening", "opening"));
     list.forEach((m, i) => selector.add(new Option(i + 1 + " · " + teams(m), i)));
     let time = 0,
       index = 0,
@@ -102,6 +104,30 @@
       scripted = false,
       firstImpact,
       last;
+    // The opening goes on before match one, as programme number -1. It plays by
+    // itself the first time and stays at the top of the match list.
+    let titles, shown;
+    async function loadTitles() {
+      if (titles !== undefined) return titles;
+      const talent = window.RingmasterTalent;
+      const portrait = (uid) => {
+        const spot = uid && talent.portrait(uid);
+        if (!spot || spot.photo) return spot;
+        const n = talent.numberOf(uid) - 1;
+        return { ...spot, cell: [n % 10, Math.floor(n / 10) % 10] };
+      };
+      const mod = await import("./show-opening.mjs").catch(() => null);
+      const hall = "../assets/world/arenas/" + (venueTier || "hall") + ".webp";
+      return (titles ??=
+        mod?.opening({ ...show, venueTier, special }, M.billed(card, roster), {
+          image: draw.image,
+          fullBody: talent.fullBody,
+          portrait,
+          artwork: hall,
+          poster: show.image ? window.RingmasterState.showArtwork(show) : hall,
+          motion: window.RingmasterMotion.enabled(),
+        }) ?? null);
+    }
     const length = find("length"),
       cover = find("coverStyle"),
       chapters = find("chapter");
@@ -122,11 +148,13 @@
     function loadProgram(i) {
       const whole = () => (full[i] ??= M.program(list[i], true));
       const next =
-        length.value === "tv"
-          ? (cuts[i] ??= window.RingsideCut.program(list[i], whole()))
-          : length.value === "full"
-            ? whole()
-            : short[i];
+        i < 0
+          ? titles
+          : length.value === "tv"
+            ? (cuts[i] ??= window.RingsideCut.program(list[i], whole()))
+            : length.value === "full"
+              ? whole()
+              : short[i];
       if (schedule === next) return;
       schedule = next;
       cueIndex = 0;
@@ -193,8 +221,56 @@
       }
       cover.disabled = cover.hidden = !in3D || !(pin || nearFall);
     }
+    function viewButton() {
+      const viewLabel = use3D ? "Match cards" : "Try 3D";
+      if (view.textContent === viewLabel) return;
+      view.textContent = viewLabel;
+      view.setAttribute("aria-haspopup", use3D ? "false" : "dialog");
+    }
+    function lost3D() {
+      use3D = false;
+      find("viewStatus").textContent = "3D is unavailable. Continuing with match cards.";
+      find("viewStatus").hidden = false;
+    }
+    function announce(caption) {
+      if (announcement.textContent === caption) return;
+      announcement.textContent = caption;
+      canvas.setAttribute("aria-label", caption);
+    }
+    // The controls of a match have nothing to do during the opening.
+    function controls(opening) {
+      const skip = find("skipOpening");
+      if (skip.hidden === !opening) return;
+      if (!opening && document.activeElement === skip) toggle.focus();
+      skip.hidden = !opening;
+      length.hidden = chapters.hidden = find("finish").hidden = opening;
+      if (!opening) return;
+      angle.hidden = angle.disabled = cover.hidden = cover.disabled = true;
+      chaptersFor = replayOption = landingOption = null;
+    }
+    function renderOpening() {
+      canvas.dataset.quality = playing && slowFrames >= 3 ? "half" : "full";
+      loadProgram(-1);
+      controls(true);
+      draw(list[0], time, -1, list.length, { opening: titles }, use3D);
+      if (use3D && canvas.dataset.scene === "cards") lost3D();
+      for (const key of ["landings", "coverStyle"]) delete canvas.dataset[key];
+      viewButton();
+      range.value = time;
+      const billed = titles.matches.map(
+        ({ sides, label }) => sides.map((side) => side.map((a) => a.name).join(" & ")).join(" vs. ") + ", " + label,
+      );
+      announce(
+        canvas.dataset.opening === "card"
+          ? "Tonight's matches: " + billed.join("; ")
+          : show.name + " · Show opening" + (canvas.dataset.opening === "arena" ? " · Inside the arena" : ""),
+      );
+      toggle.textContent = playing ? "Pause" : "Play";
+    }
     function render() {
       if (practice) return;
+      if (index < 0) return renderOpening();
+      controls(false);
       const m = list[index];
       canvas.dataset.quality = playing && slowFrames >= 3 ? "half" : "full";
       loadProgram(index);
@@ -215,9 +291,7 @@
       const scene = canvas.dataset.scene;
       if (use3D && scene === "cards") {
         if (replay) return leaveReplay();
-        use3D = false;
-        find("viewStatus").textContent = "3D is unavailable. Continuing with match cards.";
-        find("viewStatus").hidden = false;
+        lost3D();
       }
       showChapters(m, scene === "3d");
       if (replayOption) replayOption.disabled = time < firstImpact;
@@ -228,24 +302,18 @@
       } else delete canvas.dataset.landings;
       if (!cover.hidden && sample.coverStyle) canvas.dataset.coverStyle = sample.coverStyle;
       else delete canvas.dataset.coverStyle;
-      const viewLabel = use3D ? "Match cards" : "Try 3D";
-      if (view.textContent !== viewLabel) {
-        view.textContent = viewLabel;
-        view.setAttribute("aria-haspopup", use3D ? "false" : "dialog");
-      }
+      viewButton();
       range.value = time;
       const caption =
         (replay ? "Half-speed replay · " : "") +
         teams(m) + " · " + sample.label + (sample.desk ? " · " + sample.desk.line : "");
-      if (announcement.textContent !== caption) {
-        announcement.textContent = caption;
-        canvas.setAttribute("aria-label", caption);
-      }
+      announce(caption);
       toggle.textContent = replay ? "Back" : playing ? "Pause" : time >= schedule.duration ? "Replay" : "Play";
     }
     function seek(i, t) {
       if (index !== i || t === 0) loadingTime = 0;
-      selector.selectedIndex = index = i;
+      index = i;
+      selector.value = i < 0 ? "opening" : i;
       time = t;
       loadProgram(index);
       cueIndex = schedule.sounds.findIndex((e) => e.at > time);
@@ -268,13 +336,15 @@
         return;
       }
       // Hold the billing card briefly on a cold load. Continue with stills on a slow connection.
-      if (canvas.dataset.scene === "loading" && time < 1.5 && (loadingTime += elapsed) < 5 && time >= 1.45) {
+      // The opening waits for the arena on the name of the show instead.
+      const gate = index < 0 ? titles.times.arena : 1.5;
+      if (canvas.dataset.scene === "loading" && time < gate && (loadingTime += elapsed) < 5 && time >= gate - 0.05) {
         raf = requestAnimationFrame(tick);
         return;
       }
       if (canvas.dataset.camera === "ring" && elapsed > 0.075) slowFrames++;
       let next = time + Math.min(0.25, elapsed) * Number(find("speed").value);
-      if (canvas.dataset.scene === "loading" && time < 1.45 && loadingTime < 5) next = Math.min(next, 1.45);
+      if (canvas.dataset.scene === "loading" && time < gate - 0.05 && loadingTime < 5) next = Math.min(next, gate - 0.05);
       while (cueIndex < schedule.sounds.length && schedule.sounds[cueIndex].at <= next) {
         const cue = schedule.sounds[cueIndex++];
         window.RingmasterSound.play(cue.sound, cue.options);
@@ -293,7 +363,7 @@
       if (on) {
         if (time === schedule.duration) seek(index, 0);
         last = performance.now();
-        if (!time && length.value === "short") window.RingmasterSound.play("bell");
+        if (!time && index >= 0 && length.value === "short") window.RingmasterSound.play("bell");
         raf = requestAnimationFrame(tick);
       }
       render();
@@ -415,7 +485,13 @@
       const fromTV = length.value === "full" && schedule === cuts[index];
       seek(index, fromTV ? schedule.at(time).time : 0);
     };
-    selector.onchange = () => seek(Number(selector.value), 0);
+    selector.onchange = async () => {
+      if (selector.value !== "opening") return seek(Number(selector.value), 0);
+      // Go back to the match if the opening cannot be loaded.
+      const ready = await loadTitles();
+      if (player.open && selector.value === "opening") ready ? seek(-1, 0) : seek(Math.max(0, index), time);
+    };
+    find("skipOpening").onclick = () => seek(0, 0);
     function leavePractice() {
       if (!practice) return;
       practice.stop?.();
@@ -496,10 +572,22 @@
       window.RingmasterVoice.hush();
       player.showModal();
     }
-    trigger.onclick = () => {
+    trigger.onclick = async () => {
       open();
       seek(0, 0);
-      play(window.RingmasterMotion.enabled());
+      const motion = window.RingmasterMotion.enabled();
+      if (!motion || shown) return play(motion);
+      shown = true;
+      selector.value = "opening";
+      const ready = await loadTitles();
+      // Leave it if they have closed the player or gone to a match already.
+      if (!player.open || playing || selector.value !== "opening") return void (selector.value = index);
+      selector.value = index;
+      if (ready) {
+        seek(-1, 0);
+        find("skipOpening").focus();
+      }
+      play(true);
     };
     if (new URLSearchParams(location.search).get("live") === "1") trigger.click();
     // The desk quotes elapsed match seconds. Resolve the source segment,
