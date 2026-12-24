@@ -496,7 +496,7 @@ export function opening(
       const text = match.sides.map(sideName).join("  VS  ");
       set(
         c,
-        kit.words(match.label.toUpperCase(), "solid", match.title ? "#e8c25a" : "#b8c6da"),
+        kit.words(billed(match), "solid", match.title ? "#e8c25a" : "#b8c6da"),
         middle,
         y + tall * 0.2,
         cap * 0.66,
@@ -509,6 +509,10 @@ export function opening(
     }
     c.restore();
   }
+
+  // What the match is, and who presents it.
+  const billed = ({ label, presenter }) =>
+    [label, presenter && `Presented by ${presenter.name}`].filter(Boolean).join("  -  ").toUpperCase();
 
   function mainEvent(c, match, x, y, w, h, s) {
     const seen = motion ? smooth(s, 0, 0.35) : 1;
@@ -572,7 +576,7 @@ export function opening(
       set(c, kit.words(`${match.sides.length} WAY`), x + w / 2, y + h * 0.645, h * 0.03, { most: w * 0.3 });
     set(
       c,
-      kit.words(match.label.toUpperCase(), "solid", match.title ? "#e8c25a" : cream),
+      kit.words(billed(match), "solid", match.title ? "#e8c25a" : cream),
       x + w / 2,
       y + h * 0.88,
       h * 0.042,

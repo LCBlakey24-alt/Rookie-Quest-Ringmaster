@@ -891,15 +891,15 @@ function sponsorKit() {
 }
 test("the sponsor list is invented, unique and tiered by how popular you are", () => {
   const { P, S } = sponsorKit();
-  assert.equal(P.SPONSORS.length, 40);
-  assert.equal(new Set(P.SPONSORS.map((s) => s.id)).size, 40);
-  assert.equal(new Set(P.SPONSORS.map((s) => s.name)).size, 40);
+  assert.equal(P.SPONSORS.length, 100);
+  assert.equal(new Set(P.SPONSORS.map((s) => s.id)).size, 100);
+  assert.equal(new Set(P.SPONSORS.map((s) => s.name)).size, 100);
   for (const s of P.SPONSORS) assert.ok(s.name && s.category && s.tagline && s.fee > 0 && /^#[0-9a-f]{6}$/.test(s.colour), s.id);
   assert.equal(P.available(0).every((s) => s.tier === 1), true);
   assert.ok(P.available(0).length >= 15);
   assert.equal(P.available(60).some((s) => s.tier === 2), true);
   assert.equal(P.available(60).some((s) => s.tier === 3), false);
-  assert.equal(P.available(75).length, 40);
+  assert.equal(P.available(75).length, 100);
   assert.equal(P.available().length, P.available(S.getCampaignState().popularity).length);
 });
 test("a card can carry two segment sponsors, each brand once, and only brands that will work with you", () => {

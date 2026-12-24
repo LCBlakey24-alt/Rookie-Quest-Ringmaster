@@ -1360,6 +1360,70 @@
     };
   }
 
+  // What a ready-made company sells at ringside, and to whom. A big one has large
+  // brands all round the ring, but leaves the middle of the mat bare until a
+  // special event. A local one has a neighbour's banner on its rails.
+  const SOLD = freeze({
+    national: {
+      weekly: ["corners", "barricade", "posts", "replay"],
+      first: ["mat", "corners", "barricade", "posts", "replay"],
+      second: ["mat", "corners", "barricade", "posts", "replay"],
+      finale: ["mat", "corners", "barricade", "posts", "pads", "replay"],
+    },
+    touring: {
+      weekly: ["barricade", "pads"],
+      first: ["corners", "barricade", "pads"],
+      second: ["mat", "barricade", "pads", "replay"],
+      finale: ["mat", "corners", "barricade", "posts", "pads", "replay"],
+    },
+    local: {
+      weekly: ["barricade"],
+      first: ["barricade"],
+      second: ["barricade", "pads"],
+      finale: ["barricade", "pads"],
+    },
+  });
+  const SPENDERS = freeze({ national: [2, 3], touring: [1, 2], local: [1] });
+  // Everybody who pays to be at a ready-made show: { ringside: { place: brand },
+  // presenter }. A company keeps its partners all season. The middle of the mat
+  // and the main event are sold for one night.
+  function sponsors(event) {
+    const { SPONSORS } = window.RingmasterSponsors,
+      { country, kind, format } = event,
+      { size } = promotions[country],
+      pool = SPONSORS.filter((s) => SPENDERS[size].includes(s.tier)),
+      rough = /cage|street|ladder|hardcore/i.test(format ?? ""),
+      taken = new Set();
+    const pick = (seed, list) => {
+      const free = list.filter((s) => !taken.has(s)),
+        one = free[Math.floor((window.RingmasterSim.roll(seed) * free.length) / 100)];
+      taken.add(one);
+      return one;
+    };
+    const season = SOLD[size].finale.filter((place) => place !== "mat"),
+      partners = Object.fromEntries(season.map((place) => [place, pick(`${country}/${place}`, pool)]));
+    const best = Math.max(...SPENDERS[size]);
+    const ringside = Object.fromEntries(
+      SOLD[size][kind].map((place) => [
+        place,
+        partners[place] ??
+          pick(
+            `${event.id}/${place}`,
+            pool.filter((s) => s.tier === best),
+          ),
+      ]),
+    );
+    // A family brand keeps its name off a cage.
+    const presenter =
+      size === "national" || (size === "touring" && kind !== "weekly") || kind === "finale"
+        ? pick(
+            `${event.id}/presents`,
+            pool.filter((s) => !(rough && s.family)),
+          )
+        : null;
+    return { ringside, presenter };
+  }
+
   // The whole night as a finished card: two matches and the main event, with
   // winners. `people` is the directory's Map of wrestlers by ID. Whoever is in
   // the season finale wins on the way there; the rest is a seeded roll. None of
@@ -1367,6 +1431,7 @@
   function night(event, people) {
     const { roster, shows, champion, title, colours } = promotions[event.country],
       { name: promotion } = RingmasterWorld.promotions.find((p) => p.country === event.country),
+      { ringside, presenter } = sponsors(event),
       finalists = shows.at(-1).main.flat();
     const matches = [...undercard(event).map((main) => ({ main })), event];
     const week = 1 + shows.indexOf(event);
@@ -1393,6 +1458,7 @@
         finish: window.RingmasterSim.seededValue(seed + "/how", 0, 3) ? "Clean Pinfall" : "Submission",
         mins: last ? 18 : 8 + 3 * i,
         venueTier: event.tier,
+        ...(last && presenter ? { sponsorId: presenter.id } : {}),
         ...(last && forTitle
           ? { titleMatch: true, titleName: title, titleChampionBefore: name(champion) }
           : {}),
@@ -1414,6 +1480,7 @@
         special: event.kind !== "weekly",
         arena: window.RingmasterArenaLayout.complete(event.arena, event.tier),
         refereeName: "Default Referee",
+        sponsors: ringside,
         productionModules: {
           version: 1,
           week,
@@ -1550,6 +1617,7 @@
     SIZES,
     equipment,
     budget,
+    sponsors,
     promotions,
     all: Object.freeze(Object.values(promotions).flatMap((p) => p.shows)),
     find: (id) =>

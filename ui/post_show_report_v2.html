@@ -552,7 +552,7 @@
           document.getElementById("quirks").textContent =
             "Archived results. This view does not run the show again.";
           const saved=State.studio().shows.find(s=>s.id===report.showDesign);
-          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...State.showLook(saved,report.showName),week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),arena:report.calendar?.arena,archive:true}});
+          const playFrom = RingsidePlayer.install({card,roster:[],show:{name:report.showName||"Ringmaster",...State.showLook(saved,report.showName),week:report.week,refereeName:report.refereeName,productionModules:report.productionModules,ringSponsor:RingmasterSponsors.onRing(report.sponsors),sponsors:RingmasterSponsors.placed(report.sponsors),arena:report.calendar?.arena,archive:true}});
           RingsideContext.attachBreakdowns(card, [], playFrom);
           return;
         }
@@ -874,8 +874,8 @@
           fallout.popularity += tvResult.popularity;
           fallout.notes.push(tvResult.note);
         }
-        const ringSponsor = RingmasterSponsors.ringFor(showDate.week),
-          sponsorResult = RingmasterSponsors.settle(card, results, gate.attendance, ringSponsor?.id || "");
+        const sponsorResult = RingmasterSponsors.settle(card, results, gate.attendance, RingmasterSponsors.sold(showDate.week)),
+          atRingside = RingmasterSponsors.placed(sponsorResult);
         fallout.cash += sponsorResult.total;
         fallout.notes.push(...sponsorResult.lines.map((line) => line.note));
         if (sponsorResult.fanTrust) {
@@ -990,7 +990,13 @@
         if (ringLine)
           document.getElementById("nightAlerts").insertAdjacentHTML(
             "beforeend",
-            `<div class="alert good" data-ring-sponsor="${e(ringLine.sponsorId)}" data-sponsor-paid="${ringLine.amount}">${e(ringLine.note)} <i>“${e(ringSponsor.tagline)}”</i></div>`,
+            `<div class="alert good" data-ring-sponsor="${e(ringLine.sponsorId)}" data-sponsor-paid="${ringLine.amount}">${e(ringLine.note)} <i>“${e(atRingside.ring.tagline)}”</i></div>`,
+          );
+        const placeLines = sponsorResult.lines.filter((line) => line.placement !== "ring" && line.placement !== "segment");
+        if (placeLines.length)
+          document.getElementById("nightAlerts").insertAdjacentHTML(
+            "beforeend",
+            `<div class="alert good" data-ringside-sponsors="${placeLines.length}">${placeLines.map((line) => `<span data-place="${e(line.placement)}">${e(line.note)}</span>`).join(" ")}</div>`,
           );
         if (tvResult)
           document.getElementById("nightAlerts").insertAdjacentHTML(
@@ -1117,7 +1123,7 @@
           skipHost: document.body,
         });
         document.getElementById("advanceWeek").addEventListener("click", stopReveal, true);
-        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...State.showLook(customShow,showName),name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),arena:showDate.arena},stopReveal});
+        const playFrom = RingsidePlayer.install({card,roster:reportRoster,show:{...State.showLook(customShow,showName),name:showName,week,refereeName:referee.name,productionModules:moduleManifest,ringSponsor:RingmasterSponsors.onRing(sponsorResult),sponsors:atRingside,arena:showDate.arena},stopReveal});
         RingsideContext.attachBreakdowns(card, reportRoster, playFrom);
 
         document.getElementById("storyOutcomes").innerHTML = storyRows([...storyResults, ...storyIdle]);

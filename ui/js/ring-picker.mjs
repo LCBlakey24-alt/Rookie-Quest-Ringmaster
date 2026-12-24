@@ -1,9 +1,10 @@
 // The booking page's choice of ring: its ropes, pads and posts, the cloth of the
 // mat, what runs round the edge of it and whether the logo is on it. A picture of
-// the ring from above shows the choice. Every change is saved with the date.
-import { printMatLogo } from "./ring-art.mjs";
+// the ring from above shows the choice, and any sponsor on the mat. Every change is saved with the date.
+import { hasArt, printMatLogo } from "./ring-art.mjs";
 import { ringLook } from "./ring-looks.mjs";
 import { loadBrand } from "./show-brands.mjs";
+import { printMatCorners, printMatSponsor } from "./sponsor-prints.mjs";
 
 const text = (value) =>
   String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -26,7 +27,11 @@ export function drawRing(canvas, arena, show) {
   c.save();
   c.scale(r / 768, r / 768);
   look.print(c, 768);
-  if (arena.logo === true)
+  // Everything on it is upright here, as it is to the match's main camera.
+  const { mat: middle, corners } = show.sponsors ?? {};
+  if (hasArt(corners)) printMatCorners(c, corners, 768, 0);
+  if (hasArt(middle)) printMatSponsor(c, middle, 820, look.canvas[0]);
+  else if (arena.logo === true)
     printMatLogo(c, 0, 0, 560, { name: show.name, accent, second: show.second, brand: show.look }, look.ink);
   c.restore();
   // Three ropes side by side, though in the hall they are one above another.
@@ -74,10 +79,12 @@ export function ringPicker(root, { layout, arena, show, save }) {
     get("logoChoice").checked = now.logo === true;
     const cloth = MATS.find(({ id }) => id === mat).name,
       line = EDGES.find(({ id }) => id === edge).name.toLowerCase();
-    get("ringNote").textContent = `${ring.note}.`;
+    const middle = show.sponsors?.mat;
+    get("ringNote").textContent =
+      `${ring.note}.${middle ? ` ${middle.name} has the middle of the mat for this show.` : ""}`;
     picture.setAttribute(
       "aria-label",
-      `The ring from above: ${cloth.toLowerCase()} mat, ${line === "plain" ? "plain edge" : line}${now.logo === true ? ", with the logo" : ""}.`,
+      `The ring from above: ${cloth.toLowerCase()} mat, ${line === "plain" ? "plain edge" : line}${middle ? `, with ${middle.name} in the middle` : now.logo === true ? ", with the logo" : ""}.`,
     );
   }
   for (const [id, part] of [

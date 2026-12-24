@@ -25,7 +25,9 @@ export const lane = 1.95;
 // What the barricade is made of. A company with little money has bare steel rails
 // with its banner tied to a few of them. The next size up has padded walls printed
 // in its colours, `screens` puts one long screen on the face of those and along
-// the rails by the ramp, and `padded` is the plain navy wall.
+// the rails by the ramp, and `padded` is the plain navy wall. The printed wall and
+// the rails keep places for whoever sponsors the barricade and for whoever
+// presents the match in the ring.
 export const barriers = ["rails", "padded", "printed", "screens"];
 export function barricades(
   { box, panel: display, print },
@@ -53,7 +55,8 @@ export function barricades(
         box(x + sz * at, -0.47, z - sx * at, thick, 0.79, thick, rail, angle);
         if (end) box(x + sz * at, -1.005, z - sx * at, 0.05, 0.03, 0.42, rail, angle);
       }
-      if (i % 4 === 1) print("logo", x - sx * 0.03, -0.47, z - sz * 0.03, wide * 0.86, 0.6, angle + Math.PI);
+      const banner = [null, "logo", "match", "sponsor"][i % 4];
+      if (banner) print(banner, x - sx * 0.03, -0.47, z - sz * 0.03, wide * 0.86, 0.6, angle + Math.PI);
       return;
     }
     put(0, -0.594, width, 0.89, 0.21, 0x121b2d);
@@ -67,7 +70,7 @@ export function barricades(
     if (kind === "printed") {
       const face = 0.113;
       print(
-        i % 2 ? "words" : "logo",
+        ["logo", "sponsor", "logo", "match"][i % 4],
         x - sx * face,
         -0.6,
         z - sz * face,

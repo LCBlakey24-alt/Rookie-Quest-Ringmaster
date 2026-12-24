@@ -145,13 +145,13 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/",
     // Every ready-made show says what it had to spend, and spends no more.
     await go("world_shows.html?company=NG");
     await page.waitForSelector(".world-show");
-    const purses = await page.$$eval(".purse", (all) =>
+    const purses = await page.$$eval(".purse[data-budget]", (all) =>
       all.map(({ dataset }) => [Number(dataset.spent), Number(dataset.budget)]),
     );
     assert.equal(purses.length, 4);
     for (const [spent, budget] of purses) assert.ok(spent > 0 && spent <= budget);
-    await page.click("#ng-weekly .purse summary");
-    assert.match(await page.innerText("#ng-weekly .purse"), /Tickets\s+\$2,250/);
+    await page.click("#ng-weekly .purse[data-budget] summary");
+    assert.match(await page.innerText("#ng-weekly .purse[data-budget]"), /Tickets\s+\$2,250/);
     if (shots) await page.locator("#ng-weekly").screenshot({ path: shots + "/purse.png" });
     assert.deepEqual(errors, []);
     console.log("ok show budget");

@@ -7,7 +7,8 @@ import { inSection, seating, spectators, standers, standRow } from "./ringside-c
 import { barricade, barricadeFor, facing, reach, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { barricades, ringside } from "./ringside-barricade.mjs";
 import { grandstands, wallSpots } from "./ringside-bowl.mjs";
-import { printBarrier } from "./ring-art.mjs";
+import { hasArt, printBarrier } from "./ring-art.mjs";
+import { printBarrierSponsor } from "./sponsor-prints.mjs";
 import { brandOf } from "./show-brands.mjs";
 import { bowl, longRamp, stadium, stadiumPlan } from "./ringside-stadium.mjs";
 import { screenMaterial, videoFeed } from "./ringside-video.mjs";
@@ -642,7 +643,8 @@ function scenery(scene) {
   };
   // Printed cloth or vinyl, by the name of its artwork. A narrow piece is cut
   // from the middle of the print, never squeezed.
-  const prints = new Map();
+  const prints = new Map(),
+    banners = {};
   const print = (name, x, y, z, width, height, angle) => {
     if (!prints.has(name)) prints.set(name, []);
     prints.get(name).push([x + origin.x, y + origin.y, z + origin.z, width, height, angle]);
@@ -680,6 +682,9 @@ function scenery(scene) {
       cloths.setIndex(index);
       const hung = new T.Mesh(cloths, new T.MeshBasicMaterial({ map, color: 0xb4b4b4 }));
       hung.name = "Printed barricade " + name;
+      // Nothing hangs in a place that nobody has.
+      hung.visible = Boolean(map);
+      banners[name] = hung;
       scene.add(hung);
     }
     for (const [at, width, height, angle] of boards) {
@@ -698,7 +703,7 @@ function scenery(scene) {
     lights.name = "Entrance edge lights";
     if (steps.length) instances(steps, new T.BoxGeometry(), strip).name = "Aisle lights";
     if (glows.length) instances(glows, new T.BoxGeometry(), strip).name = "House lamps";
-    return { lights, glow: halo };
+    return { lights, glow: halo, banners };
   }
   return { box, wall, panel, print, plate, curtain, flare, glow, edgeLight, stepLight, finish, from };
 }
@@ -1630,15 +1635,36 @@ export function venue(scene, show) {
   if (!ceiling(scene, room, set, { surface, board })) feature(scene, room, set);
   roofing(scene, room, set, { surface });
   const front = screenMaterial(feed.screen("ribbon"), { level: 0.72, pitch: 0.014, ribbon: true });
-  const { lights, glow } = set.finish(front, look.cloth, (width, height) =>
+  // Printed panels of the barricade, or the banners on its rails: the company's logo
+  // and initials, the barricade's sponsor and whoever presents the match.
+  const design = { name: show.name.toUpperCase(), accent: show.colour || "#d4af37", second: show.second, brand };
+  const printed = (paint) => {
+    const map = surface(1024, 416, paint);
+    map.anisotropy = 4;
+    return map;
+  };
+  const signed = (sponsor) => printed((c, w, h) => printBarrierSponsor(c, w, h, sponsor));
+  let words = null;
+  const usual = () => (barrier === "rails" ? null : (words ??= printed((c, w, h) => printBarrier(c, w, h, design, false))));
+  const prints = {
+    logo: () => printed((c, w, h) => printBarrier(c, w, h, design, true)),
+    sponsor: () => (hasArt(show.sponsors?.barricade) ? signed(show.sponsors.barricade) : usual()),
+    match: usual,
+  };
+  const { lights, glow, banners } = set.finish(front, look.cloth, (width, height) =>
     screenMaterial(feed.screen(width / height), { level: 0.78, size: [width, height], pitch: 0.012 }),
-    (name) => {
-      const design = { name: show.name.toUpperCase(), accent: show.colour || "#d4af37", second: show.second, brand };
-      const map = surface(1024, 416, (c, w, h) => printBarrier(c, w, h, design, name === "logo"));
-      map.anisotropy = 4;
-      return { map, shape: 1024 / 416 };
-    },
+    (name) => ({ map: prints[name](), shape: 1024 / 416 }),
   );
+  const guests = new Map();
+  // Hangs the banners of a match's presenter, or takes the last one's down.
+  const present = (sponsor) => {
+    const { match: hung } = banners;
+    if (!hung) return;
+    if (sponsor && !guests.has(sponsor.id)) guests.set(sponsor.id, signed(sponsor));
+    hung.material.map = sponsor ? guests.get(sponsor.id) : usual();
+    hung.material.needsUpdate = true;
+    hung.visible = Boolean(hung.material.map);
+  };
   glow.base.value.setRGB(...look.lamp);
   // Without fireworks there are no sparks at the entrances either.
   const fire = motion && show.arena?.fireworks !== "none" ? pyro(stage, room) : null;
@@ -1679,7 +1705,13 @@ export function venue(scene, show) {
     screens: feed.shapes,
     // Prepares a match's graphics. `shoot` photographs the wrestlers. Resolves
     // to the function that puts it all on the screens.
-    load: (match, shoot) => feed.load(match, shoot),
+    load: async (match, shoot) => {
+      const screens = await feed.load(match, shoot);
+      return () => {
+        screens();
+        present(hasArt(match.presenter) ? match.presenter : null);
+      };
+    },
     // The screens on the ring itself, for whoever builds the ring.
     display: board,
     // The small picture has no display pass to bring the house lights down, so

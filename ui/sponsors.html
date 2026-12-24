@@ -11,6 +11,9 @@
       .sponsors { max-width: 1180px; margin: 0 auto; padding: 32px 24px 60px; }
       .sponsors h1 { margin: 0 0 6px; }
       .sponsors .lead { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+      .sponsor-find { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 12px; font-size: 13px; }
+      .sponsor-find input { width: auto; min-height: 0; accent-color: var(--gold); }
+      .sponsor-card[hidden] { display: none; }
       .sponsor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
       .sponsor-card { border-left: 6px solid var(--brand); padding: 16px; }
       .sponsor-card h2 { margin: 0 0 2px; font-size: 18px; }
@@ -26,12 +29,17 @@
     <main class="sponsors">
       <h1>Sponsors</h1>
       <p class="lead">
-        Brands that will pay to be on your show. Put one on a segment or on the
-        ring from the booking board. They pay when the show settles, by the
-        crowd that came. Family brands pay half for dirty finishes and
-        dangerous matches, and a show with every slot sold costs fan trust. Each
-        card shows the artwork that hangs on the ring apron in 3D matches.
+        Brands that will pay to be on your show. From the booking board, put one
+        on a segment or on the ring, and take the offers that come in for the
+        mat, the barricade, the corners and the replays. They pay when the show
+        settles, by the crowd that came. Family brands pay half for dirty
+        finishes and dangerous matches, and every sponsor after the second costs
+        fan trust.
       </p>
+      <div class="sponsor-find">
+        <label>Trade <select id="sponsorTrade"><option value="">Every trade</option></select></label>
+        <label><input type="checkbox" id="sponsorOpen"> Only the ones that will work with you</label>
+      </div>
       <p class="small" id="sponsorSummary" role="status"></p>
       <div class="sponsor-grid" id="sponsorGrid"></div>
     </main>
@@ -43,22 +51,38 @@
         const S = RingmasterState, Sponsors = RingmasterSponsors, e = S.escapeHtml;
         const popularity = S.getCampaignState().popularity,
           open = Sponsors.available(popularity);
-        document.getElementById("sponsorSummary").textContent =
-          `${open.length} of ${Sponsors.SPONSORS.length} brands will work with a promotion at popularity ${popularity}.`;
+        const pay = (s, place) => "$" + Math.round(s.fee * Sponsors.PLACES[place].pays).toLocaleString();
+        const trade = document.getElementById("sponsorTrade"),
+          willing = document.getElementById("sponsorOpen");
+        trade.insertAdjacentHTML(
+          "beforeend",
+          [...new Set(Sponsors.SPONSORS.map((s) => s.category))].sort().map((one) => `<option>${e(one)}</option>`).join(""),
+        );
         document.getElementById("sponsorGrid").innerHTML = [...Sponsors.SPONSORS]
           .sort((a, b) => a.tier - b.tier || b.fee - a.fee)
           .map((s) => {
             const unlocked = open.includes(s);
-            return `<article class="panel sponsor-card" data-sponsor="${e(s.id)}" data-open="${unlocked}" style="--brand:${e(s.colour)}">
+            return `<article class="panel sponsor-card" data-sponsor="${e(s.id)}" data-trade="${e(s.category)}" data-open="${unlocked}" style="--brand:${e(s.colour)}">
               <canvas width="576" height="84" aria-hidden="true"></canvas>
               <div class="cat">${e(s.category)}${s.family ? " · family brand" : ""}</div>
               <h2>${e(s.name)}</h2>
               <p class="tag">“${e(s.tagline)}”</p>
-              <div class="terms">Segment from $${s.fee.toLocaleString()} · ring from $${(s.fee * 2).toLocaleString()}</div>
+              <div class="terms">Segment from $${s.fee.toLocaleString()} · ring from ${pay(s, "ring")} · mat from ${pay(s, "mat")}</div>
               ${unlocked ? "" : `<div class="lock">Wants popularity ${Sponsors.TIER_POPULARITY[s.tier]}</div>`}
             </article>`;
           })
           .join("");
+        const show = () => {
+          let shown = 0;
+          for (const card of document.querySelectorAll(".sponsor-card")) {
+            card.hidden = Boolean((trade.value && card.dataset.trade !== trade.value) || (willing.checked && card.dataset.open !== "true"));
+            shown += !card.hidden;
+          }
+          document.getElementById("sponsorSummary").textContent =
+            `${open.length} of ${Sponsors.SPONSORS.length} brands will work with a promotion at popularity ${popularity}. Showing ${shown}.`;
+        };
+        trade.onchange = willing.onchange = show;
+        show();
         RingmasterMotion.stagger(document.querySelectorAll(".sponsor-card"), 20);
         import("./js/ring-art.mjs").then(({ hasArt, printPanel }) => {
           for (const canvas of document.querySelectorAll(".sponsor-card canvas")) {

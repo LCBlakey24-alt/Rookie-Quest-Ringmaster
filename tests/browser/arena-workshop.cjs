@@ -22,7 +22,7 @@ for(const sides of [4,5,6]){
 // A sponsor takes every other apron panel; the choice is free and is exported.
 const picture=()=>page.locator("#arena-canvas").screenshot();
 const plain=await picture();
-assert.equal(await page.locator("#apron-art option").count(),41);
+assert.equal(await page.locator("#apron-art option").count(),101);
 await page.locator("#apron-art").selectOption("redline");await page.waitForTimeout(160);
 assert.ok((await page.locator("#preview-summary").innerText()).includes("Redline Auto Parts on 3 apron panels"));
 assert.equal(await page.locator("#cost").innerText(),"$15,000");

@@ -77,6 +77,9 @@ of the printed cloth, and the on-air credit stays.
 **Electronic ring posts** put a screen on the outside of all four posts, from the
 floor to the top. Names and faces run up them.
 
+A brand that [buys the posts or the barricade](RINGSIDE.md#sponsors-at-ringside) gets a turn on
+those screens too.
+
 A show without electronic posts has printed covers on them, or bare steel posts
 if it is a small company.
 

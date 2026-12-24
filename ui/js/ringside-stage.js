@@ -175,7 +175,9 @@
       }
       c.restore();
       rect(0, 625, 1280, 3, colour);
-      text((end ? m.finish : m.label || "Match").toUpperCase(), 640, 686, 32, cream, "center", 1150, true);
+      const by = !end && m.presenter;
+      text((end ? m.finish : m.label || "Match").toUpperCase(), 640, by ? 666 : 686, by ? 28 : 32, cream, "center", 1150, true);
+      if (by) text("PRESENTED BY " + by.name.toUpperCase(), 640, 704, 24, colour, "center", 1150, true);
     }
     function masthead(index, count) {
       rect(0, 0, 1280, 67, "#050b16");
@@ -231,11 +233,34 @@
       }
       if (cut > 0) return [call.slice(0, cut), call.slice(cut + 1)];
     }
-    // Credit the sponsor that bought the apron while the opening shot shows it.
+    // Credit the sponsor that bought the apron while the opening shot shows it,
+    // or else the one in the middle of the mat, or whoever presents the match.
     // The match's own billing follows as the camera pushes in.
-    function ringCredit(t) {
-      if (!canvas.dataset.ringSponsor || canvas.dataset.camera !== "ring" || t >= M.opening.credit) return "";
-      return "Ring sponsor  ·  " + show.ringSponsor.name;
+    function ringCredit(m, t) {
+      if (canvas.dataset.camera !== "ring" || t >= M.opening.credit) return "";
+      if (canvas.dataset.ringSponsor) return "Ring sponsor  ·  " + show.ringSponsor.name;
+      if (show.sponsors?.mat) return "On the mat  ·  " + show.sponsors.mat.name;
+      return m.presenter ? "Presented by  ·  " + m.presenter.name : "";
+    }
+    // Who brings the replays to the viewers: whoever bought them, or the match's
+    // presenter. The emblems are loaded with the first replay that needs one.
+    let emblems = null;
+    function replayCredit(m) {
+      const brand = show.sponsors?.replay ?? m.presenter;
+      canvas.dataset.replaySponsor = brand?.id ?? "";
+      if (!brand) return;
+      if (!emblems) {
+        emblems = {};
+        import("./sponsor-emblems.mjs").then((art) => {
+          emblems = art;
+          update();
+        }, () => {});
+      }
+      rect(30, 62, 330, 62, "#050b16e8");
+      rect(30, 62, 62, 62, brand.colour);
+      if (emblems.emblems?.[brand.id]) emblems.emblem(c, brand.id, 61, 93, 46, "#fff", brand.colour);
+      text("REPLAY BROUGHT TO YOU BY", 104, 86, 14, silver, "left", 245);
+      text(brand.name.toUpperCase(), 104, 111, 22, cream, "left", 245, true);
     }
 
     // Read control and energy from this frame, including on a backward seek.
@@ -268,7 +293,7 @@
         }
       }
       // The 3D picture shows the move, so nothing written on it names one.
-      const title = (!card && (ringCredit(t) || sample.event)) || m.label || "Match";
+      const title = (!card && (ringCredit(m, t) || sample.event)) || m.label || "Match";
       const call = card ? desk.line : desk.view;
       text(title.toUpperCase(), 640, 632, 22, gold, "center", 504, true);
       const lines = splitCall(call, "900 23px Arial, sans-serif", 508);
@@ -314,10 +339,12 @@
       const live = sample?.desk && !entering && !result;
       rect(0, 545, 1280, 175, gradient(0, 545, 0, 175, "#01061000", "#010611fc"));
       rect(0, 0, 1280, 92, gradient(0, 0, 0, 92, "#020715ce", "#02071500"));
+      canvas.dataset.replaySponsor = "";
       if (sample?.replay) {
         rect(30, 23, 154, 30, gold);
         text("REPLAY  ·  0.5×", 107, 45, 17, navy);
         text(show.name.toUpperCase(), 199, 46, 24, cream, "left", 350, true);
+        replayCredit(m);
       } else {
         rect(30, 23, 100, 30, show.archive ? "#425572" : "#c91b3f");
         text(show.archive ? "REPLAY" : "ON AIR", 80, 45, 17);
@@ -381,7 +408,7 @@
       const words = (canvas.dataset.camera === "ring" ? sample?.event : sample?.label) ?? M.caption(m, t);
       const billed = words || m.label || "Match";
       if (words) text(
-        (entering ? "Making their way to the ring" : ringCredit(t) || m.label || "Match").toUpperCase(),
+        (entering ? "Making their way to the ring" : ringCredit(m, t) || m.label || "Match").toUpperCase(),
         640,
         onCard ? 665 : 647,
         onCard ? 22 : 17,

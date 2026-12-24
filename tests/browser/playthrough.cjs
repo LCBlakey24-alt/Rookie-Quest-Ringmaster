@@ -589,7 +589,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     // Sponsors and the broadcast card: deals are quoted on the board, shown on the match card and paid once.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Sponsor Test Wrestling", mode: "booker", starting_cash: 100000 }));
     await go("sponsors.html");
-    assert.equal(await page.locator(".sponsor-card").count(), 40);
+    assert.equal(await page.locator(".sponsor-card").count(), 100);
     assert.equal(await page.locator('.sponsor-card[data-open="false"]').count(), await page.evaluate(() => RingmasterSponsors.SPONSORS.length - RingmasterSponsors.available().length));
     await go("booking_board_v2.html");
     await page.locator("#resetDefault").click();
@@ -605,7 +605,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.locator("#ringSponsor").selectOption("copperline");
     assert.equal(await page.locator("#cardList [data-sponsor], .card [data-sponsor]").count() >= 2, true);
     const quotedSponsors = Number(await page.locator("#sponsorBrief [data-sponsor-total]").getAttribute("data-sponsor-total"));
-    assert.match(await page.locator("#sponsorBrief").textContent(), /2 segments and the ring.*Selling every slot costs 1 fan trust/);
+    assert.match(await page.locator("#sponsorBrief").textContent(), /2 segments and the ring.*3 sponsors is a lot for one show: it will cost 1 fan trust/);
     const beforeSponsors = await page.evaluate(() => RingmasterState.getCampaignState());
     await page.locator("#runShow").click();
     await page.waitForURL("**/post_show_report_v2.html");

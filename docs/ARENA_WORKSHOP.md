@@ -25,7 +25,7 @@ saves, apply charges, change the booking ledger, or alter a completed report.
   ring camera has an unobstructed central view even with the overhead rig.
   Every repeated part has a stable asset family and support chain, and the
   per-side `APRON_1` to `APRON_n` slots each carry a printed panel. **Apron
-  artwork** puts one of the 40 invented sponsors on every other side, starting
+  artwork** puts one of the 100 invented sponsors on every other side, starting
   with the side the Ring view faces. A five-sided ring has one pair of
   neighbours alike. The other sides, or all of them, read YOUR PROMOTION. The
   choice is free, is a preview only and is exported as `apronSponsor`.

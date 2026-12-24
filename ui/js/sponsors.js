@@ -1,17 +1,33 @@
 /*
   Ringmaster sponsors: fictional brands that pay to be on your show.
 
-  A sponsor can present one segment ("this match is presented by...") or put
-  its name on the ring for the night. Nothing is paid when a deal is chosen:
-  the money is worked out once, at settlement, from the crowd that actually
-  came and what actually happened in the segment. Every brand here is
-  invented for the game. Sponsors remember how their deals went (see RELATION).
+  A sponsor can present one segment ("this match is presented by...") or buy a
+  place at ringside for the night (see PLACES). You can put anybody you like on
+  the ring; for the other places the brands come to you, with a few offers each
+  week. Nothing is paid when a deal is chosen: the money is worked out once, at
+  settlement, from the crowd that actually came and what actually happened.
+  Every brand here is invented for the game. Sponsors remember how their deals
+  went (see RELATION).
 */
 (function () {
   const State = window.RingmasterState;
   const MAX_SEGMENT_DEALS = 2,
-    RING_MULTIPLIER = 2,
-    DELIVERED_SCORE = 80;
+    DELIVERED_SCORE = 80,
+    // Fans put up with this many sponsors on one show. Each one beyond it costs a point of fan trust.
+    PATIENCE = 2;
+  // Where a name can go at ringside, what it pays against presenting one segment,
+  // and how the report puts it.
+  const PLACES = Object.freeze({
+    ring: Object.freeze({ name: "Name on the ring", where: "the ring", pays: 2, said: "had its name on the ring" }),
+    mat: Object.freeze({ name: "Middle of the mat", where: "the middle of the mat", pays: 1.5, said: "had its logo in the middle of the mat" }),
+    corners: Object.freeze({ name: "Corners of the mat", where: "the corners of the mat", pays: 0.8, said: "had its logo on the corners of the mat" }),
+    barricade: Object.freeze({ name: "Barricade", where: "the barricade", pays: 1.2, said: "had its name round the barricade" }),
+    posts: Object.freeze({ name: "Ring posts", where: "the ring posts", pays: 0.6, said: "had its name on the ring posts" }),
+    pads: Object.freeze({ name: "Corner pads", where: "the corner pads", pays: 0.6, said: "had its logo on the corner pads" }),
+    replay: Object.freeze({ name: "Replays", where: "the replays", pays: 0.5, said: "brought the replays to the viewers" }),
+  });
+  // What brands ask for of their own accord. The ring is yours to sell.
+  const ASKED = Object.freeze(Object.keys(PLACES).filter((place) => place !== "ring"));
   // tier 1 will work with anyone; tier 2 wants popularity 60; tier 3 wants 75.
   const TIER_POPULARITY = Object.freeze({ 1: 0, 2: 60, 3: 75 });
   // family: pays half if its segment is a dirty finish or a dangerous match.
@@ -58,6 +74,66 @@
     brand("backlot", "Backlot Video Rentals", "Entertainment", "Rewind the finish.", 1, 700, "#4361ee", true),
     brand("steelbrook", "Steelbrook Fencing", "Construction", "We build the cage.", 1, 1100, "#8d99ae"),
     brand("tidal", "Tidal Sports Drink", "Drinks", "Replace what the ring takes.", 2, 2500, "#06d6a0", true),
+    brand("hose-the-dog", "Hose the Dog Grooming", "Pets", "They come back furious and clean.", 1, 700, "#0a9396", true),
+    brand("heave-and-sons", "Heave & Sons Removals", "Logistics", "We lift, you point.", 1, 950, "#bb3e03"),
+    brand("wonky-wheel", "Wonky Wheel Cycles", "Transport", "Wobble with confidence.", 1, 800, "#2a9d8f", true),
+    brand("dunk-and-crumble", "Dunk & Crumble Biscuits", "Food", "Gone before the first bell.", 1, 850, "#8a5a44", true),
+    brand("hotfoot", "Hotfoot Socks", "Clothing", "Dry feet, quick feet.", 1, 750, "#d62828", true),
+    brand("millstone-lane", "Millstone Lane Bakery", "Food", "Up since four this morning.", 1, 800, "#9c6644", true),
+    brand("bucket-brigade", "Bucket Brigade Car Wash", "Automotive", "In filthy, out famous.", 1, 850, "#0096c7", true),
+    brand("seven-scoop", "Seven Scoop Ice Cream", "Food", "Six was not enough.", 1, 850, "#d6336c", true),
+    brand("fizzwick", "Fizzwick Pop", "Drinks", "Shake it at your own risk.", 1, 1050, "#6a994e", true),
+    brand("knuckle-and-co", "Knuckle & Co. Work Gloves", "Clothing", "Both hands, every day.", 1, 1000, "#a47148"),
+    brand("ladderman", "Ladderman Roofing", "Construction", "We are always up there.", 1, 1100, "#334e68"),
+    brand("twirl-and-fork", "Twirl & Fork Pasta House", "Restaurant", "Loosen the belt.", 1, 900, "#a4161a", true),
+    brand("throne-room", "Throne Room Sofas", "Furniture", "Sit like you won it.", 1, 1150, "#5a189a", true),
+    brand("bargain-barnyard", "Bargain Barnyard", "Retail", "Everything under one tin roof.", 1, 950, "#ae2012", true),
+    brand("noodle-cannon", "Noodle Cannon", "Fast food", "Hot, fast and everywhere.", 1, 950, "#e4572e", true),
+    brand("loud-larrys", "Loud Larry's Electricals", "Retail", "You heard the man.", 1, 1100, "#f9c74f"),
+    brand("gumshoe", "Gumshoe Private Eyes", "Services", "We saw what you did.", 1, 900, "#3d405b"),
+    brand("tumbledown", "Tumbledown Toys", "Toys", "Made to be dropped.", 1, 900, "#f3722c", true),
+    brand("old-prickly", "Old Prickly Garden Centre", "Garden", "Mind your hands.", 1, 750, "#386641", true),
+    brand("hook-and-holler", "Hook & Holler Bait Shop", "Outdoors", "You should have seen it.", 1, 700, "#457b9d", true),
+    brand("zapline", "Zapline Electricians", "Construction", "We only make it look easy.", 1, 1050, "#fcbf49"),
+    brand("tough-chew", "Tough Chew Jerky", "Food", "It fights back.", 1, 950, "#7f1d1d"),
+    brand("kernel-panic", "Kernel Panic Popcorn", "Food", "Buy the big one.", 1, 900, "#c1121f", true),
+    brand("slapdash", "Slapdash Paints", "Household", "Two coats, no waiting.", 1, 900, "#7209b7", true),
+    brand("last-drip", "Last Drip Plumbing", "Construction", "Call before it is a pool.", 1, 950, "#1d6fa3"),
+    brand("tumble-and-sons", "Tumble & Sons Laundry", "Household", "Sweat out by Tuesday.", 1, 750, "#5e60ce", true),
+    brand("patchwell", "Patchwell Plasters", "Healthcare", "Stick with us.", 1, 850, "#e07a5f", true),
+    brand("soft-landing", "Soft Landing Mattresses", "Furniture", "The other way to hit the canvas.", 1, 1200, "#4c5b9b", true),
+    brand("double-bolt", "Double Bolt Locksmiths", "Services", "Nobody runs in on us.", 1, 950, "#6c757d"),
+    brand("staple-and-spine", "Staple & Spine Comics", "Entertainment", "Ends on a cliffhanger.", 1, 800, "#ef476f", true),
+    brand("low-and-loud", "Low & Loud Barbecue", "Restaurant", "Twelve hours for one bite.", 1, 1050, "#9b2226"),
+    brand("stubborn-ox", "Stubborn Ox Trucks", "Automotive", "Will not be told.", 2, 2900, "#7c2d12"),
+    brand("longcount", "Longcount Watches", "Luxury", "Always one second more.", 2, 2700, "#1b4332"),
+    brand("broad-daylight", "Broad Daylight Sunglasses", "Clothing", "Nobody sees you wince.", 2, 2100, "#f77f00"),
+    brand("bearhug", "Bearhug Cola", "Drinks", "It squeezes back.", 2, 3000, "#8b1e3f", true),
+    brand("third-act", "Third Act Cosmetics", "Beauty", "Still on at the finish.", 2, 2300, "#b5179e", true),
+    brand("headlock", "Headlock Audio", "Electronics", "It will not let go.", 2, 2600, "#3f37c9"),
+    brand("cold-boot", "Cold Boot Computers", "Electronics", "Have you tried turning it off?", 2, 2500, "#168aad", true),
+    brand("bell-and-barrel", "Bell & Barrel Brewery", "Drinks", "Last orders is a stipulation.", 2, 2800, "#99582a"),
+    brand("clean-break", "Clean Break Razors", "Grooming", "One pass and out.", 2, 2200, "#118ab2"),
+    brand("gone-fox", "Gone Fox Parcels", "Logistics", "On the step before you are.", 2, 2400, "#e36414", true),
+    brand("highrope", "Highrope Climbing Gear", "Outdoors", "Come down when you like.", 2, 2000, "#588157"),
+    brand("thickhide", "Thickhide Jackets", "Clothing", "Older than your grudges.", 2, 2300, "#3c2a21"),
+    brand("deep-end-daves", "Deep End Dave's Pools", "Leisure", "Jump. It is fine.", 2, 2000, "#00a8b5", true),
+    brand("ninth-life", "Ninth Life Motorcycles", "Automotive", "Use the last one well.", 2, 2700, "#212529"),
+    brand("axe-and-acre", "Axe & Acre Outfitters", "Outdoors", "Bring your own weather.", 2, 2200, "#4a5759"),
+    brand("dead-lift", "Dead Lift Elevators", "Construction", "Up is our business.", 2, 2600, "#52606d"),
+    brand("elbow-room", "Elbow Room Go-Karts", "Leisure", "Rubbing is allowed.", 2, 2100, "#e71d36", true),
+    brand("nosey-neighbour", "Nosey Neighbour Doorbells", "Electronics", "We know who rang.", 2, 2400, "#6d597a", true),
+    brand("far-signal", "Far Signal Satellites", "Telecoms", "Hello from up here.", 3, 5800, "#0b3c5d", true),
+    brand("pillar-and-post", "Pillar & Post Bank", "Banking", "Standing since the doors opened.", 3, 6400, "#0f5132", true),
+    brand("obelisk", "Obelisk Phones", "Electronics", "Tall, dark and charged.", 3, 6300, "#2b2d42", true),
+    brand("tall-order", "Tall Order Cruises", "Travel", "Unpack once.", 3, 5500, "#023e8a", true),
+    brand("lantern-and-wolf", "Lantern & Wolf Pictures", "Media", "Stay for the credits.", 3, 6100, "#5f0f40", true),
+    brand("velvet-hour", "Velvet Hour Perfume", "Beauty", "They will know you were here.", 3, 5200, "#7a1f5c", true),
+    brand("hushwheel", "Hushwheel Electric Cars", "Automotive", "Nobody hears you coming.", 3, 6600, "#0f766e", true),
+    brand("last-quarter", "Last Quarter Games", "Entertainment", "Do not blink now.", 3, 6000, "#4361a6", true),
+    brand("tall-queue", "Tall Queue Tickets", "Entertainment", "Front of the line, eventually.", 3, 5300, "#ff6b35", true),
+    brand("long-daylight", "Long Daylight Solar", "Energy", "The biggest light in the building.", 3, 5600, "#ee9b00", true),
+    brand("drawbridge", "Drawbridge Security", "Security", "Up it goes.", 3, 5700, "#403d58", true),
   ]);
   const byId = (id) => SPONSORS.find((s) => s.id === id) || null;
   const money = (n) => "$" + Math.round(n).toLocaleString();
@@ -110,23 +186,107 @@
 
   function read() {
     const saved = State.readJson(State.STORAGE_KEYS.sponsors, null);
-    return { ring: saved && typeof saved.ring === "object" && saved.ring ? { ...saved.ring } : {} };
+    const map = (value) => (value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {});
+    return { ring: map(saved?.ring), deals: map(saved?.deals) };
   }
   const ringFor = (week) => byId(read().ring[week]);
 
-  // The brand whose name was on the ring at a settled show, from what the show
-  // saved. Null if nobody bought it, or the brand is no longer on the list.
-  const onRing = (settled) =>
-    byId((Array.isArray(settled?.lines) ? settled.lines : []).find((line) => line?.placement === "ring")?.sponsorId);
+  // Everything sold at ringside for a date, as { place: brand }.
+  function sold(week) {
+    const { ring, deals } = read(),
+      accepted = deals[week] && typeof deals[week] === "object" ? deals[week] : {};
+    return brands({ ...Object.fromEntries(ASKED.map((place) => [place, accepted[place]])), ring: ring[week] });
+  }
+  // The brands of a { place: id } map, in the order of PLACES. A place nobody
+  // bought, or whose brand is no longer on the list, is left out.
+  const brands = (ids) =>
+    Object.fromEntries(
+      Object.keys(PLACES)
+        .map((place) => [place, typeof ids?.[place] === "string" ? byId(ids[place]) : null])
+        .filter(([, sponsor]) => sponsor),
+    );
+  // A deal can be written as the ring sponsor's ID alone, as { place: id } or as { place: brand }.
+  const idsOf = (places) =>
+    typeof places === "string"
+      ? places ? { ring: places } : {}
+      : Object.fromEntries(
+          Object.keys(PLACES)
+            .map((place) => [place, places?.[place]?.id ?? places?.[place]])
+            .filter(([, id]) => id),
+        );
+
+  // Who was where at a settled show, as { place: brand }, from what the show saved.
+  const placed = (settled) =>
+    brands(
+      Object.fromEntries((Array.isArray(settled?.lines) ? settled.lines : []).map((line) => [line?.placement, line?.sponsorId]).reverse()),
+    );
+  const onRing = (settled) => placed(settled).ring ?? null;
+
+  function checkDate(week) {
+    if (week < State.getWeek() || State.getShowHistory().some((show) => Number(show.week) === week))
+      throw new Error("That date has already been run.");
+  }
+  const refusal = (sponsor, otherwise) =>
+    relationship(sponsor.id).status === "pulled-out" ? `${sponsor.name} has pulled out after deals that went wrong.` : otherwise;
+
+  /*
+    The brands that ask to be on a show, as [{ place, sponsor }]. The bigger the
+    company, the more of them ask, and more still for a special event. Which
+    brands, and for what, is fixed by the career and the date, so it is the same
+    every time you look and nothing you do on the board changes it.
+  */
+  function offers({ week, special = false }, popularity = State.getCampaignState().popularity) {
+    const roll = (what) => window.RingmasterSim.roll(`${State.getTerritorySeed()}/sponsors/${week}/${what}`),
+      chance = Math.max(18, Math.min(60, (popularity - 10) / 1.2)) + (special ? 20 : 0),
+      open = available(popularity),
+      taken = new Set(),
+      out = [];
+    for (const place of ASKED) {
+      if (roll(place) >= chance) continue;
+      // The middle of the mat is what the bigger spenders want.
+      const free = open.filter((s) => !taken.has(s.id)).sort((a, b) => b.fee - a.fee),
+        keen = place === "mat" ? free.slice(0, Math.ceil(free.length / 3)) : free;
+      if (!keen.length) continue;
+      const sponsor = keen[Math.floor((roll(place + "/who") * keen.length) / 100)];
+      taken.add(sponsor.id);
+      out.push({ place, sponsor });
+    }
+    return out;
+  }
+
+  // What has been sold for a date and what is still on the table, by place and in
+  // the order of PLACES: [{ place, sponsor, accepted }]. A deal already made stays
+  // on the list whatever has happened to the company since.
+  function atRingside(date) {
+    const deals = sold(date.week),
+      asking = new Map(offers(date).map(({ place, sponsor }) => [place, sponsor]));
+    return ASKED.map((place) => ({ place, sponsor: deals[place] ?? asking.get(place), accepted: Boolean(deals[place]) })).filter(
+      ({ sponsor }) => sponsor,
+    );
+  }
+
+  // Takes an offer for a date that has not run, or turns it down again with "".
+  function accept(date, place, id) {
+    const week = Number(date.week);
+    checkDate(week);
+    if (!ASKED.includes(place)) throw new Error("Choose a place on the list.");
+    if (id && !offers(date).some((o) => o.place === place && o.sponsor.id === id))
+      throw new Error("That offer is not on the table for this date.");
+    const state = read(),
+      { [place]: _, ...rest } = state.deals[week] ?? {};
+    state.deals[week] = id ? { ...rest, [place]: id } : rest;
+    if (!Object.keys(state.deals[week]).length) delete state.deals[week];
+    State.writeJson(State.STORAGE_KEYS.sponsors, state);
+    return sold(week);
+  }
 
   // Puts a sponsor's name on the ring for a date that has not run, or clears it with "".
   function setRing(week, id) {
     week = Number(week);
-    if (week < State.getWeek() || State.getShowHistory().some((show) => Number(show.week) === week))
-      throw new Error("That date has already been run.");
+    checkDate(week);
     if (id && !byId(id)) throw new Error("Choose a sponsor on the list.");
     if (id && !available().some((s) => s.id === id))
-      throw new Error(relationship(id).status === "pulled-out" ? `${byId(id).name} has pulled out after deals that went wrong.` : `${byId(id).name} will not work with a promotion your size yet.`);
+      throw new Error(refusal(byId(id), `${byId(id).name} will not work with a promotion your size yet.`));
     const state = read();
     if (id) state.ring[week] = id;
     else delete state.ring[week];
@@ -134,23 +294,31 @@
     return ringFor(week);
   }
 
-  // Why a card's sponsor deals cannot run as booked.
-  function bookingProblems(card, ringId = "", popularity = State.getCampaignState().popularity) {
+  // Why a card's sponsor deals cannot run as booked. `places` is what was sold at ringside.
+  function bookingProblems(card, places = "", popularity = State.getCampaignState().popularity) {
     const out = [],
+      ringside = idsOf(places),
       deals = (Array.isArray(card) ? card : []).filter((s) => s.sponsorId),
       open = available(popularity);
     if (deals.length > MAX_SEGMENT_DEALS) out.push(`Only ${MAX_SEGMENT_DEALS} segments can be sponsored on one show; ${deals.length} are.`);
-    const seen = new Set(ringId ? [ringId] : []);
+    const seen = new Set();
+    for (const id of Object.values(ringside)) {
+      if (seen.has(id) && byId(id)) out.push(`${byId(id).name} is on this show more than once.`);
+      seen.add(id);
+    }
     for (const segment of deals) {
       const sponsor = byId(segment.sponsorId);
       if (!sponsor) out.push(`${segment.name} names a sponsor that is not on the list.`);
       else if (!open.includes(sponsor))
-        out.push(relationship(sponsor.id).status === "pulled-out" ? `${sponsor.name} has pulled out after deals that went wrong.` : `${sponsor.name} will not sponsor a promotion with popularity under ${TIER_POPULARITY[sponsor.tier]}.`);
+        out.push(refusal(sponsor, `${sponsor.name} will not sponsor a promotion with popularity under ${TIER_POPULARITY[sponsor.tier]}.`));
       else if (seen.has(sponsor.id)) out.push(`${sponsor.name} is on this show more than once.`);
       if (sponsor) seen.add(sponsor.id);
     }
-    if (ringId && !byId(ringId)) out.push("The ring sponsor is not on the list.");
-    else if (ringId && !open.includes(byId(ringId))) out.push(`${byId(ringId).name} will not put its name on your ring yet.`);
+    for (const [place, id] of Object.entries(ringside)) {
+      const sponsor = byId(id);
+      if (!sponsor) out.push(place === "ring" ? "The ring sponsor is not on the list." : `The sponsor of ${PLACES[place].where} is not on the list.`);
+      else if (!open.includes(sponsor)) out.push(`${sponsor.name} will not put its name on ${place === "ring" ? "your ring" : PLACES[place].where} yet.`);
+    }
     return out;
   }
 
@@ -160,15 +328,15 @@
   // What a deal should pay before the show: the base fee at tonight's projected crowd.
   // The relationship moves it up or down.
   const quote = (sponsor, attendance, placement = "segment", history = State.getShowHistory()) =>
-    Math.round((sponsor.fee * (placement === "ring" ? RING_MULTIPLIER : 1) * reach(attendance) * relationship(sponsor.id, history).factor) / 50) * 50;
+    Math.round((sponsor.fee * (PLACES[placement]?.pays ?? 1) * reach(attendance) * relationship(sponsor.id, history).factor) / 50) * 50;
 
   /*
     What the sponsors pay for a show that has happened. results: one entry per
     segment in card order, each with a score. Returns each deal with its
     amount and why, the total, and what a show sold on every side does to
-    fan trust.
+    fan trust. `places` is what was sold at ringside.
   */
-  function settle(card, results, attendance, ringId = "") {
+  function settle(card, results, attendance, places = "") {
     const lines = [],
       list = Array.isArray(card) ? card : [];
     list.forEach((segment, index) => {
@@ -191,31 +359,32 @@
       } else if (outcome === "flat") why += `; the segment scored ${score} and they noticed`;
       lines.push({ sponsorId: sponsor.id, sponsor: sponsor.name, placement: "segment", index, amount, outcome, note: `${why}. ${money(amount)}.` });
     });
-    const ring = byId(ringId);
-    if (ring) {
-      const base = quote(ring, attendance, "ring"),
-        rough = ring.family && list.some(dangerous),
+    for (const [place, sponsor] of Object.entries(brands(idsOf(places)))) {
+      const base = quote(sponsor, attendance, place),
+        rough = sponsor.family && list.some(dangerous),
         amount = rough ? Math.round(base / 2) : base;
       lines.push({
-        sponsorId: ring.id,
-        sponsor: ring.name,
-        placement: "ring",
+        sponsorId: sponsor.id,
+        sponsor: sponsor.name,
+        placement: place,
         amount,
         outcome: rough ? "halved" : "honoured",
-        note: `${ring.name} had its name on the ring${rough ? " and paid half after a dangerous match was fought on it" : ""}. ${money(amount)}.`,
+        note: `${sponsor.name} ${PLACES[place].said}${rough ? " and paid half after a dangerous match was fought there" : ""}. ${money(amount)}.`,
       });
     }
-    const soldOut = lines.length >= MAX_SEGMENT_DEALS + 1;
+    const tired = Math.max(0, lines.length - PATIENCE);
     return {
       lines,
       total: lines.reduce((sum, line) => sum + line.amount, 0),
-      fanTrust: soldOut ? -1 : 0,
-      note: soldOut ? "Every slot on the show was sold. It felt like an advert. Fan trust -1." : "",
+      fanTrust: tired ? -tired : 0,
+      note: tired ? `There were ${lines.length} sponsors on the show. It felt like an advert. Fan trust -${tired}.` : "",
     };
   }
 
   window.RingmasterSponsors = Object.freeze({
     MAX_SEGMENT_DEALS,
+    PATIENCE,
+    PLACES,
     TIER_POPULARITY,
     SPONSORS,
     byId,
@@ -223,6 +392,11 @@
     ringFor,
     onRing,
     setRing,
+    offers,
+    atRingside,
+    accept,
+    sold,
+    placed,
     bookingProblems,
     quote,
     settle,

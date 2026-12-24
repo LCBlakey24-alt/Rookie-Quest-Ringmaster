@@ -116,6 +116,10 @@ Each show on **Watch world shows** says what it spends, with the list behind it.
 
 A company you take over starts with these looks and pays for them out of its own bank. You can change any of it.
 
+## Sponsors
+
+Each show carries invented sponsors: seven at a national company's finale, one at a local weekly show. **Sponsors at ringside** under a show lists who is where. They are in the [same places as in a career](RINGSIDE.md#sponsors-at-ringside). A company you take over starts with no deals of its own.
+
 ## Rings
 
 **Building and ringside** on the booking board changes the ropes, pads and posts, the mat, its edge and the logo on it. There are 18 sets of ropes, three plain mats and five edges, free for any career, in the show's own colours. A show with one colour uses cream for the second. A finished show keeps the ropes, mat and edge it was saved with. Until you choose, you get the usual ring, or the company's own.
@@ -141,6 +145,7 @@ The logos are drawn in code. Their lettering is set in open fonts from [Google F
 
 - `tests/browser/world-shows.test.cjs`: names and initials, rosters, building sizes, main events, all 20 opening careers, saves and set-ups.
 - `tests/browser/show-brands.test.cjs`: 20 different designs, fonts and licences, plain mats, saved mat choices, and equipment by size.
+- `tests/browser/ringside-sponsors.test.cjs`: which sponsors each show has, and where.
 - `tests/browser/show-budget.test.cjs`: every show inside its budget, and what each size can and cannot have.
 - `tests/browser/show-events.test.cjs`: 60 titles, fonts and licences, emblems, patterns, and event colours in a career.
 - `tests/browser/event-stages.test.cjs`: every event stage in every building, its colours and how it moves.
