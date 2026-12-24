@@ -1,18 +1,24 @@
 // Compare the two weighted, indexed body meshes after contact, reaction
-// and canvas movement. No facial morphs, live shader bulge, hair or gear.
+// and canvas movement, each in the shape its build is drawn in. No facial
+// morphs, live shader bulge, hair or gear.
 //   node tools/audit_pinfalls.mjs near hook 0 male female .446 --gaps
-//   node tools/audit_pinfalls.mjs power press 1 female:1.14 male:0.92 21.25
+//   node tools/audit_pinfalls.mjs power press 1 female:giant male:flyer 21.25
 //   node tools/audit_pinfalls.mjs --all [near|kick|power|aerial] [hook|press] [--counts] [--strict]
-// --all checks both sides and both meshes with opposing lean/heavy builds.
-// Add --builds for all nine build combinations, --counts for mat slaps only.
-// --strict fails for any crossings or a hook hand >25 mm from the knee at a count.
+// --all checks both sides and both meshes, the lightest flyer against the heaviest
+// brawler and the other way round. Add --builds for every pairing of flyer,
+// rounder, power, brawler and giant, --counts for mat slaps only.
+// --strict fails for any crossings, a hook hand >25 mm from the knee at a count,
+// the near leg raised instead of the far one, or the far knee not in front of
+// the shoulder that holds it.
 // The times are exchange fractions for near falls and seconds for finishes.
-// Widths default to a lean pinner against a heavy opponent, in that order.
+// The bodies default to a flyer who pins a brawler.
 // Side and limb indices match poseRig. Counts are triangle pairs, not depth.
 import { readFileSync } from "node:fs";
 import { Box3, Matrix4, Ray, Triangle, Vector3 } from "../ui/vendor/three/three.module.min.js";
 import { poseRig } from "../ui/js/ringside-pose.mjs";
 import { activePoses } from "../ui/js/ringside-contact.mjs";
+import { girth, physique, stature, typical, unpack, unpackShapes } from "../ui/js/ringside-physique.mjs";
+import { flesh, restJoints, rigJoint } from "../ui/js/ringside-flesh.mjs";
 import { landing, footprints, canvasDeck, followCanvas } from "../ui/js/ringside-canvas.mjs";
 
 globalThis.window = {};
@@ -60,19 +66,48 @@ function detailed(node) {
   return node.tris;
 }
 
-function mesh(model, width) {
+// The bodies to try: the build each belongs to, and how far up its range it is.
+const bodies = {
+  flyer: ["Lean", 0],
+  rounder: ["Athletic", 0.5],
+  power: ["Heavy", 0.5],
+  brawler: ["Heavy", 1],
+  giant: ["Heavy", 1],
+};
+function mesh(model, kind) {
   const data = read(model + ".bin");
-  const joints = JSON.parse(read(model + ".json")).map((p) => new Vector3(...p));
+  const pivots = JSON.parse(read(model + ".json"));
+  const joints = pivots.map((p) => new Vector3(...p));
+  const female = model === "female";
+  const [build, at] = bodies[kind];
+  const packed = {
+    ...unpack(data),
+    form: new Int8Array(read("body-form.bin")),
+    shapes: unpackShapes(read(model + "-shapes.bin")),
+  };
+  const figure = physique(packed, pivots, female, build, typical(build, female, kind, at));
+  const shape = figure.position;
   const matrices = joints.map(() => new Matrix4());
-  const scale = new Vector3(width, model === "female" ? 0.93 : 1, 1);
+  const scale = new Vector3(girth[build], stature(female), 1);
+  Object.assign(scale, { chest: figure.chest, knee: figure.knee });
+  // The skin hangs on more joints than the rig that is posed.
+  const drawn = flesh(joints, restJoints(joints, female, build, scale), scale);
+  const finer = read("body-joints.bin");
   const n = data.readUInt32LE(0);
   const vertices = Array.from({ length: n }, (_, i) => {
     const offset = 4 + 24 * i;
-    const position = new Vector3(...[0, 2, 4].map((j) => data.readInt16LE(offset + j) / 12000));
+    const position = new Vector3().fromArray(shape, 3 * i);
     const weights = [0, 1, 2, 3]
-      .map((k) => [matrices[data[offset + 16 + k]], data[offset + 20 + k] / 255])
-      .filter(([, w]) => w);
-    return { position, point: position.clone(), name: part(data[offset + 16]), weights };
+      .map((k) => [finer[8 * i + k], finer[8 * i + 4 + k] / 255])
+      .filter(([, w]) => w)
+      .sort((a, b) => b[1] - a[1]);
+    const name = part(rigJoint(weights[0][0]));
+    return {
+      position,
+      point: position.clone(),
+      name,
+      weights: weights.map(([j, w]) => [drawn.matrices[j], w]),
+    };
   });
   const triangles = [];
   for (let offset = 4 + n * 24; offset < data.length; offset += 6) {
@@ -97,6 +132,7 @@ function mesh(model, width) {
   const tmp = new Vector3();
   function skin(p, side) {
     poseRig(matrices, joints, p);
+    drawn.update(matrices);
     const sign = side ? -1 : 1;
     const world = new Matrix4()
       .makeRotationY(p.yaw + (sign * Math.PI) / 2)
@@ -111,6 +147,19 @@ function mesh(model, width) {
     if (!Number.isFinite(root.box.min.x + root.box.min.y + root.box.min.z)) throw Error("Nonfinite skin");
     const y = (index) => tmp.copy(joints[index]).applyMatrix4(matrices[index]).y;
     root.highKnee = y(9) > y(15) ? 0 : 1;
+    const at = (index) => joints[index].clone().applyMatrix4(matrices[index]).applyMatrix4(world);
+    root.knees = [at(9), at(15)];
+    // Millimetres from one shoulder along the line of the back, neck end up.
+    root.ahead = (point, arm) => {
+      const spine = at(3).sub(at(1)).normalize();
+      return (
+        1000 *
+        point
+          .clone()
+          .sub(at(arm ? 11 : 5))
+          .dot(spine)
+      );
+    };
     return root;
   }
   return { rig: { joints, scale }, skin };
@@ -227,8 +276,12 @@ for (const flag of argv.filter((a) => a.startsWith("--")))
     throw Error("Unknown option " + flag);
 if (builds && !all) throw Error("--builds requires --all");
 const maxGap = 25;
+// How far the knee has to be past the shoulder, towards the pinner's head.
+const minAhead = 100;
 let widestGrip = 0,
   widestAt,
+  nearest = Infinity,
+  nearestAt,
   checked = 0;
 const [move, style, index = "0", attacker = "male", receiver = "male", ...times] = argv.filter(
   (a) => !a.startsWith("--"),
@@ -241,13 +294,11 @@ const teams = [
 ];
 
 function player(person, name) {
-  const [model, width = person === 0 ? 0.92 : 1.14] = name.split(":");
-  if (!["male", "female"].includes(model) || !(Number(width) > 0)) throw Error("Invalid rig: " + name);
-  const key = person + model;
-  if (!cache.has(key)) cache.set(key, mesh(model, Number(width)));
-  const actor = cache.get(key);
-  actor.rig.scale.x = Number(width);
-  return actor;
+  const [model, kind = person === 0 ? "flyer" : "brawler"] = name.split(":");
+  if (!["male", "female"].includes(model) || !bodies[kind]) throw Error("Invalid body: " + name);
+  const key = person + model + kind;
+  if (!cache.has(key)) cache.set(key, mesh(model, kind));
+  return cache.get(key);
 }
 
 function scenario(move, coverStyle, pinner, top, bottom) {
@@ -298,6 +349,8 @@ function scenario(move, coverStyle, pinner, top, bottom) {
     for (const [key, value] of Object.entries(hits)) counts[key] = (counts[key] || 0) + value;
 
     const mm = (left, right) => 1000 * Math.sqrt(minimum(a, b, left, right));
+    // A hooked leg is the one on the far side of the cover, and it comes up
+    // in front of the shoulder rather than beside the ribs.
     const knee = b.highKnee;
     const hand = (i) => mm(HAND << i, KNEE << knee);
     if ((strict || gaps) && coverStyle === "hook" && slaps.includes(t)) {
@@ -308,7 +361,12 @@ function scenario(move, coverStyle, pinner, top, bottom) {
         widestGrip = grip;
         widestAt = label + " at " + t.toFixed(4);
       }
-      if (knee !== expected) throw Error(label + " raised wrong knee at " + t);
+      if (knee === expected) throw Error(label + " raised wrong knee at " + t);
+      const ahead = a.ahead(b.knees[knee], expected);
+      if (ahead < nearest) {
+        nearest = ahead;
+        nearestAt = label + " at " + t.toFixed(4);
+      }
     }
     if (all && !gaps) continue;
     let clearance = "";
@@ -342,12 +400,12 @@ function* pairs() {
     yield [attacker, receiver];
     return;
   }
-  const widths = [0.92, 1.01, 1.14];
+  const kinds = Object.keys(bodies);
   const sizes = builds
-    ? widths.flatMap((a) => widths.map((b) => [a, b]))
+    ? kinds.flatMap((a) => kinds.map((b) => [a, b]))
     : [
-        [0.92, 1.14],
-        [1.14, 0.92],
+        ["flyer", "brawler"],
+        ["brawler", "flyer"],
       ];
   for (const a of ["male", "female"])
     for (const b of ["male", "female"]) for (const [x, y] of sizes) yield [a + ":" + x, b + ":" + y];
@@ -368,4 +426,6 @@ if (checked)
     `Largest hand-to-knee gap over ${checked} hook counts: ${widestGrip.toFixed(1)} mm`,
     widestAt || "",
   );
-if (strict && (total || widestGrip > maxGap)) process.exitCode = 1;
+if (checked)
+  console.log(`Least the raised knee is ahead of the shoulder: ${nearest.toFixed(0)} mm`, nearestAt);
+if (strict && (total || widestGrip > maxGap || (checked && nearest < minAhead))) process.exitCode = 1;

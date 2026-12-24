@@ -9,7 +9,7 @@
   const opening = Object.freeze({ hold: 2.6, credit: 3.45 });
   // Shared by the entrance pose and the audio track. Each step spends
   // its final fraction in double support before the opposite foot lifts.
-  const gait = Object.freeze({ start: 1.74, step: 0.293, swing: 0.89 });
+  const gait = Object.freeze({ start: 1.74, step: 0.4, swing: 0.75, off: 0.585 });
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const lerp = (a, b, u) => a + (b - a) * u;
   const smooth = (x) => x * x * (3 - 2 * x);
@@ -554,7 +554,7 @@
       [10.14, 10.24, 0.2],
       [11, 11.08, 0.3],
     ],
-    marks: { line: 1.95, floor: 3.05, back: 3.58, drop: 5.66, wall: 8.7, chops: [9.75, 10.6], safe: 14.05 },
+    marks: { line: 1.95, floor: 3.05, back: 3.58, drop: 5.66, wall: 8.7, chops: [9.75, 10.6], apron: 12.72, safe: 14.05 },
   };
   function outsideScript(length) {
     const spare = Math.max(0, length - outside.length);
@@ -595,6 +595,9 @@
     kick: "Front kick",
     high: "High kick",
     chop: "Chop",
+    forearm: "Forearm smash",
+    hook: "Body shot",
+    low: "Low kick",
   };
   function legacyProgram(m, count, pick) {
     const specials = ["drag", "turn", "rebound", "counter", "suplex", "chokeslam", "powerbomb", "hold"];
@@ -667,6 +670,55 @@
       return { key, offense, fatigue };
     };
   }
+  // From the fifth book a hard landing keeps somebody down. The exchange stops
+  // its clock when the other one is back on their feet, for as long as it takes.
+  // Everything here is seconds from the start of the exchange.
+  const mat = { still: 0.32, settle: 0.15 };
+  function grounded(m, turn, { wait, slow, hurt }, { index, member, total, landing, form, edge }) {
+    const { key, offense } = turn;
+    const fell = landing * total,
+      hinge = (1 - edge) * total;
+    const from = fell + mat.still;
+    const hold = Math.max(...wait.map((w, side) => w + slow[side]));
+    // A sit-out leaves them on their knees with the head on the mat.
+    const flat = form !== "driver";
+    const victim = 1 - offense;
+    // Somebody who went down with them has no breath for anything else.
+    const idle =
+      !wait[offense] &&
+      window.RingsideAI.meanwhile(m, turn, {
+        index,
+        member,
+        from: hinge,
+        to: from + wait[victim],
+        end: hinge + hold,
+        flat,
+      });
+    const sides = wait.map((w, side) => {
+      if (!w) return null;
+      const up = from + w;
+      // Up on an elbow, and it goes from under them again.
+      const tries = [];
+      const count = flat && !(side === victim && idle?.stomps) ? (w > 5.2 ? 2 : w > 2.7 ? 1 : 0) : 0;
+      for (let n = 0; n < count; n++)
+        tries.push({
+          at: from + w * (count > 1 ? [0.3, 0.62][n] : 0.42),
+          reach: (count > 1 && !n ? 0.52 : 0.7) * (key === "rebound" ? 0.6 : key === "powerbomb" && !form ? 1 : 0.94),
+          lift: 0.95,
+          held: 0.32,
+          drop: 0.44,
+        });
+      const rest = from + Math.min(mat.settle, w / 2);
+      return { from, rest, up, done: hinge + w + slow[side], tries, hurt: hurt[side] };
+    });
+    return { hold, hinge, sides, idle: idle || null, seed: Math.floor(997 * fell + 31 * index) };
+  }
+  // Seconds of the exchange still to come out of the pause at this point of it.
+  const paused = (beat, local) =>
+    beat.down ? Math.max(0, Math.min(beat.down.hold, local - beat.down.hinge)) : 0;
+  // When an exchange is over, with the time on the mat.
+  const over = (beat) => beat.start + beat.length + (beat.down?.hold ?? 0);
+
   function program(m, full = false) {
     const running = full ? m.minutes * 60 : bell - 1.5;
     const extra = running - (bell - 1.5),
@@ -713,18 +765,40 @@
       add(walk + 4.65, "Tie-up");
       add(walk + 7, "Jab and cross");
       const pace = m.context && m.effort === "push" ? 8.2 : m.context && m.effort === "conserve" ? 9 : 8.6;
-      const count = Math.max(4, Math.round(extra / pace));
-      const slot = extra / count;
-      const middle = Math.ceil(count * 0.5);
-      swap += middle * slot;
+      let count = Math.max(4, Math.round(extra / pace));
+      let slot = extra / count;
+      let middle = Math.ceil(count * 0.5);
       // New shows use the frozen roster from the night. Older reports
       // and the animation audit retain their original seeded programme.
-      const plan = m.context && window.RingsideAI.plan(m, count, middle, slot);
+      let plan = m.context && window.RingsideAI.plan(m, count, middle, slot);
+      // The fifth book makes room for the time they spend on the mat: fewer
+      // exchanges, and each of them as long as it always was.
+      let floored = null;
+      const late = [0];
+      if (m.context?.moves >= 5) {
+        const total = () => floored.reduce((sum, x) => sum + (x ? Math.max(...x.wait.map((w, s) => w + x.slow[s])) : 0), 0);
+        for (let pass = 0; ; pass++) {
+          floored = window.RingsideAI.punishment(m, plan, middle);
+          const fit = Math.max(4, Math.round((extra - total()) / pace));
+          if (fit === count || pass > 5) break;
+          count = fit;
+          middle = Math.ceil(count * 0.5);
+          plan = window.RingsideAI.plan(m, count, middle, extra / count);
+        }
+        const share = Math.max(0.6, Math.min(1.4, (extra - count * pace) / (total() || 1)));
+        for (const x of floored)
+          if (x) for (const list of [x.wait, x.slow]) list.forEach((n, side) => (list[side] = n * share));
+        slot = (extra - total()) / count;
+        for (const x of floored)
+          late.push(late.at(-1) + (x ? Math.max(...x.wait.map((w, s) => w + x.slow[s])) : 0));
+      }
+      swap += middle * slot + (late[middle] ?? 0);
       const legacy = !plan && legacyProgram(m, count, pick);
       for (let i = 0; i < count; i++) {
         const anchor = i < middle ? 11.56 : 14.95;
-        if (i === middle) add(walk + 11.92 + i * slot, m.tags ? "Tag exchange" : "Circling");
-        const start = walk + anchor + i * slot;
+        const wait = late[i] ?? 0;
+        if (i === middle) add(walk + 11.92 + i * slot + wait, m.tags ? "Tag exchange" : "Circling");
+        const start = walk + anchor + i * slot + wait;
         const progress = i / count;
         const active = m.tags && i >= middle ? 1 : 0;
         const turn = plan ? plan[i] : legacy(i, active, progress);
@@ -774,7 +848,28 @@
           if (!miss) cue(start + at * total, "strike");
           cue(start + at * total + 0.075, "crowd", { heat: ai?.heat ?? 0.27 + progress * 0.58 });
         };
-        if (["flurry", "body", "counter"].includes(key)) {
+        if (["flurry", "body", "counter"].includes(key) && ai && m.context.moves >= 5) {
+          // The fifth book: both of them fight it out.
+          const { hits: blows, trade } = window.RingsideAI.trade(m, turn, {
+            index: i,
+            member: active,
+            length: total,
+            edge: 0.12 * total,
+          });
+          script = { trade };
+          for (const blow of blows) {
+            const [at, , , miss, { power, answer, drive }] = blow;
+            hits.push(blow);
+            if (miss) cue(start + at * total + 0.1, "crowd", { heat: ai.heat * 0.7 });
+            else if (answer) cue(start + at * total, "thud", { gain: 0.45 });
+            else {
+              cue(start + at * total, "strike", { gain: Math.min(1, 0.6 + 0.45 * power) });
+              cue(start + at * total + 0.075, "crowd", { heat: Math.min(1, ai.heat * (0.62 + 0.5 * power)) });
+            }
+            // Back into the ropes or the pads.
+            if (drive) cue(start + trade.wall * total, "corner", { kind: trade.to === "corner" ? "pad" : "" });
+          }
+        } else if (["flurry", "body", "counter"].includes(key)) {
           const n = ai
             ? Math.max(3, 3 + pick(2) + (m.effort === "push" ? 1 : 0) - (tired > 0.73 ? 1 : 0))
             : 3 + pick(3) - (tired > 0.8 ? 1 : 0);
@@ -801,7 +896,7 @@
           }
         } else if (key === "outside") {
           const { knots, at } = outsideScript(total);
-          const { line, floor, back, drop, wall, chops, safe } = outside.marks;
+          const { line, floor, back, drop, wall, chops, apron, safe } = outside.marks;
           hit(at(line) / total, offense, "clothesline");
           for (const chop of chops) hit(at(chop) / total, offense, "chop");
           cue(start + at(floor), "thud");
@@ -812,6 +907,12 @@
           cue(start + at(wall) + 0.06, "crowd", { heat: 0.9 });
           cue(start + at(safe), "crowd", { heat: 0.7 });
           script = { knots, wall: at(wall) / total, safe: at(safe) / total };
+          // The fifth book drives them into the side of the ring on the way back.
+          if (m.context?.moves >= 5) {
+            script.apron = at(apron) / total;
+            cue(start + at(apron), "slam");
+            cue(start + at(apron) + 0.05, "crowd", { heat: 0.8 });
+          }
           // No count-out, no count. Otherwise it is even, starts once both are
           // down there and would reach nine just after the second is back in.
           if (!/no dq|hardcore|last man standing|falls count anywhere/i.test(m.format)) {
@@ -825,6 +926,34 @@
           cue(start + landing * total, "slam");
           cue(start + landing * total + 0.05, "crowd", { heat: 0.84 });
         } else if (key === "rebound") {
+          if (ai && m.context.moves >= 5) {
+            const slot = { index: i, member: active };
+            const charge = window.RingsideAI.charge(m, turn, slot);
+            script = charge ? { charge } : { chase: window.RingsideAI.chase(m, turn, slot) };
+          }
+          if (script?.charge) {
+            // Into the pads, and then the other one after them.
+            const { way } = script.charge;
+            const at = (s) => start + 0.695 * total + s;
+            cue(at(-3.72), "whoosh");
+            for (let n = 0; n < 3; n++) cue(at(-3.36 + 0.28 * n), "footstep", { foot: n % 2, gain: 0.5 });
+            cue(at(-2.8), "corner", { kind: "pad" });
+            for (let n = 0; n < 4; n++) cue(at(-2.9 + 0.28 * n), "footstep", { foot: n % 2, gain: 0.55 });
+            cue(at(-1.78), "corner", { kind: "pad" });
+            cue(at(-1.78), "thud", { gain: 0.6 });
+            cue(at(-1.7), "crowd", { heat: way === "crash" ? 0.7 : 0.78 });
+          }
+          if (script?.chase) {
+            // Off to the ropes, into them twice, and every step of the run.
+            const { leg, pass } = script.chase;
+            const at = (s) => start + 0.695 * total + s;
+            cue(at(-3 * leg - 0.86), "whoosh");
+            for (const n of [3, 1]) cue(at(-n * leg - 0.06), "corner", { kind: "rope" });
+            for (let n = 1; n < 10; n++)
+              cue(at((0.5 - n) * (leg / 3) + 0.02), "footstep", { foot: n % 2, gain: 0.55 });
+            if (pass === "drop") cue(at(-2 * leg - 0.16), "thud", { gain: 0.35 });
+            cue(at(0.1 - 2 * leg), "crowd", { heat: 0.62 });
+          }
           hit(0.695, offense, "clothesline");
           landing = 0.695 + 0.356 / total;
           cue(start + landing * total, "slam");
@@ -861,8 +990,23 @@
         // still happens, so every later beat stays where it was.
         let variant = pick(2) ? 1 : -1;
         if (form && form !== "popup") variant = (offense ? -1 : 1) * (form === "driver" ? 1 : -1);
+        // Whoever gets out of the corner goes round the far side, away from the camera.
+        if (script?.charge) variant = (offense ? -1 : 1) * (script.charge.way === "crash" ? -1 : 1);
         const title = formTitles[form] || titles[key];
         add(start, title);
+        // How long it keeps them down, and what the other one does about it.
+        const edge = script?.knots ? 1 / total : 0.12;
+        const down =
+          floored?.[i] && grounded(m, turn, floored[i], { index: i, member: active, total, landing, form, edge });
+        if (down) {
+          for (const at of down.idle?.stomps ?? []) {
+            cue(start + at, "strike", { gain: 0.85 });
+            cue(start + at + 0.08, "crowd", { heat: Math.min(1, 0.35 + ai.heat * 0.6) });
+          }
+          for (const side of down.sides)
+            for (const n of side?.tries ?? []) cue(start + n.at + n.lift + n.held + n.drop, "thud", { gain: 0.3 });
+          if (down.idle?.act === "taunt") cue(start + down.idle.from + 0.9, "crowd", { heat: 0.72 });
+        }
         append(start, total, anchor, {
           key,
           offense,
@@ -874,8 +1018,9 @@
           variant,
           title,
           ...(form && { form }),
+          ...(down && { down }),
           // A shorter fade at both ends: there is a long way to go.
-          ...(script && { ...script, edge: 1 / total }),
+          ...(script && { ...script, ...(script.knots && { edge: 1 / total }) }),
         });
       }
       add(15.44 + shift, "Finish sequence");
@@ -911,7 +1056,10 @@
         else hi = j;
       }
       const span = spans[lo - 1];
-      const local = span ? Math.max(0, time - span.start) : 0;
+      const real = span ? Math.max(0, time - span.start) : 0;
+      // The clock of the exchange stands still while somebody is on the mat.
+      const held = span ? paused(span, real) : 0;
+      const local = real - held;
       const beat = span && local < span.length - 1e-9 ? span : null;
       // Stabilize exact cue boundaries after subtracting a long match clock.
       const t = Math.round((span ? span.t + Math.max(0, local - span.length) : time) * 1e8) / 1e8;
@@ -933,12 +1081,17 @@
         label = last?.[3]
           ? "Ducks under"
           : last
-            ? (beat.key === "counter" && last[1] !== beat.offense ? "Reversal · " : "") + hitName[last[2]]
+            ? (beat.key === "counter" && last[1] !== beat.offense ? "Reversal · " : "") +
+              hitName[last[2]] +
+              (last[4]?.answer ? " · blocked" : "")
             : beat.title;
         event = "";
         if (beat.key === "dropkick") {
           if (u < beat.hits[0][0]) label = beat.title;
-          else if (u >= beat.landing) say(u < 0.73 ? "Both wrestlers down" : "Back to their feet");
+          else if (beat.down) {
+            // Until the first of them starts to get up.
+            if (u >= beat.landing) say(real < Math.min(...beat.down.sides.map((s) => s.up)) ? "Both wrestlers down" : "");
+          } else if (u >= beat.landing) say(u < 0.73 ? "Both wrestlers down" : "Back to their feet");
         }
         // A fight at ringside is long: each blow is named for a moment, then
         // the count takes over.
@@ -971,7 +1124,7 @@
       const style = attempt?.coverStyle ?? (pin(m) && !(attempt && beat.form) ? coverStyle(m) : undefined);
       // Back-to-back exchanges hand over to one another. The opening, tag
       // and finish keep their own settled stance on either side.
-      const joined = (a, b) => (a?.key && b?.key && Math.abs(a.start + a.length - b.start) < 1e-6 ? 1 : 0);
+      const joined = (a, b) => (a?.key && b?.key && Math.abs(over(a) - b.start) < 1e-6 ? 1 : 0);
       const frame = {
         t,
         time,
@@ -986,6 +1139,7 @@
         elapsed: roundClock(time),
         running,
         full,
+        ...(beat?.down && { held }),
       };
       if (m.tags) frame.since = time - swap;
       if (beats) frame.desk = window.RingsideAI.desk(m, beats, frame);

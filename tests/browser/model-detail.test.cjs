@@ -8,6 +8,7 @@ test("close body meshes preserve a sculpted face, rig weights and UV seams acros
   const { TextureLoader, Vector3, RepeatWrapping } =
     await import("../../ui/vendor/three/three.module.min.js");
   const { wrestler } = await import("../../ui/js/ringside-model.mjs");
+  const { drawnCount } = await import("../../ui/js/ringside-flesh.mjs");
   t.mock.method(TextureLoader.prototype, "loadAsync", async () => null);
   t.mock.method(globalThis, "fetch", async (file) => new Response(await readFile("ui/" + file)));
   let tile, template;
@@ -34,7 +35,7 @@ test("close body meshes preserve a sculpted face, rig weights and UV seams acros
     for (let i = n; i < position.count; i++) {
       let sum = 0;
       for (let j = 4 * i; j < 4 * i + 4; j++) {
-        assert.ok(joints.array[j] < actor.rig.joints.length && weights.array[j] >= 0);
+        assert.ok(joints.array[j] < drawnCount && weights.array[j] >= 0);
         sum += weights.array[j];
       }
       assert.ok(Math.abs(sum - 1) < 1e-6);
@@ -95,25 +96,23 @@ test("close body meshes preserve a sculpted face, rig weights and UV seams acros
   }
 });
 
-test("eyes follow the lids through a hit and replay, across all four skin maps", async (t) => {
+test("eyes, lashes and brows follow the lids through a hit and replay, on dark and fair skin", async (t) => {
   const { TextureLoader } = await import("../../ui/vendor/three/three.module.min.js");
   const { wrestler } = await import("../../ui/js/ringside-model.mjs");
   const { stance } = await import("../../ui/js/ringside-pose.mjs");
   t.mock.method(TextureLoader.prototype, "loadAsync", async () => null);
   t.mock.method(globalThis, "fetch", async (file) => new Response(await readFile("ui/" + file)));
   for (const frame of ["male", "female"]) {
-    const tones = [];
     for (const skin of ["#774636", "#edb786"]) {
       const look = { frame, hair: "Crest", build: "Athletic", skin, gear: "#ab3446" };
       const actor = await wrestler({ uid: "RM001", look });
-      const [body, eyes, brows] = actor.body.children;
+      const [body, eyes, lashes, brows] = actor.body.children;
       const surface = body.material.uniforms;
-      assert.equal(actor.rig.bones, surface.bones.value);
-      assert.equal(surface.expression.value, eyes.material.uniforms.expression.value);
-      assert.equal(surface.expression.value, brows.material.uniforms.expression.value);
-      const tone = surface.neckline.value;
-      assert.ok(tone.toArray().every((v) => v > 0 && v <= 1));
-      tones.push(tone.length());
+      assert.equal(actor.drawn.rows, surface.bones.value);
+      const kinds = [eyes, lashes, brows].map(({ material }) => material.uniforms.kind.value);
+      assert.deepEqual(kinds, [3, 7, 6]);
+      for (const { material } of [eyes, lashes, brows])
+        assert.equal(surface.expression.value, material.uniforms.expression.value);
       actor.update(stance(), 0, 0.4);
       const open = surface.expression.value.clone();
       assert.ok(open.x < 0.1);
@@ -124,6 +123,5 @@ test("eyes follow the lids through a hit and replay, across all four skin maps",
       assert.deepEqual(surface.expression.value, open);
       actor.dispose();
     }
-    assert.ok(tones[0] < tones[1], "scoop neckline must follow skin selection");
   }
 });

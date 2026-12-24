@@ -31,7 +31,7 @@ test("a worn belt goes once round the waist, outside the skin and without foldin
     // Skin of the hips and stomach at the belt's own height, arms left out.
     const skin = [];
     for (let i = 0; i < position.count; i++) {
-      const y = position.getY(i) - 0.104 / body.scale.y;
+      const y = position.getY(i) - (geometry.userData.waist - 0.022);
       let trunk = 0;
       for (let j = 0; j < 4; j++) if (joints.getComponent(i, j) < 3) trunk += weights.getComponent(i, j);
       if (Math.abs(y) < 0.045 && trunk > 0.95) skin.push([position.getX(i) * body.scale.x, position.getZ(i)]);
@@ -69,6 +69,30 @@ test("a worn belt goes once round the waist, outside the skin and without foldin
     }
   }
   for (const actor of actors) actor.dispose();
+});
+
+test("the belt has a place on the finer body that a close shot brings in", async (t) => {
+  const { wearBelt } = await import("../../ui/js/ringside-belt.mjs");
+  const { refine } = await import("../../ui/js/ringside-detail.mjs");
+  const actors = await cast(t, looks);
+  for (const actor of actors) {
+    const [skin] = actor.body.children;
+    const plain = skin.geometry;
+    skin.geometry = refine(plain);
+    assert.ok(skin.geometry.attributes.position.count > plain.attributes.position.count);
+    assert.equal(skin.geometry.userData.waist, plain.userData.waist);
+    const { position } = wearBelt(actor, 7, null).geometry.attributes;
+    let low = Infinity,
+      high = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i);
+      assert.ok(Number.isFinite(position.getX(i) + y + position.getZ(i)), "every point of it is somewhere");
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    assert.ok(low > plain.userData.waist - 0.25 && high < plain.userData.waist + 0.25);
+    actor.dispose();
+  }
 });
 
 test("a worn belt moves with the hips and stomach, is lit with its wearer and casts a shadow", async (t) => {

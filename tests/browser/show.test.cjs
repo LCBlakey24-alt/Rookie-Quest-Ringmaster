@@ -178,7 +178,8 @@ test("every part of a wrestler casts a shadow and the skin, boots and gear recei
   const receivers = parts.filter(({ material }) =>
     ["BODY", "BOOTS", "GEAR"].some((name) => material.defines[name]),
   );
-  assert.equal(receivers.length, 3);
+  // Skin, boots, the cloth worn over the skin, and the sash.
+  assert.equal(receivers.length, 4);
   const shadow = { map: new DepthTexture(4, 4), matrix: new Matrix4().makeTranslation(1, 2, 3) };
   actor.light(1, 0.4, shadow);
   for (const { material } of receivers) {

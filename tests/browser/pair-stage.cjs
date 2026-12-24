@@ -152,8 +152,48 @@ async function stage(m, key, form) {
   };
 }
 
+// The bodies as rounded sticks, thinner than they are drawn.
+const parts = [
+  ["trunk", 0, 2, 0.13],
+  ["chest", 2, 3, 0.13],
+  ["head", 3, 4, 0.1],
+  ["arm", 5, 6, 0.05],
+  ["forearm", 6, 7, 0.04],
+  ["arm", 11, 12, 0.05],
+  ["forearm", 12, 13, 0.04],
+  ["thigh", 8, 9, 0.08],
+  ["shin", 9, 10, 0.055],
+  ["thigh", 14, 15, 0.08],
+  ["shin", 15, 16, 0.055],
+];
+function between(p, q, r, s) {
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const d = q.clone().sub(p),
+    e = s.clone().sub(r),
+    f = p.clone().sub(r);
+  const a = d.lengthSq(),
+    b = d.dot(e),
+    c = e.lengthSq(),
+    h = d.dot(f),
+    k = e.dot(f);
+  let u = clamp((b * k - h * c) / Math.max(1e-9, a * c - b * b));
+  const v = clamp((b * u + k) / c);
+  u = clamp((b * v - h) / a);
+  return p.clone().addScaledVector(d, u).distanceTo(r.clone().addScaledVector(e, v));
+}
+function overlap(one, two) {
+  let most = { by: -9 };
+  for (const [a, i, j, r] of parts)
+    for (const [b, k, l, s] of parts) {
+      const by = r + s - between(one[i], one[j], two[k], two[l]);
+      if (by > most.by) most = { by, what: `${a} and ${b}` };
+    }
+  return most;
+}
+
 module.exports = {
   M,
+  AI: window.RingsideAI,
   plain,
   booked,
   beatsOf,
@@ -165,4 +205,6 @@ module.exports = {
   finishStage,
   opposite,
   hz,
+  between,
+  overlap,
 };

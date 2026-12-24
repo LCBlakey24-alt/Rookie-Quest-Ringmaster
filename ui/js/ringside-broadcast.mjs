@@ -172,6 +172,19 @@ export function broadcastShot(beat, u, action, clock = 0) {
       aim: [x + s * 0.32 * low, 1.008 - 0.6 * low, z - 0.12 * low],
     };
   }
+  if (beat.trade) {
+    // Back far enough for the feet, square on to the two of them wherever the
+    // fight has gone, and moving with it.
+    const z = (action[0].z + action[1].z) * 0.5;
+    const line = Math.atan2(action[1].z - action[0].z, Math.abs(action[1].x - action[0].x) + 0.3);
+    const angle =
+      beat.variant * 0.15 + 0.1 * Math.sin(clock * 0.61) - 0.42 * Math.sign(action[1].x - action[0].x) * line;
+    const dist = 5.25;
+    return {
+      from: [x + Math.sin(angle) * dist, 2.32, 0.72 * z + Math.cos(angle) * dist],
+      aim: [x, 0.83, 0.86 * z],
+    };
+  }
   const wide = beat.key === "rebound";
   const follow = wide ? ease(u, 0.403, 0.657) * (1 - ease(u, 0.813, 0.989)) : 0;
   // Wide enough for the run to the ropes, however far off they are.

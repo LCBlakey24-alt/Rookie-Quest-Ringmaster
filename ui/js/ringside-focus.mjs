@@ -244,7 +244,16 @@ export function broadcastFocus(renderer, scene, { look = {}, run = 0, last, roof
     const m = object.material;
     if (!m || prepared.has(m)) return;
     keepMark(m);
-    if (!m.isShaderMaterial) m.onBeforeCompile = m.userData.selfLit ? selfLit : displayColour;
+    if (!m.isShaderMaterial) {
+      const colour = m.userData.selfLit ? selfLit : displayColour,
+        { hook } = m.userData;
+      m.onBeforeCompile = hook
+        ? (shader) => {
+            colour(shader);
+            hook(shader);
+          }
+        : colour;
+    }
     prepared.add(m);
   }
   // followSpot is a world position, radius, and eased light amount,

@@ -36,6 +36,8 @@ export function barricades(
 ) {
   const lit = kind === "screens",
     bare = kind === "rails";
+  // The lit faces, for whatever happens to them.
+  const faces = [];
   // The panels are 21 cm thick with their padded face on the line.
   const middle = wall + 0.1;
   const clear = (x, z) => z > 0 || Math.abs(x) > lane;
@@ -64,7 +66,9 @@ export function barricades(
     if (lit) {
       put(0.12, -0.55, width, 0.74, 0.05, 0x0a0e16);
       const face = 0.149;
-      display(x - sx * face, -0.55, z - sz * face, width, 0.68, angle + Math.PI, along);
+      const lamps = { x: x - sx * face, y: -0.55, z: z - sz * face, width, height: 0.68 };
+      display(lamps.x, lamps.y, lamps.z, width, lamps.height, angle + Math.PI, along);
+      faces.push({ ...lamps, angle: angle + Math.PI, along });
       return;
     }
     if (kind === "printed") {
@@ -107,7 +111,7 @@ export function barricades(
     }
   // Rails run back up beside the ramp, rising with it if it rises. A level aisle
   // has them all the way to the stage, and a runway stands clear of the crowd.
-  if (design?.ramp === "runway") return;
+  if (design?.ramp === "runway") return faces;
   const front = crossing(shape, middle, lane),
     back = pitch ? 10 : 14.2;
   const slope = pitch ? Math.atan(0.735 / (back - front)) : 0,
@@ -148,6 +152,7 @@ export function barricades(
       box(lane * d, height / 2 - 1.03, -front - at, lit ? 0.12 : 0.19, height, 0.084, steel);
     }
   }
+  return faces;
 }
 
 // A camera crew works the foot of the ramp and security faces the crowd at the

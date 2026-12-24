@@ -4,11 +4,13 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "../vendor/three/three.modul
 import { reactToImpact } from "./ringside-ragdoll.mjs";
 import { clearBody, clearKnees } from "./ringside-collision.mjs";
 import { kickContact } from "./ringside-dropkick.mjs";
+import { chargeContact, chargeHold, isCharge } from "./ringside-charge.mjs";
+import { chaseContact, chaseHold, isChase } from "./ringside-chase.mjs";
 import { lineContact } from "./ringside-clothesline.mjs";
 import { fitPinSupport } from "./ringside-canvas.mjs";
 import { fitCover } from "./ringside-pins.mjs";
 import { gripSurface } from "./ringside-hands.mjs";
-import { positions, exchange, poseRig, popFree } from "./ringside-pose.mjs";
+import { positions, exchange, poseRig, popFree, stance } from "./ringside-pose.mjs";
 import { throwPhase } from "./ringside-throws.mjs";
 import { flatBack, isSlam, slamContact, slamHold } from "./ringside-slams.mjs";
 import { pressContact, pressHold } from "./ringside-press.mjs";
@@ -18,6 +20,8 @@ import { chokeContact, chokeHold } from "./ringside-chokeslam.mjs";
 import { headlockContact, headlockHold } from "./ringside-headlock.mjs";
 import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { isOutside, outsideContact } from "./ringside-outside.mjs";
+import { landBlow } from "./ringside-brawl.mjs";
+import { isDown, onTheMat, ownFrame, partLegs } from "./ringside-down.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
 const up = new Vector3(0, 1, 0);
@@ -144,7 +148,7 @@ function separate(a, b, weight = 1) {
 
 // Keep the end of the glove or boot at the surface of its target. Let
 // captured wind-up and follow-through take over away from contact.
-function strike(a, b, dt, type, miss, bodyShot, gapAtImpact) {
+function strike(a, b, dt, type, miss, bodyShot, gapAtImpact, guard = 0) {
   if (type === "knee" || miss) return;
   const loaded = windowAt(dt, -0.46, -0.22, 0.08, 0.43);
   if (!loaded) return;
@@ -167,7 +171,7 @@ function strike(a, b, dt, type, miss, bodyShot, gapAtImpact) {
   const centre = low ? b.waist.clone().lerp(b.chest, bodyShot ? 0.43 : 0.16) : b.head.clone();
   // The heel reaches the front of the abdomen before the knee locks.
   // Tuck the toes clear on approach and fold the knee on the way back.
-  const reach = kick ? (low ? 0.31 : 0.237) : low ? 0.334 : 0.263;
+  const reach = guard + (kick ? (low ? 0.31 : 0.237) : low ? 0.334 : 0.263);
   const retract = kick ? 0.32 * smooth(Math.abs(dt), 0, 0.233) : 0.17 * smooth(Math.abs(dt), 0, 0.103);
   const target = centre.addScaledVector(axis, reach + retract);
   if (kick) target.y -= retract * (low ? 0.56 : 1.08);
@@ -219,6 +223,17 @@ function tie(a, b, w) {
   a.p.roll[1] -= 0.67 * w;
 }
 
+// Sat on the shoulders, the receiver steadies themselves on the lifter's head,
+// between their own knees. The shoulder caps are under the thighs.
+function crown(a, b, i, d, across, w) {
+  const skull = a.head.clone().addScaledVector(up, 0.095);
+  const palm = skull
+    .clone()
+    .addScaledVector(across, d * 0.1)
+    .addScaledVector(up, 0.085);
+  gripSurface(b, 1 - i, palm, skull, 0.1, w);
+}
+
 // A separate pitch keeps a deliberate look up or down from triggering the
 // blink and strain response associated with an impact nod.
 function follow(a, b, w) {
@@ -259,7 +274,7 @@ function carry(a, b, key, t, form) {
     // Non-physical anchors only. Palms meet the waist and move to the outside
     // of the hips for the toss. They let go while the knees come over the
     // head, then take the outside of the thighs on the shoulders and slide
-    // under them on the drive. The receiver's palms ride the shoulder caps.
+    // under them on the drive. The receiver's palms rest on the lifter's head.
     const toss = smooth(t, 0.285, 0.335),
       wrap = smooth(t, 0.372, 0.43),
       drive = smooth(t, 0.47, 0.55);
@@ -284,8 +299,7 @@ function carry(a, b, key, t, form) {
         .addScaledVector(out, 0.112 * b.scale.x * (1 - 0.5 * drive))
         .addScaledVector(up, 0.045 * wrap - 0.11 * drive);
       gripSurface(a, i, flank.lerp(side, toss), waist.lerp(bone, toss), 0.17 - 0.052 * toss, held);
-      const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
-      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, windowAt(t, 0.375, 0.43, 0.514, 0.572));
+      crown(a, b, i, d, across, windowAt(t, 0.375, 0.43, 0.505, 0.572));
     }
   } else if (key === "powerbomb") {
     // Standing headscissors. The arms reach over the bent receiver's back
@@ -296,9 +310,9 @@ function carry(a, b, key, t, form) {
     const seat = smooth(t, 0.395, 0.44),
       drive = smooth(t, 0.47, 0.55);
     // The receiver holds the backs of the lifter's thighs until the flip,
-    // then rides the shoulder caps.
+    // then steadies on the head.
     const hug = windowAt(t, 0.17, 0.25, 0.322, 0.35);
-    const ride = windowAt(t, 0.42, 0.475, 0.514, 0.572);
+    const ride = windowAt(t, 0.42, 0.475, 0.505, 0.572);
     for (const i of [0, 1]) {
       const d = i ? 1 : -1;
       const waist = b.origin.clone().lerp(b.waist, 1.2 - 0.78 * seat);
@@ -356,8 +370,7 @@ function carry(a, b, key, t, form) {
       b.reach(b.p.hands[1 - i], wide, swing);
       // Elbows behind the arms, clear of every line the arms swing through.
       b.p.elbows[1 - i].lerp(new Vector3(d * 0.5, -0.4, -0.9), Math.max(swing, ride));
-      const cap = a.shoulders[i].clone().addScaledVector(up, 0.075 + 0.05 * lifting);
-      gripSurface(b, 1 - i, cap, a.shoulders[i], 0.087, ride);
+      crown(a, b, i, d, across, ride);
     }
   }
 }
@@ -374,6 +387,7 @@ export function activePoses(m, tracks, rigs, frame, M, member = 0, crew) {
   const sample = (f) => pairedPose(m, tracks, rigs, f, M, member);
   const poses = sample(frame);
   reactToImpact(poses, rigs, m, frame, M, sample);
+  partLegs(poses, frame);
   fitCover(poses, rigs, frame, m, M, body);
   fitSubmission(poses, rigs, frame, m, M, body);
   fitPinSupport(poses, rigs, frame, m, M);
@@ -446,10 +460,18 @@ function backBump(poses, frame, m, M) {
 }
 
 function pairedPose(m, tracks, rigs, frame, M, member) {
+  const pair = rigs.map(({ scale }) => scale);
   const sample = (f) =>
-    rigs.map(({ scale }, side) => {
+    pair.map((scale, side) => {
       const rest = positions(m, side, tracks[side], f.t, M, member, scale);
-      return f.beat?.key ? exchange(rest, side, f, M, scale) : rest;
+      if (!f.beat?.key) return rest;
+      const p = exchange(rest, side, { ...ownFrame(f, side), pair }, M, scale);
+      if (isDown(f.beat)) {
+        const pose = (who, at) =>
+          exchange(stance(), who, { ...f, pair, still: true, u: at / f.beat.length }, M, pair[who]);
+        onTheMat(p, side, f, { pair, rigs, pose });
+      }
+      return p;
     });
   const poses = sample(frame);
   contact(poses, rigs, frame, m, M, sample);
@@ -510,11 +532,15 @@ export function contact(poses, rigs, frame, m, M, sample) {
         ? flipHold(beat, u)
         : pressed
           ? pressHold(t)
-          : isOutside(beat)
-            ? windowAt(u, 1.2 * beat.edge, 1.6 * beat.edge, 1 - 1.6 * beat.edge, 1 - 1.1 * beat.edge)
-            : beat?.key === "hold"
-              ? headlockHold(u)
-              : 0;
+          : isChase(beat)
+            ? chaseHold(beat, u)
+            : isCharge(beat)
+              ? chargeHold(beat, u)
+              : isOutside(beat)
+                ? windowAt(u, 1.2 * beat.edge, 1.6 * beat.edge, 1 - 1.6 * beat.edge, 1 - 1.1 * beat.edge)
+                : beat?.key === "hold"
+                  ? headlockHold(u)
+                  : 0;
   separate(a, b, 1 - held);
   if (!beat?.key) {
     const lock = windowAt(t, 4.68, 5.217, 6.16, 6.723);
@@ -532,6 +558,8 @@ export function contact(poses, rigs, frame, m, M, sample) {
   const { offense, key } = beat;
   const lead = actors[offense],
     receiver = actors[1 - offense];
+  if (isChase(beat)) return chaseContact(actors, beat, u);
+  if (isCharge(beat)) return chargeContact(actors, beat, u);
   if (key === "rebound") return lineContact(lead, receiver, frame);
   if (key === "dropkick") return kickContact(lead, receiver, frame);
   if (isOutside(beat)) return outsideContact(lead, receiver, beat, u);
@@ -554,7 +582,16 @@ export function contact(poses, rigs, frame, m, M, sample) {
   } else if (["powerbomb", "suplex"].includes(key)) {
     carry(lead, receiver, key, throwPhase(key, u, beat.length, beat.form), beat.form);
   }
-  for (const [at, side, type, miss] of beat.hits) {
+  for (const [at, side, type, miss, blow] of beat.hits) {
+    if (blow) {
+      const dt = (u - at) * beat.length;
+      const [from, to] = [actors[side], actors[1 - side]];
+      if (landBlow(from, to, dt, type, blow)) continue;
+      // Taken on the arms, it stops short of the face or the ribs.
+      const guard = blow.answer ? 0.1 : 0;
+      strike(from, to, dt, type === "hook" ? "cross" : type, false, type === "hook", null, guard);
+      continue;
+    }
     const impact = { ...frame, u: at, t: t + (at - u) * beat.length };
     const gap = sample && (() => impactGap(sample, rigs, impact, side, type));
     strike(actors[side], actors[1 - side], (u - at) * beat.length, type, miss, key === "body", gap);

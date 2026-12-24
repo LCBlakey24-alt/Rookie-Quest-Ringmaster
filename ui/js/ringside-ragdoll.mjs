@@ -28,9 +28,9 @@ function impact(m, frame, M) {
   }
   const hits = beat ? beat.hits || [] : M.events(m);
   for (let i = hits.length - 1; i >= 0; i--) {
-    const [when, hitter, kind, missed] = hits[i];
+    const [when, hitter, kind, missed, blow] = hits[i];
     const dt = beat ? (u - when) * beat.length : t - when;
-    if (dt < 0 || missed) continue;
+    if (dt < 0 || missed || blow?.answer) continue;
     const duration = kind === "clothesline" ? 0.32 : kind === "jab" ? 0.39 : 0.5;
     if (dt >= duration) return;
     return {
@@ -147,16 +147,29 @@ export function reactToImpact(poses, rigs, m, frame, M, sample) {
   const phase = dt / duration;
   const release = 1 - ease((phase - 0.52) / 0.48);
   const side = down ? beat?.variant || (receiver ? -1 : 1) : kind === "jab" ? 1 : -1;
-  const body = kind === "kick" || kind === "knee" || beat?.key === "body";
+  const blows = !!beat?.trade;
+  const body = kind === "kick" || kind === "knee" || kind === "hook" || (!blows && beat?.key === "body");
   const controlled = kind === "knee" || (down && (!beat || beat.attempt));
-  const power = { jab: 0.62, cross: 1, high: 1.16, kick: 0.91, knee: 0.95, clothesline: 1.1, chop: 0.8 };
+  const power = {
+    jab: 0.62,
+    cross: 1,
+    high: 1.16,
+    kick: 0.91,
+    knee: 0.95,
+    clothesline: 1.1,
+    chop: 0.8,
+    forearm: 1.1,
+    hook: 0.86,
+    low: 0.5,
+  };
   const mass = scale.x * scale.y;
   const force = (power[kind] || 1) * clamp(Math.sqrt(rigs[1 - receiver].scale.x / mass), 0.83, 1.18);
   p.hitReaction = Math.min(1, force * ease(dt / 0.038) * Math.exp(-3.6 * Math.max(0, dt - 0.084))) * release;
 
   // An angular impulse on a damped neck joint. Preserve chin tuck on
   // a back bump. Hits to the body fold forward instead of snapping back.
-  const neck = force * Math.exp(-7.8 * dt) * Math.sin(22 * dt) * release;
+  // In an exchange of blows the pose already takes most of it.
+  const neck = (blows ? 0.4 : 1) * force * Math.exp(-7.8 * dt) * Math.sin(22 * dt) * release;
   p.look += side * neck * (down ? 0.47 : body ? 0.09 : 0.39);
   if (limp?.[receiver] > 0) return;
   // In a sit-out the attacker still has hold of the body.

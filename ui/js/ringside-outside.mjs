@@ -670,11 +670,26 @@ function script() {
 
 // --- the pose --------------------------------------------------------------
 const names = ["yaw", "pitch", "spine", "twist", "nod", "look"];
-function keyed(role, stance, t, scale) {
+// Driven hips first into the side of the ring before they are rolled in: how much
+// further in than the usual way back, and how far that folds them over the edge.
+const driven = track([
+  [12.3, 0, 0],
+  [12.5, -0.09, -0.04],
+  [12.72, -0.37, 0.05],
+  [12.8, -0.27, 0.3],
+  [12.92, -0.04, 0.2],
+  [13.06, 0, 0],
+]);
+function keyed(role, stance, t, scale, share = 0) {
   const [x, z, height, ...turns] = role.root(t);
   const [level] = role.level(t);
   const p = { ...stance(), x, z };
   names.forEach((name, i) => (p[name] = turns[i] ?? 0));
+  if (share) {
+    const [inwards, fold] = driven(t);
+    p.x += share * inwards;
+    p.spine += share * fold;
+  }
   // Heights are given for a full-size wrestler standing on that level.
   p.y = height - level + level / scale.y;
   plant(p, role.boots, t, scale);
@@ -697,10 +712,10 @@ function blend(p, q, w) {
   return p;
 }
 
-function attacker(stance, t, scale) {
+function attacker(stance, t, scale, drive) {
   still = stance;
   const w = smooth(t, 3.86, 4.02) * (1 - smooth(t, exit.until - 0.02, exit.until + 0.14));
-  const p = keyed(script().lead, stance, t, scale);
+  const p = keyed(script().lead, stance, t, scale, 0.4 * drive);
   if (w) blend(p, crossing(stance, scale, Math.max(exit.start, Math.min(exit.until, t))), w);
   // Knees out over the boots in the drop and while bending down.
   const squat = Math.max(span(t, 5.6, 5.76, 5.86, 6.1), 0.7 * span(t, 6.4, 6.7, 7, 7.3));
@@ -715,8 +730,8 @@ function attacker(stance, t, scale) {
   return p;
 }
 
-function opponent(stance, t, scale) {
-  const p = keyed(script().receiver, stance, t, scale);
+function opponent(stance, t, scale, drive) {
+  const p = keyed(script().receiver, stance, t, scale, drive);
   const down = span(t, 3.3, 3.6, 6.6, 7);
   const slump = span(t, 8.75, 9.05, 11.2, 11.5);
   for (const i of [0, 1]) {
@@ -733,7 +748,8 @@ function opponent(stance, t, scale) {
 
 export function outsidePose(stance, beat, leads, u, scale, side) {
   const t = outsideClock(beat, u);
-  const p = leads ? attacker(stance, t, scale) : opponent(stance, t, scale);
+  const drive = beat.apron ? 1 : 0;
+  const p = leads ? attacker(stance, t, scale, drive) : opponent(stance, t, scale, drive);
   // Breathe on the real clock, also while the script holds.
   const breath = Math.sin(3.1 * u * beat.length + side);
   p.spine += 0.018 * breath;

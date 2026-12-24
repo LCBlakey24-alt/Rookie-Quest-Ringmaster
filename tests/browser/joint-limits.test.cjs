@@ -9,7 +9,8 @@ const vm = require("node:vm");
 // way; hips keep their rotation and swing; forearms turn the hand only as far
 // as a real forearm can.
 const window = {};
-vm.runInNewContext(fs.readFileSync("ui/js/ringside-match.js", "utf8"), { window });
+for (const file of ["ai", "match"])
+  vm.runInNewContext(fs.readFileSync(`ui/js/ringside-${file}.js`, "utf8"), { window });
 const M = window.RingsideMatch;
 const match = {
   teams: [
@@ -212,6 +213,53 @@ test("knees and elbows bend one way only, and hips and forearms stay inside thei
         }
       }
   }
+
+  // And the exchanges of blows, rope runs, corner charges and time on the mat of
+  // matches booked with the latest move book.
+  let blows = 0,
+    lying = 0;
+  const runs = new Set(),
+    waits = new Set();
+  for (const [n, pairing] of pairings.entries()) {
+    const rigs = pairing.map(([name, bulk, height]) => {
+      const joints = require("../../assets/ringside/" + name + ".json").map((p) => new Vector3(...p));
+      return { joints, scale: new Vector3(bulk, height, 1), limbs: limbs(joints), hands: hands(joints) };
+    });
+    const workers = ["High flyer", n ? "Brawler" : "Powerhouse"].map((style) => ({
+      style,
+      technique: 62,
+      momentum: 60,
+      morale: 60,
+      fatigue: 30,
+    }));
+    const booked = { ...match, minutes: 18, context: { version: 1, week: 5 + n, workers, moves: 5 } };
+    const program = M.program(booked, true),
+      both = [M.timeline(booked, 0), M.timeline(booked, 1)];
+    for (let k = 17 * 15; k < program.closing * 15; k++) {
+      const frame = program.at(k / 15);
+      if (!frame.beat?.trade && !frame.beat?.chase && !frame.beat?.charge && !frame.beat?.down) continue;
+      if (frame.beat.trade) blows++;
+      if (frame.beat.down) {
+        lying++;
+        waits.add(frame.beat.down.idle?.act ?? "both down");
+      }
+      const way = frame.beat.chase?.pass ?? frame.beat.charge?.way ?? "blows";
+      if (way !== "blows") runs.add(way);
+      inspect(rigs, activePoses(booked, both, rigs, frame, M), `${way} ${n} t=${(k / 15).toFixed(2)}`);
+    }
+  }
+  assert.ok(blows > 1500, "the fixture has plenty of them");
+  assert.deepEqual(
+    [...runs].sort(),
+    ["climb", "crash", "dodge", "drop", "duck", "frog"],
+    "and every way of running the ropes and into the corner",
+  );
+  assert.ok(lying > 3000, "and plenty of time on the mat");
+  assert.deepEqual(
+    [...waits].sort(),
+    ["both down", "breathe", "stalk", "stomp", "taunt"],
+    "whatever the other one does with it",
+  );
 
   const limits = {
     "knee flexion": 0.5,
