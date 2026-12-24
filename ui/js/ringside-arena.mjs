@@ -624,7 +624,7 @@ export function arena(show) {
     camera.updateProjectionMatrix();
     camera.position.set(...view.from);
     camera.lookAt(axis.set(...view.aim));
-    set.adapt(camera, false, false);
+    set.adapt(camera);
     house.dimmed(width === 1280);
     const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
     stands.lift = 1.5;

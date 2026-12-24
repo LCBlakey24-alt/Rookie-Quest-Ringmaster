@@ -11,10 +11,12 @@ const load = async () => ({
 });
 // Somebody standing: every joint on a line from the boots to the head.
 const heights = [1, 1.2, 1.4, 1.55, 1.7, 1.4, 1.15, 0.9, 0.95, 0.5, 0.05, 1.4, 1.15, 0.9, 0.95, 0.5, 0.05];
-const person = (T, x, z) => ({
-  body: { matrixWorld: new T.Matrix4().makeTranslation(x, 0, z) },
-  joint: (i, out) => out.set(0, heights[i], 0),
-});
+function person(T, x, z) {
+  // Moved into place, but not drawn there yet: the fade must not lag a picture behind.
+  const body = new T.Object3D();
+  body.position.set(x, 0, z);
+  return { body, joint: (i, out) => out.set(0, heights[i], 0) };
+}
 function camera(T, from, at) {
   const lens = new T.PerspectiveCamera(35, 16 / 9, 0.1, 60);
   lens.position.set(...from);

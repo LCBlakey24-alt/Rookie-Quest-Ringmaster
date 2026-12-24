@@ -56,7 +56,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       "Singlet",
       "Top and tights",
     ]);
-    const spots = { chest: [372, 245], hair: [366, 84], jaw: [382, 148] };
+    // Chest: plain cloth above the stripe, and bare skin without it.
+    const spots = { chest: [372, 205], hair: [366, 84], jaw: [382, 148] };
     const shown = () => page.waitForSelector('#model[data-scene="3d"]', { timeout: 20000 });
     const hue = (x, y) =>
       page.locator("#model").evaluate(

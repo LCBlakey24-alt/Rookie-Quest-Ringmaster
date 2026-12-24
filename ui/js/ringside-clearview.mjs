@@ -142,6 +142,8 @@ gl_FragColor.a=diffuseColor.a*some;`,
       let n = 0;
       for (const actor of actors) {
         if (n + parts.length > room) break;
+        // Where they are now, not where the last picture had them.
+        actor.body.updateWorldMatrix(true, false);
         for (const part of parts) {
           const [a, b = a] = [part].flat();
           actor
