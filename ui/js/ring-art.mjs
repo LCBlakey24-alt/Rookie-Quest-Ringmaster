@@ -147,7 +147,42 @@ const pattern = (c, brand, inks, box, options) =>
   fillPattern(c, brand.pattern, box, [inks.one, inks.two], options);
 
 // How the panel is set out. Lettering keeps to the clear part of each.
+// The same stains every time.
+const dice = (seed) => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 const layouts = {
+  // No print at all: old cloth, washed out and stained, with the initials sprayed
+  // on through a stencil.
+  sprayed(c, w, h, { brand, inks }) {
+    const random = dice(41);
+    c.fillStyle = "#23252a";
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 130; i++) {
+      const x = random() * w,
+        y = random() * h,
+        r = 14 + 90 * random();
+      const stain = c.createRadialGradient(x, y, 0, x, y, r);
+      const tone = random() < 0.4 ? "#56524b" : "#0d0e11";
+      stain.addColorStop(0, tone + "30");
+      stain.addColorStop(1, tone + "00");
+      c.fillStyle = stain;
+      c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    c.globalAlpha = 0.86;
+    write(c, brand, brand.short, w / 2, h - 46, h - 92, { most: w * 0.4, fill: mix(inks.trim, night, 0.1) });
+    // Paint that missed, and cloth that shows through what did not.
+    for (let i = 0; i < 620; i++) {
+      c.globalAlpha = 0.2 + 0.5 * random();
+      const near = i % 5 === 0;
+      dot(
+        c,
+        w / 2 + (random() - 0.5) * w * (near ? 0.52 : 0.44),
+        random() * h,
+        0.6 + 2.6 * random() ** 3,
+        near ? inks.trim : "#23252a",
+      );
+    }
+    c.globalAlpha = 1;
+  },
   // The name on clear cloth, with the pattern coming in from both ends.
   centre(c, w, h, look) {
     const { brand, inks, under } = look;

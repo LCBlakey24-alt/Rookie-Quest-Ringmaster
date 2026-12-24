@@ -1,10 +1,11 @@
 /*
-  Draws the logos of the ready-made promotions into assets/world/promotions:
+  Draws the logos of the ready-made promotions and the underground leagues into
+  assets/world/promotions:
 
-    node tools/build_world_logos.cjs <folder of fonts> [country…]
+    node tools/build_world_logos.cjs <folder of fonts> [country or league…]
 
   Each logo is the promotion's initials over a plain shape in its two colours.
-  The shapes are drawn here. The lettering is set in open fonts (SIL Open Font
+  A league's looks sprayed on through a stencil. The shapes are drawn here. The lettering is set in open fonts (SIL Open Font
   License) from github.com/google/fonts. The project keeps only a cut-down copy of
   each (assets/fonts, for the game's screens), so put the full .ttf files named in
   FACES in one folder first. Needs Playwright's Chromium.
@@ -17,7 +18,7 @@ const root = path.join(__dirname, ".."),
   [fonts, ...only] = process.argv.slice(2);
 const window = {},
   context = vm.createContext({ window });
-for (const file of ["world-art", "world-shows"])
+for (const file of ["world-art", "world-shows", "underground"])
   vm.runInContext(fs.readFileSync(path.join(root, `ui/js/${file}.js`), "utf8"), context);
 const world = vm.runInContext("RingmasterWorld", context);
 
@@ -44,6 +45,12 @@ const cream = "#f4ecd8",
     EG: "Notable-Regular",
     NG: "BowlbyOne-Regular",
     AE: "StalinistOne-Regular",
+    OMW: "RubikSprayPaint-Regular",
+    LGW: "BigShouldersStencil[opsz,wght]",
+    DEW: "Knewave-Regular",
+    RYW: "SedgwickAveDisplay-Regular",
+    OBW: "HoltwoodOneSC-Regular",
+    NSW: "Frijole-Regular",
   };
 const n = (v) => Math.round(v * 10) / 10;
 const range = (count) => Array.from({ length: count }, (_, i) => i);
@@ -108,6 +115,15 @@ const letters = (text, [x, y, w, h], { fill = cream, rim, block, deep = 14, lean
 };
 const small = (text, y, size, gap, fill = cream, more = "") =>
   `<text x="256" y="${y}" text-anchor="middle" font-family="Inter Display" font-weight="800" font-size="${size}" letter-spacing="${gap}" fill="${fill}" ${more}>${text}</text>`;
+
+// Paint through a stencil on to a rough wall: a wandering edge and bare spots.
+const sprayed = (art) =>
+  `<filter id="rough" x="0" y="0" width="1" height="1">
+    <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="9" result="worn"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="9"/>
+    <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -15 0 0 10.6" result="bare"/>
+    <feComposite in="worn" in2="bare" operator="in"/></filter><g filter="url(#rough)">${art}</g>`;
 
 const wide = "M256 34 452 92V262C452 372 366 446 256 484 146 446 60 372 60 262V92Z";
 const logos = {
@@ -357,6 +373,89 @@ const logos = {
         .join(""),
     ) +
     letters(t, [14, 206, 484, 124], { rim: a, block: dark(a, 0.4) }),
+  // A platform with nothing round it, and somebody's way off it.
+  OMW: (a, b, t) =>
+    sprayed(
+      shape(["256 26", "470 178", "256 330", "42 178"], a) +
+        shape(["256 66", "414 178", "256 290", "98 178"], navy) +
+        shape(["256 92", "376 178", "256 264", "136 178"], b) +
+        range(4)
+          .map(
+            (i) =>
+              `<rect x="${[120, 214, 300, 386][i]}" y="350" width="13" height="${[74, 126, 96, 52][i]}" fill="${a}"/>`,
+          )
+          .join(""),
+    ) + letters(t, [20, 212, 472, 164], { fill: cream, deep: 5, edge: 17 }),
+  LGW: (a, b, t) =>
+    sprayed(
+      regular(256, 256, 244, 8, a, "", 22.5) +
+        regular(256, 256, 210, 8, navy, "", 22.5) +
+        clip(
+          `M${range(8)
+            .map((i) => polar(256, 256, 200, 22.5 + i * 45))
+            .join("L")}Z`,
+          range(26)
+            .map((i) =>
+              line(`M${i * 40 - 512} 0L${i * 40} 512M${i * 40} 0L${i * 40 - 512} 512`, dark(b, 0.45), 6),
+            )
+            .join(""),
+        ) +
+        // A padlock on the gate.
+        line("M218 116V88a38 38 0 0 1 76 0V116", a, 18) +
+        `<rect x="196" y="108" width="120" height="82" rx="8" fill="${a}"/>` +
+        disc(256, 142, 12, navy) +
+        `<rect x="250" y="144" width="12" height="30" fill="${navy}"/>`,
+    ) + letters(t, [30, 212, 452, 172], { fill: cream, deep: 5, edge: 17 }),
+  // The tiles at the side of a pool, with the water long gone from under it.
+  DEW: (a, b, t) =>
+    sprayed(
+      range(25)
+        .map(
+          (i) =>
+            `<rect x="${34 + (i % 5) * 90}" y="${34 + Math.floor(i / 5) * 90}" width="82" height="82" fill="${(i + Math.floor(i / 5)) % 3 ? dark(a, 0.5) : a}"/>`,
+        )
+        .join("") +
+        [404, 444].map((y) => line(`M34 ${y}q37 -34 74 0t74 0 74 0 74 0 74 0 74 0`, b, 15)).join(""),
+    ) + letters(t, [22, 142, 468, 214], { fill: cream, deep: 6, edge: 18 }),
+  // A cog with a tooth gone.
+  RYW: (a, b, t) =>
+    sprayed(
+      range(11)
+        .map(
+          (i) =>
+            `<rect x="222" y="16" width="68" height="100" fill="${a}" transform="rotate(${30 + i * 30} 256 256)"/>`,
+        )
+        .join("") +
+        disc(256, 256, 192, a) +
+        disc(256, 256, 150, navy) +
+        disc(256, 256, 118, dark(b, 0.15)) +
+        disc(256, 256, 84, navy),
+    ) + letters(t, [18, 162, 476, 196], { fill: cream, deep: 6, edge: 18 }),
+  OBW: (a, b, t) =>
+    sprayed(
+      shape(["256 22", "404 96", "474 214", "474 486", "38 486", "38 214", "108 96"], b) +
+        shape(["256 66", "378 126", "434 224", "434 450", "78 450", "78 224", "134 126"], navy) +
+        shape(["256 90", "362 142", "410 228", "102 228", "150 142"], dark(b, 0.3)) +
+        `<rect x="212" y="126" width="88" height="66" fill="${a}"/>` +
+        line("M132 396H380V450H132ZM132 396 380 450M380 396 132 450", a, 13),
+    ) + letters(t, [20, 208, 472, 168], { fill: cream, deep: 6, edge: 17 }),
+  // The gauge on a boiler, well into the red.
+  NSW: (a, b, t) =>
+    sprayed(
+      disc(256, 256, 238, a) +
+        disc(256, 256, 206, navy) +
+        range(13)
+          .map((i) =>
+            line(
+              `M${polar(256, 256, 152, i * 20 - 120)}L${polar(256, 256, 192, i * 20 - 120)}`,
+              i > 8 ? b : a,
+              i % 3 ? 8 : 15,
+            ),
+          )
+          .join("") +
+        line(`M256 256L${polar(256, 256, 176, 88)}`, b, 15) +
+        disc(256, 256, 24, b),
+    ) + letters(t, [18, 218, 476, 150], { fill: cream, deep: 6, edge: 17 }),
 };
 
 (async () => {
@@ -364,17 +463,23 @@ const logos = {
   const wanted = only.map((c) => c.toUpperCase()),
     browser = await chromium.launch(),
     page = await browser.newPage({ viewport: { width: 512, height: 512 }, deviceScaleFactor: 2 });
-  for (const { country, short, logo } of world.promotions) {
-    if (wanted.length && !wanted.includes(country)) continue;
-    const face = fs.readFileSync(path.join(fonts, FACES[country] + ".ttf")).toString("base64"),
-      art = logos[country](...window.RingmasterShows.promotions[country].colours, short);
+  const everyone = [
+    ...world.promotions.map(({ country, short, logo }) => {
+      return { code: country, short, logo, colours: window.RingmasterShows.promotions[country].colours };
+    }),
+    ...Object.values(window.RingmasterUnderground.leagues),
+  ];
+  for (const { code, short, logo, colours } of everyone) {
+    if (wanted.length && !wanted.includes(code)) continue;
+    const face = fs.readFileSync(path.join(fonts, FACES[code] + ".ttf")).toString("base64"),
+      art = logos[code](...colours, short);
     await page.setContent(
-      `<style>@font-face{font-family:Initials;src:url(data:font/ttf;base64,${face})}body{margin:0;background:transparent}.t{font:100px Initials;stroke-linejoin:round}</style><svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">${art}</svg>`,
+      `<style>@font-face{font-family:Initials;src:url(data:font/ttf;base64,${face});font-weight:100 900}body{margin:0;background:transparent}.t{font:900 100px Initials;stroke-linejoin:round}</style><svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">${art}</svg>`,
     );
     await page.evaluate(async () => {
-      await document.fonts.load("100px Initials");
+      await document.fonts.load("900 100px Initials");
       const ink = document.createElement("canvas").getContext("2d");
-      ink.font = "100px Initials";
+      ink.font = "900 100px Initials";
       for (const g of document.querySelectorAll("[data-box]")) {
         const [x, y, w, h] = g.dataset.box.split(",").map(Number),
           m = ink.measureText(g.querySelector("text").textContent),

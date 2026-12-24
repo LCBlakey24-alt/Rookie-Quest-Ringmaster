@@ -12,7 +12,12 @@ import { OPTIONS, productionModuleIds } from "./arena-kit.mjs";
 
 export const floorLevel = -1.02;
 export const sizes = { 16: 0, 18: 0.305, 20: 0.61 };
-export const ring = { size: 16, grow: 0, corner: 0 };
+export const ring = {
+  frame: "ropes",
+  size: 16,
+  grow: 0,
+  corner: 0,
+};
 
 // Straight out to a side, and the whole width of the mat.
 export let ropeLine = 2.44;
@@ -34,8 +39,35 @@ export function ringSize(show) {
   return Math.max(16, ...OPTIONS.filter(({ id, ring }) => ring && ids.includes(id)).map(({ ring }) => ring));
 }
 
+// The octagon some underground leagues fight in, with a corner of it at each end
+// of the X axis, where the ring has its turnbuckles. So whoever goes into the
+// corner of either meets the pads in the same place. Metres from the middle and
+// above the canvas. A real one is wider, with a wall of the same six feet.
+export const cage = {
+  post: pads.out,
+  // The face of the pads round a post.
+  radius: pads.depth / 2,
+  // The wire, and the padded cap that somebody can stand on.
+  top: 1.8,
+  cap: 1.85,
+  // The canvas runs on under the wire to here.
+  deck: pads.out + 0.36,
+};
+// From the middle out to the edge of an eight-sided thing at this heading, with
+// `corner` metres to each of its corners.
+const eighth = Math.PI / 4;
+export const octagon = (heading, corner) => {
+  const across = (((heading % eighth) + eighth) % eighth) - eighth / 2;
+  return (corner * Math.cos(eighth / 2)) / Math.cos(across);
+};
+
+// What stands round the canvas. Ropes, unless the show is held underground: some
+// leagues there have a bare platform, and some a cage.
+export const frameOf = (show) => ["open", "cage"].find((kind) => kind === show?.arena?.frame) ?? "ropes";
+
 // Everything that is measured from the ropes goes by the ring in use.
-export function useRing(size = 16) {
+export function useRing(size = 16, frame = "ropes") {
+  ring.frame = frame;
   const grow = sizes[size] ?? 0,
     corner = grow * Math.SQRT2;
   Object.assign(ring, { size: Object.hasOwn(sizes, size) ? Number(size) : 16, grow, corner });

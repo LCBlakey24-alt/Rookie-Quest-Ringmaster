@@ -12,6 +12,9 @@ const near = { clear: 0.17, full: 0.62 };
 const gap = { none: 0.14, full: 0.5 };
 // A corner goes as one piece, over a wider margin, so it never pulses.
 const corner = { clear: 0.42, full: 1.05 };
+// It goes for a head, a trunk or a thigh behind it. The far hand of somebody with
+// their back on the pads is behind it too, and that is no reason.
+const beyond = { none: 0.45, full: 0.85 };
 // What is left of a rope or a cage wall over a body. A corner goes altogether:
 // even a faint one reads as a turnbuckle lying on the canvas.
 export const left = { rope: 0.16, cage: 0.16 };
@@ -23,6 +26,7 @@ const close = { gone: 1, full: 2.7 };
 // Head, chest, hips, elbows, hands, knees, feet and the middle of each thigh.
 const parts = [4, 2, 0, 6, 12, 7, 13, 9, 15, 10, 16, [8, 9], [14, 15]];
 const room = 4 * parts.length;
+const limb = (i) => [3, 4, 5, 6, 7, 8, 9, 10].includes(i % parts.length);
 
 const smooth = (a, b, x) => {
   const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -54,10 +58,8 @@ export function clearView() {
       to.subVectors(bodies[i], eye);
       const along = to.dot(ray);
       const off = Math.sqrt(Math.max(0, to.lengthSq() - along * along));
-      most = Math.max(
-        most,
-        (1 - smooth(margin.clear, margin.full, off)) * smooth(gap.none, gap.full, along - reach),
-      );
+      const { none, full } = margin === corner && limb(i) ? beyond : gap;
+      most = Math.max(most, (1 - smooth(margin.clear, margin.full, off)) * smooth(none, full, along - reach));
     }
     return most;
   }
@@ -177,7 +179,8 @@ gl_FragColor.a=diffuseColor.a*some;`,
         at.y = y;
         show = Math.min(show, (1 - hides(at, corner)) * inFront(at));
       }
-      posts[i].set(x, z, show);
+      // Only the ropes ask after their post, and there are four of those.
+      posts[i]?.set(x, z, show);
       return show;
     },
   };

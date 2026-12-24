@@ -15,7 +15,8 @@ export const denTier = "school";
 // roof:   the ceiling, or how high the walls go where there is none
 // lamps:  bare lamps as [x, y, z, strength], which also light the walls and floor
 // tone:   the colour of their light
-// sign:   how far in front of the end wall the league's name is painted, and how high
+// sign:   how far in front of the end wall the league's name is painted, how high,
+//         and how large, 1 being letters a metre tall
 // floor:  what the floor is covered with, and `deck` the ramp
 export const dens = {
   warehouse: {
@@ -29,14 +30,15 @@ export const dens = {
       [3.5, 5.2, -3.5, 1],
       [-3.5, 5.2, 3.5, 1],
       [3.5, 5.2, 3.5, 1],
-      [0, 5.2, -10.5, 0.8],
+      [-2.9, 5.2, -10.5, 0.5],
+      [2.9, 5.2, -10.5, 0.5],
       [-8.6, 4.4, -8, 0.35],
       [8.6, 4.4, 5, 0.35],
     ],
     tone: [1, 0.86, 0.66],
     air: [0x080706, 0x14100c],
     deck: "concrete",
-    sign: [0.03, 4.95],
+    sign: [0.03, 5.25, 2],
     level: 0.2,
   },
   carpark: {
@@ -50,14 +52,15 @@ export const dens = {
       [3.6, 5.9, -3.4, 0.95],
       [-3.6, 5.9, 3.4, 0.95],
       [3.6, 5.9, 3.4, 0.95],
-      [0, 5.9, -11.5, 0.75],
+      [-2.9, 5.9, -11.5, 0.46],
+      [2.9, 5.9, -11.5, 0.46],
       [-9.4, 5.9, 0.5, 0.4],
       [9.4, 5.9, -7, 0.4],
     ],
     tone: [0.84, 1, 0.92],
     air: [0x050706, 0x0d1311],
     deck: "concrete",
-    sign: [0.03, 4.85],
+    sign: [0.03, 5.05, 1.85],
     level: 0.17,
   },
   pool: {
@@ -71,14 +74,15 @@ export const dens = {
       [3.6, 5.6, -3.6, 1],
       [-3.6, 5.6, 3.6, 1],
       [3.6, 5.6, 3.6, 1],
-      [0, 5.6, -11, 0.85],
+      [-2.9, 5.6, -11, 0.53],
+      [2.9, 5.6, -11, 0.53],
       [-10.6, 4.6, -3, 0.45],
       [10.6, 4.6, 3, 0.45],
     ],
     tone: [0.88, 0.98, 1],
     air: [0x05080a, 0x0d1518],
     deck: "tiles",
-    sign: [0.03, 5],
+    sign: [0.03, 5.35, 2],
     level: 0.22,
     // The basin: half its width, its far end, and the height of its edge.
     basin: { half: 9.1, back: 9.6, edge: 0.75 },
@@ -99,7 +103,7 @@ export const dens = {
     tone: [1, 0.93, 0.8],
     air: [0x070a14, 0x0d1220],
     deck: "steel",
-    sign: [0.06, 4.9],
+    sign: [0.06, 4.9, 1.35],
     level: 0.16,
     fires: [
       [-5.6, -14.6],
@@ -119,12 +123,13 @@ export const dens = {
       [3.4, 5, -3.4, 0.95],
       [-3.4, 5, 3.4, 0.95],
       [3.4, 5, 3.4, 0.95],
-      [0, 5, -10.8, 0.8],
+      [-2.9, 5, -10.8, 0.5],
+      [2.9, 5, -10.8, 0.5],
     ],
     tone: [1, 0.79, 0.52],
     air: [0x0a0705, 0x17100a],
     deck: "planks",
-    sign: [2.61, 4.34],
+    sign: [0.16, 3.66, 0.95],
     level: 0.19,
   },
   boiler: {
@@ -138,14 +143,15 @@ export const dens = {
       [3.6, 5.3, -3.6, 1],
       [-3.6, 5.3, 3.6, 1],
       [3.6, 5.3, 3.6, 1],
-      [0, 5.3, -11, 0.8],
+      [-2.9, 5.3, -11, 0.5],
+      [2.9, 5.3, -11, 0.5],
       [-9.6, 2.6, -4, 0.45],
       [9.6, 2.6, 4, 0.45],
     ],
     tone: [1, 0.7, 0.42],
     air: [0x090504, 0x180d08],
     deck: "steel",
-    sign: [0.03, 5.05],
+    sign: [0.03, 5.4, 1.9],
     level: 0.17,
   },
 };
@@ -162,6 +168,9 @@ export const lookOfDen = (base, { tone, air, open }) => ({
   feature: null,
   roofing: null,
   uplight: 0.4,
+  // There are no show lights to turn the hall another colour. It is only what
+  // comes out of the doorway.
+  wash: 0.3,
 });
 
 // The place a show has, or null for a show in a proper building.

@@ -58,7 +58,7 @@ test("a show from before there was a choice has the smallest ring", async (t) =>
   assert.equal(ringSize(small), 16);
   useRing(20);
   useRing();
-  assert.deepEqual({ ...ring }, { size: 16, grow: 0, corner: 0 });
+  assert.deepEqual({ ...ring }, { frame: "ropes", size: 16, grow: 0, corner: 0 });
 });
 
 // Both skeletons through an exchange, at the same moments in every size. The

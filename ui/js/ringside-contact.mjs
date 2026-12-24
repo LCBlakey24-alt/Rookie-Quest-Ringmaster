@@ -22,6 +22,7 @@ import { flipContact, flipHold, isFlip } from "./ringside-flips.mjs";
 import { isOutside, outsideContact } from "./ringside-outside.mjs";
 import { landBlow } from "./ringside-brawl.mjs";
 import { isDown, onTheMat, ownFrame, partLegs } from "./ringside-down.mjs";
+import { insideCage } from "./ringside-cage.mjs";
 import { afterBell, finalePoses } from "./ringside-finale.mjs";
 
 const up = new Vector3(0, 1, 0);
@@ -391,6 +392,7 @@ export function activePoses(m, tracks, rigs, frame, M, member = 0, crew) {
   fitCover(poses, rigs, frame, m, M, body);
   fitSubmission(poses, rigs, frame, m, M, body);
   fitPinSupport(poses, rigs, frame, m, M);
+  if (frame.beat) insideCage(poses, rigs);
   return poses;
 }
 

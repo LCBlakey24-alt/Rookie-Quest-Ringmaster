@@ -152,6 +152,16 @@
     },
     corner(ctx, { kind } = {}) {
       const start = ctx.currentTime;
+      if (kind === "wire") {
+        // Chain link: the thump of the frame, then the mesh rattling itself still.
+        tone(ctx, { start, freq: 96, to: 48, length: 0.2, gain: 0.22 });
+        for (let i = 0; i < 7; i++)
+          noise(ctx, {
+            start: start + 0.055 * i + 0.012 * (i % 3), length: 0.05, gain: 0.26 * 0.72 ** i,
+            low: 1500 + 170 * (i % 4), high: 6200, swell: 0.002,
+          });
+        return;
+      }
       const grip = kind === "grip", pad = kind === "pad", release = kind === "release";
       // Muted vinyl, a low post resonance, then an unloaded strand
       // ringing longer and higher as the wrestler leaves the corner.

@@ -36,6 +36,17 @@ export const brands = Object.freeze({
   NG: company("LWE", "local", 0.84, 0, "sound", "split", "main"),
   AE: company("GWA", "touring", 0.7, 0, "lattice", "plate", "black"),
 });
+// The underground leagues (underground.js). Nothing of theirs is printed. The
+// initials are sprayed on whatever there is, and a pattern is for the title card.
+export const leagues = Object.freeze({
+  OMW: company("OMW", "local", 1, 0, "steps", "sprayed", "black"),
+  LGW: company("LGW", "local", 1.1, 0, "hazard", "sprayed", "black"),
+  DEW: company("DEW", "local", 1, 0, "waves", "sprayed", "dark"),
+  RYW: company("RYW", "local", 1.1, 0, "iron", "sprayed", "dark"),
+  OBW: company("OBW", "local", 0.86, 0, "masonry", "sprayed", "darksecond"),
+  NSW: company("NSW", "local", 0.82, 0, "lattice", "sprayed", "black"),
+});
+const looks = Object.freeze({ ...brands, ...leagues });
 const plain = company("", "touring", 1, 0.2, "pinstripe", "centre", "navy");
 
 // Lettering and pictures are fetched once and kept.
@@ -60,7 +71,8 @@ const picture = (url) =>
   });
 const fontOf = (code) =>
   once("font:" + code, async () => {
-    const file = code.length > 2 ? "events/" + code : code.toLowerCase();
+    // An event's is under its id, like "us-first".
+    const file = code.includes("-") ? "events/" + code : code.toLowerCase();
     const face = new FontFace("Ringmaster " + code, `url("${at(`fonts/${file}.woff2`)}")`);
     document.fonts.add(await face.load());
     return face;
@@ -68,7 +80,7 @@ const fontOf = (code) =>
 const logoOf = (code) => at(`world/promotions/${code.toLowerCase()}.webp`);
 
 const known = (show) =>
-  typeof show?.brand === "string" && Object.hasOwn(brands, show.brand) ? show.brand : null;
+  typeof show?.brand === "string" && Object.hasOwn(looks, show.brand) ? show.brand : null;
 
 // Fetch what a show is printed with. The show goes ahead in plain lettering if
 // any of it cannot be had, and after four seconds without it.
@@ -86,7 +98,7 @@ export async function loadBrand(show) {
 // pattern and the cloth of the ring are the event's, and `event` has the rest.
 export function brandOf(show) {
   const code = known(show),
-    look = code ? brands[code] : plain;
+    look = code ? looks[code] : plain;
   const name = String(show?.promotion || show?.name || "Ringmaster"),
     short = initials(name);
   const id = code ? eventOf(show) : null,

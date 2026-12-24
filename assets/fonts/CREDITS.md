@@ -29,6 +29,17 @@ use in a game that is sold, as long as the fonts themselves are not sold on thei
 | `ng.woff2` | BowlbyOne | Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk), with Reserved Font Names "Bowlby" "Bowlby One" and "Bowlby One SC". This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL |
 | `ae.woff2` | StalinistOne | Copyright (c) 2009-2011, Alexey Maslov, Jovanny Lemonad (lemonad@jovanny.ru), with Reserved Font Name 'Stalinist' |
 
+## The underground leagues
+
+| File | Made from | Copyright |
+| --- | --- | --- |
+| `omw.woff2` | RubikSprayPaint | Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered) |
+| `lgw.woff2` | BigShouldersStencil | Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders) |
+| `dew.woff2` | Knewave | Copyright (c) 2011 by Tyler Finck. All rights reserved. |
+| `ryw.woff2` | SedgwickAveDisplay | Copyright 2017 The Sedgwick Ave Project Authors (https://github.com/googlefonts/sedgwickave) |
+| `obw.woff2` | HoltwoodOneSC | Copyright 2011 The Holtwood Project Authors (https://github.com/googlefonts/HoltwoodFont) |
+| `nsw.woff2` | Frijole | Copyright (c) 2011 by Font Diner, Inc DBA Sideshow (diner@fontdiner.com) with Reseved Font Name "Frijole" |
+
 ## The pay-per-views
 
 Each has only the letters of its own title.

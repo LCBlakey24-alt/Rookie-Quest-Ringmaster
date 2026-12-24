@@ -119,7 +119,7 @@
       };
       const mod = await import("./show-opening.mjs").catch(() => null);
       await mod?.loadBrand(show);
-      const hall = "../assets/world/arenas/" + (venueTier || "hall") + ".webp";
+      const hall = "../assets/world/arenas/" + (show.arena?.place || venueTier || "hall") + ".webp";
       return (titles ??=
         mod?.opening({ ...show, venueTier, special }, M.billed(card, roster), {
           image: draw.image,
@@ -301,7 +301,7 @@
         sample.label = sample.coverStyle === "press" ? "Tired cover" : "Leg hook";
       }
       if (use3D && m.move === "aerial" && !M.decision(m) && sample.t >= 17 && sample.t < 18.54)
-        sample.label = "Climbing the ropes";
+        sample.label = m.frame === "cage" ? "Climbing the cage" : "Climbing the ropes";
       draw(m, sample.t, index, list.length, sample, use3D);
       const scene = canvas.dataset.scene;
       if (use3D && scene === "cards") {

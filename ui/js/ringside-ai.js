@@ -5,6 +5,7 @@
   const limit = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
   const sides = [0, 1];
 
+  // `frame` and `concrete` only come with the shows held underground.
   function context(value, size) {
     if (
       value?.version !== 1 ||
@@ -56,7 +57,13 @@
   const ropes = /cage|hardcore|no dq/i;
   const special = /ladder|battle royal|squash/i;
 
-  function chooseMove(actor, opponent, chaining, recent, progress, intensity, random, book, last) {
+  // The underground rings. One has no ropes and no posts, so there is nothing to
+  // run off and nothing to stop anybody going over the edge. The other is a cage:
+  // nobody leaves it, and its wall gives nobody back their speed.
+  const frames = ["open", "cage"];
+  const roped = (m) => !frames.includes(m.frame);
+
+  function chooseMove(actor, opponent, chaining, recent, progress, intensity, random, book, last, without) {
     const previous = recent.at(-1);
     const { kind, energy } = actor;
     const options = [];
@@ -67,6 +74,7 @@
       if (progress < 0.14 && lifts.includes(key)) continue;
       // A run leaves them on the wrong side of the ring for what comes after.
       if (book >= 5 && last && key === "rebound") continue;
+      if (key === without) continue;
       let w = move.styles.includes(kind) ? 4.8 : 1;
       // Running the ropes is what flyers do, once the fifth book has the moves.
       if (book >= 5 && key === "rebound" && kind === "air") w = 4.8;
@@ -97,7 +105,7 @@
   function spill(m, count, middle, seconds) {
     if (!(m.context.moves >= 4) || m.tags || m.cage || special.test(m.format) || /cage/i.test(m.format))
       return -1;
-    if (spell.slots * seconds < spell.seconds) return -1;
+    if (m.frame === "cage" || spell.slots * seconds < spell.seconds) return -1;
     let seed = 2166136261;
     for (const ch of ["outside", m.context.week, m.index, m.format, ...m.teams.flat().map((a) => a.uid)].join(
       "|",
@@ -107,7 +115,8 @@
     draw();
     const brawlers = m.context.workers.filter((w) => discipline(w.style) === "brawl").length;
     const chance = /hardcore|no dq|falls count|last man/i.test(m.format) ? 0.9 : 0.34 + 0.24 * brawlers;
-    if (draw() >= chance) return -1;
+    // With no ropes in the way it is hardly ever that nobody goes off the edge.
+    if (draw() >= (m.frame === "open" ? 0.94 : chance)) return -1;
     const at = Math.round(count * (0.3 + 0.38 * draw()));
     // Clear of the reset in the middle on both sides.
     const free = (i) => i >= 2 && i + spell.slots < count && (i + spell.slots < middle || i > middle);
@@ -131,7 +140,7 @@
     const legal = (member) => sides.map((side) => people[side * m.teams[side].length + member]);
     const squash = /squash/i.test(m.format) && m.winner >= 0;
     const canPin = !special.test(m.format) && !/submission only|last man standing/i.test(m.format);
-    const canBreak = !special.test(m.format) && !m.cage && !ropes.test(m.format);
+    const canBreak = !special.test(m.format) && !m.cage && !ropes.test(m.format) && roped(m);
     const beats = [],
       recent = [];
     let run = 0,
@@ -227,6 +236,7 @@
           random,
           m.context.moves,
           i === middle - 1 || i === count - 1,
+          m.frame === "open" ? "rebound" : null,
         );
       }
       if (key === "dropkick") airborne = false;
@@ -251,7 +261,10 @@
         // workload, injury risk and the effects of the booked effort.
         const drain = ((slots * seconds) / 60) * (0.036 * intensity * load * (1.16 - w.technique * 0.0032));
         const recover = rest ? (side === lead ? 0.0038 : 0.0018) : 0;
-        w.energy = limit(w.energy - drain + recover, 0.015, 1);
+        // Bare concrete, or the wall of a cage, takes more out of them.
+        const hard = side !== lead && m.concrete && key === "outside" ? 0.07 : 0;
+        const wire = side !== lead && m.frame === "cage" && key === "rebound" ? 0.035 : 0;
+        w.energy = limit(w.energy - drain + recover - hard - wire, 0.015, 1);
       }
       const ai = {
         phase,
@@ -375,6 +388,8 @@
     // Not where a partner is waiting on the apron.
     const roam = m.tags ? 1 : random();
     let to = roam < 0.3 ? "ropes" : roam < 0.5 ? "corner" : "middle";
+    if (m.frame === "open") to = "middle";
+    else if (m.frame === "cage" && to === "ropes") to = "corner";
     if (key === "counter") {
       // The one who had the upper hand throws first and misses with the big one.
       const opener = from(["jab", "jab cross", "forearm", "hook"]);
@@ -458,10 +473,12 @@
       seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     random();
-    if (random() >= 0.42) return null;
+    // In a cage there are no ropes to run off, so it is always the wall.
+    const walled = m.frame === "cage";
+    if (random() >= 0.42 && !walled) return null;
     const w = m.context.workers[offense * m.teams[offense].length + member];
     const kind = discipline(w.style);
-    const spring = (kind === "air" || kind === "show") && ai.energy[offense] > 0.3;
+    const spring = !walled && (kind === "air" || kind === "show") && ai.energy[offense] > 0.3;
     const way = random() < (ai.swing ? 0.3 : 0.58) ? "crash" : spring && random() < 0.8 ? "climb" : "dodge";
     return { way, seed: seed % 9973 };
   }
@@ -494,6 +511,9 @@
       toll = toll.map(
         (n, side) => 0.93 * n + 0.17 * level[side] + (side === beaten && heavyHands.has(key) ? 0.06 : 0),
       );
+      // They come back in off the concrete slower than off the mats.
+      if (m.concrete && key === "outside") toll[beaten] += 0.2;
+      if (m.frame === "cage" && key === "rebound") toll[beaten] += 0.05;
       if (!fall) return null;
       return {
         hurt,
@@ -549,10 +569,12 @@
   };
   // An exchange of blows is called as it goes. Only what turns it gets a line,
   // and each stays up long enough to read.
+  // What they call the post and its pads, and the way to say somebody is up against it.
+  const post = (m) => (m.frame === "cage" ? ["cage", "against the cage"] : ["corner", "in the corner"]);
   function tradeCall(m, b, u, who, rival, named) {
     const { hits, trade, length, offense, ai } = b;
     const name = (side) => (side === ai.lead ? who : rival);
-    const place = trade.to === "corner" ? "corner" : "ropes";
+    const place = trade.to === "corner" ? post(m)[0] : "ropes";
     let line = null,
       since = -9;
     const say = (at, text, sure) => {
@@ -572,7 +594,7 @@
           true,
         );
       else if (held)
-        say(at, `${by} unloads on ${on} ${trade.to === "corner" ? "in the corner" : "against the ropes"}.`);
+        say(at, `${by} unloads on ${on} ${trade.to === "corner" ? post(m)[1] : "against the ropes"}.`);
       else if (answer === "slip") say(at, on + (named ? ` slips the ${spoken[type]}.` : " slips it."));
       else if (answer) say(at, `${on} covers up and takes it on the arms.`);
       else if (before && before[1] !== side)
@@ -624,15 +646,24 @@
         : rival + " reaches the rope and forces a break.";
     if (key === "outside") {
       const [line, first] = b.hits.map(([f]) => f);
-      if (u < line) return rival + " is backed up to the ropes. " + who + " charges.";
-      if (u < line + 1.6 / b.length)
-        return who + (named ? " clotheslines " : " sends ") + rival + " over the top rope!";
+      const open = m.frame === "open";
+      if (u < line) return `${rival} is backed up to the ${open ? "edge" : "ropes"}. ` + who + " charges.";
+      if (u < line + (open ? 0.92 : 1.6) / b.length)
+        return (
+          who +
+          (named ? " clotheslines " : " sends ") +
+          rival +
+          (open ? " off the ring!" : " over the top rope!")
+        );
+      // There is nothing down there to break the fall.
+      if (m.concrete && u < line + 3.2 / b.length) return rival + " lands on bare concrete!";
       if (u < line + 3.4 / b.length) return who + " goes out after " + rival + ".";
       const count = b.count && u * b.length - b.count.start;
       if (u < b.wall)
         return b.count ? "Both are outside. The referee starts to count." : "They are fighting at ringside.";
-      if (u < first) return who + " throws " + rival + " into the barricade!";
-      if (u < b.hits[2][0] + 1.3 / b.length) return who + " lights up " + rival + " against the barricade.";
+      const wall = m.concrete ? "fence" : "barricade";
+      if (u < first) return who + " throws " + rival + ` into the ${wall}!`;
+      if (u < b.hits[2][0] + 1.3 / b.length) return who + " lights up " + rival + ` against the ${wall}.`;
       if (b.count && count < b.count.every * b.count.last)
         return who + " rolls " + rival + " back in ahead of the count.";
       return b.count
@@ -694,22 +725,25 @@
       const t = (u - b.hits[0][0]) * b.length,
         { way } = b.charge;
       const own = way === "crash";
+      const caged = m.frame === "cage";
       if (t >= 0)
         return own
           ? who +
               (named
-                ? ` lays ${rival} out with a clothesline on the way out of the corner.`
+                ? ` lays ${rival} out with a clothesline ${caged ? "off the cage" : "on the way out of the corner"}.`
                 : ` lays ${rival} out!`)
           : who +
               (named
                 ? ` is waiting, and cuts ${rival} down with a clothesline.`
                 : ` was waiting for ${rival}!`);
       if (t >= -1.72)
-        return own ? `${who} crushes ${rival} in the corner!` : `Nobody home! ${rival} hits the pads.`;
+        return own
+          ? `${who} crushes ${rival} ${post(m)[1]}!`
+          : `Nobody home! ${rival} hits the ${caged ? "steel" : "pads"}.`;
       if (way === "climb" && t >= -2.45) return `${who} goes up and over ${rival}!`;
       if (t >= -2.75) return own ? `${who} goes in after ${rival}.` : `${rival} comes charging in.`;
       if (t >= -4.3)
-        return own ? `${who} sends ${rival} into the corner.` : `${rival} sends ${who} into the corner.`;
+        return (own ? `${who} sends ${rival}` : `${rival} sends ${who}`) + ` into the ${post(m)[0]}.`;
     }
     // These say what is happening from the first contact, before the general lines.
     const left = (b.landing - u) * b.length;
@@ -914,7 +948,10 @@
               : (lead ? a : z) + " taps out!";
       else if (t >= 20.25) line = "A heavy landing shakes the ring.";
       else if (m.move === "aerial" && t >= 16.7)
-        line = who + (t >= 19.155 ? " dives from the top rope!" : " heads for the top rope.");
+        line =
+          m.frame === "cage"
+            ? who + (t >= 19.155 ? " dives off the top of the cage!" : " climbs the cage.")
+            : who + (t >= 19.155 ? " dives from the top rope!" : " heads for the top rope.");
       else if (m.move === "power" && t >= 17.6) line = who + " muscles " + (lead ? a : z) + " overhead.";
       else if (m.move === "kick" && t >= 19.65) line = who + " lands the high kick!";
       // The same moments without the name of the move.

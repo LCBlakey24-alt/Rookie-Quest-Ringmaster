@@ -187,6 +187,23 @@ Each size of venue has a choice of building. Pick one on the booking board under
 
 The first entrance opens on the whole building for 1.6 seconds before the camera drops to the stage. `ringside-rooms.mjs` holds the looks, `ringside-ceilings.mjs` the roofs and `arena-layout.js` the list on the booking board.
 
+### Underground places
+
+The six [underground leagues](WORLD_SHOWS.md#underground-leagues) fight where nobody else wants to be. None of these can be booked in a career.
+
+| Place | What is in it |
+| --- | --- |
+| **Empty warehouse** | Brick walls, high windows, a loading door |
+| **Underground car park** | Bare concrete under a low roof, columns, striped bumpers |
+| **Drained swimming pool** | The ring stands in the empty tiled basin, with people along the edge above it |
+| **Scrapyard** | Open air at night, stacked containers, crushed cars, a crane and fires in drums |
+| **Old barn** | Boards and beams, straw bales and strings of small lamps |
+| **Boiler house** | Rusty plate walls, pipes along them and old boilers |
+
+All six have bare lamps, concrete slabs round the ring, a plain ramp from a door, standing crowds and a rusty fence. The fence goes up both sides of the ramp and round the barrier, so nobody gets in or out. There is no stage or screen, and the entrance colours only reach the walls faintly.
+
+`den-plan.mjs` has the sizes, lamps and colours and `ringside-den.mjs` builds them. With software rendering, a match in the boiler house's cage took 674 ms a frame on the Broadcast camera, against 649 ms for the same match in a theatre.
+
 ### The stadium
 
 The stadium is the place for one special event a season. Book it on the dashboard with **Take it to the stadium**. It has 20,000 seats at $30, costs $200,000 to hire and takes $50,000 of that when you confirm. Up to popularity 55 it draws no more people than the arena would, so a small promotion loses heavily. The crowd then grows with popularity. The question before you confirm gives the forecast for both buildings.
@@ -1062,6 +1079,26 @@ Known limits: every fight at ringside is this one, or its mirror image over the 
 
 `tests/browser/ringside-fight.test.cjs` checks which matches have one, that nothing else changes, the count, the floor, apron and barricade, planted boots, each blow, clear heads, shuffled seeks and both cameras for four build pairings from both corners. With the server running, `node tests/browser/ringside-fight.cjs` books one from the management screens and checks every camera, the captions, the still cards and that nothing is saved.
 
+### Fights underground
+
+Two of the [underground leagues](WORLD_SHOWS.md#underground-leagues) have a ring with no ropes, two have an octagon with a cage, and two have an ordinary old ring. Concrete is all round every one of them. On **Watch world shows**, pick **Underground**, then **RYW Written Off** or **NSW Nobody Leaves**, and watch in **Full match**.
+
+| Ring | What is different |
+| --- | --- |
+| **No ropes** | A bare platform of boards with the canvas nailed over it. Nobody can run the ropes, hang on to them or reach for them to break a hold, so fights stay in the middle until somebody goes off the edge. They fall back over it, land flat on the concrete and are followed down. The rest is the [fight at ringside](#fight-at-ringside), against the fence. It happens in nearly every match. |
+| **Eight sides and a cage** | Wire between eight padded posts, 1.85 metres high. A whip across the ring ends at the wall, which gives a little and does not send anybody back. The charge that follows lands, or crashes into the wire when the other one slips out. An exchange of blows can end with a back against a post. Nobody leaves, and there are no rope breaks. |
+| **Off the top of the cage** | A flyer's finish goes up the wire on to the top of a post, stands there and dives, 45 cm higher than from the top turnbuckle. |
+
+**It takes more out of them.** Somebody thrown off on to concrete, or driven into the cage, loses more energy than from the same thing in a padded ring and [lies there longer](#time-on-the-mat). The winner, the length of the match and the way it ends stay as they were booked.
+
+**Nobody goes through the wire.** The moves were made for ropes, which bend. Where a back, an elbow or a hand would pass the wire or a post, `ringside-cage.mjs` straightens the body and folds the arm until it does not.
+
+**What the cage is based on.** The best-known octagon is about 30 feet across, with a fence just under six feet high and padding on the posts and the top rail, on a platform four feet up. Ours is smaller, 6.6 metres between opposite posts, because the moves were made for the 16-foot ring. The measurements come from [Wikipedia](https://en.wikipedia.org/wiki/Mixed_martial_arts_cage) and [Dimensions.com](https://dimensions.com/element/ufc-octagon).
+
+`ringside-platform.mjs` builds the platform, the cage and its gates. `tests/browser/underground-fights.test.cjs` checks that nothing needing ropes happens without them, in the action or the commentary; that nobody's body or feet cross the open edge before they are thrown off it; the fall, the landing and the way back; that no joint goes through the wire or a post in an exchange of blows or a charge; the climb and the dive; that the length and the bell are unchanged; and that a seek gives the same picture.
+
+Known limits. Nobody climbs the cage in the middle of a match, only for the finish, and nobody fights on top of it. There is one way off the open platform, over the same two edges. A shoulder presses up to 3 cm into the foam of a post. The referee's hand reaches over the open edge when a pin is close to it. A cage match booked in a career still has the old square cage on the ring. All of this was checked in headless software WebGL, not on a graphics card, and nobody has listened to the new sound of the wire.
+
 ### Boards that break
 
 An electronic barricade, apron or ring post is a screen, and a body thrown into it leaves a mark. The first hard hits crack that section: the picture runs on behind the cracks, a little out of place, with some lamps dead. More hits on the same section break it: there is a hole with the circuit boards behind it, small pieces fly and lie on the floor, and a few sparks go out. **It stays that way for the rest of the card.** What breaks in the first match is still broken in the main event, and a cracked section is easier to finish off. In **World shows**, watch **Drums of War** from the first match.
@@ -1318,7 +1355,7 @@ python3 tools/pack_motion.py "$motion"
 
 This is a browser prototype. The wrestlers use two body meshes, shaped to each wrestler, with a shared selection of heads, skins, haircuts and outfits. Portrait uploads stay on the cards. The automatic model is an approximation and does not reconstruct faces from photos.
 
-Venues share the same ramp alignment, and a ring has [one of three sizes](#the-ring). Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
+Venues share the same ramp alignment, and a ring has [one of three sizes](#the-ring). Only [underground](#fights-underground) is there one without ropes or with eight sides. Different shows change the branding. The long program uses a finite set of exchanges, strike combinations and counters. Pacing and attacks repeat in longer matches. It shares the opening and three finish families with highlights. Ring ropes respond to proximity, turnbuckle loading and timed impacts. The ring does not solve arbitrary collisions or change match outcomes. Hands, hair and ropes can still intersect. Feet can slide, especially on climbs and through falls. Wrestlers favour a landing for a few seconds, with no lasting effect on how they move. Camera choices include views behind posts and ropes. The audience uses simpler meshes in the back rows. The show lighting casts shadows on the wrestlers alone, from one lamp, and darkens other contacts from the depth buffer. The broadcast starts paused with reduced motion. Slow devices can switch to a 640 × 360 ring layer during playback. Pausing restores 1280 × 720. Hardware acceleration is strongly recommended.
 
 ### What the 3D view still lacks
 

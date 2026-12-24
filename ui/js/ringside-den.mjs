@@ -787,7 +787,7 @@ const places = {
         );
       }
     }
-    for (const lamp of plan.lamps.slice(0, 5)) pendant(set, lamp, roof - 0.85);
+    for (const lamp of plan.lamps.slice(0, 6)) pendant(set, lamp, roof - 0.85);
     // A roller shutter, up as far as it goes.
     shutter(set, front, 0x8c9490);
     for (const [x, z, many, yaw] of [
@@ -933,7 +933,7 @@ const places = {
             });
         box("wall", d * (half - 0.14), (roof + edge) / 2, z + 1.8, 0.3, roof - edge, 0.5, { tint: 0xe6ecea });
       }
-    for (const lamp of plan.lamps.slice(0, 5)) pendant(set, lamp, roof, 0x52686c);
+    for (const lamp of plan.lamps.slice(0, 6)) pendant(set, lamp, roof, 0x52686c);
   },
   yard(set, plan, flare) {
     const { quad, box, bar } = set;
@@ -1101,8 +1101,8 @@ const places = {
       box("planks", 0, eaves + 0.06, z, 2 * half, 0.24, 0.2, { tint: timber });
       bar("planks", [0, eaves + 0.1, z], [0, roof - 0.1, z], 0.09, timber, { sides: 4 });
     }
-    // The board over the way in, hung on the first beam.
-    box("planks", 0, eaves + 0.12, front + 2.56, 5.3, 1.35, 0.06, { tint: 0x6d543e });
+    // The board across the top of the way in. Any higher and a beam hides it.
+    box("planks", 0, 3.66, front + 0.1, 4, 0.8, 0.08, { tint: 0x4a3626 });
     // Bulbs on a wire from beam to beam.
     for (const x of [-5.4, 5.4])
       for (let z = front + 2.4; z < back - 4; z += 3.9) {
@@ -1115,7 +1115,7 @@ const places = {
           last = at;
         }
       }
-    for (const lamp of plan.lamps.slice(0, 5)) pendant(set, lamp, eaves, 0x5a3d2a);
+    for (const lamp of plan.lamps.slice(0, 6)) pendant(set, lamp, eaves, 0x5a3d2a);
     // Bales, stacked where nobody stands.
     const bale = (x, y, z, yaw) => {
       box("straw", x, ground + 0.22 + y * 0.44, z, 1.05, 0.43, 0.52, { yaw, cell: 0.6 });
@@ -1215,7 +1215,7 @@ const places = {
     }
     for (let z = -14; z < back; z += 4.6)
       box("plain", 0, roof - 0.2, z, 2 * half, 0.38, 0.2, { tint: 0x5d4536, faces: "yzZ" });
-    for (const lamp of plan.lamps.slice(0, 5)) pendant(set, lamp, roof, 0x5b3423);
+    for (const lamp of plan.lamps.slice(0, 6)) pendant(set, lamp, roof, 0x5b3423);
     shutter(set, front, 0x9a7d68);
   },
 };
@@ -1378,9 +1378,9 @@ function table({ box }, room) {
 }
 
 // The league's name on the wall over the door, through a stencil.
-function stencil(scene, show, brand, front, y) {
-  const wide = 5,
-    tall = 1.25;
+function stencil(scene, show, brand, front, y, size = 1) {
+  const wide = 5 * size,
+    tall = 1.25 * size;
   const map = surface(1024, 256, (c, w, h) => {
     const colour = show.colour || "#d8d2c4";
     c.textAlign = "center";
@@ -1471,7 +1471,7 @@ export function den(scene, show, room) {
     if (strength > 0.5 || !plan.open) flare(x, y, z, 1.1 + 1.3 * strength);
   set.finish(scene, { wire: wireMaterial(true) });
   const brand = brandOf(show);
-  stencil(scene, show, brand, plan.front + plan.sign[0], plan.sign[1]);
+  stencil(scene, show, brand, plan.front + plan.sign[0], ...plan.sign.slice(1));
   const glow = halos(scene, lights);
   glow.base.value.setRGB(...plan.tone);
   // The light in the passage, which takes the colour of whoever is walking in.

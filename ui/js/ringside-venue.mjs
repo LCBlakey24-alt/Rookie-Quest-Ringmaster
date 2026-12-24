@@ -5,7 +5,7 @@ import { portal } from "./ringside-portal.mjs";
 import { productionModuleIds } from "./arena-kit.mjs";
 import { inSection, seating, spectators, standers, standRow } from "./ringside-crowd.mjs";
 import { barricade, barricadeFor, facing, reach, wall as usualWall, wallFor } from "./hall-plan.mjs";
-import { ringSize, sizes, useRing } from "./ring-plan.mjs";
+import { frameOf, ringSize, sizes, useRing } from "./ring-plan.mjs";
 import { barricades, ringside } from "./ringside-barricade.mjs";
 import { grandstands, wallSpots } from "./ringside-bowl.mjs";
 import { hasArt, printBarrier } from "./ring-art.mjs";
@@ -1594,7 +1594,7 @@ function denRoom(show) {
 }
 
 export function venue(scene, show) {
-  useRing(ringSize(show));
+  useRing(ringSize(show), frameOf(show));
   const room = roomFor(show);
   if (room.place) return den(scene, show, room);
   const { tier, rows, trim } = room;

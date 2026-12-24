@@ -15,9 +15,20 @@ import { broadcastShot } from "./ringside-broadcast.mjs";
 import { postCovers, postScreens, sideScreens } from "./ringside-ledring.mjs";
 import { breakage } from "./ringside-cracks.mjs";
 import { loadBrand } from "./show-brands.mjs";
-import { ringKit, stairSpots } from "./ringside-ring.mjs";
+import { boardedSides, cageWalls, gateSteps } from "./ringside-platform.mjs";
+import { flight, ringKit, stairSpots } from "./ringside-ring.mjs";
 import { useFloorPlan } from "./hall-plan.mjs";
-import { apronEdge, pads, post, ring as plan, ringSize, ropeLine, useRing } from "./ring-plan.mjs";
+import {
+  apronEdge,
+  cage as cageRing,
+  frameOf,
+  pads,
+  post,
+  ring as plan,
+  ringSize,
+  ropeLine,
+  useRing,
+} from "./ring-plan.mjs";
 import { afterBell, dejected, finaleShot, onTable } from "./ringside-finale.mjs";
 import { beltArt, looseBelt, wearBelt } from "./ringside-belt.mjs";
 import { walkoutWear, wearJacket } from "./ringside-jacket.mjs";
@@ -195,9 +206,18 @@ function ring(scene, show, hall) {
   add(...kit.mats, 0, 0, 0);
   // Narrower than the skirt by its inward swing, so the cloth never enters it,
   // and low enough that the deepest dent in the canvas never reaches it.
-  const top = -deepest - 0.04;
-  box(hang.base * 2, top + 1.023, hang.base * 2, base, 0, (top - 1.023) / 2, 0, Math.PI / 4);
-  const skirt = apronCloth(kit.apron, add);
+  const top = -deepest - 0.04,
+    { frame } = plan;
+  if (frame === "cage")
+    add(
+      new T.CylinderGeometry(cageRing.deck - 0.1, cageRing.deck - 0.1, top + 1.023, 8),
+      base,
+      0,
+      (top - 1.023) / 2,
+      0,
+    );
+  else box(hang.base * 2, top + 1.023, hang.base * 2, base, 0, (top - 1.023) / 2, 0, Math.PI / 4);
+  const skirt = kit.apron ? apronCloth(kit.apron, add) : boardedSides(show, add, frame === "cage" ? 8 : 4);
   // Ropes, corners and the cage make way for the wrestlers behind them.
   const view = clearView();
   const strands = kit.ropes.map((material) => view.strands(material));
@@ -211,7 +231,18 @@ function ring(scene, show, hall) {
       hardware[i].parts.push(part);
     });
   }
-  for (let i = 0; i < 4; i++) {
+  // The octagon has eight posts of its own, and a bare platform none.
+  if (frame === "cage")
+    cageWalls({
+      add,
+      stand(i, mesh) {
+        hardware[i] ??= { column: mesh, parts: [] };
+        stand(i, mesh);
+      },
+      wall: view.wall,
+      ...kit.cage,
+    });
+  for (let i = 0; i < 4 && frame === "ropes"; i++) {
     const angle = (i * Math.PI) / 2,
       x = Math.sin(angle),
       z = Math.cos(angle),
@@ -252,7 +283,8 @@ function ring(scene, show, hall) {
       rope.add(new T.Mesh(rope.geometry, faint));
     });
   }
-  for (const { x, z, a } of stairSpots()) add(...kit.stairs, x, -1.02, z, a).name = "Ring steps";
+  const steps = frame === "cage" ? gateSteps(flight.deep) : stairSpots();
+  for (const { x, z, a } of steps) add(...kit.stairs, x, -1.02, z, a).name = "Ring steps";
   return {
     fence,
     cloth,
@@ -269,7 +301,12 @@ function ring(scene, show, hall) {
       view.look(camera, actors);
       hardware.forEach(({ column, parts }, i) => {
         const { x, z } = column.getWorldPosition(spot);
-        const show = view.corner(i, x, z, fence.visible ? cageTop : post.top);
+        const show = view.corner(
+          i,
+          x,
+          z,
+          fence.visible ? cageTop : frame === "cage" ? cageRing.cap : post.top,
+        );
         for (const part of parts) {
           part.visible = show > 0.02;
           part.material.blendAlpha = show;
@@ -302,8 +339,15 @@ function direct(camera, m, t, action, c, M, style, { screenTop, room }, away) {
     const rise = ease(t, 17.2, 18.58);
     camera.near = 0.075;
     camera.updateProjectionMatrix();
-    camera.position.set(side * (plan.corner + 2.18 - 0.34 * rise), 1.71 + 0.64 * rise, 4.22);
-    camera.lookAt(side * (plan.corner + 2.54 + 0.53 * rise), 0.95 + 1.09 * rise, 0);
+    // The wall of a cage takes them higher than the top turnbuckle.
+    // They are up there sooner too, so the camera goes ahead of them.
+    const more = plan.frame === "cage" ? (cageRing.cap - 1.403) * ease(t, 17, 17.7) : 0;
+    camera.position.set(
+      side * (plan.corner + 2.18 - 0.34 * rise),
+      1.71 + 0.64 * rise + 0.6 * more,
+      4.22 + 1.1 * more,
+    );
+    camera.lookAt(side * (plan.corner + 2.54 + 0.53 * rise), 0.95 + 1.09 * rise + 1.1 * more, 0);
     return true;
   }
   let angle = 0.24 + 0.078 * Math.sin(0.73 * t),
@@ -485,7 +529,7 @@ export function arena(show) {
     turn: eighth,
   });
   if (posts) set.dress(posts);
-  else if (set.cover) set.dress(postCovers(platform, set.cover(), 0x141a26));
+  else if (set.cover && plan.frame === "ropes") set.dress(postCovers(platform, set.cover(), 0x141a26));
   scene.background = hall.background;
   scene.fog = hall.fog;
   const shadows = contactShadows(scene);
@@ -544,7 +588,7 @@ export function arena(show) {
       set.cloth,
     ]);
     if (id !== generation) return false;
-    useRing(ringSize(show));
+    useRing(ringSize(show), frameOf(show));
     screens();
     for (const belt of belts) {
       platform.remove(belt.body);
@@ -585,7 +629,7 @@ export function arena(show) {
     return true;
   }
   function setUp(screen) {
-    useRing(ringSize(show));
+    useRing(ringSize(show), frameOf(show));
     useFloorPlan(house.room);
     useRamp(house.room.design.ramp);
     const width = screen.dataset.quality === "half" ? 640 : 1280;
@@ -606,6 +650,7 @@ export function arena(show) {
     screen.dataset.floor = house.room.design.floor ?? "house";
     screen.dataset.beams = house.room.design.beams;
     screen.dataset.ringSize = plan.size;
+    screen.dataset.ringFrame = plan.frame;
     screen.dataset.ringside = (house.room.wall - apronEdge).toFixed(1);
     screen.dataset.ringSponsor = set.sponsor;
     screen.dataset.ringStyle = show.arena?.ring ?? "house";
@@ -655,7 +700,7 @@ export function arena(show) {
     camera.lookAt(axis.set(...view.aim));
     set.adapt(camera);
     house.dimmed(width === 1280);
-    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
+    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0, house.look.wash);
     stands.lift = 1.5;
     film(camera, 20, width, 0, null, stands, hall);
     c.drawImage(canvas, 0, 0, 1280, 720);
@@ -697,7 +742,7 @@ export function arena(show) {
     camera.lookAt(axis.set(...view.aim));
     set.adapt(camera);
     house.dimmed(width === 1280);
-    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0);
+    const stands = standsLight(house.look.beam, cue, allowShake ? s : 0, house.look.wash);
     stands.lift = view.light * (1 + 0.35 * glow);
     film(camera, 20, width, 0, null, stands, hall);
     c.drawImage(canvas, 0, 0, 1280, 720);
@@ -1046,7 +1091,7 @@ export function arena(show) {
     }
     house.dimmed(lights);
     // The stands take the entrance and the winner's colour with the stage.
-    const stands = standsLight(house.look.beam, cue, allowShake ? clock : 0);
+    const stands = standsLight(house.look.beam, cue, allowShake ? clock : 0, house.look.wash);
     stands.lift = opened;
     film(
       camera,
