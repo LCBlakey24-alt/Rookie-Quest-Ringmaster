@@ -36,6 +36,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         S.setRoster(roster);
       }, mode);
       await go("campaign_dashboard");
+      if (await p.locator("#hqTabs").isVisible()) await click('[data-screen-tab="calendar"]');
       p.once("dialog", (d) => d.accept());
       await click('[data-special="4"]');
       await p.waitForSelector("#calendarRows [data-special]", { state: "detached" });

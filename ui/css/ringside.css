@@ -211,3 +211,26 @@
     flex: 1 1 auto;
   }
 }
+
+/* Fit the spectator viewport to its available landscape height. The match
+   canvas gives space to the full controls, not the other way around. */
+@media (min-width: 640px) and (orientation: landscape) {
+  body.tv-mode:has(#ringside[open]) { zoom: 1; }
+  #ringside[open] {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: minmax(0,1fr) auto auto auto;
+    width: min(94vw,1440px);
+    height: 94dvh;
+    max-height: 94dvh;
+    max-width: 94vw;
+    min-width: 0;
+  }
+  #ringside[open] canvas, #ringside[open] canvas[data-scene="3d"], #ringside[open][data-practice] canvas {
+    width: 100%; height: 100%; min-height: 0; max-height: none; object-fit: contain;
+  }
+  #ringside[open] .playbar { min-width: 0; padding: 6px 10px; }
+  #ringside[open] .playbar select { max-width: 100%; min-width: 0; }
+  #ringside[open] #viewStatus { padding: 4px 10px; }
+  #ringside[open][data-practice] { grid-template-rows: minmax(0,1fr) auto auto; }
+}
