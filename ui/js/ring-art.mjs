@@ -416,7 +416,8 @@ function ends(c, w, h, id, style, { field, shade, ink, trim }) {
   }
 }
 
-export function printSponsor(c, w, h, sponsor) {
+// `sewn` is for cloth, which has welts and eyelets. A screen shows the same artwork without.
+export function printSponsor(c, w, h, sponsor, sewn = true) {
   const inks = apronInks(sponsor.colour);
   const [face, style] = settings[sponsor.id];
   const font = faces[face];
@@ -428,7 +429,7 @@ export function printSponsor(c, w, h, sponsor) {
   c.fillStyle = fill;
   c.fillRect(0, 0, w, h);
   ends(c, w, h, sponsor.id, style, inks);
-  welts(c, w, h, inks.trim);
+  if (sewn) welts(c, w, h, inks.trim);
   c.textAlign = "center";
   const name = sponsor.name.toUpperCase();
   // The largest size that fits, squeezing the letters by a tenth at most.

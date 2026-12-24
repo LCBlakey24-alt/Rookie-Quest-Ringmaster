@@ -4,9 +4,12 @@
 // and the long ribbons on the bell table, the ringside and the stands.
 import * as T from "../vendor/three/three.module.min.js";
 import { skirt } from "./ringside-apron.mjs";
+import { postScreen } from "./ringside-ledring.mjs";
 import { designFor, entranceColour } from "./ringside-stagefx.mjs";
+import { panel, printSponsor } from "./ring-art.mjs";
 import { graphics } from "./show-graphics.mjs";
 import { takenBy } from "./show-reel.mjs";
+import { printLoop, printPostSponsor } from "./sponsor-prints.mjs";
 
 // The picture on each shape, in pixels. A ribbon runs end to end.
 export const shapes = {
@@ -22,6 +25,8 @@ export const shapes = {
   // The show's own artwork for the wall behind the scenery. It stands still.
   home: [1024, 576],
 };
+// How fast a name runs along the side of the ring, in metres a second.
+export const running = 0.42;
 // Pictures move on this many times a second, whatever the display does.
 export const rate = 30;
 
@@ -55,18 +60,20 @@ export async function portraitOf(uid, wait = 2500) {
 // feed's alpha like every self-lit surface, so the house lights spare it.
 export function screenMaterial(
   map,
-  { level = 1, size = [6, 3], pitch = 0.02, ribbon = false, cabinets = [1, 1] } = {},
+  { level = 1, size = [6, 3], pitch = 0.02, ribbon = false, cabinets = [1, 1], run } = {},
 ) {
   const material = new T.ShaderMaterial({
     uniforms: {
       map: { value: map },
+      // Where along a running picture the screen starts, and how much of it that shows.
+      run: run ?? { value: new T.Vector2(0, 1) },
       level: { value: level },
       size: { value: new T.Vector2(...size) },
       pitch: { value: pitch },
       cabinets: { value: new T.Vector2(...cabinets) },
     },
     defines: ribbon ? { RIBBON: 1 } : {},
-    vertexShader: `uniform vec2 size;
+    vertexShader: `uniform vec2 size,run;
       #ifdef RIBBON
         attribute float along;
       #endif
@@ -79,6 +86,8 @@ export function screenMaterial(
       #ifdef RIBBON
         // Boards in a row carry one message along the whole of it.
         at.x=(along+uv.x*face.x)/(face.y*16.);
+      #else
+        at.x=run.x+uv.x*run.y;
       #endif
       gl_Position=projectionMatrix*modelViewMatrix*p;}`,
     fragmentShader: `uniform sampler2D map;uniform float level,pitch;uniform vec2 cabinets,size;varying vec2 at,metres;void main(){
@@ -127,8 +136,49 @@ export function videoFeed(show, { motion = false } = {}) {
     last = "";
     return map;
   }
+  // The picture on a side of the ring or a post that has one of its own: a sponsor's
+  // name running along it or standing still, or the show's title held on one picture.
+  // Those with the same picture share it. Drawn once: a running name moves by where on
+  // its picture the screen starts, so a seek and playback agree.
+  const sides = new Map();
+  function side({ brand, face }, shape = "apron") {
+    const runs = Boolean(brand) && face === "scroll" && motion,
+      key = `${shape}/${brand?.id ?? ""}/${runs}`;
+    if (sides.has(key)) return sides.get(key);
+    const canvas = document.createElement("canvas"),
+      c = canvas.getContext("2d"),
+      [long, tall] = shape === "post" ? [10 * postScreen.wide, postScreen.wide] : [skirt.width, skirt.drop],
+      high = brand && !runs ? (shape === "post" ? 208 : panel.height) : shapes[shape][1];
+    if (runs) printLoop(canvas, high, brand);
+    else {
+      canvas.width = Math.round((high * long) / tall);
+      canvas.height = high;
+      if (!brand)
+        graphics(show, null, { motion: false }).paint(c, canvas.width, high, { card: "title", s: 0 }, shape);
+      else if (shape === "post") printPostSponsor(c, canvas.width, high, brand);
+      else printSponsor(c, canvas.width, high, brand, false);
+    }
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.NoColorSpace;
+    map.anisotropy = 4;
+    // A post is taller than one length of its picture, which then starts again.
+    if (runs || shape === "post") map.wrapS = T.RepeatWrapping;
+    const loop = (canvas.width / canvas.height) * tall;
+    const one = {
+      map,
+      run: { value: new T.Vector2(0, runs ? long / loop : 1) },
+      lap: runs ? loop / running : 0,
+    };
+    sides.set(key, one);
+    return one;
+  }
   return {
     screen,
+    side,
+    // Where the running names are at this moment of the show.
+    move(t) {
+      for (const { run, lap } of sides.values()) if (lap) run.value.x = (((t / lap) % 1) + 1) % 1;
+    },
     get shapes() {
       return Object.keys(screens);
     },
@@ -178,7 +228,7 @@ export function videoFeed(show, { motion = false } = {}) {
       }
     },
     dispose() {
-      for (const { map } of Object.values(screens)) map.dispose();
+      for (const { map } of [...Object.values(screens), ...sides.values()]) map.dispose();
     },
   };
 }

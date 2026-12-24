@@ -36,12 +36,17 @@
       <label for="apron-art">Apron artwork</label><select id="apron-art">
         <option value="">Your promotion on every side</option>
       </select>
-      <p class="small-print">A sponsor takes every other side. In a match the artwork comes from the ring sponsor on the booking board.</p>
+      <p class="small-print">A sponsor takes every other side. At a show, each side's sponsor comes from the booking board.</p>
       <h2>Sponsors on the ring</h2>
-      <p class="small-print">Any brand can go anywhere, on a ring of any shape. Pick one, then a place: the middle, a corner, a side of the mat, a side of the apron or a corner's pads. Pick the place again to clear it.</p>
+      <p class="small-print">Any brand can go anywhere, on a ring of any shape. Pick one, then a place: the middle, a corner, a side of the mat, a side of the apron, a corner's pads or a ring post. Pick the place again to clear it.</p>
       <div class="spot-picture"><canvas id="ring-plan" width="720" height="720" role="img" aria-label="The ring from above"></canvas></div>
       <div id="ring-spots"></div>
       <button type="button" id="clear-spots" class="secondary">Clear every place</button>
+      <section id="ring-screens" hidden>
+        <h2>Screens on the ring</h2>
+        <p class="small-print">Each side and post can scroll its sponsor's name, hold it still, or have it in print. This preview shows one moment of a scrolling name.</p>
+        <div id="ring-screen-list"></div>
+      </section>
       <h2>Equipment modules</h2>
       <div id="parts"></div>
       <div class="estimate"><span>Estimated hire / show</span><strong id="cost">$0</strong></div>

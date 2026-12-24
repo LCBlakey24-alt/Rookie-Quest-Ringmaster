@@ -81,15 +81,16 @@ stretched. Older reports with these banners now show the wrestlers on replay as
 well.
 
 **Electronic ring aprons** put a screen along each side of the ring in place of
-the cloth. There is a face at each end and the name between them. If the ring's
-name is sold, the sponsor gets a turn on the screens during the match in place
-of the printed cloth, and the on-air credit stays.
+the cloth. There is a face at each end and the name between them. A side that is
+[sold to a sponsor](RINGSIDE.md#ring-apron-artwork) shows that sponsor instead,
+scrolling or still, and any side can go back to printed cloth.
 
 **Electronic ring posts** put a screen on the outside of all four posts, from the
-floor to the top. Names and faces run up them.
+floor to the top. Names and faces run up them. Each post can have
+[its own sponsor](RINGSIDE.md#ring-posts-one-at-a-time), scrolling, still or in print.
 
-A brand that [buys the posts or the barricade](RINGSIDE.md#sponsors-at-ringside) gets a turn on
-those screens too.
+A brand that [buys the barricade](RINGSIDE.md#sponsors-at-ringside) gets a turn on
+its screens.
 
 A show without electronic posts has printed covers on them, or bare steel posts
 if it is a small company.

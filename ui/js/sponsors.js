@@ -3,8 +3,8 @@
 
   A sponsor can present one segment ("this match is presented by...") or buy a
   place at ringside for the night (see PLACES). You can put anybody you like on
-  the ring; for the other places the brands come to you, with a few offers each
-  week. Nothing is paid when a deal is chosen: the money is worked out once, at
+  any side of the ring and any of its posts; for the other places the brands come
+  to you, with a few offers each week. One of those can be for every post at once. Nothing is paid when a deal is chosen: the money is worked out once, at
   settlement, from the crowd that actually came and what actually happened.
   Every brand here is invented for the game. Sponsors remember how their deals
   went (see RELATION).
@@ -19,13 +19,32 @@
   // and how the report puts it. The mat's two sponsors start in the middle and in
   // the corners, and the show can move them (see ring-spots.mjs).
   const PLACES = Object.freeze({
-    ring: Object.freeze({ name: "Name on the ring", where: "the ring", pays: 2, said: "had its name on the ring" }),
+    ring: Object.freeze({ name: "Ring apron", where: "the ring", pays: 2, said: "had its name on the ring" }),
     mat: Object.freeze({ name: "Mat: main sponsor", where: "the mat", pays: 1.5, said: "had its logo on the mat" }),
     corners: Object.freeze({ name: "Mat: second sponsor", where: "the mat (second sponsor)", pays: 0.8, said: "had its logo on the mat as its second sponsor" }),
     barricade: Object.freeze({ name: "Barricade", where: "the barricade", pays: 1.2, said: "had its name round the barricade" }),
     posts: Object.freeze({ name: "Ring posts", where: "the ring posts", pays: 0.6, said: "had its name on the ring posts" }),
     pads: Object.freeze({ name: "Corner pads", where: "the corner pads", pays: 0.6, said: "had its logo on the corner pads" }),
     replay: Object.freeze({ name: "Replays", where: "the replays", pays: 0.5, said: "brought the replays to the viewers" }),
+  });
+  // What is sold one at a time: the sides of the ring and its posts. Both are numbered
+  // from above and clockwise from the side by the stage, and listed here in the order
+  // the main camera sees them best. `pays` is for that many of them, against presenting
+  // one segment: each one more shows the same name to the same people, so it is worth
+  // less than the last. `usual` are the ones a deal from before that had.
+  const PARTS = Object.freeze({
+    ring: Object.freeze({
+      list: Object.freeze([3, 1, 2, 4]),
+      usual: Object.freeze([1, 3]),
+      pays: Object.freeze([0, 1.2, 2, 2.6, 3]),
+      said: Object.freeze(["", "one side", "two sides", "three sides", "every side"].map((n) => n && `${n} of the ring`)),
+    }),
+    posts: Object.freeze({
+      list: Object.freeze([3, 2, 1, 4]),
+      usual: Object.freeze([1, 2, 3, 4]),
+      pays: Object.freeze([0, 0.2, 0.36, 0.5, 0.6]),
+      said: Object.freeze(["", "one ring post", "two ring posts", "three ring posts", "every ring post"]),
+    }),
   });
   // What brands ask for of their own accord. The ring is yours to sell.
   const ASKED = Object.freeze(Object.keys(PLACES).filter((place) => place !== "ring"));
@@ -188,16 +207,44 @@
   function read() {
     const saved = State.readJson(State.STORAGE_KEYS.sponsors, null);
     const map = (value) => (value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {});
-    return { ring: map(saved?.ring), deals: map(saved?.deals) };
+    return { ring: map(saved?.ring), posts: map(saved?.posts), deals: map(saved?.deals) };
   }
-  const ringFor = (week) => byId(read().ring[week]);
+  // One ID for every part a deal used to have.
+  const usual = (place, id) => (typeof id === "string" && id ? Object.fromEntries(PARTS[place].usual.map((n) => [n, id])) : {});
+  const parted = (saved) => (saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {});
+  // The IDs on the sides of the ring or on its posts, from a save, as { n: id }. A
+  // brand that took the offer for the posts has every one that wasn't sold on its own.
+  const idsOn = (state, place, week) =>
+    place === "ring"
+      ? typeof state.ring[week] === "string" ? usual("ring", state.ring[week]) : { ...parted(state.ring[week]) }
+      : { ...usual("posts", parted(state.deals[week]).posts), ...parted(state.posts[week]) };
+  const branded = (place, ids) => Object.fromEntries(PARTS[place].list.map((n) => [n, byId(ids[n])]).filter(([, sponsor]) => sponsor));
+  // Who has which on a date, as { n: brand }.
+  const parts = (week, place) => branded(place, idsOn(read(), place, week));
 
-  // Everything sold at ringside for a date, as { place: brand }.
-  function sold(week) {
-    const { ring, deals } = read(),
-      accepted = deals[week] && typeof deals[week] === "object" ? deals[week] : {};
-    return brands({ ...Object.fromEntries(ASKED.map((place) => [place, accepted[place]])), ring: ring[week] });
+  // Everything sold at ringside for a date, one entry for each brand and place:
+  // [{ place, sponsor, parts }], in the order of PLACES. Only the ring and its posts
+  // have parts, and a brand has one deal for all of its own.
+  function deals(week) {
+    const accepted = brands(parted(read().deals[week]));
+    return Object.keys(PLACES).flatMap((place) => {
+      if (!PARTS[place]) return accepted[place] ? [{ place, sponsor: accepted[place] }] : [];
+      const has = parts(week, place);
+      return [...new Set(PARTS[place].list.map((n) => has[n]).filter(Boolean))].map((sponsor) => ({
+        place,
+        sponsor,
+        parts: Object.keys(has).map(Number).filter((n) => has[n] === sponsor),
+      }));
+    });
   }
+  // The same as { place: brand }, with the ring and its posts under the brand the main
+  // camera sees best.
+  function sold(week) {
+    const out = {};
+    for (const { place, sponsor } of deals(week)) out[place] ??= sponsor;
+    return out;
+  }
+  const ringFor = (week) => sold(week).ring ?? null;
   // The brands of a { place: id } map, in the order of PLACES. A place nobody
   // bought, or whose brand is no longer on the list, is left out.
   const brands = (ids) =>
@@ -206,15 +253,16 @@
         .map((place) => [place, typeof ids?.[place] === "string" ? byId(ids[place]) : null])
         .filter(([, sponsor]) => sponsor),
     );
-  // A deal can be written as the ring sponsor's ID alone, as { place: id } or as { place: brand }.
-  const idsOf = (places) =>
-    typeof places === "string"
-      ? places ? { ring: places } : {}
-      : Object.fromEntries(
-          Object.keys(PLACES)
-            .map((place) => [place, places?.[place]?.id ?? places?.[place]])
-            .filter(([, id]) => id),
-        );
+  // What was sold can be written as deals() has it, as the ring sponsor's ID alone, as
+  // { place: id } or as { place: brand }. Gives [{ place, id, parts }].
+  const listed = (places) =>
+    Array.isArray(places)
+      ? places.map(({ place, sponsor, parts }) => ({ place, id: sponsor.id, parts }))
+      : typeof places === "string"
+        ? places ? [{ place: "ring", id: places }] : []
+        : Object.keys(PLACES)
+            .map((place) => ({ place, id: places?.[place]?.id ?? places?.[place] }))
+            .filter(({ id }) => id);
 
   // Who was where at a settled show, as { place: brand }, from what the show saved.
   const placed = (settled) =>
@@ -222,6 +270,16 @@
       Object.fromEntries((Array.isArray(settled?.lines) ? settled.lines : []).map((line) => [line?.placement, line?.sponsorId]).reverse()),
     );
   const onRing = (settled) => placed(settled).ring ?? null;
+  // Who had which side of the ring, or which post, at a settled show, as { n: brand }.
+  // A show from before they were sold one by one has none, and gives null.
+  function partsOf(settled, place) {
+    const lines = (Array.isArray(settled?.lines) ? settled.lines : []).filter(
+      (line) => line?.placement === place && Array.isArray(line.parts),
+    );
+    return lines.length
+      ? branded(place, Object.fromEntries(lines.flatMap(({ parts, sponsorId }) => parts.map((n) => [n, sponsorId]))))
+      : null;
+  }
 
   function checkDate(week) {
     if (week < State.getWeek() || State.getShowHistory().some((show) => Number(show.week) === week))
@@ -259,7 +317,7 @@
   // the order of PLACES: [{ place, sponsor, accepted }]. A deal already made stays
   // on the list whatever has happened to the company since.
   function atRingside(date) {
-    const deals = sold(date.week),
+    const deals = brands(parted(read().deals[date.week])),
       asking = new Map(offers(date).map(({ place, sponsor }) => [place, sponsor]));
     return ASKED.map((place) => ({ place, sponsor: deals[place] ?? asking.get(place), accepted: Boolean(deals[place]) })).filter(
       ({ sponsor }) => sponsor,
@@ -275,35 +333,59 @@
       throw new Error("That offer is not on the table for this date.");
     const state = read(),
       { [place]: _, ...rest } = state.deals[week] ?? {};
+    // The offer is for every post, whoever had one before.
+    if (id && place === "posts") delete state.posts[week];
     state.deals[week] = id ? { ...rest, [place]: id } : rest;
     if (!Object.keys(state.deals[week]).length) delete state.deals[week];
     State.writeJson(State.STORAGE_KEYS.sponsors, state);
     return sold(week);
   }
 
-  // Puts a sponsor's name on the ring for a date that has not run, or clears it with "".
-  function setRing(week, id) {
+  // Sells sides of the ring or posts for a date that has not run, as { n: id }. One
+  // with "" goes back to your own show, and one that isn't named stays as it is.
+  function setParts(week, place, change) {
     week = Number(week);
     checkDate(week);
-    if (id && !byId(id)) throw new Error("Choose a sponsor on the list.");
-    if (id && !available().some((s) => s.id === id))
-      throw new Error(refusal(byId(id), `${byId(id).name} will not work with a promotion your size yet.`));
-    const state = read();
-    if (id) state.ring[week] = id;
-    else delete state.ring[week];
+    const state = read(),
+      { list } = PARTS[place],
+      ids = idsOn(state, place, week);
+    for (const [n, id] of Object.entries(change)) {
+      if (!list.includes(Number(n))) throw new Error(place === "ring" ? "The ring has four sides." : "The ring has four posts.");
+      if (id && !byId(id)) throw new Error("Choose a sponsor on the list.");
+      if (id && !available().some((s) => s.id === id))
+        throw new Error(refusal(byId(id), `${byId(id).name} will not work with a promotion your size yet.`));
+      ids[n] = id;
+    }
+    // Whoever took the offer for the posts keeps it for as long as they have one left.
+    const { posts: whole, ...rest } = parted(state.deals[week]),
+      kept = place === "posts" && whole && list.some((n) => ids[n] === whole) ? whole : "";
+    if (place === "posts" && whole && !kept) {
+      if (Object.keys(rest).length) state.deals[week] = rest;
+      else delete state.deals[week];
+    }
+    const own = Object.entries(ids).filter(([, id]) => (kept ? id !== kept : id));
+    if (own.length) state[place][week] = Object.fromEntries(own);
+    else delete state[place][week];
     State.writeJson(State.STORAGE_KEYS.sponsors, state);
+    return parts(week, place);
+  }
+  // Gives one sponsor the two sides a ring sponsor usually has, or clears the ring with "".
+  function setRing(week, id) {
+    setParts(week, "ring", Object.fromEntries(PARTS.ring.list.map((n) => [n, PARTS.ring.usual.includes(n) ? id : ""])));
     return ringFor(week);
   }
 
   // Why a card's sponsor deals cannot run as booked. `places` is what was sold at ringside.
   function bookingProblems(card, places = "", popularity = State.getCampaignState().popularity) {
     const out = [],
-      ringside = idsOf(places),
+      ringside = listed(places),
       deals = (Array.isArray(card) ? card : []).filter((s) => s.sponsorId),
       open = available(popularity);
     if (deals.length > MAX_SEGMENT_DEALS) out.push(`Only ${MAX_SEGMENT_DEALS} segments can be sponsored on one show; ${deals.length} are.`);
     const seen = new Set();
-    for (const id of Object.values(ringside)) {
+    // One brand can have sides of the ring and posts as well.
+    const whole = ringside.filter(({ place, id }) => place !== "posts" || !ringside.some((other) => other.place === "ring" && other.id === id));
+    for (const { id } of whole) {
       if (seen.has(id) && byId(id)) out.push(`${byId(id).name} is on this show more than once.`);
       seen.add(id);
     }
@@ -315,7 +397,7 @@
       else if (seen.has(sponsor.id)) out.push(`${sponsor.name} is on this show more than once.`);
       if (sponsor) seen.add(sponsor.id);
     }
-    for (const [place, id] of Object.entries(ringside)) {
+    for (const { place, id } of ringside) {
       const sponsor = byId(id);
       if (!sponsor) out.push(place === "ring" ? "The ring sponsor is not on the list." : `The sponsor of ${PLACES[place].where} is not on the list.`);
       else if (!open.includes(sponsor)) out.push(`${sponsor.name} will not put its name on ${place === "ring" ? "your ring" : PLACES[place].where} yet.`);
@@ -327,9 +409,32 @@
   const reach = (attendance) => Math.max(0.5, Math.min(2.5, Number(attendance || 0) / 1200));
 
   // What a deal should pay before the show: the base fee at tonight's projected crowd.
-  // The relationship moves it up or down.
-  const quote = (sponsor, attendance, placement = "segment", history = State.getShowHistory()) =>
-    Math.round((sponsor.fee * (PLACES[placement]?.pays ?? 1) * reach(attendance) * relationship(sponsor.id, history).factor) / 50) * 50;
+  // The relationship moves it up or down. `count` is how many sides of the ring or posts it has.
+  const quote = (sponsor, attendance, placement = "segment", history = State.getShowHistory(), count = undefined) => {
+    const one = PARTS[placement],
+      pays = one ? (one.pays[count ?? one.usual.length] ?? 0) : (PLACES[placement]?.pays ?? 1);
+    return Math.round((sponsor.fee * pays * reach(attendance) * relationship(sponsor.id, history).factor) / 50) * 50;
+  };
+  // What everything sold at ringside should pay.
+  const worth = (sold, attendance, history = State.getShowHistory()) =>
+    sold.reduce((sum, { place, sponsor, parts }) => sum + quote(sponsor, attendance, place, history, parts?.length), 0);
+
+  // What the sponsors on one show cost in fan trust, and why: `ids` are the brands on
+  // it. Fans tire of adverts, and want to see whose show it is somewhere round the ring.
+  function patience(ids, sold = []) {
+    const count = new Set(ids).size,
+      tired = Math.max(0, count - PATIENCE),
+      sides = sold.filter(({ place }) => place === "ring").reduce((sum, { parts }) => sum + (parts?.length ?? 0), 0),
+      lost = sides >= PARTS.ring.list.length ? 1 : 0;
+    return {
+      count,
+      cost: tired + lost,
+      notes: [
+        tired && `There were ${count} sponsors on the show. It felt like an advert. Fan trust -${tired}.`,
+        lost && `Every side of the ring was sold, and nothing round it said whose show it was. Fan trust -${lost}.`,
+      ].filter(Boolean),
+    };
+  }
 
   /*
     What the sponsors pay for a show that has happened. results: one entry per
@@ -360,25 +465,29 @@
       } else if (outcome === "flat") why += `; the segment scored ${score} and they noticed`;
       lines.push({ sponsorId: sponsor.id, sponsor: sponsor.name, placement: "segment", index, amount, outcome, note: `${why}. ${money(amount)}.` });
     });
-    for (const [place, sponsor] of Object.entries(brands(idsOf(places)))) {
-      const base = quote(sponsor, attendance, place),
+    const ringside = listed(places)
+      .map(({ id, ...deal }) => ({ ...deal, sponsor: byId(id) }))
+      .filter(({ sponsor }) => sponsor);
+    for (const { place, sponsor, parts } of ringside) {
+      const base = quote(sponsor, attendance, place, undefined, parts?.length),
         rough = sponsor.family && list.some(dangerous),
         amount = rough ? Math.round(base / 2) : base;
       lines.push({
         sponsorId: sponsor.id,
         sponsor: sponsor.name,
         placement: place,
+        ...(parts ? { parts: [...parts] } : {}),
         amount,
         outcome: rough ? "halved" : "honoured",
-        note: `${sponsor.name} ${PLACES[place].said}${rough ? " and paid half after a dangerous match was fought there" : ""}. ${money(amount)}.`,
+        note: `${sponsor.name} ${parts ? `had its name on ${PARTS[place].said[parts.length]}` : PLACES[place].said}${rough ? " and paid half after a dangerous match was fought there" : ""}. ${money(amount)}.`,
       });
     }
-    const tired = Math.max(0, lines.length - PATIENCE);
+    const { cost, notes } = patience(lines.map(({ sponsorId }) => sponsorId), ringside);
     return {
       lines,
       total: lines.reduce((sum, line) => sum + line.amount, 0),
-      fanTrust: tired ? -tired : 0,
-      note: tired ? `There were ${lines.length} sponsors on the show. It felt like an advert. Fan trust -${tired}.` : "",
+      fanTrust: cost ? -cost : 0,
+      note: notes.join(" "),
     };
   }
 
@@ -386,6 +495,7 @@
     MAX_SEGMENT_DEALS,
     PATIENCE,
     PLACES,
+    PARTS,
     TIER_POPULARITY,
     SPONSORS,
     byId,
@@ -393,6 +503,12 @@
     ringFor,
     onRing,
     setRing,
+    parts,
+    partsOf,
+    setParts,
+    deals,
+    worth,
+    patience,
     offers,
     atRingside,
     accept,

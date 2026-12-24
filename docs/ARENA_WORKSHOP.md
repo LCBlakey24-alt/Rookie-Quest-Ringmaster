@@ -86,8 +86,14 @@ six-sided rings, eight-sided rings with ropes and the three starter styles are
 still Workshop previews.
 
 The same [apron artwork](RINGSIDE.md#ring-apron-artwork) hangs in a match, but
-the sponsor there is the one sold as **Name on the ring** on the booking board.
-The Workshop's choice does not sell or book anything.
+each side's sponsor there is chosen on the booking board. The Workshop's choice
+does not sell or book anything.
+
+Every side and every post can have its own sponsor, on a ring of any shape. With
+the electronic aprons or posts ticked, **Screens on the ring** lists each one:
+its sponsor's name can scroll, stay still or be printed instead. The preview is a
+still picture, so it shows one moment of a scrolling name. The download has the
+choices as `ringFaces`.
 
 ## Next implementation milestones
 

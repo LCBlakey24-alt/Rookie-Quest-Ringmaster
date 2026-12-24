@@ -126,15 +126,14 @@ export function apronCloth([geometry, prints], add) {
   }
   return {
     sides,
-    // Screens can hang in its place.
-    hide() {
-      for (const { mesh } of sides) mesh.visible = false;
+    // Screens can hang in its place, on any of the sides.
+    hide(covered = () => true) {
+      sides.forEach(({ mesh }, i) => (mesh.visible &&= !covered(i)));
     },
     update(t, events, draught) {
-      if (sides[0].mesh?.visible === false) return;
       const still = !events.length && !draught;
       for (const side of sides) {
-        if (still && !side.moving) continue;
+        if (side.mesh?.visible === false || (still && !side.moving)) continue;
         side.moving = !still;
         const pos = side.g.attributes.position;
         const { rest, free, u, v } = side;

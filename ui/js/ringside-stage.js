@@ -226,7 +226,10 @@
     // The match's own billing follows as the camera pushes in.
     function ringCredit(m, t) {
       if (canvas.dataset.camera !== "ring" || t >= M.opening.credit) return "";
-      if (canvas.dataset.ringSponsor) return "Ring sponsor  ·  " + show.ringSponsor.name;
+      if (canvas.dataset.ringSponsor) {
+        const names = canvas.dataset.ringSponsors || show.ringSponsor.name;
+        return `Ring sponsor${names.includes("·") ? "s" : ""}  ·  ${names}`;
+      }
       if (show.sponsors?.mat) return "On the mat  ·  " + show.sponsors.mat.name;
       return m.presenter ? "Presented by  ·  " + m.presenter.name : "";
     }

@@ -34,6 +34,12 @@
     return Object.keys(equipment).filter((kind) => has.has(equipment[kind]));
   }
 
+  // Printed cloth and padding have nothing to crack. The blows land on the side of the
+  // ring facing the main camera and the one to the left of it, and on two of the posts.
+  const cloth = ({ arena }, kind, side) =>
+    (kind === "apron" ? arena?.apron?.[side ? 4 : 3] : kind === "post" && arena?.posts?.[side ? 4 : 2]) ===
+    "cloth";
+
   // Every blow a match lands on something that could be a screen, in order. The
   // time is the full match's own clock, `side` is which of the two places.
   function blows(m, run) {
@@ -76,7 +82,7 @@
         // Older reports keep the boards they were first watched with.
         if (boards.length && m.context?.moves >= 5)
           for (const { kind, side, at, how } of blows(m, programme(n))) {
-            if (!boards.includes(kind)) continue;
+            if (!boards.includes(kind) || cloth(show, kind, side)) continue;
             const id = kind + ":" + side,
               seed = hash([id, how, m.context.week, m.index, Math.round(at * 10)].join("|"));
             const from = after[id] ?? 0,

@@ -1385,8 +1385,15 @@
     },
   });
   const SPENDERS = freeze({ national: [2, 3], touring: [1, 2], local: [1] });
+  // Sides of the ring sold at each company's shows, numbered as in RingmasterSponsors.
+  // The rest say whose show it is.
+  const APRONS = freeze({
+    national: { weekly: [2], first: [2, 4], second: [2, 4], finale: [1, 2, 4] },
+    touring: { weekly: [], first: [2], second: [2], finale: [2, 4] },
+    local: {},
+  });
   // Everybody who pays to be at a ready-made show: { ringside: { place: brand },
-  // presenter }. A company keeps its partners all season. The middle of the mat
+  // presenter, apron: { side: brand } }. A company keeps its partners all season. The middle of the mat
   // and the main event are sold for one night.
   function sponsors(event) {
     const { SPONSORS } = window.RingmasterSponsors,
@@ -1422,7 +1429,11 @@
             pool.filter((s) => !(rough && s.family)),
           )
         : null;
-    return { ringside, presenter };
+    // Chosen after everybody else, so nobody else's deal depends on it.
+    const apron = Object.fromEntries(
+      (APRONS[size][kind] ?? []).map((side) => [side, pick(`${event.id}/apron-${side}`, pool)]),
+    );
+    return { ringside, presenter, apron };
   }
 
   // Matches with their winners, the way a career's booked card has them. `matches`
@@ -1475,7 +1486,7 @@
   function night(event, people) {
     const { roster, shows, champion, title, colours, size } = promotions[event.country],
       { name: promotion } = RingmasterWorld.promotions.find((p) => p.country === event.country),
-      { ringside, presenter } = sponsors(event),
+      { ringside, presenter, apron } = sponsors(event),
       finalists = shows.at(-1).main.flat();
     const week = 1 + shows.indexOf(event);
     const ahead = ({ main }) => {
@@ -1483,6 +1494,10 @@
       return event.kind === "finale" || side < 0 ? undefined : side;
     };
     const { main, format, forTitle } = event;
+    // On a ring with screens, a name to the left of the camera stands still. The others run along.
+    const gear = equipment(event),
+      screens = gear.includes("led-apron"),
+      made = { 1: "scroll", 2: "scroll", 3: "scroll", 4: apron[4] ? "still" : "scroll" };
     const matches = [
       ...undercard(event).map((main) => ({ main })),
       {
@@ -1524,9 +1539,17 @@
         second: (event.colours ?? colours)[1],
         venueTier: event.tier,
         special: event.kind !== "weekly",
-        arena: window.RingmasterArenaLayout.complete(event.arena, event.tier),
+        arena: {
+          ...window.RingmasterArenaLayout.complete(event.arena, event.tier),
+          ...(screens ? { apron: made } : {}),
+        },
         refereeName: "Default Referee",
         sponsors: ringside,
+        ...(Object.keys(apron).length ? { apron } : {}),
+        // On electronic posts the brand has the two at the front, and the two behind follow the show.
+        ...(gear.includes("led-posts") && ringside.posts
+          ? { posts: { 2: ringside.posts, 3: ringside.posts } }
+          : {}),
         productionModules: {
           version: 1,
           week,

@@ -7,6 +7,7 @@
 // always the same picture. The light on a card stays level: pictures change and
 // move, but a whole screen never jumps from dark to bright.
 import { hasArt } from "./ring-art.mjs";
+import { partBrands } from "./ring-parts.mjs";
 import { brandOf } from "./show-brands.mjs";
 import { fillPattern } from "./show-patterns.mjs";
 import { cuts, pictureAt, smooth, stutter } from "./show-reel.mjs";
@@ -1268,16 +1269,23 @@ export function graphics(
   // the posts keep to whoever bought that place and whoever presents the match. A
   // big screen goes through everybody.
   const { mat, corners, barricade, posts, pads, replay } = show.sponsors ?? {},
-    ring = show.ringSponsor?.name && { brand: show.ringSponsor, why: "ring" },
+    // Whoever has a side of the ring or a post of their own is on it all night, so the
+    // ones that are left are the show's.
+    rings = (show.apron ? partBrands(show.apron, "ring") : [show.ringSponsor])
+      .filter((brand) => brand?.name)
+      .map((brand) => ({ brand, why: "ring" })),
+    onPosts = show.posts ? partBrands(show.posts, "posts") : [posts],
+    [ring] = rings,
     host = match?.presenter && { brand: match.presenter, why: "match" };
-  const others = [mat, barricade, corners, posts, pads, replay].map(
-    (one) => one && { brand: one, why: "show" },
-  );
+  const thanks = (one) => one && { brand: one, why: "show" };
   const credits = {
-    all: [host, ring, ...others].filter(Boolean),
-    ribbon: [host, others[1] || ring].filter(Boolean),
-    apron: [host, ring].filter(Boolean),
-    post: [host, others[3] || ring].filter(Boolean),
+    all: [host, ...rings, ...[mat, barricade, corners, ...onPosts, pads, replay].map(thanks)].filter(
+      (one, i, list) =>
+        one && (one.why !== "show" || list.findIndex((other) => other?.brand.id === one.brand.id) === i),
+    ),
+    ribbon: [host, thanks(barricade) || ring].filter(Boolean),
+    apron: [host, !show.apron && ring].filter(Boolean),
+    post: [host, !show.posts && (thanks(posts) || ring)].filter(Boolean),
   };
   // Without a match, or a sponsor for this board, there is only the show itself.
   function ready(card, shape) {

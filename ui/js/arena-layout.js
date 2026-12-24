@@ -1096,6 +1096,12 @@
   const matSpot = (spot, deal) =>
     /^(middle|(corner|side)-[1-8])$/.test(spot) && (deal === "mat" || deal === "corners");
 
+  // What each side of the ring's apron and each post is made of, by its number:
+  // printed cloth, or a screen that moves or holds still. The screens are equipment.
+  const FACES = Object.freeze(["cloth", "scroll", "still"]);
+  const PARTED = { apron: "side of the ring", posts: "ring post" };
+  const partFace = ([n, face]) => /^[1-4]$/.test(n) && FACES.includes(face);
+
   function clean(choice) {
     const out = {};
     if (!choice || typeof choice !== "object") return out;
@@ -1109,6 +1115,11 @@
       ([spot, deal]) => matSpot(spot, deal),
     );
     if (spots.length) out.spots = Object.fromEntries(spots);
+    for (const part of Object.keys(PARTED)) {
+      const made = choice[part] && typeof choice[part] === "object" ? choice[part] : {},
+        faces = Object.entries(made).filter(partFace);
+      if (faces.length) out[part] = Object.fromEntries(faces);
+    }
     if (typeof choice.ringside === "number" && Number.isFinite(choice.ringside))
       out.ringside = Math.round(Math.max(SPACE.least, Math.min(SPACE.most, choice.ringside)) * 10) / 10;
     // A building is chosen for its size of venue, so going back to a smaller one
@@ -1161,6 +1172,11 @@
         choice.spots && typeof choice.spots === "object" ? Object.entries(choice.spots) : [["", ""]];
       if (!chosen.every(([spot, deal]) => matSpot(spot, deal)))
         return "Choose a place on the mat for each sponsor.";
+    }
+    for (const [part, name] of Object.entries(PARTED)) {
+      const made = choice[part];
+      if (made !== undefined && !(made && typeof made === "object" && Object.entries(made).every(partFace)))
+        return `Choose cloth or a screen for each ${name}.`;
     }
     if (choice.hall !== undefined && !sizeOf(choice.hall)) return "Choose a building on the list.";
     if (choice.stage !== undefined && !known(STAGES, choice.stage) && !ownStage(choice))
@@ -1233,6 +1249,7 @@
     RINGS,
     MATS,
     EDGES,
+    FACES,
     SPACE,
     HALLS,
     STAGES,

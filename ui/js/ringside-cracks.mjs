@@ -43,10 +43,12 @@ export const spots = {
 };
 
 // `scale` is how much of the picture there is to a metre of the board.
-function shattered(map, { level, pitch, scale }) {
+// A running picture is at the same place behind the cracks as beside them.
+function shattered(map, { level, pitch, scale, run = { value: new T.Vector2(0, 1) } }) {
   const material = new T.ShaderMaterial({
     uniforms: {
       map: { value: map },
+      run,
       level: { value: level },
       pitch: { value: pitch },
       scale: { value: new T.Vector2(...scale) },
@@ -61,7 +63,7 @@ function shattered(map, { level, pitch, scale }) {
     polygonOffsetUnits: -1,
     vertexShader: `attribute vec2 metres;varying vec2 at,on;void main(){at=uv;on=metres;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D map;uniform float level,pitch,seed;uniform vec2 scale,spot;uniform vec3 reach;
+    fragmentShader: `uniform sampler2D map;uniform float level,pitch,seed;uniform vec2 scale,spot,run;uniform vec3 reach;
       varying vec2 at,on;
       const float spokes=11.,rings=1.45;
       vec2 toss(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)))+seed;return fract(sin(p)*43758.5453);}
@@ -73,7 +75,7 @@ function shattered(map, { level, pitch, scale }) {
       // Metres from the blow to the middle of a piece.
       float out_(vec2 cell){return .035*(exp2((corner(cell).y)/rings)-1.);}
       bool missing(vec2 cell){vec2 h=toss(wrap(cell)+7.);return out_(cell)<reach.z*(.55+.9*h.y);}
-      vec3 picture(vec2 p){vec3 c=texture2D(map,p).rgb;vec2 lamp=on/pitch;
+      vec3 picture(vec2 p){vec3 c=texture2D(map,vec2(run.x+p.x*run.y,p.y)).rgb;vec2 lamp=on/pitch;
         float px=max(fwidth(lamp.x),fwidth(lamp.y));
         return c*mix(1.12-1.1*dot(fract(lamp)-.5,fract(lamp)-.5),1.,smoothstep(.22,.6,px))*level;}
       void main(){
@@ -247,9 +249,21 @@ function shower(parent) {
 }
 
 // The boards this show has. `faces` are the lit panels of the barricade in the hall's
-// axes, and the hall stands turned by `turn` from the ring. `posts` are the groups the
+// axes, and the hall stands turned by `turn` from the ring. `sides` says what each side
+// of the ring is (ring-parts.mjs), for a ring that isn't the same all round, and `postFaces` the posts. `posts` are the groups the
 // post screens are in, so that their cracks fade with them.
-export function breakage({ hall, platform, display, faces = [], apron = false, posts = null, turn }) {
+export function breakage({
+  hall,
+  platform,
+  display,
+  faces = [],
+  apron = false,
+  sides = null,
+  sideDisplay,
+  posts = null,
+  postFaces = null,
+  turn,
+}) {
   const boards = new Map();
   const add = (kind, side, meshes, material, spot, away, floor) => {
     const { x, z } = spots[kind](side);
@@ -321,11 +335,16 @@ export function breakage({ hall, platform, display, faces = [], apron = false, p
 
   if (apron) {
     const { width, drop } = skirt;
-    const map = picture("apron", [width, drop]);
     for (const side of [0, 1]) {
+      const own = sides?.[side ? 3 : 0];
+      // Cloth doesn't crack.
+      if (own?.face === "cloth") continue;
+      const { map, run } = (
+        !own || own.face === "programme" ? display("apron", [width, drop]) : sideDisplay(own, [width, drop])
+      ).uniforms;
       const { x, z, y } = spots.apron(side);
       const a = side ? -Math.PI / 4 : Math.PI / 4;
-      const material = shattered(map, { level: 0.86, pitch: 0.012, scale: [1 / width, 1 / drop] });
+      const material = shattered(map.value, { level: 0.86, pitch: 0.012, scale: [1 / width, 1 / drop], run });
       const mesh = pane(
         width,
         drop,
@@ -345,10 +364,21 @@ export function breakage({ hall, platform, display, faces = [], apron = false, p
 
   if (posts) {
     const { wide, floor } = postScreen;
-    const map = picture("post", [10 * wide, wide]);
+    const size = [10 * wide, wide];
     for (const side of [0, 1]) {
-      const post = posts[side ? 3 : 1];
-      const material = shattered(map, { level: 0.86, pitch: 0.01, scale: [1 / (10 * wide), 1 / wide] });
+      const post = posts[side ? 3 : 1],
+        own = postFaces?.[side ? 3 : 1];
+      // Padding doesn't crack.
+      if (own?.face === "cloth") continue;
+      const { map, run } = (
+        !own || own.face === "programme" ? display("post", size) : sideDisplay(own, size, 0.01, "post")
+      ).uniforms;
+      const material = shattered(map.value, {
+        level: 0.86,
+        pitch: 0.01,
+        scale: [1 / (10 * wide), 1 / wide],
+        run,
+      });
       const meshes = [];
       // One pattern goes round all three faces, laid out flat from the front one.
       post.updateMatrix();
