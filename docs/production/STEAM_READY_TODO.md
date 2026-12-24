@@ -1,5 +1,7 @@
 # Rookie Quest: Ringmaster — Steam Ready Master To-Do List
 
+> **Start with the [Steam and console release plan](../STEAM_READINESS_PLAN.md).** It says what is done, what Steam asks for today and what comes next. The list below is older and wider, and its tick boxes have not been kept up to date.
+
 This is the main production checklist for turning **Rookie Quest: Ringmaster** from an HTML prototype / simulation experiment into a Steam-ready commercial game.
 
 The target is not just "it launches". The target is:

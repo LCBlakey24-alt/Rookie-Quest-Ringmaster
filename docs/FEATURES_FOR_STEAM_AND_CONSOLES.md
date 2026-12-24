@@ -1,5 +1,7 @@
 # Features to Include in the Game (Steam + Console Ready)
 
+An idea list, not a schedule. The order of work is in the [Steam and console release plan](STEAM_READINESS_PLAN.md).
+
 ## 1) Core Gameplay Features
 - Deep weekly booking editor with drag-and-drop segments.
 - Match outcome planning (clean/dirty/roll-up/DQ/no contest/protected finish).

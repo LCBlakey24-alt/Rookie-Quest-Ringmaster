@@ -1,0 +1,17 @@
+{
+  "name": "ringmaster",
+  "productName": "Ringmaster",
+  "version": "0.1.0",
+  "description": "Ringmaster for Windows, macOS, Linux and Steam Deck",
+  "author": "Rookie Quest Games",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

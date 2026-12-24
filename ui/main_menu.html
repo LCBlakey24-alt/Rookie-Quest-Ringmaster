@@ -46,7 +46,8 @@
           <div class="menu-minor">
             <button class="text-button" id="loadCareer">Import save</button
             ><button class="text-button" id="exportSave">Export save</button
-            ><button class="text-button" id="options">Settings</button>
+            ><button class="text-button" id="options">Settings</button
+            ><button class="text-button" id="quitGame" hidden>Quit game</button>
           </div>
           <input
             type="file"
@@ -60,7 +61,7 @@
             role="status"
             aria-live="polite"
           ></p>
-          <p class="eyebrow" style="color: var(--muted); font-size: 9px">
+          <p class="eyebrow" id="buildNote" style="color: var(--muted); font-size: 9px">
             Playable browser prototype · In development
           </p>
         </div>
@@ -120,6 +121,14 @@
           controls</label
         >
       </p>
+      <div id="desktopSettings" hidden>
+        <p>
+          <label><input id="fullScreen" type="checkbox" /> Full screen (F11)</label>
+        </p>
+        <p>
+          <button class="button secondary" type="button" id="showSaves">Open the saves folder</button>
+        </p>
+      </div>
       <p class="small">
         A controller works on every page: the d-pad moves, A selects, B goes
         back, LB and RB change page, and Menu jumps to the main action.

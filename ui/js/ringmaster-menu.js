@@ -88,3 +88,18 @@ document.getElementById("closeSettings").onclick = () => {
     log("Settings could not be saved. Browser storage may be full.");
   }
 };
+
+// The desktop game can also quit, fill the screen and show where it keeps the career.
+const desktop = window.RingmasterDesktop;
+if (desktop) {
+  document.getElementById("buildNote").textContent = "In development";
+  const quit = document.getElementById("quitGame"),
+    fullScreen = document.getElementById("fullScreen");
+  quit.hidden = document.getElementById("desktopSettings").hidden = false;
+  quit.onclick = () => desktop.quit();
+  document.getElementById("showSaves").onclick = () => desktop.showSaves();
+  document.getElementById("options").addEventListener("click", async () => {
+    fullScreen.checked = await desktop.fullScreen();
+  });
+  fullScreen.onchange = () => desktop.fullScreen(fullScreen.checked);
+}

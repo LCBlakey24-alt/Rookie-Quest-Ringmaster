@@ -236,6 +236,8 @@ For a massive checklist of features and production tasks, see **`GAME_FEATURES_A
 
 ## Steam + Console Feature Shortlist
 
+The [release plan](docs/STEAM_READINESS_PLAN.md) says what is done and what comes next. Ringmaster also runs as a [desktop game](docs/DESKTOP_BUILD.md): `cd desktop && npm install && npm start`.
+
 For a market-focused, launch-ready feature list, see **`docs/FEATURES_FOR_STEAM_AND_CONSOLES.md`**.
 
 ## Intro Loading Video Prototype
