@@ -150,7 +150,9 @@ export function wholeHall(s, motion, { last, roof, rows }) {
 // stage. In an open-air ground it goes up into the stands, over the lighting
 // truss, to take in the sky. `angle` is from the line straight down the ramp,
 // and `lens` is in degrees from top to bottom.
-export function wideMatch({ outdoors, run, rise }, screenTop) {
+export function wideMatch({ outdoors, run, rise, place, last }, screenTop) {
+  // Inside the four walls of an underground place, over the heads of the crowd.
+  if (place) return { distance: last.radius - 0.7, angle: 0.2, height: 3.5, aim: 0.75, lens: 54 };
   if (outdoors) return { distance: 30, angle: 0.1, height: 12.6, aim: 9.4, lens: longWalk.lens };
   const distance = 15.56,
     height = 6.47;
@@ -195,10 +197,12 @@ export function wideEntrance(z, ground, top = 0, run = 0) {
 // null once the cut has been made. `deck` is how much higher or lower than usual
 // the stage stands.
 export const openingShot = 1.6;
-export function openingEntrance(s, side, motion, top, deck = 0) {
+export function openingEntrance(s, side, motion, top, deck = 0, { place } = {}) {
   if (s >= openingShot) return null;
   const push = motion ? smooth(s, -0.6, openingShot + 0.6) : 1;
   const across = side ? -1 : 1;
+  // From the top of the wire, with the ring behind the camera.
+  if (place) return { from: [across * (1.5 - 0.5 * push), 2.7 - 0.3 * push, -1.4 - 1.5 * push], aim: [0, 1.55, -15.2] };
   const back = 2.2 + 3.4 * Math.max(0, top - 6.8);
   return {
     from: [across * (3.3 - 0.6 * push), 5.95 - 0.35 * push + 0.6 * deck, back - (1.4 + 0.12 * back) * push],

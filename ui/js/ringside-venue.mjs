@@ -23,6 +23,8 @@ import { takenBy } from "./show-reel.mjs";
 import { litFloor, stageParts } from "./ringside-stageparts.mjs";
 import { squaresFloor, videoFloor } from "./ringside-ramplights.mjs";
 import { hallFor, lookFor, tierOf } from "./ringside-rooms.mjs";
+import { denOf, denTier, dens } from "./den-plan.mjs";
+import { den } from "./ringside-den.mjs";
 import { ceiling, roofing } from "./ringside-ceilings.mjs";
 import { cloths, local, screenBase, stageSet, walkway } from "./ringside-stageset.mjs";
 const tau = 2 * Math.PI;
@@ -502,7 +504,7 @@ function decking() {
 
 // The rig can have hundreds of lamps. Expand all their halos toward the
 // camera in a single draw, with normal depth testing against opaque scenery.
-function halos(scene, lamps) {
+export function halos(scene, lamps) {
   const g = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry());
   g.setAttribute("source", new T.InstancedBufferAttribute(new Float32Array(lamps), 4));
   g.instanceCount = lamps.length / 4;
@@ -542,6 +544,7 @@ const white = 0xe6f6ff,
 
 export function roomFor(show) {
   const tier = tierOf(show);
+  if (denOf(show)) return denRoom(show);
   const { rows: deep, floor = 0, wings, rig, trim, open: outdoors = false } = rooms[tier];
   // The rows follow the barricade's shape, and move out with it.
   const kind = barricadeFor(show),
@@ -1551,9 +1554,49 @@ function readyStage(scenes, room, light, screen, standing, feed, flare = () => {
   return (...frame) => lots.forEach((update) => update(...frame));
 }
 
+// An underground place in the same terms, for the cameras and for whoever walks in.
+function denRoom(show) {
+  const place = denOf(show),
+    plan = dens[place],
+    wall = wallFor(show),
+    kind = barricadeFor(show);
+  const { ramp: way } = stagePlan({ venueTier: denTier }, denTier);
+  return {
+    place,
+    tier: denTier,
+    hall: place,
+    look: lookFor(show),
+    rows: 0,
+    floor: 0,
+    barricade: kind,
+    shape: barricade(kind, wall),
+    wall,
+    out: wall - usualWall,
+    stands: [],
+    open: () => true,
+    outdoors: false,
+    run: 0,
+    rise: 0,
+    pitch: ramp.pitch,
+    rampEnd: ramp.end,
+    wings: 0,
+    rig: plan.roof,
+    trim: 0x4a4036,
+    accent: show.colour || "#d4af37",
+    last: { radius: plan.back - 0.6, y: 0.4 },
+    radius: plan.back,
+    roof: plan.roof + (plan.open ? 3 : 0),
+    portalWidth: 4,
+    stageWidth: 6.8,
+    screenTop: 5.2,
+    design: { ...stagePlan({ venueTier: denTier }, denTier), id: "none", ramp: way, floor: null, beams: "off" },
+  };
+}
+
 export function venue(scene, show) {
   useRing(ringSize(show));
   const room = roomFor(show);
+  if (room.place) return den(scene, show, room);
   const { tier, rows, trim } = room;
   const motion = globalThis.window?.RingmasterMotion?.enabled() ?? false;
   const audience = spectators(scene, { seats: room, colour: show.colour });

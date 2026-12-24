@@ -191,7 +191,7 @@ function ring(scene, show, hall) {
     0,
     0,
   );
-  add(...kit.floor, 0, -1.02, 0, 0, hall);
+  if (kit.floor) add(...kit.floor, 0, -1.02, 0, 0, hall);
   add(...kit.mats, 0, 0, 0);
   // Narrower than the skirt by its inward swing, so the cloth never enters it,
   // and low enough that the deepest dent in the canvas never reaches it.
@@ -595,6 +595,7 @@ export function arena(show) {
     screen.dataset.productionModules = house.productionModules.join(",");
     screen.dataset.rows = house.rows;
     screen.dataset.hall = house.room.hall;
+    screen.dataset.place = house.room.place ?? "";
     // Who bought what at ringside.
     screen.dataset.sponsors = Object.entries(show.sponsors ?? {})
       .map(([place, { id }]) => place + ":" + id)
@@ -897,7 +898,7 @@ export function arena(show) {
       const { from, aim, lens } = wide
         ? wideEntrance(z, ground, top, upper ? 0 : run)
         : whole ||
-          openingEntrance(at, beat.walk, allowShake, top, deck) ||
+          openingEntrance(at, beat.walk, allowShake, top, deck, house.room) ||
           (house.room.run && longWalk.shot(at, beat.walk, z, ground, { pair: m.tags, motion: allowShake })) ||
           entranceCamera(at, beat.walk, z, ground, { shot, pair: m.tags, motion: allowShake });
       camera.position.set(...from);

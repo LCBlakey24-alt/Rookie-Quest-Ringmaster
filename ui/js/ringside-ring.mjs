@@ -4,6 +4,7 @@ import * as T from "../vendor/three/three.module.min.js";
 import { surface } from "./ringside-venue.mjs";
 import { canvasWidth } from "./ringside-canvas.mjs";
 import { skirt } from "./ringside-apron.mjs";
+import { denOf } from "./den-plan.mjs";
 import { lookFor } from "./ringside-rooms.mjs";
 import { around, barricade, barricadeFor, wall as usualWall, wallFor } from "./hall-plan.mjs";
 import { blend, ringLook } from "./ring-looks.mjs";
@@ -544,7 +545,7 @@ function pad(width, depth, thick) {
   return geometry;
 }
 
-function mats(tint) {
+function mats(tint, bare = false) {
   const { thick, seam, floor: ground } = matting;
   const map = surface(512, 512, (c, w, h) => {
     c.fillStyle = tint;
@@ -554,6 +555,33 @@ function mats(tint) {
     for (let i = 0; i < 1400; i++) {
       c.fillStyle = next() < 0.5 ? blend(tint, "#05070d", 0.22) : blend(tint, "#6f7f9b", 0.12);
       c.fillRect(next() * w, next() * h, 2, 2);
+    }
+    if (bare) {
+      // A slab of concrete: stains, a crack or two and a chipped edge.
+      for (let i = 0; i < 26; i++) {
+        const at = [next() * w, next() * h],
+          size = 30 + 90 * next(),
+          stain = c.createRadialGradient(...at, 0, ...at, size);
+        const colour = next() < 0.6 ? "#3d3a35" : "#b3aea4";
+        stain.addColorStop(0, colour + "48");
+        stain.addColorStop(1, colour + "00");
+        c.fillStyle = stain;
+        c.fillRect(0, 0, w, h);
+      }
+      for (let i = 0; i < 3; i++) {
+        let [x, y, a] = [next() * w, next() * h, next() * tau];
+        c.strokeStyle = "#2b2926b0";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < 24; k++) {
+          a += next() - 0.5;
+          c.lineTo((x += 11 * Math.cos(a)), (y += 11 * Math.sin(a)));
+        }
+        c.stroke();
+      }
+      hem(c, w, h, 2, "#24221f", 5);
+      return;
     }
     // Vinyl welt along every edge and a stitched line just inside it.
     hem(c, w, h, 3, "#0d1424", 6);
@@ -582,7 +610,7 @@ function mats(tint) {
   geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
-  return [geometry, new T.MeshPhongMaterial({ map, shininess: 24, specular: 0x1c2436 })];
+  return [geometry, new T.MeshPhongMaterial({ map, shininess: bare ? 2 : 24, specular: 0x1c2436 })];
 }
 
 export function ringKit(show, levels) {
@@ -617,9 +645,13 @@ export function ringKit(show, levels) {
     ropes: each(style.ropes, cable),
     post: post(style.band, levels, style.post),
     stairs: stairs(style.band),
-    floor: floor(look.floor, accent, shape, wall),
+    // An underground place has its own bare floor all the way to the walls.
+    floor: denOf(show) ? null : floor(look.floor, accent, shape, wall),
     lip: lip(canvasWidth / 2),
-    // A dark shade of the show's colour. Navy goes with the house gold.
-    mats: mats(show.colour && show.second ? blend("#12161f", accent, 0.2) : "#1a2846"),
+    // A dark shade of the show's colour. Navy goes with the house gold. Nobody
+    // pads the floor of an underground place: slabs of concrete lie there instead.
+    mats: denOf(show)
+      ? mats("#7d7a73", true)
+      : mats(show.colour && show.second ? blend("#12161f", accent, 0.2) : "#1a2846"),
   };
 }
