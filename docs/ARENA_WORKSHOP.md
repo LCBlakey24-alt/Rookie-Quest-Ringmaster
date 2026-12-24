@@ -44,10 +44,10 @@ saves, apply charges, change the booking ledger, or alter a completed report.
 
 ## What reaches a match
 
-All six optional parts reach a 3D match when bought or hired in Production &
+All nine optional parts reach a 3D match when bought or hired in Production &
 Sponsors for the booked date: moving-head stage lights, ramp light bars, the
-16:9 main screen, portrait banners, the over-ring frame and the standing-area
-fence. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
+16:9 main screen, portrait banners, the over-ring frame, the standing-area
+fence, and the electronic ring aprons, ring posts and barricade. See [Supplemental production modules](PRODUCTION_INVENTORY.md).
 
 A downloaded Workshop layout still does not reach a match. The match places each
 part on its own stage, so positions can differ from the preview, and the

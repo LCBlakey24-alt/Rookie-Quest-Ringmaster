@@ -302,17 +302,17 @@ To check a change, run `node --test tests/browser/{ring-wear,looks}.test.cjs` in
 
 Book a singles match, choose **Watch live → Try 3D → I’ll risk it** and select **Full match**. Watch both entrances on **Broadcast**, then again on **Arena** for the whole stage.
 
-1. As the music hits, the hall eases into the wrestler’s colour over 0.85 seconds: the lamp columns on the stage, the truss beams, the steady light bars on the ramp and a light tint on the video wall. The colour is the wrestler’s gear. Gear in black, white or grey gives way to their accent colour, then to the show’s colour. It is brightened to full strength, so dark gear still gives a strong light.
+1. As the music hits, the hall eases into the wrestler’s colour over 0.85 seconds: the lamp columns on the stage, the truss beams and the steady light bars on the ramp. The colour is the wrestler’s gear. Gear in black, white or grey gives way to their accent colour, then to the show’s colour. It is brightened to full strength, so dark gear still gives a strong light.
 2. Low haze builds over the stage and the ramp in the first 0.8 seconds and fades away over the last 1.5 seconds of the walk. It takes most of the wrestler’s colour.
 3. The pyro fires 1.28 seconds in, as before, and suits how the wrestler works. Powerhouses and brawlers get six gerbs, columns of sparks about five metres high at the front of the stage with a glowing core. High flyers and luchadors get a waterfall of sparks from under the entrance header, behind them. Strikers and kickers get eight comets in their colour, crossing from the side pylons. Everyone else keeps the fan of fountains. Each spark is a glowing streak with a white-hot head, drawn back along its path, and it cools as it flies. The comets have long tapering tails that shed embers, and the waterfall is a curtain of 24 strands with a warm glow behind it. There are 1,800 sparks where there were 720, and the house lights no longer dim them. The nearest columns stand just clear of the outstretched arms, so the close cameras see them.
 4. There are **no strobes, camera-flash overlays or impact exposure changes**, even at normal motion. The local particle glow smoothly rises and falls, while the camera exposure remains fixed and the crowd phone lights stay steady. The entrance colour fades out over the last 1.1 seconds.
 5. From 0.3 to 1.2 seconds, the truss beams nearest the stage swing round onto the wrestler and follow them down the ramp, with a little drift left in. Beams more than 13 m from the wrestler keep their sweep, so no beam lies flat across the lens.
 6. **Moving-head stage lights** hired or bought in Production & Sponsors add two beams from the ends of the portal header. They cross on the wrestler in the same colour for the pose and follow the walk. They matter most in the community hall, which has no moving beams of its own. [Supplemental production modules](PRODUCTION_INVENTORY.md) has the price and limits.
-7. Each entrance now opens on the whole stage for 1.6 seconds, from over the ring, then cuts to the wrestler in time for the pose. It is taken from further back when the screen is taller, and from the other side for the second wrestler. A hired [video wall and portrait banners](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) show each wrestler's picture, name and colours while they enter, and the winner after the bell.
+7. Each entrance now opens on the whole stage for 1.6 seconds, from over the ring, then cuts to the wrestler in time for the pose. It is taken from further back when the screen is taller, and from the other side for the second wrestler. Every screen in the building plays [that wrestler's own video](#screens-and-wrestler-videos).
 8. On **Arena** the camera backs away ahead of the wrestler and cranes up over the ring, so it clears the corner posts, the ropes and a cage. It used to fly through both posts on the centre line.
 9. The action and sound mark a slam, not a lighting flash. After the bell the hall takes the winner’s colour over 0.9 seconds. A match with no winner keeps its lights.
 
-Reduced motion turns off the pyro, haze drift, spectator phone lights and moving beams. The lamps, beams, haze and video wall still change colour gradually. Everything is worked out from the match clock and the two wrestlers, so a seek lands on the same lights as playback. Exchanges and **Moves / practice** leave the stage alone.
+Reduced motion turns off the pyro, haze drift, spectator phone lights and moving beams. The lamps, beams and haze still change colour gradually. Everything is worked out from the match clock and the two wrestlers, so a seek lands on the same lights as playback. Exchanges and **Moves / practice** leave the stage alone.
 
 To check a change, run `node --test tests/browser/stage-fx.test.cjs`. It checks:
 
@@ -331,6 +331,30 @@ To check a change, run `node --test tests/browser/stage-fx.test.cjs`. It checks:
 With the server running, `node tests/browser/stage-screens.cjs` also measures the light the haze adds down a rendered ramp. It changes by at most 4 levels in 255 between rows. A puff used to end in a hard line where it met the slope, a step of about 11.
 
 Known limits. The pyro is particles and streaks, not smoke or fire, and casts one low-intensity, smoothly faded point light. Close shots still crop the tops of the gerbs. The haze is a few large soft sprites, not lit volume, so it does not shadow and a beam does not show where it crosses it. The colour comes from the leader of a tag team only. A wrestler’s pyro follows their style label, not a chosen entrance. In this container’s software renderer an entrance frame rose from about 205 ms to 241 ms on **Broadcast**, mostly the haze. Exchanges cost the same as before. The cost on a graphics card was not measured. The stage no longer intentionally strobes or brightens the whole picture on beat; this is not a certification that every camera cut or display is safe for someone sensitive to light. Use reduced motion and match cards as needed. The browser regression in `tests/browser/stage-comfort.cjs` samples the actual normal-motion and reduced-motion entrance/finish pictures and checks half-speed replay, without asserting a medical safety guarantee.
+
+### Screens and wrestler videos
+
+Every screen in the building plays what a wrestling show would put on it, and none of them names the week. The main screen, the ribbons on the stage and stands, the message boards, the bell table and any [hired screens](PRODUCTION_INVENTORY.md#what-each-module-shows-in-a-3d-match) follow one running order:
+
+| When | What is on |
+| --- | --- |
+| Before the entrances | The match: both wrestlers, their names and what it is for. |
+| An entrance | That wrestler's own video, in their colours. |
+| The first few seconds of the match | The match again. |
+| The rest of the match | In turn: the show's title, the match, the ring sponsor if there is one, the title again, and a call for noise. |
+| After the bell | The winner. A match with no winner keeps the running order above. |
+
+A wrestler's video is a run of seven pictures, like the entrance videos in older wrestling games. It opens on the name, goes through close-ups and poses in two tones and in full colour, and holds on the last one. A new picture comes every 0.6 seconds or more, on a slanted wipe, and pushes in by small steps. There are six moving backgrounds, and a wrestler always gets the same one. Tag partners share a video.
+
+The pictures are photographs of the wrestler's own 3D model, taken as the match loads, so they match the hair, beard and gear in the ring. If they cannot be taken, the wrestler's portrait is used, and after that the name and colours alone.
+
+Nothing flickers. Measured on each kind of screen, a quarter of the picture at a time, the brightness never swings by a tenth of full brightness more than three times in a second. That is one and a half flashes, and common guidance allows three. With reduced motion each screen holds one picture and only fades between them.
+
+The screens depend on the match clock alone, so a pause holds the picture and a seek lands on the same one. They redraw 30 times a second and not at all while paused. Nothing is stored in the report.
+
+Known limits. The videos are pictures and lettering with movement, not footage. Each one is built from the same four poses, so two wrestlers with a similar build and gear have similar videos in different colours. Broadcast stays on the main screen for only the first 1.6 seconds of an entrance; choose **Arena** to see more of it. The cost of the extra drawing was not measured on a graphics card.
+
+To check a change, run `node --test tests/browser/{entrance-screens,led-ring}.test.cjs` in Bash and, with the server running, `node tests/browser/stage-screens.cjs`.
 
 ### Walkout clothes, light walls and cameras
 

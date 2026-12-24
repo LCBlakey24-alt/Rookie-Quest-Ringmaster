@@ -99,15 +99,20 @@ export function apronCloth([geometry, prints], add) {
     const g = geometry.clone();
     g.attributes.position.setUsage(DynamicDrawUsage);
     g.attributes.normal.setUsage(DynamicDrawUsage);
-    add(g, prints[i], u * skirt.offset, skirt.top - skirt.drop / 2, v * skirt.offset, a);
+    const mesh = add(g, prints[i], u * skirt.offset, skirt.top - skirt.drop / 2, v * skirt.offset, a);
     const rest = g.attributes.position.array.slice();
     const { uv } = g.attributes;
     const free = Float32Array.from({ length: uv.count }, (_, k) => 1 - uv.getY(k));
-    sides.push({ g, rest, free, u, v, moving: true });
+    sides.push({ g, rest, free, u, v, moving: true, mesh });
   }
   return {
     sides,
+    // Screens can hang in its place.
+    hide() {
+      for (const { mesh } of sides) mesh.visible = false;
+    },
     update(t, events, draught) {
+      if (sides[0].mesh?.visible === false) return;
       const still = !events.length && !draught;
       for (const side of sides) {
         if (still && !side.moving) continue;

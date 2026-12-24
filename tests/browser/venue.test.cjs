@@ -177,11 +177,10 @@ test("only today's supported production modules build steady supported fixtures"
       const panel=banner.getObjectByName("Steady portrait display");
       assert.equal(panel.material.userData.selfLit,true);
       assert.ok(Math.abs(panel.geometry.parameters.width/panel.geometry.parameters.height-9/16)<1e-10);
-      const {idle,level}=panel.material.uniforms;
-      assert.equal(idle.value.image.width/idle.value.image.height,9/16);
-      // Nobody has been loaded for an entrance here, so the event's art stays up.
-      const shown=()=>[panel.material.uniforms.weight.value,panel.material.uniforms.art.value===idle.value,level.value];
-      assert.deepEqual(shown(),[0,true,0.86]);
+      const {map,level}=panel.material.uniforms;
+      assert.equal(map.value.image.width/map.value.image.height,9/16);
+      const shown=()=>[panel.material.uniforms.map.value===map.value,level.value];
+      assert.deepEqual(shown(),[true,0.86]);
       const bounds=new T.Box3().setFromObject(banner);
       assert.ok(bounds.min.y>1 && bounds.max.y<3,"inside the side flat");
       assert.ok(Math.min(Math.abs(bounds.min.x),Math.abs(bounds.max.x))>2.4,"entrance opening and center lamps clear continuously");
@@ -189,7 +188,7 @@ test("only today's supported production modules build steady supported fixtures"
     }
     for(const tick of [0,1,2,5,15]){
       house.animate(tick,.8,{beat:{walk:0},u:tick/7});
-      assert.deepEqual([...ramp.children.map(f=>f.getObjectByName("Steady ramp light lens").material.color.getHex()),...banners.children.map(f=>{const u=f.getObjectByName("Steady portrait display").material.uniforms;return [u.weight.value,u.art.value===u.idle.value,u.level.value]})],swatches,"supplemental LEDs are steady");
+      assert.deepEqual([...ramp.children.map(f=>f.getObjectByName("Steady ramp light lens").material.color.getHex()),...banners.children.map(f=>{const u=f.getObjectByName("Steady portrait display").material.uniforms;return [u.map.value===banners.children[0].getObjectByName("Steady portrait display").material.uniforms.map.value,u.level.value]})],swatches,"supplemental LEDs are steady");
     }
   }
   for(const show of [
@@ -329,8 +328,8 @@ test("a hired video wall is a true 16:9 screen that fits the room and stays in t
     const { width, height } = wall.geometry.parameters;
     assert.ok(Math.abs(width / height - 16 / 9) < 1e-9, venueTier + " shape");
     assert.ok(height > board.geometry.parameters.height * 1.2, venueTier + " wall is taller than the stage's own board");
-    const { idle } = wall.material.uniforms;
-    assert.equal(idle.value.image.width / idle.value.image.height, 16 / 9, "event art is not stretched");
+    const { map } = wall.material.uniforms;
+    assert.equal(map.value.image.width / map.value.image.height, 16 / 9, "the picture is not stretched");
     assert.equal(wall.material.userData.selfLit, true);
     // It stands on the portal header, clear of the doorway and under the roof.
     const ceiling = roofOver(house);
@@ -358,7 +357,8 @@ test("a hired video wall is a true 16:9 screen that fits the room and stays in t
   // A room too small for the wall keeps its board.
   const hall = build({ venueTier: "hall", productionModules: everything("hall") });
   assert.deepEqual(hall.house.productionModules, ["fence"]);
-  assert.equal(hall.scene.getObjectByName("Main screen").material.uniforms, undefined);
+  const { image } = hall.scene.getObjectByName("Main screen").material.uniforms.map.value;
+  assert.ok(image.width / image.height > 2.2);
 });
 
 test("the opening shot of an entrance sees the whole stage from inside every room, then cuts away", async (t) => {

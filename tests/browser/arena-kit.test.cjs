@@ -27,6 +27,20 @@ test("tier restrictions, supported modular equipment, no duplicate placements an
   assert.equal(p.pieces.filter(x=>x.kind==="moving-head").length,6);
   assert.equal(p.pieces.filter(x=>x.kind==="lightbar").length,6);
   assert.deepEqual(p.pieces.filter(x=>x.kind==="screen").map(x=>x.slot),["MAIN","BANNER_LEFT","BANNER_RIGHT"]);
+  assert.ok(!p.pieces.some(x=>x.lit||x.kind==="led-wall"),"nothing electronic unless it was chosen");
+  // Electronic aprons and posts light the ring's own parts, one for each side
+  // and corner. The barricade leaves the ramp's side open.
+  for(const n of RING_SIDES){
+    const lit=layout("arena",["led-apron","led-posts","led-barricade"],n).pieces;
+    assert.equal(lit.filter(x=>x.kind==="ring-apron"&&x.lit).length,n);
+    assert.equal(lit.filter(x=>x.asset==="ring-post"&&x.lit).length,n);
+    const walls=lit.filter(x=>x.kind==="led-wall");
+    assert.deepEqual(walls.map(x=>x.slot),["BARRICADE_LEFT","BARRICADE_RIGHT","BARRICADE_FRONT"]);
+    for(const wall of walls)for(const other of lit)if(other!==wall)
+      assert.ok(wall.at.some((x,i)=>Math.abs(x-other.at[i])>=wall.size[i]/2+other.size[i]/2-1e-9)||other.kind==="led-wall",wall.id+" overlaps "+other.id);
+    assert.ok(walls.every(x=>x.at[2]-x.size[2]/2>-4.9),"clear of the ramp");
+  }
+  assert.throws(()=>layout("fieldhouse",["led-barricade"]));assert.throws(()=>layout("hall",["led-apron"]));
 });
 test("media slots preserve source aspect when resized, including letterbox and pillarbox",async()=>{
   const {containMedia}=await api();

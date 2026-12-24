@@ -15,6 +15,9 @@ export const OPTIONS = Object.freeze([
   { id: "side-banners", name: "Vertical banner screens", minimum: 2, count: 2, cost: 1800, description: "Two separately addressable portrait screens, not cropped copies of the main video." },
   { id: "over-ring", name: "Over-ring lighting frame", minimum: 3, count: 4, cost: 7500, description: "A supported four-sided truss with four separate light fixtures." },
   { id: "fence", name: "Standing-area fence", minimum: 0, count: 4, cost: 700, description: "Four modular fence panels around a standing-only spectator area." },
+  { id: "led-apron", name: "Electronic ring aprons", minimum: 2, count: 4, cost: 3200, description: "A screen along every side of the ring in place of the printed cloth." },
+  { id: "led-posts", name: "Electronic ring posts", minimum: 2, count: 4, cost: 1800, description: "Screens on every ring post, from the floor to the top." },
+  { id: "led-barricade", name: "Electronic barricade", minimum: 3, count: 3, cost: 6000, description: "One long screen round three sides of ringside." },
 ].map(Object.freeze));
 export const PRESETS = Object.freeze({
   local: { name: "Local / minimal", options: ["stage-lamps"] },
@@ -156,5 +159,14 @@ export function layout(tier, selection = [], ringSides = 4) {
   }
   if(selected.has("fence")) for(const side of [-1,1]) for(let i=0;i<2;i++)
     add("fence-"+side+"-"+i,"fence",[side*5.3,0.85,-1.55+3.1*i],[0.17,1.7,2.95],"floor");
+  // Screens take the place of the cloth and stand on the posts already there.
+  if(selected.has("led-apron")) for(const p of pieces) if(p.kind==="ring-apron")p.lit=true;
+  if(selected.has("led-posts")) for(const p of pieces) if(p.asset==="ring-post")p.lit=true;
+  if(selected.has("led-barricade")){
+    // Three sides, outside the standing area, with the ramp's side open.
+    const out=5.8,high=.95,deep=.2;
+    for(const side of [-1,1])add("barricade-"+(side<0?"left":"right"),"led-wall",[side*out,high/2,1.2],[deep,high,2*out-2.4],"floor",{slot:"BARRICADE_"+(side<0?"LEFT":"RIGHT"),facing:-side*Math.PI/2});
+    add("barricade-front","led-wall",[0,high/2,out+1.2-.2],[2*out-deep,high,deep],"floor",{slot:"BARRICADE_FRONT",facing:Math.PI});
+  }
   return { version:2, tier, ringSides, selected:[...selected], cost, room, pieces };
 }

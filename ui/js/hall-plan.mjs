@@ -102,6 +102,20 @@ export function chords(bay, distance, turn = tau / 48) {
   });
 }
 
+// Where each panel of a ring sits along one message running round the inside of
+// it, in metres. Read from the ring it goes the other way to the panels, which
+// start opposite the ramp, so the break always falls in the gap for the ramp.
+export function messageRuns(panels) {
+  const whole = panels.reduce((sum, { width }) => sum + width, 0);
+  let past = 0,
+    beyond = false;
+  return panels.map(({ x, z, width }, i) => {
+    if (z < 0 && x <= 0 && panels[i - 1]?.x > 0) beyond = true;
+    past += width;
+    return (beyond ? whole : 0) - past;
+  });
+}
+
 // The stretches of a bay where `open(x, z)` holds, as shares along it. The
 // ends are found to a millimetre or so, so steps stop exactly at a gangway.
 export function openings(bay, distance, open) {

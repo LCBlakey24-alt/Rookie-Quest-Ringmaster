@@ -1,5 +1,6 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { apronPlan, hasArt, panel, printPanel } from "./ringside-apronart.mjs";
+import { graphics } from "./show-graphics.mjs";
 import { TIERS, OPTIONS, PRESETS, available, presetOptions, layout, containMedia } from "./arena-kit.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -107,6 +108,18 @@ function makeViewer(canvas){
     // Brackets visibly tie side panels to stage posts; main screen hangs below lintel.
     if(p.slot!=="MAIN"){const sign=Math.sign(x);for(const dy of [-h*.32,h*.32])box([x+sign*.4,y+dy,z-.14],[.8,.09,.12],0x758599)}
   }
+  // What an electronic part plays: the show's graphics, held on one picture.
+  function reel(width,height,card="title"){
+    const key=card+width+"x"+height;
+    if(!prints.has(key)){
+      const c=document.createElement("canvas");c.width=width;c.height=height;
+      const art=graphics({name:"Your Promotion",colour:"#d4af37",ringSponsor:sponsor},null,{motion:false});
+      art.paint(c.getContext("2d"),width,height,{card,s:0});
+      const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.wrapS=T.RepeatWrapping;
+      const m=new T.MeshBasicMaterial({map:t});screenTextures.push(t,m);prints.set(key,m);
+    }
+    return prints.get(key);
+  }
   // One printed panel in the proportions of this ring's sides. The print keeps
   // its shape; the cloth beyond it repeats the print's outermost column.
   function apronPrint(kind,aspect){
@@ -144,7 +157,8 @@ function makeViewer(canvas){
       const item=box(p.at,[p.length,p.height,p.depth],0x101720);item.rotation.y=p.yaw;
       // The print faces away from the ring, whichever way this side was wound.
       const out=Math.hypot(p.at[0],p.at[2]),u=p.at[0]/out,v=p.at[2]/out;
-      const face=new T.Mesh(planeGeo,apronPrint(aprons()[p.side],p.length/p.height));
+      const kind=aprons()[p.side];
+      const face=new T.Mesh(planeGeo,p.lit?reel(1216,192,kind==="sponsor"?"sponsor":"title"):apronPrint(kind,p.length/p.height));
       face.name=p.slot;face.position.set(p.at[0]+u*(p.depth/2+.006),p.at[1],p.at[2]+v*(p.depth/2+.006));
       face.scale.set(p.length,p.height,1);face.rotation.y=Math.atan2(u,v);group.add(face);
       // A gold welt and dark inset make this visibly one fabric panel per side.
@@ -153,14 +167,36 @@ function makeViewer(canvas){
     }
     if(p.kind==="ring-cylinder"){
       const color=p.asset==="ring-turnbuckle-pad"?0xceb35a:p.asset==="ring-post"?0x758599:0x343c4b;
-      const item=new T.Mesh(cylinderGeo,mat(color));item.position.set(...p.at);item.scale.set(p.radius,p.size[1],p.radius);group.add(item);return;
+      const item=new T.Mesh(cylinderGeo,mat(color));item.position.set(...p.at);item.scale.set(p.radius,p.size[1],p.radius);group.add(item);
+      if(p.lit)litPost(p);
+      return;
     }
     if(p.kind==="ring-segment"){
       beam(p.from,p.to,p.radius,p.asset==="ring-rope"?0xc4b778:0x758599);
     }
   }
+  // The picture runs up a post's screen, from the floor to the top.
+  function litPost(p){
+    const out=Math.hypot(p.at[0],p.at[2]),u=p.at[0]/out,v=p.at[2]/out,turn=Math.atan2(u,v);
+    const top=p.at[1]+p.size[1]/2-.04,wide=.27,at=(back)=>[p.at[0]+u*back,top/2,p.at[2]+v*back];
+    const shell=box(at(.09),[wide+.02,top,.14],0x0d1118);shell.rotation.y=turn;
+    const geometry=new T.PlaneGeometry(wide,top),uv=geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i)*top/(10*wide),1-uv.getX(i));
+    ringGeometries.push(geometry);
+    const face=new T.Mesh(geometry,reel(1280,128));face.name="POST";face.position.set(...at(.166));face.rotation.y=turn;group.add(face);
+  }
+  function litWall(p){
+    box(p.at,p.size,0x121b2d);
+    const long=Math.max(p.size[0],p.size[2]),high=p.size[1]-.16,deep=Math.min(p.size[0],p.size[2]);
+    const geometry=new T.PlaneGeometry(long-.1,high),uv=geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*long/(16*high));
+    ringGeometries.push(geometry);
+    const face=new T.Mesh(geometry,reel(2048,128));face.name=p.slot;face.rotation.y=p.facing;
+    face.position.set(p.at[0]+Math.sin(p.facing)*(deep/2+.006),p.at[1]-.02,p.at[2]+Math.cos(p.facing)*(deep/2+.006));group.add(face);
+  }
   function piece(p){
     const [x,y,z]=p.at,[w,h,d]=p.size;
+    if(p.kind==="led-wall")return litWall(p);
     if(p.kind.startsWith("ring-"))return ringPart(p);
     if(p.kind==="truss")return truss(p);
     if(p.kind==="bracket"){box(p.at,p.size,0x758599);return}

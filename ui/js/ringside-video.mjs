@@ -1,14 +1,23 @@
-// Entrance graphics for the hired screens: each wrestler's picture, name and
-// colours on the 16:9 video wall and on the portrait banners. The art is drawn
-// once when a match loads. What the screens show at any moment comes from the
-// match clock alone, so a seek lands on the same picture as playback.
+// The building's screens. Each shape of screen has one canvas, painted from
+// the show's graphics as the match clock moves on, and every screen of that
+// shape shows it: the main screen, the hired wall and banners, a scoreboard,
+// and the long ribbons on the bell table, the ringside and the stands.
 import * as T from "../vendor/three/three.module.min.js";
-import { entranceColour } from "./ringside-stagefx.mjs";
+import { designFor, entranceColour } from "./ringside-stagefx.mjs";
+import { graphics } from "./show-graphics.mjs";
 
-const ink = "#060b16",
-  cream = "#fff4dc";
-const css = (rgb, level = 1) => `rgb(${rgb.map((v) => Math.round(255 * Math.min(1, v * level))).join(", ")})`;
-const clear = (rgb) => `rgba(${rgb.map((v) => Math.round(255 * v)).join(", ")}, 0)`;
+// The picture on each shape, in pixels. A ribbon runs end to end.
+export const shapes = {
+  wall: [1024, 576],
+  strip: [1024, 448],
+  banner: [288, 512],
+  ribbon: [2048, 128],
+  // One side of the ring, and a ring post lying on its side.
+  apron: [1216, 192],
+  post: [1280, 128],
+};
+// Pictures move on this many times a second, whatever the display does.
+export const rate = 30;
 
 // Where a wrestler's picture sits: a photo of their own, or one cell of the
 // directory's ten by ten sheets. Never holds a match up: a picture that is
@@ -30,225 +39,111 @@ export async function portraitOf(uid, wait = 2500) {
   const cell = (talent.numberOf(uid) - 1) % 100;
   const w = width / 10,
     h = height / 10;
-  return { img, x: (cell % 10) * w, y: Math.floor(cell / 10) * h, width: w, height: h };
+  return { img, x: (cell % 10) * w, y: Math.floor(cell / 10) * h, width: w, height: h, drawn: true };
 }
 
-// Fill a box with the picture, cropped rather than stretched. Portraits keep
-// the top of the frame, where the head is.
-function cover(c, { img, x, y, width, height }, left, top, w, h) {
-  const scale = Math.max(w / width, h / height);
-  const sw = w / scale,
-    sh = h / scale;
-  c.drawImage(img, x + (width - sw) / 2, y + (height - sh) * 0.2, sw, sh, left, top, w, h);
-}
-
-function backdrop(c, w, h, rgb) {
-  const base = c.createLinearGradient(0, 0, w, h);
-  base.addColorStop(0, css(rgb, 0.2));
-  base.addColorStop(0.55, css(rgb, 0.52));
-  base.addColorStop(1, css(rgb, 0.14));
-  c.fillStyle = ink;
-  c.fillRect(0, 0, w, h);
-  c.fillStyle = base;
-  c.fillRect(0, 0, w, h);
-  // Broad slanted bars, like the show's own board.
-  for (let i = 0; i < 7; i++) {
-    const x = (i - 1) * h * 0.36;
-    c.beginPath();
-    c.moveTo(x, h);
-    c.lineTo(x + h * 0.52, 0);
-    c.strokeStyle = i % 2 ? css(rgb, 0.8) : css(rgb, 0.3);
-    c.lineWidth = i % 3 ? h * 0.022 : h * 0.075;
-    c.stroke();
-  }
-}
-
-// Fine LED rows, as on the show's board.
-function rows(c, w, h) {
-  c.fillStyle = "#02061438";
-  for (let y = 0; y < h; y += 5) c.fillRect(0, y, w, 2);
-}
-
-function canvasOf(w, h, draw) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  draw(canvas.getContext("2d"), w, h);
-  const map = new T.CanvasTexture(canvas);
-  // The screen shader mixes and shows display colours as they are drawn.
-  map.colorSpace = T.NoColorSpace;
-  map.anisotropy = 4;
-  return map;
-}
-
-// "Brick Hollow" is a small first line over a large second one. A single
-// name, or one with no space, takes the large line alone.
-export function nameLines(name) {
-  const words = String(name ?? "")
-    .trim()
-    .split(/\s+/);
-  if (words.length < 2) return ["", words[0].toUpperCase()];
-  return [words.slice(0, -1).join(" ").toUpperCase(), words.at(-1).toUpperCase()];
-}
-
-// The main wall. One wrestler stands large on the right; a team shares the
-// width with both names along the bottom.
-export function wallArt(team, pictures, rgb) {
-  return canvasOf(1280, 720, (c, w, h) => {
-    backdrop(c, w, h, rgb);
-    const solo = team.length === 1;
-    const slot = solo ? w * 0.56 : w / team.length;
-    team.forEach((member, i) => {
-      const left = solo ? w - slot : slot * i;
-      const picture = pictures[i];
-      if (picture) {
-        cover(c, picture, left, 0, slot, h);
-        // Blend the picture's edges into the wrestler's colour.
-        const side = c.createLinearGradient(left, 0, left + slot * 0.46, 0);
-        side.addColorStop(0, css(rgb, 0.34));
-        side.addColorStop(1, clear(rgb.map((v) => v * 0.34)));
-        c.fillStyle = side;
-        c.fillRect(left - 2, 0, slot * 0.46 + 2, h);
-      }
-    });
-    const foot = c.createLinearGradient(0, h * 0.45, 0, h);
-    foot.addColorStop(0, "rgba(4, 8, 18, 0)");
-    foot.addColorStop(1, "rgba(4, 8, 18, 0.88)");
-    c.fillStyle = foot;
-    c.fillRect(0, h * 0.45, w, h * 0.55);
-
-    c.textAlign = solo ? "left" : "center";
-    c.textBaseline = "alphabetic";
-    c.shadowColor = ink;
-    c.shadowBlur = 18;
-    c.shadowOffsetY = 6;
-    if (solo) {
-      const [first, last] = nameLines(team[0].name);
-      c.fillStyle = cream;
-      c.font = "italic 900 74px Inter, Arial, sans-serif";
-      if (first) c.fillText(first, 62, h * 0.55, w * 0.62);
-      c.font = "italic 900 176px Inter, Arial, sans-serif";
-      c.fillText(last, 56, h * 0.78, w * 0.8);
-      const style = String(team[0].look?.style ?? "").toUpperCase();
-      c.font = "800 40px Inter, Arial, sans-serif";
-      c.fillStyle = css(rgb.map((v) => 0.35 + 0.65 * v));
-      if (style) c.fillText(style, 64, h * 0.875, w * 0.6);
-    } else {
-      team.forEach((member, i) => {
-        c.fillStyle = cream;
-        c.font = "italic 900 104px Inter, Arial, sans-serif";
-        c.fillText(nameLines(member.name)[1], slot * (i + 0.5), h * 0.86, slot * 0.9);
-      });
-    }
-    c.shadowBlur = 0;
-    c.shadowOffsetY = 0;
-    c.fillStyle = css(rgb.map((v) => 0.2 + 0.8 * v));
-    c.fillRect(0, h - 22, w, 10);
-    rows(c, w, h);
-  });
-}
-
-// A portrait banner: the picture above the surname, on its own 9:16 art
-// rather than a crop of the main wall.
-export function bannerArt(team, pictures, rgb) {
-  return canvasOf(288, 512, (c, w, h) => {
-    backdrop(c, w, h, rgb);
-    const share = (h * 0.7) / team.length;
-    team.forEach((member, i) => {
-      if (pictures[i]) cover(c, pictures[i], 12, 14 + share * i, w - 24, share - 4);
-    });
-    const foot = c.createLinearGradient(0, h * 0.5, 0, h * 0.76);
-    foot.addColorStop(0, "rgba(4, 8, 18, 0)");
-    foot.addColorStop(1, "rgba(4, 8, 18, 0.92)");
-    c.fillStyle = foot;
-    c.fillRect(0, h * 0.5, w, h * 0.5);
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = cream;
-    const size = team.length > 1 ? 40 : 58;
-    c.font = `italic 900 ${size}px Inter, Arial, sans-serif`;
-    team.forEach((member, i) =>
-      c.fillText(nameLines(member.name)[1], w / 2, h * 0.84 + (i - (team.length - 1) / 2) * 46, w * 0.88),
-    );
-    c.fillStyle = css(rgb.map((v) => 0.2 + 0.8 * v));
-    c.fillRect(10, 8, w - 20, 8);
-    c.fillRect(10, h - 16, w - 20, 8);
-    rows(c, w, h);
-  });
-}
-
-// One screen surface. It holds the show's own art, at `level` of full
-// brightness, until `weight` brings in a wrestler's. Through an entrance that
-// is a soft slanted wipe, and `sweep` moves one broad, faint band of light over
-// the art, once. With `sweep` at nought, after the bell or without motion, the
-// art simply fades. Marked in the feed's alpha like every self-lit surface, so
-// the house lights spare it.
-export function screenMaterial(idle, level = 1) {
-  idle.colorSpace = T.NoColorSpace;
+// One screen surface, `size` metres across and up at `level` of full
+// brightness. A `ribbon` is a row of instances, each with the metres of the
+// row `along` before it. Close to, the picture breaks up into lamps `pitch`
+// metres apart. Marked in the feed's alpha like every self-lit surface, so the
+// house lights spare it.
+export function screenMaterial(map, { level = 1, size = [6, 3], pitch = 0.02, ribbon = false } = {}) {
   const material = new T.ShaderMaterial({
     uniforms: {
-      idle: { value: idle },
-      art: { value: idle },
-      weight: { value: 0 },
-      sweep: { value: 0 },
+      map: { value: map },
       level: { value: level },
+      size: { value: new T.Vector2(...size) },
+      pitch: { value: pitch },
     },
-    vertexShader: `varying vec2 at;void main(){
-      at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D idle,art;uniform float weight,sweep,level;varying vec2 at;void main(){
-      vec3 c=texture2D(idle,at).rgb*level;
-      vec3 w=texture2D(art,at).rgb;
-      float slant=at.x+.35*at.y,band=slant-sweep*1.9+.3;
-      w+=w*.16*exp(-band*band*22.);
-      float shown=sweep>0.?smoothstep(0.,.2,weight*1.55-slant):weight;
-      gl_FragColor=vec4(mix(c,w,shown),.5);}`,
+    defines: ribbon ? { RIBBON: 1 } : {},
+    vertexShader: `uniform vec2 size;
+      #ifdef RIBBON
+        attribute float along;
+      #endif
+      varying vec2 at,metres;void main(){
+      vec4 p=vec4(position,1.);vec2 face=size;
+      #ifdef USE_INSTANCING
+        p=instanceMatrix*p;face=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+      #endif
+      at=uv;metres=uv*face;
+      #ifdef RIBBON
+        // Boards in a row carry one message along the whole of it.
+        at.x=(along+uv.x*face.x)/(face.y*16.);
+      #endif
+      gl_Position=projectionMatrix*modelViewMatrix*p;}`,
+    fragmentShader: `uniform sampler2D map;uniform float level,pitch;varying vec2 at,metres;void main(){
+      vec3 c=texture2D(map,at).rgb;
+      vec2 cell=metres/pitch;
+      float px=max(fwidth(cell.x),fwidth(cell.y));
+      float lamp=1.12-1.1*dot(fract(cell)-.5,fract(cell)-.5);
+      c*=mix(lamp,1.,smoothstep(.22,.6,px));
+      gl_FragColor=vec4(c*level,.5);}`,
   });
   material.userData.selfLit = true;
   return material;
 }
 
-// The hired screens as a set. `load` draws both teams' art for a match and
-// `animate` puts the right one up. Only one team is ever on screen: each
-// entrance fades back to the show's art before the next begins.
-export function videoFeed(show) {
-  const screens = [];
-  let art = [];
-  const drop = () => {
-    for (const side of art) for (const map of Object.values(side)) map.dispose();
-    art = [];
-  };
+// The screens as a set. `load` prepares a match's graphics and `animate` puts
+// the programme's picture up. A paused match paints nothing.
+export function videoFeed(show, { motion = false } = {}) {
+  const screens = {};
+  let art = graphics(show, null, { motion });
+  let last = "";
+  // `shape` is one of the shapes, or how many times longer than high a board is.
+  function screen(shape) {
+    if (shape > 0) shape = Math.round(4 * shape) / 4;
+    if (screens[shape]) return screens[shape].map;
+    const [width, height] = shapes[shape] ?? [Math.round(160 * shape), 160];
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const map = new T.CanvasTexture(canvas);
+    // The screen shader shows display colours as they are drawn.
+    map.colorSpace = T.NoColorSpace;
+    map.anisotropy = 4;
+    if (shape === "ribbon" || shape === "post") map.wrapS = T.RepeatWrapping;
+    screens[shape] = { map, canvas, c: canvas.getContext("2d") };
+    last = "";
+    return map;
+  }
   return {
-    add(material, shape) {
-      screens.push({ material, shape });
-      return material;
+    screen,
+    get shapes() {
+      return Object.keys(screens);
     },
-    async load(match) {
-      if (!screens.length) return;
-      const pictures = await Promise.all(
+    // Resolves to the function that puts the new match on air. A newer match
+    // may have finished loading first; the caller decides which one goes up.
+    async load(match, shoot) {
+      const portraits = await Promise.all(
         match.teams.map((team) => Promise.all(team.map((member) => portraitOf(member.uid)))),
       );
-      const next = match.teams.map((team, i) => {
-        const rgb = entranceColour(team, show.colour);
-        const side = {};
-        for (const { shape } of screens)
-          side[shape] ??= (shape === "wall" ? wallArt : bannerArt)(team, pictures[i], rgb);
-        return side;
+      const photos = shoot ? await shoot() : [];
+      const next = graphics(show, match, {
+        photos,
+        portraits,
+        colours: match.teams.map((team) => entranceColour(team, show.colour)),
+        design: designFor,
+        motion,
       });
-      // A newer match may have finished loading first; the caller decides
-      // which one goes on air.
       return () => {
-        drop();
         art = next;
+        last = "";
       };
     },
-    animate(cue) {
-      const side = cue && art[cue.team];
-      for (const { material, shape } of screens) {
-        const { uniforms } = material;
-        uniforms.weight.value = side ? cue.weight : 0;
-        uniforms.sweep.value = side ? cue.sweep : 0;
-        uniforms.art.value = side ? side[shape] : uniforms.idle.value;
+    // Only whole steps of the clock are painted, so a seek and playback agree.
+    animate(reel) {
+      const step = (card) => card && { ...card, s: Math.floor(card.s * rate + 1e-6) / rate };
+      const now = { under: step(reel.under), over: step(reel.over), weight: reel.weight };
+      const key = JSON.stringify(now);
+      if (key === last) return;
+      last = key;
+      for (const { map, canvas, c } of Object.values(screens)) {
+        art.draw(c, canvas.width, canvas.height, now);
+        map.needsUpdate = true;
       }
+    },
+    dispose() {
+      for (const { map } of Object.values(screens)) map.dispose();
     },
   };
 }

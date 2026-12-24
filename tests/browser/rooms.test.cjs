@@ -331,7 +331,7 @@ function record(T, draw) {
       list.push({ corners, bounds: new T.Box3().setFromPoints(corners), matrix: at.matrix.clone(), colour });
     };
   const flat = (x, y, z, w, h, yaw) => put(cloth)(x, y, z, w, h, 0.01, 0, yaw);
-  draw({ box: put(boxes), panel: flat, curtain: flat, flare: (...args) => lamps.push(args) });
+  draw({ box: put(boxes), panel: flat, plate: flat, curtain: flat, flare: (...args) => lamps.push(args) });
   return { boxes, cloth, lamps };
 }
 // Sample points over a box, dense enough to find one that crosses a space.

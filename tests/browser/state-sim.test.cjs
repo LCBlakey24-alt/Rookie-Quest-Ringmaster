@@ -1985,7 +1985,7 @@ test("module fit is evaluated against current booked venue; invalid imported pla
   assert.equal(S.getCampaignState().cash,500);
 });
 
-test("every extra module matches a Workshop part and says what it shows; all six fit the special event", async () => {
+test("every extra module matches a Workshop part and says what it shows; all nine fit the special event", async () => {
   const { OPTIONS, available } = await import("../../ui/js/arena-kit.mjs");
   const { S, C, F, context } = setup();
   const I=context.window.RingmasterProductionInventory;
@@ -2003,15 +2003,15 @@ test("every extra module matches a Workshop part and says what it shows; all six
   assert.equal(date.venueId,"special");
   for(const id of Object.keys(I.modules))I.hire(id);
   const all=I.preview();
-  assert.equal(all.venueTier,"arena");assert.equal(all.hireCost,15700);assert.equal(all.rating,7.2);
+  assert.equal(all.venueTier,"arena");assert.equal(all.hireCost,26700);assert.equal(all.rating,11.5);
   assert.equal(all.problems.length,0);
-  assert.equal(F.forecast(date,[]).moduleHire,15700);
+  assert.equal(F.forecast(date,[]).moduleHire,26700);
   // Ownership survives export and import, and stops the hire.
   I.buy("over-ring");
   const saved=S.exportPrototypeSave();
   S.startCampaign(profile);S.importPrototypeSave(saved);
   assert.equal(I.read().owned["over-ring"].cost,60000);
-  assert.equal(I.preview().hireCost,8200);
+  assert.equal(I.preview().hireCost,19200);
 });
 
 test("GM decisions use permanent identities across case, order and renames", () => {
