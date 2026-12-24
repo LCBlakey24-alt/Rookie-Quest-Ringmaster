@@ -1071,7 +1071,7 @@ The time a wrestler spends flat on their back is a chance for the other one, and
 
 **Who rolls.** Only a wrestler whose turn it is next: the next exchange already belongs to them, or it is the last fall before they win. So a roll is always a change of momentum, and the match never gives it to somebody who then goes on losing. The desk moves **In control** to them at the moment the other one hits the mat, the crowd comes up, and the commentary says who rolled and who is up first.
 
-**How often.** Over 40 simulated matches under move book 6 there were 56 drops that landed, 36 that missed and 71 lots of boots, out of about 690 falls. Nothing is dropped on somebody face down, or after a driver or a cutter, where both are down.
+**How often.** Over 40 simulated matches under move book 6 there were 43 drops that landed, 40 that missed and 68 lots of boots, out of about 700 falls. After their own signature a wrestler plays to the crowd, so nothing is dropped then. Nothing is dropped on somebody face down, or after a driver or a cutter, where both are down.
 
 **It changes nothing else.** The drop happens inside the time the wrestler was going to lie there anyway. The match is as long as it was, the bell comes at the same second and the result is the one that was booked. Because one wrestler is down for longer or shorter, a match can have up to five exchanges fewer than under book 5.
 
