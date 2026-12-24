@@ -292,6 +292,7 @@ function ring(scene, show, hall) {
     stretch: (...params) => tension(ropes, corners, ...params),
     skirt,
     sponsor: kit.sponsor,
+    spots: kit.spots,
     cover: kit.cover,
     mat: kit.look,
     // A post's screens leave the shot with the post.
@@ -644,6 +645,7 @@ export function arena(show) {
     screen.dataset.sponsors = Object.entries(show.sponsors ?? {})
       .map(([place, { id }]) => place + ":" + id)
       .join(",");
+    screen.dataset.matSpots = set.spots.join(" ");
     screen.dataset.barricade = house.room.barricade;
     screen.dataset.stage = house.room.design.id;
     screen.dataset.ramp = house.room.design.ramp;

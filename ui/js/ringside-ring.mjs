@@ -20,7 +20,8 @@ import {
   printSponsor,
 } from "./ring-art.mjs";
 import { brandOf } from "./show-brands.mjs";
-import { printMatCorners, printMatSponsor, printPadSponsor, printPostSponsor } from "./sponsor-prints.mjs";
+import { matPlan, ringShape } from "./ring-spots.mjs";
+import { printMat, printPadSponsor, printPostSponsor } from "./sponsor-prints.mjs";
 
 const tau = 2 * Math.PI;
 const navy = "#0b1324";
@@ -39,9 +40,9 @@ function hem(c, w, h, inset, colour, width) {
 }
 
 // The mat: plain cloth with its seams, and whatever the show has round the edge.
-// The middle is bare unless the show asks for its logo there, or has sold it. A
-// sponsor can have the corners as well.
-function deck(look, design, logo, sponsors, worn) {
+// The middle is bare unless the show asks for its logo there, or has sold it.
+// `brands` are the sponsors on it, by their spots on this shape of ring.
+function deck(look, design, logo, shape, brands, worn) {
   const eight = ring.frame === "cage";
   const mat = surface(1536, 1536, (c, w) => {
     const r = w / 2;
@@ -52,15 +53,12 @@ function deck(look, design, logo, sponsors, worn) {
     c.translate(r, r);
     look.print(c, r, eight);
     if (worn) wear(c, r);
-    if (sponsors.corners) printMatCorners(c, sponsors.corners, r);
-    if (logo || sponsors.mat) {
-      // Upright from the side of the ring where the main camera stands.
-      c.save();
-      c.rotate(tau / 4);
-      if (sponsors.mat) printMatSponsor(c, sponsors.mat, 820, look.canvas[0]);
-      else printMatLogo(c, 0, 0, 560, design, look.ink);
-      c.restore();
-    }
+    // Upright from the side of the ring where the main camera stands.
+    c.save();
+    c.rotate(tau / 4);
+    printMat(c, shape, brands, look.canvas[0]);
+    if (logo) printMatLogo(c, 0, 0, 560, design, look.ink);
+    c.restore();
     if (eight) {
       // Shade round the foot of each padded post.
       const out = (r * cage.post) / cage.deck;
@@ -94,6 +92,14 @@ function deck(look, design, logo, sponsors, worn) {
   });
   mat.anisotropy = 4;
   return mat;
+}
+
+// The part of the mat that can be printed on, in the pixels of its picture. In a
+// cage it stops at the pads on the posts, and a corner is towards the stage.
+export function matShape() {
+  if (ring.frame !== "cage") return ringShape(4, 768);
+  const out = (768 * (cage.post - cage.radius)) / cage.deck;
+  return ringShape(8, out * Math.cos(tau / 16), true);
 }
 
 // A canvas nobody has washed or replaced for years: grey in the middle where they
@@ -707,10 +713,15 @@ export function ringKit(show, levels) {
   const sponsor = hasArt(show.ringSponsor) ? show.ringSponsor : null;
   const design = { name, accent, second: show.second, brand: brandOf(show) };
   // What else has been sold, by its place at ringside.
-  const sold = Object.fromEntries(Object.entries(show.sponsors ?? {}).filter(([, one]) => hasArt(one))),
-    logo = show.arena?.logo === true && !sold.mat;
+  const sold = Object.fromEntries(Object.entries(show.sponsors ?? {}).filter(([, one]) => hasArt(one)));
+  const mat = matShape(),
+    plan = matPlan(mat, sold, show.arena?.spots),
+    logo = show.arena?.logo === true && !plan.middle;
+  const brands = Object.fromEntries(Object.entries(plan).map(([spot, deal]) => [spot, sold[deal]]));
   return {
-    mat: deck(style, design, logo, sold, poor),
+    mat: deck(style, design, logo, mat, brands, poor),
+    // Who is where on it.
+    spots: Object.entries(plan).map(([spot, deal]) => `${spot}:${sold[deal].id}`),
     // The cloth, its edge and whether the logo is on it.
     look: [style.mat, style.edge, ...(logo ? ["logo"] : [])],
     weave: style.weave,

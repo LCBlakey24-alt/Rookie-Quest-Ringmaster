@@ -1,10 +1,14 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { apronPlan, hasArt, panel, printPanel } from "./ring-art.mjs";
+import { apronInks, apronPlan, hasArt, panel, printPanel } from "./ring-art.mjs";
+import { onMat, outline, reach, ringShape, spotsOn } from "./ring-spots.mjs";
+import { emblem } from "./sponsor-emblems.mjs";
+import { printMat, printPadSponsor } from "./sponsor-prints.mjs";
+import { farOut, spotPicker } from "./spot-picker.mjs";
 import { graphics } from "./show-graphics.mjs";
 import { TIERS, OPTIONS, PRESETS, available, choose, presetOptions, layout, containMedia } from "./arena-kit.mjs";
 
 const $ = (id) => document.getElementById(id);
-let tier = "hall", preset = "local", selected = presetOptions(tier,preset), ringSides = 4, sponsor = null, plan, angle = "arena", viewer;
+let tier = "hall", preset = "local", selected = presetOptions(tier,preset), ringSides = 4, sponsor = null, owners = {}, plan, angle = "arena", viewer;
 const money = new Intl.NumberFormat("en-US",{style:"currency", currency:"USD", maximumFractionDigits:0});
 const venue=$("venue"), styles=$("preset");
 for(const [id,item] of Object.entries(TIERS)) venue.add(new Option(item.name,id));
@@ -15,8 +19,57 @@ venue.value=tier; styles.value=preset;
 const brands=window.RingmasterSponsors;
 for(const item of brands.SPONSORS)if(hasArt(item))$("apron-art").add(new Option(item.name,item.id));
 
-// The Ring view looks at the second side.
-const aprons=()=>apronPlan(ringSides,sponsor,1);
+// Who has every place on the ring, as { spot: brand ID }. A place the ring in use
+// doesn't have keeps its brand for when the shape changes back.
+const kinds=[...onMat,"apron","pad"], cloth="#cbd0d5";
+const shapeNow=(apothem=768)=>ringShape(ringSides,apothem);
+const here=()=>Object.fromEntries(spotsOn(shapeNow(),kinds).filter(({id})=>owners[id]).map(({id})=>[id,owners[id]]));
+const brandsOn=()=>Object.fromEntries(Object.entries(here()).map(([id,brand])=>[id,brands.byId(brand)]));
+// The apron artwork fills every other side, starting with the second, which the Ring view faces.
+function spreadApron(){
+  for(const id of Object.keys(owners))if(id.startsWith("apron-"))delete owners[id];
+  apronPlan(ringSides,sponsor,1).forEach((kind,i)=>{if(kind==="sponsor")owners["apron-"+(i+1)]=sponsor.id});
+}
+
+// Everybody on the ring in words: " · Redline Auto Parts on 3 apron panels".
+function told(){
+  const tally=new Map();
+  for(const [id,brand] of Object.entries(here())){const kind=id.split("-")[0],of=tally.get(brand)??tally.set(brand,{}).get(brand);of[kind]=(of[kind]??0)+1}
+  const words={corner:"corner",side:"side of the mat",apron:"apron panel",pad:"corner's pads"};
+  const count=(kind,n)=>kind==="middle"?"the middle":n+" "+(n===1?words[kind]:kind==="side"?"sides of the mat":kind==="pad"?"corners' pads":words[kind]+"s");
+  return [...tally].map(([brand,of])=>" · "+brands.byId(brand).name+" on "+Object.entries(of).map(([kind,n])=>count(kind,n)).join(", ")).join("");
+}
+
+// The ring from above, with everybody on it.
+function drawPlan(){
+  const canvas=$("ring-plan"),c=canvas.getContext("2d"),w=canvas.width,shape=shapeNow(),scale=w/across(shape),on=brandsOn();
+  const path=(inset)=>{c.beginPath();for(const [x,y] of outline(shape,inset))c.lineTo(x,y);c.closePath()};
+  c.clearRect(0,0,w,w);c.save();c.translate(w/2,w/2);c.scale(scale,scale);
+  path(-250);c.fillStyle="#101720";c.fill();
+  path(0);c.fillStyle=cloth;c.fill();
+  printMat(c,shape,on,cloth);
+  for(const [i,rope] of [30,58,86].entries()){path(-rope);c.strokeStyle=["#c4b778","#e8e2cf","#c4b778"][i];c.lineWidth=11;c.stroke()}
+  const far=farOut(shape),long=shape.side*.86;
+  for(const {id,kind,heading} of spotsOn(shape,["apron","pad"])){
+    const brand=on[id],inks=brand&&apronInks(brand.colour),[x,y]=reach(heading,far[kind]);
+    c.save();c.translate(x,y);
+    if(kind==="apron"){
+      c.rotate(heading);c.fillStyle=inks?.field??"#1b2740";c.fillRect(-long/2,-56,long,112);c.fillStyle="#c19d48";c.fillRect(-long/2,44,long,12);
+      if(brand){c.rotate(-heading);emblem(c,brand.id,0,0,92,inks.ink,inks.field)}
+    }else{c.fillStyle=inks?.field??"#ceb35a";c.beginPath();c.arc(0,0,58,0,7);c.fill();if(brand)emblem(c,brand.id,0,0,84,inks.ink,inks.field)}
+    c.restore();
+  }
+  c.restore();
+}
+const across=(shape)=>2.72*shape.out;
+const picker=spotPicker($("ring-spots"),$("ring-plan").parentElement,{
+  state:()=>({shape:shapeNow(),kinds,brands:brands.SPONSORS.filter(hasArt).map(({id,name})=>({id,name})),owners:here(),across:across(shapeNow())}),
+  change(next){
+    for(const {id} of spotsOn(shapeNow(),kinds)){if(next[id])owners[id]=next[id];else delete owners[id]}
+    update(false);
+  },
+});
+$("clear-spots").onclick=()=>{owners={};sponsor=null;$("apron-art").value="";update(false);picker.draw();picker.say("The ring is clear.")};
 
 function controls(){
   $("parts").replaceChildren();
@@ -35,7 +88,8 @@ function update(refresh=true){
   plan=layout(tier,selected,ringSides);
   if(refresh)controls();
   $("cost").textContent=money.format(plan.cost);
-  $("preview-summary").textContent=plan.room.name+" · "+plan.ringFeet+"-foot, "+plan.ringSides+"-sided ring · "+plan.pieces.length+" modular placements · "+selected.length+" equipment sets"+(sponsor?" · "+sponsor.name+" on "+aprons().filter(side=>side==="sponsor").length+" apron panels":"")+". Fictional preview, not a live arena.";
+  $("preview-summary").textContent=plan.room.name+" · "+plan.ringFeet+"-foot, "+plan.ringSides+"-sided ring · "+plan.pieces.length+" modular placements · "+selected.length+" equipment sets"+told()+". Fictional preview, not a live arena.";
+  drawPlan();
   if(viewer)viewer.rebuild(plan,preset==="underground"||selected.includes("fence"),angle);
 }
 venue.onchange=()=>{
@@ -45,13 +99,13 @@ venue.onchange=()=>{
   $("notice").textContent=previous.filter(id=>!available(tier,OPTIONS.find(o=>o.id===id))).length?"Equipment that doesn't fit the smaller venue was removed from the draft.":"";
   update();
 };
-$("ring-shape").onchange=()=>{ringSides=Number($("ring-shape").value);update(false)};
-$("apron-art").onchange=()=>{sponsor=brands.byId($("apron-art").value);update(false)};
+$("ring-shape").onchange=()=>{ringSides=Number($("ring-shape").value);if(sponsor)spreadApron();update(false);picker.draw()};
+$("apron-art").onchange=()=>{sponsor=brands.byId($("apron-art").value);spreadApron();update(false);picker.draw()};
 styles.onchange=()=>{preset=styles.value;if(preset!=="custom")selected=presetOptions(tier,preset);$("notice").textContent="";update()};
 document.querySelectorAll("[data-angle]").forEach(b=>b.onclick=()=>{angle=b.dataset.angle;cameraButtons();viewer?.look(angle)});
 function cameraButtons(){document.querySelectorAll("[data-angle]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.angle===angle)))}
 $("export").onclick=()=>{
-  const file=new Blob([JSON.stringify({prototype:"ringmaster-arena-kit",apronSponsor:sponsor?.id??"",...plan},null,2)],{type:"application/json"});
+  const file=new Blob([JSON.stringify({prototype:"ringmaster-arena-kit",apronSponsor:sponsor?.id??"",sponsors:here(),...plan},null,2)],{type:"application/json"});
   const url=URL.createObjectURL(file),a=document.createElement("a");
   a.href=url;a.download="ringmaster-"+tier+"-arena-draft.json";a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);$("notice").textContent="Layout draft downloaded. Your career hasn't changed.";
@@ -109,11 +163,11 @@ function makeViewer(canvas){
     if(p.slot!=="MAIN"){const sign=Math.sign(x);for(const dy of [-h*.32,h*.32])box([x+sign*.4,y+dy,z-.14],[.8,.09,.12],0x758599)}
   }
   // What an electronic part plays: the show's graphics, held on one picture.
-  function reel(width,height,card="title"){
-    const key=card+width+"x"+height;
+  function reel(width,height,card="title",brand=sponsor){
+    const key=card+width+"x"+height+(brand?.id??"");
     if(!prints.has(key)){
       const c=document.createElement("canvas");c.width=width;c.height=height;
-      const art=graphics({name:"Your Promotion",colour:"#d4af37",ringSponsor:sponsor},null,{motion:false});
+      const art=graphics({name:"Your Promotion",colour:"#d4af37",ringSponsor:brand},null,{motion:false});
       art.paint(c.getContext("2d"),width,height,{card,s:0});
       const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.wrapS=T.RepeatWrapping;
       const m=new T.MeshBasicMaterial({map:t});screenTextures.push(t,m);prints.set(key,m);
@@ -122,10 +176,11 @@ function makeViewer(canvas){
   }
   // One printed panel in the proportions of this ring's sides. The print keeps
   // its shape; the cloth beyond it repeats the print's outermost column.
-  function apronPrint(kind,aspect){
+  function apronPrint(brand,aspect){
+    const kind="apron/"+(brand?.id??"");
     if(!prints.has(kind)){
       const art=document.createElement("canvas");art.width=panel.width;art.height=panel.height;
-      printPanel(art,kind==="sponsor"?{sponsor}:{name:"YOUR PROMOTION",accent:"#d4af37"});
+      printPanel(art,brand?{sponsor:brand}:{name:"YOUR PROMOTION",accent:"#d4af37"});
       const c=document.createElement("canvas");c.height=panel.height;c.width=Math.round(panel.height*aspect);
       const ctx=c.getContext("2d"),fit=containMedia(c.width,c.height,panel.width/panel.height);
       const x=fit.x*c.width,y=fit.y*c.height,w=fit.w*c.width,h=fit.h*c.height;
@@ -134,6 +189,30 @@ function makeViewer(canvas){
       ctx.drawImage(art,x,y,w,h);
       const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
       const m=new T.MeshStandardMaterial({map:t,roughness:.8});screenTextures.push(t,m);prints.set(kind,m);
+    }
+    return prints.get(kind);
+  }
+  // The names on the mat, laid over it on a sheet of its own shape.
+  function matPrint(p){
+    const on=brandsOn();if(!Object.keys(on).some((id)=>onMat.includes(id.split("-")[0])))return;
+    const c=document.createElement("canvas");c.width=c.height=1536;
+    const wide=2*Math.max(...p.vertices.map((v)=>Math.hypot(...v))),apothem=Math.abs(p.vertices[0][1]);
+    const ctx=c.getContext("2d");ctx.translate(768,768);ctx.scale(2*apothem/wide,2*apothem/wide);printMat(ctx,shapeNow(),on,cloth);
+    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    const material=new T.MeshStandardMaterial({map,transparent:true,roughness:.72,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    const sheet=new T.ShapeGeometry(new T.Shape(p.vertices.map(([x,z])=>new T.Vector2(x,-z)))),{position,uv}=sheet.attributes;
+    for(let i=0;i<position.count;i++)uv.setXY(i,.5+position.getX(i)/wide,.5+position.getY(i)/wide);
+    const mesh=new T.Mesh(sheet,material);mesh.name="Sponsors on the mat";mesh.rotation.x=-Math.PI/2;mesh.position.y=p.at[1]+p.size[1]/2+.004;
+    screenTextures.push(map,material);ringGeometries.push(sheet);group.add(mesh);
+  }
+  // A brand's cover on the pads of one corner, with its emblem towards the middle of the ring and away from it.
+  function padPrint(brand){
+    const kind="pad/"+brand.id;
+    if(!prints.has(kind)){
+      const c=document.createElement("canvas");c.width=512;c.height=160;const ctx=c.getContext("2d");
+      for(let i=0;i<2;i++){ctx.save();ctx.translate(i*256,0);printPadSponsor(ctx,256,160,brand);ctx.restore()}
+      const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.offset.x=.25;
+      const material=new T.MeshStandardMaterial({map,roughness:.6});screenTextures.push(map,material);prints.set(kind,material);
     }
     return prints.get(kind);
   }
@@ -152,13 +231,13 @@ function makeViewer(canvas){
     const mesh=new T.Mesh(solid,mat(color));mesh.position.set(...p.at);group.add(mesh);ringGeometries.push(solid);
   }
   function ringPart(p){
-    if(p.kind==="ring-prism")return ringPrism(p,p.asset==="ring-mat"?0xcbd0d5:0x171d28);
+    if(p.kind==="ring-prism"){ringPrism(p,p.asset==="ring-mat"?0xcbd0d5:0x171d28);if(p.asset==="ring-mat")matPrint(p);return}
     if(p.kind==="ring-apron"){
       const item=box(p.at,[p.length,p.height,p.depth],0x101720);item.rotation.y=p.yaw;
       // The print faces away from the ring, whichever way this side was wound.
       const out=Math.hypot(p.at[0],p.at[2]),u=p.at[0]/out,v=p.at[2]/out;
-      const kind=aprons()[p.side];
-      const face=new T.Mesh(planeGeo,p.lit?reel(1216,192,kind==="sponsor"?"sponsor":"title"):apronPrint(kind,p.length/p.height));
+      const brand=brandsOn()["apron-"+(p.side+1)]??null;
+      const face=new T.Mesh(planeGeo,p.lit?reel(1216,192,brand?"sponsor":"title",brand):apronPrint(brand,p.length/p.height));
       face.name=p.slot;face.position.set(p.at[0]+u*(p.depth/2+.006),p.at[1],p.at[2]+v*(p.depth/2+.006));
       face.scale.set(p.length,p.height,1);face.rotation.y=Math.atan2(u,v);group.add(face);
       // A gold welt and dark inset make this visibly one fabric panel per side.
@@ -167,7 +246,10 @@ function makeViewer(canvas){
     }
     if(p.kind==="ring-cylinder"){
       const color=p.asset==="ring-turnbuckle-pad"?0xceb35a:p.asset==="ring-post"?0x758599:0x343c4b;
-      const item=new T.Mesh(cylinderGeo,mat(color));item.position.set(...p.at);item.scale.set(p.radius,p.size[1],p.radius);group.add(item);
+      // Corner 1 stands after the first side, so it is the second post in the kit.
+      const corner=Number(p.id.split("-")[2]),brand=p.asset==="ring-turnbuckle-pad"&&brandsOn()["pad-"+(corner||ringSides)];
+      const item=new T.Mesh(cylinderGeo,brand?padPrint(brand):mat(color));if(brand)item.rotation.y=Math.atan2(p.at[0],p.at[2]);
+      item.position.set(...p.at);item.scale.set(p.radius,p.size[1],p.radius);group.add(item);
       if(p.lit)litPost(p);
       return;
     }
@@ -223,6 +305,8 @@ function makeViewer(canvas){
   function look(a){
     activeAngle=a;const stageZ=-room.depth/2+3.1;
     if(a==="stage"){camera.fov=58;const distance=Math.min(room.stageWidth*.83+2,-5.3-stageZ);camera.position.set(room.stageWidth*.12,Math.min(5.2,room.height*.7),stageZ+distance);camera.lookAt(0,room.rank>=2?3.5:1.8,stageZ)}
+    // From above the foot of the plan, the way the names on the mat stand.
+    else if(a==="mat"){camera.fov=40;camera.position.set(0,11.6,6.4);camera.lookAt(0,.7,.1)}
     else if(a==="ring"){camera.fov=40;camera.position.set(11.4,7.4,2.8);camera.lookAt(0,1.25,0)}
     else{camera.fov=40;const span=Math.max(room.width,room.depth);camera.position.set(span*.55,span*.63,span*.64);camera.lookAt(0,1.4,-room.depth*.10)}
     render();

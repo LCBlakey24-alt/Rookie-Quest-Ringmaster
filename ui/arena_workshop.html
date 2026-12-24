@@ -18,7 +18,7 @@
       <canvas id="arena-canvas" aria-label="3D arena mock-up" width="960" height="600"></canvas>
       <p id="fallback" hidden>3D is unavailable here. The equipment list and budget preview still work.</p>
       <div class="angles" aria-label="Camera angles">
-        <button type="button" data-angle="arena">Arena</button><button type="button" data-angle="stage">Stage</button><button type="button" data-angle="ring">Ring</button>
+        <button type="button" data-angle="arena">Arena</button><button type="button" data-angle="stage">Stage</button><button type="button" data-angle="ring">Ring</button><button type="button" data-angle="mat">Mat</button>
       </div>
       <div id="preview-summary" class="arena-summary" aria-live="polite"></div>
     </section>
@@ -30,12 +30,18 @@
         <option value="4">4 sides · Classic square</option>
         <option value="5">5 sides · Pentagon</option>
         <option value="6">6 sides · Hexagon</option>
+        <option value="8">8 sides · Octagon</option>
       </select>
       <p class="small-print">Ring shape changes the apron, posts, turnbuckles and ropes together. All shapes use the same ring-space radius.</p>
       <label for="apron-art">Apron artwork</label><select id="apron-art">
         <option value="">Your promotion on every side</option>
       </select>
       <p class="small-print">A sponsor takes every other side. In a match the artwork comes from the ring sponsor on the booking board.</p>
+      <h2>Sponsors on the ring</h2>
+      <p class="small-print">Any brand can go anywhere, on a ring of any shape. Pick one, then a place: the middle, a corner, a side of the mat, a side of the apron or a corner's pads. Pick the place again to clear it.</p>
+      <div class="spot-picture"><canvas id="ring-plan" width="720" height="720" role="img" aria-label="The ring from above"></canvas></div>
+      <div id="ring-spots"></div>
+      <button type="button" id="clear-spots" class="secondary">Clear every place</button>
       <h2>Equipment modules</h2>
       <div id="parts"></div>
       <div class="estimate"><span>Estimated hire / show</span><strong id="cost">$0</strong></div>

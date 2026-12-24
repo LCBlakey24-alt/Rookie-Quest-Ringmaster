@@ -142,7 +142,7 @@ test("a sponsor takes every other side, whatever the ring's shape", async () => 
   assert.deepEqual(apronPlan(4, null), Array(4).fill("promotion"));
   assert.deepEqual(apronPlan(4, {}), ["sponsor", "promotion", "sponsor", "promotion"]);
   assert.deepEqual(apronPlan(4, {}, 1), ["promotion", "sponsor", "promotion", "sponsor"]);
-  for (const sides of [4, 5, 6])
+  for (const sides of [4, 5, 6, 8])
     for (const first of [0, 1]) {
       const plan = apronPlan(sides, {}, first);
       assert.equal(plan[first], "sponsor");

@@ -16,11 +16,12 @@
     // Fans put up with this many sponsors on one show. Each one beyond it costs a point of fan trust.
     PATIENCE = 2;
   // Where a name can go at ringside, what it pays against presenting one segment,
-  // and how the report puts it.
+  // and how the report puts it. The mat's two sponsors start in the middle and in
+  // the corners, and the show can move them (see ring-spots.mjs).
   const PLACES = Object.freeze({
     ring: Object.freeze({ name: "Name on the ring", where: "the ring", pays: 2, said: "had its name on the ring" }),
-    mat: Object.freeze({ name: "Middle of the mat", where: "the middle of the mat", pays: 1.5, said: "had its logo in the middle of the mat" }),
-    corners: Object.freeze({ name: "Corners of the mat", where: "the corners of the mat", pays: 0.8, said: "had its logo on the corners of the mat" }),
+    mat: Object.freeze({ name: "Mat: main sponsor", where: "the mat", pays: 1.5, said: "had its logo on the mat" }),
+    corners: Object.freeze({ name: "Mat: second sponsor", where: "the mat (second sponsor)", pays: 0.8, said: "had its logo on the mat as its second sponsor" }),
     barricade: Object.freeze({ name: "Barricade", where: "the barricade", pays: 1.2, said: "had its name round the barricade" }),
     posts: Object.freeze({ name: "Ring posts", where: "the ring posts", pays: 0.6, said: "had its name on the ring posts" }),
     pads: Object.freeze({ name: "Corner pads", where: "the corner pads", pays: 0.6, said: "had its logo on the corner pads" }),
@@ -243,7 +244,7 @@
       out = [];
     for (const place of ASKED) {
       if (roll(place) >= chance) continue;
-      // The middle of the mat is what the bigger spenders want.
+      // The mat is what the bigger spenders want.
       const free = open.filter((s) => !taken.has(s.id)).sort((a, b) => b.fee - a.fee),
         keen = place === "mat" ? free.slice(0, Math.ceil(free.length / 3)) : free;
       if (!keen.length) continue;

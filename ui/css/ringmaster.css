@@ -1256,3 +1256,15 @@ body.tv-mode .entrance-line { font-size: 24px; }
   from { opacity: 0; transform: translateY(40px) scale(0.94); filter: brightness(0.3); }
   to { opacity: 1; transform: none; filter: none; }
 }
+
+/* Putting sponsors round a ring (js/spot-picker.mjs) */
+.spot-picture { position: relative; }
+.spot-picture canvas { display: block; width: 100%; height: auto; }
+.spot-map { position: absolute; inset: 0; pointer-events: none; }
+.spot-picture .spot-map button { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 26px; height: 26px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1px dashed #ffffffb0; border-radius: 50%; background: #0b132466; color: #fff; pointer-events: auto; cursor: pointer; }
+.spot-picture .spot-map button::before { content: "+"; font: 700 15px/1 Inter, Arial, sans-serif; }
+.spot-picture .spot-map button:not([data-owner=""]) { border: 2px solid transparent; background: none; }
+.spot-picture .spot-map button:not([data-owner=""])::before { content: ""; }
+.spot-picture .spot-map button:is(:hover, :focus-visible) { border: 2px solid #d4af37; background: #0b132499; outline: none; }
+.spot-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.spot-sets button { min-height: 34px; padding: 5px 10px; font-size: 12px; }

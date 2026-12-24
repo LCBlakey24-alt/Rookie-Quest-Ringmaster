@@ -12,7 +12,7 @@ await page.goto(base+"arena_workshop.html");await page.locator("#venue").selectO
 await page.locator("#cost").waitFor();assert.equal(await page.locator("#cost").innerText(),"$15,000");assert.equal(await page.locator("#fallback").isVisible(),false);
 await page.waitForTimeout(350);await shot(page,"ringmaster-arena-stadium");
 await page.locator('[data-angle="ring"]').click();
-for(const sides of [4,5,6]){
+for(const sides of [4,5,8,6]){
   await page.locator("#ring-shape").selectOption(String(sides));
   await page.waitForTimeout(160);
   assert.ok((await page.locator("#preview-summary").innerText()).includes(sides+"-sided ring"));
@@ -27,6 +27,24 @@ await page.locator("#apron-art").selectOption("redline");await page.waitForTimeo
 assert.ok((await page.locator("#preview-summary").innerText()).includes("Redline Auto Parts on 3 apron panels"));
 assert.equal(await page.locator("#cost").innerText(),"$15,000");
 assert.notDeepEqual(await picture(),plain,"the panels change");await shot(page,"ringmaster-ring-sponsor");
+// Any brand goes anywhere on a ring of any shape, by pointing at the place, and the picture of the ring follows.
+const told=()=>page.locator("#preview-summary").innerText();
+const put=(brand)=>page.locator("[data-spot-brand]").selectOption(brand), press=(spot)=>page.locator(`.spot-map [data-spot="${spot}"]`).click();
+await page.locator('[data-angle="mat"]').click();await page.waitForTimeout(160);
+for(const sides of [4,5,8,6]){
+  await page.locator("#ring-shape").selectOption(String(sides));
+  const bare=await picture();
+  assert.equal(await page.locator(".spot-map button").count(),1+4*sides);
+  await put("halcyon");await press("middle");await put("ironjaw");await page.locator("[data-set=corner]").click();
+  await put("copperline");await press("side-2");await press("pad-"+sides);await press("corner-1");
+  assert.match(await told(),/Halcyon Mutual on the middle/);assert.ok((await told()).includes(`Ironjaw Energy on ${sides-1} corners`));
+  assert.match(await told(),/Copperline Tools on 1 corner, 1 side of the mat, 1 corner's pads/);
+  await page.waitForTimeout(160);assert.notDeepEqual(await picture(),bare,sides+" sides: the names are on the ring");
+  await shot(page,"ringmaster-ring-sponsors-"+sides);
+  await page.locator("#clear-spots").click();assert.doesNotMatch(await told(),/Copperline|Halcyon|Ironjaw/);
+}
+await put("halcyon");await press("middle");await put("copperline");await press("side-2");await page.locator("#apron-art").selectOption("redline");
+await page.locator('[data-angle="ring"]').click();
 // Electronic parts add their hire cost, and the ring lights up.
 const cloth=await picture();
 for(const id of ["led-apron","led-posts","led-barricade"])await page.locator(`input[value="${id}"]`).check();
@@ -45,7 +63,7 @@ assert.notDeepEqual(await picture(),small,"the ring grows");await shot(page,"rin
 await page.locator('input[value="ring-20"]').uncheck();
 assert.match(await page.locator("#preview-summary").innerText(),/16-foot, 6-sided ring/);
 await page.locator('[data-angle="stage"]').click();await page.waitForTimeout(200);await shot(page,"ringmaster-arena-stage");
-const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.apronSponsor,"redline");assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
+const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#export").click()]);assert.equal(download.suggestedFilename(),"ringmaster-stadium-arena-draft.json");const data=JSON.parse(require("fs").readFileSync(await download.path(),"utf8"));assert.equal(data.tier,"stadium");assert.equal(data.cost,15000);assert.equal(data.version,2);assert.equal(data.ringSides,6);assert.equal(data.apronSponsor,"redline");assert.deepEqual(data.sponsors,{middle:"halcyon","side-2":"copperline","apron-2":"redline","apron-4":"redline","apron-6":"redline"});assert.equal(data.pieces.filter(p=>p.asset==="ring-apron-panel").length,6);assert.equal(data.pieces.filter(p=>p.asset==="ring-turnbuckle-pad").length,18);
 await page.locator("#venue").selectOption("school");assert.equal(await page.locator("#cost").innerText(),"$600");assert.equal(await page.locator('input[value="over-ring"]').isDisabled(),true);assert.equal(await page.locator('input[value="main-screen"]').isDisabled(),true);assert.equal(await page.locator("#ring-shape").inputValue(),"6");
 await page.locator("#preset").selectOption("underground");assert.equal(await page.locator("#cost").innerText(),"$1,300");
 await page.locator('[data-angle="arena"]').click();await page.waitForTimeout(250);await shot(page,"ringmaster-arena-underground");
@@ -54,6 +72,6 @@ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.i
 const fallback=await browser.newPage({viewport:{width:360,height:800}});
 await fallback.addInitScript(()=>{const old=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type.startsWith("webgl"))return null;return old.call(this,type,...args)}});
 await fallback.goto(base+"arena_workshop.html");await fallback.locator("#fallback").waitFor();await fallback.locator("#preset").selectOption("broadcast");assert.equal(await fallback.locator("#cost").innerText(),"$1,500");await fallback.locator("#ring-shape").selectOption("5");assert.ok((await fallback.locator("#preview-summary").innerText()).includes("5-sided ring"));
-console.log("desktop/stage view, all three ring shapes, apron artwork, electronic ring and barricade, budget, JSON export, tier locks, underground, 360px no horizontal scroll, no save writes, WebGL fallback passed");
+console.log("desktop/stage view, all four ring shapes, sponsors in any place on each, apron artwork, electronic ring and barricade, budget, JSON export, tier locks, underground, 360px no horizontal scroll, no save writes, WebGL fallback passed");
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
