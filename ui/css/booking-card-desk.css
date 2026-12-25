@@ -2,6 +2,7 @@
    full booking/arena/staff editor has been converted. */
 .screen-booking #deskPages[hidden],.screen-booking #deskHint[hidden],.booking-card-desk #segments article[hidden] { display:none !important; }
 .screen-booking #deskPages { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px; }
+.screen-booking #deskDetails { display:none; }
 .screen-booking #deskPages span { color:var(--muted); font-variant-numeric:tabular-nums; }
 .screen-booking #deskPages button { min-height:44px; }
 @media (orientation:landscape) and (min-width:800px) {
@@ -61,6 +62,9 @@
   .booking-card-desk .seg-head .actions button { padding:3px 6px; }
   .booking-card-desk .pill { margin:2px 3px 0 0; padding:1px 6px; font-size:12px; }
   .booking-card-desk #segments .small { font-size:12px; line-height:1.25; }
+  .booking-card-desk #deskDetails { display:inline-flex; align-items:center; }
+  .booking-card-desk:not(.booking-desk-analysis) #segments .card > :not(.seg-head) { display:none; }
+  .booking-card-desk.booking-desk-analysis #segments .card > .seg-head { display:none; }
   .booking-card-desk #deskPages { margin-top:4px; gap:6px; }
   .booking-card-desk #deskPages button { padding:3px 8px; font-size:12px; }
   .booking-card-desk #deskHint { margin:2px 0 0; font-size:12px; line-height:1.15; }
