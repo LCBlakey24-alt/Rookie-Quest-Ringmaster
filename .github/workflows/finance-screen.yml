@@ -1,0 +1,44 @@
+name: Finance single-screen acceptance
+on:
+  pull_request:
+    paths:
+      - 'ui/finances.html'
+      - 'ui/css/finance-screen.css'
+      - 'ui/css/ringmaster.css'
+      - 'ui/js/finance-screen.js'
+      - 'ui/js/finance.js'
+      - 'ui/js/owner.js'
+      - 'ui/js/gamepad.js'
+      - 'tests/browser/finance-one-screen.cjs'
+      - 'tests/browser/playthrough.cjs'
+      - '.github/workflows/finance-screen.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  finance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable static test server
+        run: |
+          echo "CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+          python3 -m http.server 3000 --bind 127.0.0.1 > /tmp/ringmaster-finance-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ui/main_menu.html >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Verify genuine finance figures, actions, layout and focus
+        env:
+          FINANCE_SCREENSHOTS: finance-acceptance
+        run: node tests/browser/finance-one-screen.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-screen-evidence
+          path: finance-acceptance/
+          if-no-files-found: ignore
