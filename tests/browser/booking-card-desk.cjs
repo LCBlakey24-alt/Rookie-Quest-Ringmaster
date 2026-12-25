@@ -51,6 +51,7 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
    }
    assert.deepEqual(await card(),before,"paging must not modify the running order");
    await page.locator("#deskOverview").click();assert.equal(await page.locator("#segments article.card:visible").count(),0);await fit("overview");await shot("overview");
+   if(width<1000){await page.locator("#deskDetails").click();assert.ok(await page.locator("#workload").isVisible());assert.ok(await page.locator(".kpis").isHidden());await fit("show context");await shot("context");await page.locator("#deskDetails").click();}
    await page.locator("#deskOverview").click();
    // Reorder using the established controls, then undo via the inverse move.
    await page.locator("#segments article.card:visible [data-up]").click();
