@@ -237,7 +237,8 @@
     }
     function lost3D() {
       use3D = false;
-      find("viewStatus").textContent = "3D is unavailable. Continuing with match cards.";
+      draw.fallBackToCards();
+      find("viewStatus").textContent = "3D is unavailable. Continuing with match cards. Select Try 3D to retry.";
       find("viewStatus").hidden = false;
     }
     function announce(caption) {

@@ -1540,3 +1540,23 @@ The top of each script says what its folders must hold. `*-shapes.bin` keeps six
 Each mesh binary contains a little-endian 32-bit vertex count followed by interleaved vertices and then 16-bit triangle indices. Positions, normals and UVs are eight signed 16-bit values divided by 12,000. Each body vertex adds four one-byte joint indices and four one-byte weights that sum to 255. The head accessories use the head transform directly. The adjacent JSON contains 47 rest pivots. The first 17 keep their previous body indices. Indices 17–31 form the left hand and 32–46 the right, with three consecutive joints per digit from thumb to little finger. The mesh binary, JSON and shader must use the same joint layout. Rebuild both meshes together when changing this order.
 
 Each `-face.bin` contains five groups of sparse shape changes in the order listed in `tools/build_ringside.py`. A little-endian 16-bit vertex count precedes each group. Records contain a 16-bit vertex index and six signed 16-bit offsets for position and normal, divided by 30,000 and 12,000 respectively.
+
+### Retry 3D without restarting the report
+
+An unavailable graphics context should return the player to match cards, leave
+the show and its resolved result untouched, and allow a new *Try 3D* attempt.
+Previously the renderer promise and paused stage's opt-in state retained the
+first failed initialization, so even a transient GPU allocation failure
+could permanently poison that viewer until the whole page was refreshed.
+A failed or lost renderer is now discarded. A healthy renderer is still
+reused when the player voluntarily returns to cards. If a cast is superseded
+during loading, its unused actor resources are disposed rather than retained.
+
+Regression: `CHROMIUM_PATH=/path/to/chromium node tests/browser/viewer-retry.cjs`
+with the local static server running. It intentionally blocks only the first
+WebGL2 allocation, then uses the viewer's own buttons to retry. It also
+simulates losing an active WebGL context, confirms the card fallback and
+explicit retry, and checks that the captured career remains unchanged.
+This is not a guarantee that a device without supported WebGL can render 3D;
+match cards remain the fallback. An unrecoverable module/download failure may
+require a page refresh.
