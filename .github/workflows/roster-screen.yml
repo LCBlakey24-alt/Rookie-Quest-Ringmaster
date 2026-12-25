@@ -1,0 +1,42 @@
+name: Roster single-screen acceptance
+on:
+  pull_request:
+    paths:
+      - 'ui/roster_momentum.html'
+      - 'ui/css/roster-screen.css'
+      - 'ui/css/ringmaster.css'
+      - 'ui/css/contracts.css'
+      - 'ui/js/gamepad.js'
+      - 'ui/js/contracts.js'
+      - 'ui/js/ringmaster-shell.js'
+      - 'tests/browser/roster-one-screen.cjs'
+      - '.github/workflows/roster-screen.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  roster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable static test server
+        run: |
+          python3 -m http.server 3000 --bind 127.0.0.1 > /tmp/ringmaster-roster-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ui/main_menu.html >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Verify layout, whole roster reachability and controller/touch/keyboard
+        env:
+          ROSTER_SCREENSHOTS: roster-acceptance
+        run: node tests/browser/roster-one-screen.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roster-screen-evidence
+          path: roster-acceptance/
+          if-no-files-found: ignore
