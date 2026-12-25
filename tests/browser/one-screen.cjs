@@ -50,6 +50,8 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
       assert.ok(await page.locator("#brandNext").isDisabled());
       await page.fill("#search","");
       await page.setViewportSize({width:390,height:844});
+      // Resize/media-query events are dispatched on a rendering frame. Require the full portrait list within 1s; keep all original assertions.
+      await page.waitForFunction(expected=>document.querySelectorAll("#grid [data-id]").length===expected,total,{timeout:1000});
       assert.equal(await page.locator("#grid [data-id]").count(),total,"portrait keeps the complete scrollable list");
       assert.equal(await page.locator("#brandPages").isVisible(),false);
       await page.setViewportSize({width,height});
