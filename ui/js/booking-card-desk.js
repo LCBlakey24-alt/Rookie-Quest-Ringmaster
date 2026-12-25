@@ -4,18 +4,22 @@
   const focusedButton=document.getElementById("focusOrder"),
     pages=document.getElementById("deskPages"), previous=document.getElementById("deskPrev"),
     next=document.getElementById("deskNext"), label=document.getElementById("deskPage"),
-    overviewButton=document.getElementById("deskOverview"), edit=document.getElementById("deskEdit"),
+    overviewButton=document.getElementById("deskOverview"), details=document.getElementById("deskDetails"), edit=document.getElementById("deskEdit"),
     segments=document.getElementById("segments"), hint=document.getElementById("deskHint");
   if (!focusedButton || !segments) return;
   const landscape=matchMedia("(orientation:landscape) and (min-width:800px)");
   let requested=new URLSearchParams(location.search).get("desk")==="order";
-  let page=0, overview=false, restoreAction=null;
+  let page=0, overview=false, analysis=false, restoreAction=null;
   function refresh(){
     const active=requested&&landscape.matches;
     const cards=[...segments.querySelectorAll(":scope > article.card")];
     page=Math.max(0,Math.min(page,Math.max(0,cards.length-1)));
     document.body.classList.toggle("booking-card-desk",active);
     document.body.classList.toggle("booking-desk-overview",active&&overview);
+    document.body.classList.toggle("booking-desk-analysis",active&&analysis&&!overview);
+    details.setAttribute("aria-pressed",String(analysis&&!overview));
+    details.textContent=analysis&&!overview?"Segment details":"Analysis";
+    details.disabled=overview||!cards.length;
     focusedButton.disabled=!landscape.matches;
     focusedButton.textContent=active?"Full booking board":"Focused order";
     focusedButton.setAttribute("aria-pressed",String(active));
@@ -34,11 +38,12 @@
       (action||(!next.disabled?next:previous.disabled?overviewButton:previous)).focus({preventScroll:true});
     }
   }
-  function toggle(active){requested=active;overview=false;refresh();}
+  function toggle(active){requested=active;overview=false;analysis=false;refresh();}
   focusedButton.onclick=()=>toggle(!requested);
-  previous.onclick=()=>{page--;refresh();if(previous.disabled)next.focus({preventScroll:true});};
-  next.onclick=()=>{page++;refresh();if(next.disabled)previous.focus({preventScroll:true});};
-  overviewButton.onclick=()=>{overview=!overview;refresh();};
+  previous.onclick=()=>{page--;analysis=false;refresh();if(previous.disabled)next.focus({preventScroll:true});};
+  next.onclick=()=>{page++;analysis=false;refresh();if(next.disabled)previous.focus({preventScroll:true});};
+  overviewButton.onclick=()=>{overview=!overview;analysis=false;refresh();};
+  details.onclick=()=>{analysis=!analysis;refresh();};
   edit.onclick=()=>{toggle(false);document.getElementById("name").focus();};
   // Leave the established detailed editor in its existing workspace, not inside
   // a smaller clipped modal. Preserve its own listener and cancel semantics.
