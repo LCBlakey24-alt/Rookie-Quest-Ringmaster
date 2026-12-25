@@ -46,15 +46,16 @@
   .booking-card-desk .top #showDate { font-size:11px; }
   .booking-card-desk .title { font-size:19px; }
   .booking-card-desk .top #meta { font-size:12px; line-height:1.15; display:none; }
-  .booking-card-desk.booking-desk-overview .top #meta { display:block; }
+  .booking-card-desk.booking-desk-context .top #meta { display:block; }
   .booking-card-desk .board-actions button { padding:3px 6px; font-size:11px; }
   .booking-card-desk .run-estimate { font-size:12px; }
   .booking-card-desk .layout main { padding:4px 6px; }
   .booking-card-desk .kpis { display:none; }
   .booking-card-desk.booking-desk-overview .kpis { display:grid; }
+  .booking-card-desk.booking-desk-context .kpis { display:none; }
   .booking-card-desk .running-head h2 { font-size:16px; }
   .booking-card-desk .running-head { gap:4px; margin:0; display:none; }
-  .booking-card-desk.booking-desk-overview .running-head { display:flex; }
+  .booking-card-desk.booking-desk-context .running-head { display:flex; }
   .booking-card-desk .running-head #workload { font-size:12px; line-height:1.2; }
   .booking-card-desk #segments .card { padding:5px; margin-top:3px; }
   .booking-card-desk .seg-title { font-size:16px; }
