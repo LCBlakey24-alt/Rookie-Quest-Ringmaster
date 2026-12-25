@@ -17,9 +17,10 @@
     document.body.classList.toggle("booking-card-desk",active);
     document.body.classList.toggle("booking-desk-overview",active&&overview);
     document.body.classList.toggle("booking-desk-analysis",active&&analysis&&!overview);
-    details.setAttribute("aria-pressed",String(analysis&&!overview));
-    details.textContent=analysis&&!overview?"Segment details":"Analysis";
-    details.disabled=overview||!cards.length;
+    document.body.classList.toggle("booking-desk-context",active&&analysis&&overview);
+    details.setAttribute("aria-pressed",String(analysis));
+    details.textContent=overview?(analysis?"Metrics":"Show context"):(analysis?"Segment details":"Analysis");
+    details.disabled=!overview&&!cards.length;
     focusedButton.disabled=!landscape.matches;
     focusedButton.textContent=active?"Full booking board":"Focused order";
     focusedButton.setAttribute("aria-pressed",String(active));
