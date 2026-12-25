@@ -38,6 +38,15 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
     assert.equal(await visible.locator("[data-edit]").getAttribute("data-edit"),String(i));
     assert.match(await page.locator("#deskPage").textContent(),new RegExp("Segment "+(i+1)+" of "+before.length));
     await fit("record "+i);
+    if(width<1000){
+      await page.locator("#deskDetails").click();
+      assert.ok(await visible.locator(".seg-head").isHidden());
+      assert.ok(await visible.locator(".meter").isVisible());
+      await fit("analysis "+i);
+      if(i===before.length-1)await shot("analysis");
+      await page.locator("#deskDetails").click();
+      assert.ok(await visible.locator(".seg-head").isVisible());
+    }
     if(i<before.length-1)await page.locator("#deskNext").click();
    }
    assert.deepEqual(await card(),before,"paging must not modify the running order");
