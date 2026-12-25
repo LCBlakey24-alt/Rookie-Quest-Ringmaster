@@ -1,0 +1,112 @@
+/* Roster only: retain the original visual identity and ordinary portrait flow.
+   Landscape uses actual record pagination, never clipped content or inner scrolling. */
+.screen-roster [hidden] { display:none !important; }
+.screen-roster #rosterPages { display:flex; align-items:center; justify-content:center; gap:16px; margin-top:8px; }
+.screen-roster #rosterPages span { color:var(--muted); font-variant-numeric:tabular-nums; }
+.screen-roster #rosterPages button { min-width:100px; }
+.screen-roster #summaryToggle { display:none; }
+.screen-roster .roster-notes { display:block; font-size:12px; margin-top:4px; padding:4px 8px; min-height:44px; }
+.screen-roster #rosterNotes { width:min(620px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:18px; border:1px solid var(--gold); border-radius:12px; background:#111c2b; color:var(--text); }
+.screen-roster #rosterNotes nav { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.screen-roster #notesText { overflow-wrap:anywhere; white-space:pre-wrap; font-size:16px; line-height:1.5; }
+.screen-roster #rosterNotes::backdrop { background:#030710da; }
+@media (orientation:landscape) and (min-width:800px) {
+  body.screen-roster { padding:0; zoom:1; }
+  body.tv-mode.screen-roster { padding:0; zoom:1; }
+  .screen-roster .rm-header { height:54px; padding:0 14px; gap:14px; }
+  .screen-roster .rm-header img { width:118px; }
+  .screen-roster .rm-nav { gap:clamp(8px,1.1vw,20px); overflow:visible; flex-wrap:wrap; white-space:normal; justify-content:flex-end; }
+  .screen-roster .rm-nav a { font-size:12px; letter-spacing:0; padding:12px 0; }
+  .screen-roster .rm-edition { display:none; }
+  .screen-roster .wrap { max-width:none; width:100%; padding:10px 18px 0; margin:0 auto; }
+  .screen-roster .top { display:flex; flex-wrap:nowrap; padding:9px 12px; margin-bottom:8px; gap:10px; }
+  .screen-roster .title { font-size:26px; }
+  .screen-roster .top .actions { flex-wrap:nowrap; gap:6px; margin:0; }
+  .screen-roster .top .actions button { font-size:12px; letter-spacing:0; padding:7px 10px; }
+  .screen-roster .roster-summary { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-bottom:8px; }
+  .screen-roster .roster-summary div { padding:6px 12px; }
+  .screen-roster .roster-summary span { font-size:12px; }
+  .screen-roster .roster-summary b { font-size:23px; }
+  .screen-roster .toolbar { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr) auto; gap:8px; padding:6px 10px; margin-bottom:8px; }
+  .screen-roster .toolbar input,.screen-roster .toolbar select { min-width:0; width:100%; min-height:44px; margin:0; padding:6px 8px; font-size:14px; }
+  .screen-roster .toolbar #count { font-size:13px; white-space:normal; }
+  .screen-roster .table-wrap { padding:4px 8px; overflow:visible; }
+  .screen-roster .roster-table { table-layout:fixed; }
+  .screen-roster .roster-table th,.screen-roster .roster-table td { padding:6px; white-space:normal; overflow-wrap:anywhere; }
+  .screen-roster .roster-table th { font-size:11px; }
+  .screen-roster .roster-table th:first-child { width:25%; }
+  .screen-roster .roster-table th:nth-child(6) { width:12%; }
+  .screen-roster .roster-table th:nth-child(7) { width:12%; }
+  .screen-roster .roster-table th:last-child { width:15%; }
+  .screen-roster .roster-table .who { min-width:0; gap:8px; }
+  .screen-roster .roster-table .who > div { min-width:0; }
+  .screen-roster .roster-table .who .talent-face { width:42px; height:42px; }
+  .screen-roster .roster-table .who b { font-size:16px; }
+  .screen-roster .roster-table .who small { font-size:13px; }
+  .screen-roster .roster-notes { display:inline-flex; align-items:center; margin:0; min-height:44px; }
+  .screen-roster .roster-table .meter { grid-template-columns:24px minmax(8px,1fr); gap:4px; }
+  .screen-roster .roster-table .chip { font-size:11px; display:inline-block; padding:2px 6px; letter-spacing:0; }
+  .screen-roster .contract-actions { flex-wrap:wrap; gap:4px; }
+  .screen-roster .contract-actions button { flex:1 1 80px; min-width:0; min-height:44px; font-size:12px; padding:4px 6px; white-space:normal; }
+  .screen-roster #renewalNotice:not(:empty) { padding:4px 8px; margin:0 0 6px; font-size:13px; }
+  .screen-roster .rm-footer { max-width:none; margin:5px 18px 0; padding:5px 4px; font-size:11px; }
+  body.screen-roster.input-pad .rm-footer { padding-bottom:46px; }
+  body.screen-roster.input-pad .pad-hints { bottom:4px; gap:10px; padding:4px 12px; font-size:12px; }
+}
+@media (orientation:landscape) and (min-width:800px) and (max-height:480px) {
+  .screen-roster .rm-header { height:48px; padding:0 8px; gap:8px; }
+  .screen-roster .rm-header img { width:94px; }
+  .screen-roster .rm-nav { gap:7px; flex-wrap:nowrap; }
+  .screen-roster .rm-nav a { font-size:12px; padding:10px 0; }
+  .screen-roster .wrap { padding:5px 8px 0; }
+  .screen-roster .top { padding:2px 5px; margin-bottom:4px; }
+  .screen-roster .title { font-size:21px; }
+  .screen-roster .roster-intro { display:none; }
+  .screen-roster .top .actions button { padding:4px 7px; }
+  .screen-roster .roster-summary { display:none; }
+  .screen-roster.roster-summary-open .roster-summary { display:grid; }
+  .screen-roster.roster-summary-open #rosterList,.screen-roster.roster-summary-open #rosterPages { display:none; }
+  .screen-roster .toolbar { grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.2fr) auto auto; gap:4px; padding:3px; margin-bottom:4px; }
+  .screen-roster #summaryToggle { display:inline-flex; justify-content:center; align-items:center; padding:5px 8px; min-height:44px; font-size:12px; }
+  .screen-roster .table-wrap { padding:3px 6px; }
+  .screen-roster .roster-table tr { grid-template-columns:repeat(8,minmax(0,1fr)); display:grid; padding:2px 0; gap:2px 6px; }
+  .screen-roster .roster-table td { padding:2px 3px; }
+  .screen-roster .roster-table td { order:0; }
+  .screen-roster .roster-table td:first-child { grid-column:1/5; grid-row:1; }
+  .screen-roster .roster-table td:nth-child(6) { grid-column:5/7; grid-row:1; }
+  .screen-roster .roster-table td:nth-child(7) { grid-column:7/9; grid-row:1; }
+  .screen-roster .roster-table td:nth-child(2) { grid-column:1; grid-row:2; }
+  .screen-roster .roster-table td:nth-child(3) { grid-column:2; grid-row:2; }
+  .screen-roster .roster-table td:nth-child(4) { grid-column:3; grid-row:2; }
+  .screen-roster .roster-table td:nth-child(5) { grid-column:4; grid-row:2; }
+  .screen-roster .roster-table td:last-child { grid-column:5/9; grid-row:2; align-self:center; }
+  .screen-roster .roster-table .who .talent-face { width:40px; height:40px; }
+  .screen-roster .roster-table .who { gap:6px; }
+  .screen-roster .roster-table .who > div:last-child { display:flex; gap:3px 7px; align-items:center; flex-wrap:wrap; }
+  .screen-roster .roster-table .who .open-office { min-height:44px; display:flex; align-items:center; }
+  .screen-roster .roster-table .who b { font-size:15px; }
+  .screen-roster .roster-table .chip { display:inline-block; }
+  .screen-roster .roster-table td:nth-child(2) .meter { display:grid; min-width:0; }
+  .screen-roster .roster-table td:nth-child(2)::before { content:none; }
+  .screen-roster .roster-table td:nth-child(2) .chip { display:block; width:max-content; max-width:100%; margin:0; }
+  .screen-roster .roster-table td:nth-child(2) .chip::before { content:"Momentum: "; font-weight:normal; display:none; }
+  .screen-roster .contract-actions { flex-wrap:nowrap; }
+  .screen-roster .contract-actions button { flex:1 1 0; width:auto; }
+  .screen-roster #rosterPages { margin-top:4px; }
+  .screen-roster .rm-footer { margin:3px 8px 0; padding:2px 4px; }
+  body.screen-roster.input-pad .rm-footer { padding-bottom:32px; }
+  body.screen-roster.input-pad .pad-hints { bottom:2px; padding:2px 8px; gap:6px; }
+  .screen-roster #contractTalks { width:calc(100vw - 24px); padding:8px 12px; max-height:calc(100dvh - 16px); line-height:1.25; }
+  .screen-roster #contractTalks header { gap:8px; }
+  .screen-roster #contractTalks header h2 { font-size:20px; margin:2px 0; }
+  .screen-roster #contractTalks header .talent-face { width:42px; height:42px; }
+  .screen-roster #contractTalks .deal-priority { margin:5px 0; padding-top:5px; gap:8px; font-size:13px; }
+  .screen-roster .deal-options,.screen-roster .deal-ledger { gap:6px; }
+  .screen-roster .deal-options button { padding:7px; }
+  .screen-roster .deal-options strong { font-size:19px; margin:3px 0; }
+  .screen-roster .deal-options span:not(.deal-label) { padding:1px 0; font-size:13px; }
+  .screen-roster .deal-ledger { margin:6px 0 2px; }
+  .screen-roster .deal-ledger b { font-size:15px; margin:2px 0; }
+  .screen-roster #dealProjection p { margin:5px 0; font-size:13px; }
+  .screen-roster .deal-sign { padding-top:5px; font-size:13px; }
+}
