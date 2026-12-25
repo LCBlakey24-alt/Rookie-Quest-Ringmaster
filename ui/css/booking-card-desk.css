@@ -1,6 +1,6 @@
 /* Focused order is an explicitly selected workspace, not a claim that the
    full booking/arena/staff editor has been converted. */
-.screen-booking [hidden] { display:none !important; }
+.screen-booking #deskPages[hidden],.screen-booking #deskHint[hidden],.booking-card-desk #segments article[hidden] { display:none !important; }
 .screen-booking #deskPages { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px; }
 .screen-booking #deskPages span { color:var(--muted); font-variant-numeric:tabular-nums; }
 .screen-booking #deskPages button { min-height:44px; }
@@ -44,14 +44,16 @@
   .booking-card-desk .top { padding:4px 6px; margin-bottom:4px; gap:4px; }
   .booking-card-desk .top #showDate { font-size:11px; }
   .booking-card-desk .title { font-size:19px; }
-  .booking-card-desk .top #meta { font-size:12px; line-height:1.15; }
+  .booking-card-desk .top #meta { font-size:12px; line-height:1.15; display:none; }
+  .booking-card-desk.booking-desk-overview .top #meta { display:block; }
   .booking-card-desk .board-actions button { padding:3px 6px; font-size:11px; }
   .booking-card-desk .run-estimate { font-size:12px; }
   .booking-card-desk .layout main { padding:4px 6px; }
   .booking-card-desk .kpis { display:none; }
   .booking-card-desk.booking-desk-overview .kpis { display:grid; }
   .booking-card-desk .running-head h2 { font-size:16px; }
-  .booking-card-desk .running-head { gap:4px; margin:0; }
+  .booking-card-desk .running-head { gap:4px; margin:0; display:none; }
+  .booking-card-desk.booking-desk-overview .running-head { display:flex; }
   .booking-card-desk .running-head #workload { font-size:12px; line-height:1.2; }
   .booking-card-desk #segments .card { padding:5px; margin-top:3px; }
   .booking-card-desk .seg-title { font-size:16px; }
@@ -62,7 +64,7 @@
   .booking-card-desk #deskPages { margin-top:4px; gap:6px; }
   .booking-card-desk #deskPages button { padding:3px 8px; font-size:12px; }
   .booking-card-desk #deskHint { margin:2px 0 0; font-size:12px; line-height:1.15; }
-  .booking-card-desk .rm-footer { margin:3px 8px 0; padding:2px 4px; }
+  .booking-card-desk .rm-footer { margin:2px 8px 0; padding:2px 4px; line-height:1.1; }
   body.booking-card-desk.input-pad .rm-footer { padding-bottom:32px; }
   body.booking-card-desk.input-pad .pad-hints { bottom:2px; padding:2px 8px; gap:6px; }
 }
