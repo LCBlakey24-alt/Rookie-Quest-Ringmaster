@@ -126,3 +126,21 @@ jobs:
             done
           done
           exit "$failed"
+  renderer-pipeline-diagnostic:
+    # Observation-only render pipeline experiment; existing failing release
+    # gates remain unchanged. No production sample setting is modified.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Collect intermediate GPU readback diagnostics
+        run: |
+          export CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")
+          python3 -m http.server 3000 --bind 127.0.0.1 >/tmp/ringmaster-pipeline.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ui/main_menu.html >/dev/null && break; sleep 1; done
+          node tests/browser/renderer-pipeline-repeat.cjs
