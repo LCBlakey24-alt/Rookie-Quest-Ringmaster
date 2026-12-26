@@ -61,7 +61,7 @@ function hoistJacketDerivatives(src) {
     vec2 discGrid=vec2(flat3.x+flat3.z*.8,y)*150.;
     float discWidth=max(fwidth(discGrid.x),fwidth(discGrid.y));
   `);
-  fs=replaceExact(fs,"fwidth(y*1300.))));","zipWidth))));");
+  fs=replaceExact(fs,"fwidth(y*1300.))));","zipWidth)));");
   fs=replaceExact(fs,"dFdx(run),dFdy(run)","logoDx,logoDy");
   fs=replaceExact(fs,"max(fwidth(grid.x),fwidth(grid.y))","discWidth");
   return src.slice(0,begin)+fs+src.slice(end);
