@@ -1,12 +1,79 @@
 // Read-only pipeline diagnosis. Does not alter render output or release gates.
-// The non-MSAA variant is an experimental control ONLY, not a proposed fix.
+// Controlled shader experiments ONLY. The production modules remain unchanged.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { installFrameProbe } = require("./frame-repeat-helpers.cjs");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
+function replaceExact(src, before, after) {
+  assert.equal(src.split(before).length,2, "unique diagnostic shader anchor: "+before);
+  return src.replace(before,after);
+}
+function deferModelDiscard(src) {
+  // GLSL ES 3.00 §6.4: derivatives following non-uniform discard
+  // are undefined. Delay only the kill, keeping exactly its conditions.
+  const start=src.indexOf("const fragmentShader = ");
+  const stop=src.indexOf("const castShader = ",start);
+  const prefix=src.slice(0,start), tail=src.slice(stop);
+  let fs=src.slice(start,stop);
+  fs=replaceExact(fs,"  #ifdef HAIR\n  if(tucked>0.)discard;\n  #endif","  // cutouts applied after all derivative-dependent shading");
+  fs=replaceExact(fs,"  if(covered>.009)discard;","  // covered skin discarded at the end");
+  fs=replaceExact(fs,"    if(solid<.05)discard;","    // alpha cutout discarded at the end");
+  fs=replaceExact(fs,"  gl_FragColor=vec4(lit,1.);",`  #ifdef HAIR
+  if(tucked>0.)discard;
+  #endif
+  #if defined(BODY) && !defined(CLOTH) && !defined(SCULPT)
+  if(covered>.009)discard;
+  #endif
+  #if !defined(BODY) && !defined(BOOTS) && !defined(GEAR) && (!defined(LOCKS) || defined(RIBBONS))
+  if(solid<.05)discard;
+  #endif
+  gl_FragColor=vec4(lit,1.);`);
+  // The cast material must likewise sample texture before the tucked kill.
+  let cast=replaceExact(tail,"  #ifdef HAIR\n  if(tucked>0.)discard;\n  #endif","  // tucked cutout deferred");
+  cast=replaceExact(cast,"  gl_FragColor=vec4(1.);","  #ifdef HAIR\n  if(tucked>0.)discard;\n  #endif\n  gl_FragColor=vec4(1.);");
+  return prefix+fs+cast;
+}
+function hoistJacketDerivatives(src) {
+  // Every seam's derivative in coherent main() control flow. Keep the
+  // expressions and all original material selection, light/colour values.
+  const begin=src.indexOf("const fragmentShader = "), end=src.indexOf("const castShader = ",begin);
+  let fs=src.slice(begin,end);
+  const point="  float x=abs(flat3.x), y=flat3.y;";
+  const start=fs.indexOf(point)+point.length;
+  const lines=[];
+  // Capture every line(...) after the fixed initial declarations and hoist
+  // these purely geometric inputs. Nested parentheses are balanced.
+  const re=/\bline\(/g; re.lastIndex=start;
+  const hits=[];let match;
+  while((match=re.exec(fs))) {
+    const p=match.index;let depth=0,i=p+4;
+    do {if(fs[i]==="(")depth++;if(fs[i]===")")depth--;i++} while(depth>0 && i<fs.length);
+    const expr=fs.slice(p,i), variable="seamDerivative"+hits.length;
+    hits.push({p,i,expr,variable});re.lastIndex=i;
+  }
+  assert.ok(hits.length>=10,"seam derivatives identified");
+  for(const h of hits.reverse())fs=fs.slice(0,h.p)+h.variable+fs.slice(h.i);
+  const declarations=hits.reverse().map(h=>"  float "+h.variable+"="+h.expr+";").join("\n");
+  fs=replaceExact(fs,point,point+"\n"+declarations+`
+    float zipWidth=fwidth(y*1300.);
+    vec2 logoRun=flat3.xy/BACK, logoDx=dFdx(logoRun), logoDy=dFdy(logoRun);
+    vec2 discGrid=vec2(flat3.x+flat3.z*.8,y)*150.;
+    float discWidth=max(fwidth(discGrid.x),fwidth(discGrid.y));
+  `);
+  fs=replaceExact(fs,"fwidth(y*1300.))));","zipWidth))));");
+  fs=replaceExact(fs,"dFdx(run),dFdy(run)","logoDx,logoDy");
+  fs=replaceExact(fs,"max(fwidth(grid.x),fwidth(grid.y))","discWidth");
+  return src.slice(0,begin)+fs+src.slice(end);
+}
 async function installPipelineProbe(page, sampleControl) {
   await installFrameProbe(page);
+  if(sampleControl==="model"||sampleControl==="both") await page.route("**/js/ringside-model.mjs",async route=>{
+    const response=await route.fetch();await route.fulfill({response,body:deferModelDiscard(await response.text())});
+  });
+  if(sampleControl==="jacket"||sampleControl==="both") await page.route("**/js/ringside-jacket.mjs",async route=>{
+    const response=await route.fetch();await route.fulfill({response,body:hoistJacketDerivatives(await response.text())});
+  });
   await page.route("**/js/ringside-focus.mjs", async route => {
     const response = await route.fetch();
     let src = await response.text();
@@ -14,7 +81,7 @@ async function installPipelineProbe(page, sampleControl) {
     const after = "    renderer.render(plane, view);";
     assert.equal(src.split(init).length,2);
     assert.equal(src.split(after).length,2);
-    if(sampleControl) {
+    if(sampleControl==="no-msaa") {
       const msaa = "depthTexture: depth, samples: 4";
       assert.equal(src.split(msaa).length,2);
       src=src.replace(msaa,"depthTexture: depth, samples: 0");
@@ -139,7 +206,7 @@ async function walkout(browser, control, still) {
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox","--enable-unsafe-swiftshader"]});
   try {
-    for(const control of [false,true]){
+    for(const control of ["original","model","jacket","both"]){
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
