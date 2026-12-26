@@ -68,6 +68,49 @@ function hoistJacketDerivatives(src) {
 }
 async function installPipelineProbe(page, sampleControl) {
   await installFrameProbe(page);
+  // One diagnostic control at a time. Flat colour only replaces the final
+  // lit RGB, not skinning, depth, clipping, alpha/cutout or geometry. Never
+  // used by the production source.
+  if(sampleControl==="flat-model"||sampleControl==="flat-both")
+    await page.route("**/js/ringside-model.mjs",async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:replaceExact(await response.text(),"  gl_FragColor=vec4(lit,1.);","  gl_FragColor=vec4(.5,.5,.5,1.);")});
+    });
+  if(sampleControl==="flat-jacket"||sampleControl==="flat-both")
+    await page.route("**/js/ringside-jacket.mjs",async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:replaceExact(await response.text(),"  gl_FragColor=vec4(lit,1.);","  gl_FragColor=vec4(.5,.5,.5,1.);")});
+    });
+  await page.route("**/js/ringside-keylight.mjs", async route=>{
+    const response=await route.fetch();
+    let src=await response.text();
+    const init="  const shadow = { map, matrix: new T.Matrix4() };";
+    const draw="    renderer.render(scene, camera);";
+    src=replaceExact(src,init,init+`
+      const diagTarget=new T.WebGLRenderTarget(texels,texels,{depthBuffer:false});
+      const diagCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+      const diagPlane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+        uniforms:{mapDepth:{value:map}},depthTest:false,depthWrite:false,
+        vertexShader:"varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}",
+        fragmentShader:\`uniform sampler2D mapDepth;
+          varying vec2 uv0;
+          #include <packing>
+          void main(){gl_FragColor=packDepthToRGBA(texture2D(mapDepth,uv0).r);}
+        \`
+      }));
+      diagPlane.frustumCulled=false;
+    `);
+    src=replaceExact(src,draw,draw+`
+      if(window.__pipelineCapture){
+        renderer.setRenderTarget(diagTarget);
+        renderer.render(diagPlane,diagCamera);
+        const keyDepth=new Uint8Array(texels*texels*4);
+        renderer.readRenderTargetPixels(diagTarget,0,0,texels,texels,keyDepth);
+        window.__keyLightCaptured={keyDepth,keyMatrix:shadow.matrix.elements.slice(),keyError:renderer.getContext().getError()};
+      }
+    `);
+    await route.fulfill({response,body:src});
+  });
   if(sampleControl==="model"||sampleControl==="both") await page.route("**/js/ringside-model.mjs",async route=>{
     const response=await route.fetch();await route.fulfill({response,body:deferModelDiscard(await response.text())});
   });
@@ -150,11 +193,12 @@ async function walkout(browser, control, still) {
       const sample=program.at(t);
       window.__pipelineCapture=capture;
       window.__pipelineCaptured=null;
+      window.__keyLightCaptured=null;
       draw(match,sample.t,0,1,sample,true);
       window.__pipelineCapture=false;
       if(!capture)return;
-      if(!window.__pipelineCaptured)throw Error("pipeline capture missing");
-      return {...window.__pipelineCaptured, copy:canvas.getContext("2d").getImageData(0,0,1280,720).data,
+      if(!window.__pipelineCaptured||!window.__keyLightCaptured)throw Error("pipeline/key capture missing");
+      return {...window.__pipelineCaptured,...window.__keyLightCaptured, copy:canvas.getContext("2d").getImageData(0,0,1280,720).data,
         state:window.__frameSceneStates.get(canvas)};
     }
     for(let i=0;i<600&&canvas.dataset.scene!=="3d";i++){
@@ -177,8 +221,8 @@ async function walkout(browser, control, still) {
     function compare(a,b,label){
       const out={label,sceneExact:JSON.stringify(a.state)===JSON.stringify(b.state),
         uniformsExact:JSON.stringify(a.uniforms)===JSON.stringify(b.uniforms),
-        glErrors:[a.glErrors,b.glErrors],samples:b.samples};
-      for(const p of ["colour","packedDepth","contact","final","copy"])out[p]=diff(a[p],b[p]);
+        glErrors:[a.glErrors,b.glErrors,a.keyError,b.keyError],keyMatrixExact:JSON.stringify(a.keyMatrix)===JSON.stringify(b.keyMatrix),samples:b.samples};
+      for(const p of ["keyDepth","colour","packedDepth","contact","final","copy"])out[p]=diff(a[p],b[p]);
       return out;
     }
     const original=shoot(3.4,"full",true), repeatImmediate=shoot(3.4,"full",true);
@@ -196,7 +240,8 @@ async function walkout(browser, control, still) {
   for(const r of result.result){
     assert.equal(r.sceneExact,true,"real pose/camera state must be identical");
     assert.equal(r.uniformsExact,true,"focus uniforms must be identical");
-    assert.deepEqual(r.glErrors,[0,0]);
+    assert.deepEqual(r.glErrors,[0,0,0,0]);
+    assert.equal(r.keyMatrixExact,true,"actual key-light camera matrix must repeat");
   }
   assert.equal(result.material.sceneExact,false,"actual different scene must differ");
   assert.ok(result.material.copy.pixels>1000,"different image must be materially different");
@@ -206,7 +251,7 @@ async function walkout(browser, control, still) {
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox","--enable-unsafe-swiftshader"]});
   try {
-    for(const control of ["original","model","jacket","both"]){
+    for(const control of ["original","flat-model","flat-jacket","flat-both"]){
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
