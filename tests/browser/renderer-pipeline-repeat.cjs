@@ -90,7 +90,67 @@ async function installPipelineProbe(page, sampleControl) {
       renderer.render(diagnosticDepth,view);
       const packedDepth=read(diagnosticTarget);
       renderer.setRenderTarget(null);
-      window.__pipelineCaptured={colour,contact,packedDepth,final,
+      const background=window.__backgroundProbe ? (() => {
+        // Actual state of visible scene draw objects. Hash real attribute
+        // contents, not dirty/version counters, and read material uniforms
+        // without mutating them. Raycast known changed background pixels.
+        const hash = array=>{
+          let h=2166136261;
+          const bytes=new Uint8Array(array.buffer,array.byteOffset,array.byteLength);
+          for(let i=0;i<bytes.length;i++)h=Math.imul(h^bytes[i],16777619);
+          return [array.length,h>>>0];
+        };
+        const hashes=new Map(), textures=new Map();
+        function plain(v){
+          if(v==null||typeof v==="number"||typeof v==="string"||typeof v==="boolean")return v;
+          if(ArrayBuffer.isView(v))return hash(v);
+          if(Array.isArray(v))return v.map(plain);
+          if(v.isTexture){
+            if(textures.has(v.uuid))return textures.get(v.uuid);
+            const img=v.image;
+            let data=null;
+            if(img?.data&&ArrayBuffer.isView(img.data))data=hash(img.data);
+            if(img?.getContext){
+              try{const d=img.getContext("2d").getImageData(0,0,img.width,img.height).data;data=hash(d)}catch{}
+            }
+            const value={texture:v.uuid,offset:v.offset?.toArray(),repeat:v.repeat?.toArray(),rotation:v.rotation,matrix:v.matrix?.elements?.slice(),size:[img?.width,img?.height],data};
+            textures.set(v.uuid,value);return value;
+          }
+          if(v.toArray)return v.toArray();
+          if(v.elements)return Array.from(v.elements);
+          return v.x!==undefined?[v.x,v.y,v.z,v.w]:String(v);
+        }
+        function material(m){
+          if(!m)return null;
+          const props=["visible","opacity","transparent","blending","depthWrite","depthTest","side","color","emissive","emissiveIntensity","toneMapped","alphaTest","map","roughness","metalness"];
+          return {uuid:m.uuid,type:m.type,props:Object.fromEntries(props.map(k=>[k,plain(m[k])])),uniforms:Object.fromEntries(Object.entries(m.uniforms??{}).map(([k,v])=>[k,plain(v.value)]))};
+        }
+        const objects={};
+        scene.traverseVisible(o=>{
+          if(!o.isMesh&&!o.isLine&&!o.isPoints&&!o.isSprite)return;
+          const g=o.geometry;
+          if(g&&!hashes.has(g.uuid)){
+            const attrs={};for(const [k,a] of Object.entries(g.attributes))if(a.array)attrs[k]=hash(a.array);
+            if(g.index?.array)attrs.index=hash(g.index.array);
+            hashes.set(g.uuid,attrs);
+          }
+          objects[o.id]={name:o.name,parent:o.parent?.name,type:o.type,renderOrder:o.renderOrder,
+            matrix:o.matrixWorld.elements.slice(),geom:g?{id:g.uuid,attrs:hashes.get(g.uuid)}:null,
+            instance:o.instanceMatrix?.array?hash(o.instanceMatrix.array):null,
+            color:o.instanceColor?.array?hash(o.instanceColor.array):null,
+            material:Array.isArray(o.material)?o.material.map(material):material(o.material)};
+        });
+        const rays=[];
+        for(const [x,y] of [[738,556],[741,562],[757,619],[761,632],[869,246],[1229,640],[1236,664],[1245,695]]){
+          try{
+            const ray=new T.Raycaster();
+            ray.setFromCamera(new T.Vector2((x+.5)/1280*2-1,(y+.5)/720*2-1),camera);
+            rays.push({x,y,hits:ray.intersectObjects(scene.children,true).slice(0,5).map(({object:o, distance,point})=>({id:o.id,name:o.name,parent:o.parent?.name,material:o.material?.name,type:o.material?.type,distance,point:point.toArray()}))});
+          }catch(e){rays.push({x,y,error:String(e)})}
+        }
+        return {objects,rays};
+      })():null;
+      window.__pipelineCaptured={colour,contact,packedDepth,final,background,
         glErrors:gl.getError(), samples:target.samples,
         uniforms:{focus:uniforms.focus.value, aperture:uniforms.aperture.value,
           lens:uniforms.lens.value.toArray(), house:uniforms.house.value.toArray(),
@@ -218,9 +278,11 @@ async function wideFight(browser,still) {
     if(angle)await page.selectOption("#angle",angle);
     return page.locator("#timecode").evaluate((el,{t,key,compare})=>{
       window.__pipelineCapture=!!key;
+      window.__backgroundProbe=key==="arena"||key==="impact";
       window.__pipelineCaptured=null;window.__keyLightCaptured=null;
       el.value=t;el.dispatchEvent(new Event("input"));
       window.__pipelineCapture=false;
+      window.__backgroundProbe=false;
       if(!key)return;
       const canvas=document.querySelector("#ringside canvas");
       if(!window.__pipelineCaptured||!window.__keyLightCaptured)throw Error("wide capture missing: "+JSON.stringify(canvas.dataset));
@@ -229,7 +291,7 @@ async function wideFight(browser,still) {
       const shot={...window.__pipelineCaptured,...window.__keyLightCaptured,copy:full,region,
         state:window.__frameSceneStates.get(canvas)};
       const frames=window.__wideFrames||(window.__wideFrames=new Map());
-      if(!compare){frames.set(key,shot);return;}
+      if(!compare){if(key==="arena")shot.appearance=canvas.toDataURL("image/png");frames.set(key,shot);return;}
       const a=frames.get(key);
       function diff(a,b,w){
         let changed=0,max=0,sum=0,first=[];
@@ -251,6 +313,28 @@ async function wideFight(browser,still) {
       for(let i=0;i<a.region.length;i+=4*97)
         if(a.region[i]+a.region[i+1]+a.region[i+2]!==region[i]+region[i+1]+region[i+2])originalSampleDifferences++;
       result.originalSampleDifferences=originalSampleDifferences;
+      if(a.background&&shot.background){
+        const old=a.background.objects, now=shot.background.objects, changed=[];
+        for(const id of new Set([...Object.keys(old),...Object.keys(now)])){
+          const u=old[id],v=now[id];
+          if(JSON.stringify(u)===JSON.stringify(v))continue;
+          const fields=[];
+          if(u&&v)for(const k of Object.keys(u))if(JSON.stringify(u[k])!==JSON.stringify(v[k])){
+            if(k==="material"){
+              const details={};
+              for(const part of ["props","uniforms"]){
+                const p=u.material?.[part]??{},q=v.material?.[part]??{};
+                for(const name of new Set([...Object.keys(p),...Object.keys(q)]))if(JSON.stringify(p[name])!==JSON.stringify(q[name]))
+                  details[part+"."+name]=[p[name],q[name]];
+              }
+              fields.push({k,details,oldId:u.material?.uuid,newId:v.material?.uuid});
+            } else fields.push({k,before:u[k],after:v[k]});
+          }
+          changed.push({id,name:u?.name??v?.name,parent:u?.parent??v?.parent,fields});
+        }
+        result.backgroundState={total:changed.length,changed:changed.slice(0,30),rays:shot.background.rays};
+      }
+      if(key==="arena")result.appearance={before:a.appearance,after:canvas.toDataURL("image/png")};
       return result;
     },{t,key,compare});
   };
@@ -270,9 +354,11 @@ async function wideFight(browser,still) {
     assert.equal(r.uniformsExact,true);
     assert.equal(r.keyMatrixExact,true);
     assert.deepEqual(r.glErrors,[0,0,0,0]);
+    if(r.appearance&&process.env.PIPELINE_SCREENSHOTS){const fs=require('node:fs'),path=require('node:path');for(const [phase,data] of Object.entries(r.appearance))fs.writeFileSync(path.join(process.env.PIPELINE_SCREENSHOTS,'wide-'+(still?'reduce':'motion')+'-'+phase+'.png'),Buffer.from(data.split(',')[1],'base64'));}
+    delete r.appearance;
     results.push({angle,...r});
     if(angle==="arena"){
-      for(let i=0;i<3;i++){await seek(start+3);const repeat=await seek(start+8.9,undefined,angle,true);assert.equal(repeat.sceneExact,true);results.push({angle:"arena-"+i,...repeat});}
+      for(let i=0;i<3;i++){await seek(start+3);const repeat=await seek(start+8.9,undefined,angle,true);assert.equal(repeat.sceneExact,true);delete repeat.appearance;results.push({angle:"arena-"+i,...repeat});}
     }
   }
   assert.deepEqual(await save(),before);
