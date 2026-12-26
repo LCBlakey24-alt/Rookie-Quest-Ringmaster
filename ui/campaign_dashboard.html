@@ -8,7 +8,7 @@
     <link rel="icon" href="../assets/branding/favicon.svg" />
     <script src="js/ringmaster-shell.js" defer></script>
   </head>
-  <body>
+  <body class="screen-hq">
     <main class="wrap">
       <header class="command-title">
         <div>
@@ -32,13 +32,23 @@
         <a class="button secondary" href="select_brand.html">Select a brand</a>
       </div>
       <div id="campaignContent">
+        <nav class="screen-tabs" id="hqTabs" aria-label="Promotion HQ sections" hidden>
+          <button type="button" data-screen-tab="overview" aria-pressed="true">Overview</button>
+          <button type="button" data-screen-tab="checklist" aria-pressed="false">Checklist</button>
+          <button type="button" data-screen-tab="calendar" aria-pressed="false">Calendar</button>
+          <button type="button" data-screen-tab="results" aria-pressed="false">Results &amp; roster</button>
+          <button type="button" data-screen-tab="owner" aria-pressed="false">Owner</button>
+          <button type="button" data-screen-tab="inbox" aria-pressed="false">Inbox</button>
+          <button type="button" data-screen-tab="territory" aria-pressed="false">Territory</button>
+          <button type="button" data-screen-tab="office" aria-pressed="false">Office</button>
+        </nav>
         <section
-          class="dashboard-kpis"
+          class="dashboard-kpis" data-screen-pane="overview"
           id="metrics"
           aria-label="Campaign health"
         ></section>
         <div class="command-grid">
-          <section class="event-hero">
+          <section class="event-hero" data-screen-pane="overview">
             <div>
               <div class="eyebrow">
                 <span class="status-dot"></span>Next on the calendar
@@ -53,7 +63,7 @@
               >
             </div>
           </section>
-          <section class="panel desk-panel">
+          <section class="panel desk-panel" data-screen-pane="checklist">
             <div class="section-head">
               <h2>Before the next show</h2>
               <span class="eyebrow" id="weekBadge"></span>
@@ -63,7 +73,7 @@
             </ol>
           </section>
         </div>
-        <section class="panel desk-panel" style="margin: 20px 0" id="calendarPanel">
+        <section class="panel desk-panel" style="margin: 20px 0" id="calendarPanel" data-screen-pane="calendar">
           <div class="section-head">
             <h2 id="calendarTitle">This month</h2>
             <span class="small">Three venues · one rival date · one special event</span>
@@ -71,7 +81,7 @@
           <div id="calendarRows" class="cal-grid"></div>
           <p class="message" id="calendarMessage" role="status" aria-live="polite"></p>
         </section>
-        <section class="panel desk-panel" style="margin: 0 0 20px" id="ownerPanel" hidden>
+        <section class="panel desk-panel" style="margin: 0 0 20px" id="ownerPanel" data-screen-pane="owner" hidden>
           <div class="section-head">
             <h2>The owner</h2>
             <span class="eyebrow" id="ownerStatus"></span>
@@ -80,7 +90,7 @@
           <p class="small" id="ownerLead"></p>
           <div id="ownerRows"></div>
         </section>
-        <div class="desk-bottom">
+        <div class="desk-bottom" data-screen-pane="results">
           <section class="panel desk-panel">
             <div class="section-head">
               <h2>Last bell</h2>
@@ -103,21 +113,21 @@
             <div id="storyList"></div>
           </section>
         </div>
-        <section class="panel desk-panel" style="margin-top: 20px" id="inboxPanel" hidden>
+        <section class="panel desk-panel" style="margin-top: 20px" id="inboxPanel" data-screen-pane="inbox" hidden>
           <div class="section-head">
             <h2>Inbox</h2>
             <a href="inbox.html">Open inbox →</a>
           </div>
           <div id="inboxRows"></div>
         </section>
-        <section class="panel desk-panel" style="margin-top: 20px" id="worldPanel">
+        <section class="panel desk-panel" style="margin-top: 20px" id="worldPanel" data-screen-pane="territory">
           <div class="section-head">
             <h2>The territory</h2>
             <span class="small" id="worldRecord"></span>
           </div>
           <div id="worldRows" class="world-grid"></div>
         </section>
-        <section class="panel desk-panel" style="margin-top: 20px">
+        <section class="panel desk-panel" style="margin-top: 20px" data-screen-pane="office">
           <div class="section-head">
             <h2>From the office</h2>
             <a href="weekly_planner.html">Weekly planner →</a>
@@ -138,5 +148,6 @@
     <script src="js/seasons.js"></script>
     <script src="js/owner.js"></script>
     <script src="js/ringmaster-dashboard.js"></script>
+    <script src="js/screen-hq.js"></script>
   </body>
 </html>

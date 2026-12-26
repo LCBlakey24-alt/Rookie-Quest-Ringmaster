@@ -470,6 +470,26 @@
     // Behind the still cards. An underground league shows the place it fights in.
     const den = show.arena?.place,
       behind = den ? `../assets/world/arenas/${den}.webp` : "../assets/ringside/arena.webp";
+    // A renderer may fail to allocate or lose its WebGL context. The next
+    // explicit Try 3D must make a fresh attempt, not reuse a rejected promise.
+    // Keep a healthy arena warm when the player voluntarily chooses cards.
+    function forgetContext(attempt = context) {
+      if (!attempt || context !== attempt) return;
+      context = null;
+      attempt.then((arena) => arena?.dispose()).catch(() => {});
+    }
+    function drawArena(render) {
+      if (!renderer) return false;
+      try {
+        if (render(renderer)) return true;
+      } catch (error) {
+        console.warn("Ringside 3D stopped; returning to match cards.", error);
+      }
+      forgetContext();
+      renderer = null;
+      canvas.dataset.scene = "cards";
+      return false;
+    }
     function prepare(m, use3D) {
       // Cancelling a pending load must also invalidate its eventual result.
       const request = ++version;
@@ -490,15 +510,20 @@
           update();
         })
         .catch(() => {});
-      context ??= import("./ringside-arena.mjs").then((mod) => mod.open(show)).catch(() => null);
-      context
+      const attempt = (context ??= import("./ringside-arena.mjs").then((mod) => mod.open(show)).catch(() => null));
+      attempt
         .then(async (a) => {
-          if (!a || request !== version) return null;
+          if (!a) {
+            forgetContext(attempt);
+            return null;
+          }
+          if (request !== version) return null;
           return (await a.prepare(m)) ? a : null;
         })
         .catch(() => null)
         .then((a) => {
           if (request !== version) return;
+          if (!a) forgetContext(attempt);
           renderer = a;
           art = a?.art() ?? art;
           canvas.dataset.scene = a ? "3d" : "cards";
@@ -507,12 +532,7 @@
     }
     // The opening goes on before the first match and shares its loaded arena.
     function opening(show, m, t) {
-      const arena = (s) => {
-        if (renderer?.open(c, m, s)) return true;
-        if (renderer) canvas.dataset.scene = "cards";
-        renderer = null;
-        return false;
-      };
+      const arena = (s) => drawArena((a) => a.open(c, m, s));
       canvas.dataset.camera = "opening";
       canvas.dataset.opening = show.draw(c, 1280, 720, t, arena);
     }
@@ -532,10 +552,7 @@
         masthead(index, count);
       } else {
         rect(0, 0, 1280, 720, navy);
-        if (renderer && !renderer.draw(c, m, t, sample)) {
-          renderer = null;
-          canvas.dataset.scene = "cards";
-        }
+        drawArena((a) => a.draw(c, m, t, sample));
         if (renderer) canvas.dataset.camera = "ring";
         else if (!sample?.beat && cutaway(t)) canvas.dataset.camera = "photo";
         else {
@@ -564,7 +581,16 @@
       }
       c.restore();
     }
-    return Object.assign(draw, { image });
+    function fallBackToCards() {
+      // The player has acknowledged a failed draw and switched its UI back to
+      // cards. Invalidate a pending request, and make the next explicit opt-in
+      // detectable even while paused (no subsequent frame will do it for us).
+      ++version;
+      optedIn = false;
+      renderer = art = null;
+      canvas.dataset.scene = "cards";
+    }
+    return Object.assign(draw, { image, fallBackToCards });
   }
   window.RingsideStage = stage;
 })();

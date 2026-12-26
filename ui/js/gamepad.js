@@ -34,7 +34,7 @@
   document.body.classList.toggle("tv-mode", !!settings().tvMode);
 
   function usable(el) {
-    if (!el || el.disabled || el.closest("[hidden], [inert], .rm-waiting, .pad-hints")) return false;
+    if (!el || !el.isConnected || el.matches(":disabled") || el.closest("[hidden], [inert], [aria-hidden=\"true\"], [aria-disabled=\"true\"], .rm-waiting, .pad-hints")) return false;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return false;
     const style = getComputedStyle(el);
@@ -42,7 +42,7 @@
   }
   // An open dialog keeps focus inside it, as a modal should.
   const scope = () => [...document.querySelectorAll("dialog[open]")].pop() || document;
-  const candidates = () => [...scope().querySelectorAll(FOCUSABLE)].filter(usable);
+  const candidates = () => [...scope().querySelectorAll(FOCUSABLE)].filter((el) => usable(el) && el.tabIndex >= 0);
   const current = () => {
     const el = document.activeElement;
     return el && el !== document.body && usable(el) && scope().contains(el) ? el : null;
@@ -97,7 +97,7 @@
   }
 
   function move(dir) {
-    if (editing) return change(dir === "down" || dir === "right" ? 1 : -1);
+    if (validEdit()) return change(dir === "down" || dir === "right" ? 1 : -1);
     const from = current();
     if (!from) return focus(first());
     const next = nearest(from, dir);
@@ -108,7 +108,11 @@
   }
 
   // Dropdowns and numbers change with up/down; the page hears about it only when A keeps it.
-  const editable = (el) => el.tagName === "SELECT" || (el.tagName === "INPUT" && ["number", "range"].includes(el.type));
+  const editable = (el) => el.tagName === "SELECT" || (el.tagName === "INPUT" && !el.readOnly && ["number", "range"].includes(el.type));
+  function validEdit() {
+    if (editing && (!usable(editing.el) || !scope().contains(editing.el) || document.activeElement !== editing.el)) finish(false);
+    return !!editing;
+  }
   function begin(el) {
     editing = { el, original: el.value };
     el.classList.add("pad-editing");
@@ -163,7 +167,7 @@
   }
 
   function activate() {
-    if (editing) return finish(true);
+    if (validEdit()) return finish(true);
     const el = current();
     if (!el) return focus(first());
     if (editable(el)) return begin(el);
@@ -183,10 +187,12 @@
   }
 
   function back() {
-    if (editing) return finish(false);
+    if (validEdit()) return finish(false);
     const dialog = [...document.querySelectorAll("dialog[open]")].pop();
     if (dialog) {
-      dialog.close();
+      // Match Escape semantics: a viewer can consume cancel to exit an inner
+      // replay or practice state instead of closing the whole match.
+      if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
       return "dialog";
     }
     const folded = document.activeElement?.closest?.("details[open]") || document.querySelector("details.pagemenu[open]");
@@ -202,6 +208,8 @@
   }
 
   function turnPage(step) {
+    // Page shortcuts cannot bypass a dialog, confirmation or unsaved edit.
+    if (scope() !== document || validEdit()) return;
     const links = [...document.querySelectorAll(".rm-nav a")];
     if (!links.length) return;
     const at = links.findIndex((a) => a.getAttribute("aria-current") === "page"),
@@ -209,10 +217,11 @@
     location.href = links[at < 0 ? (step > 0 ? 0 : n - 1) : (at + step + n) % n].href;
   }
   function mainAction() {
+    if (validEdit()) return editing.el;
     const all = candidates();
     return focus(all.find((el) => el.matches("[data-pad-primary]")) || all.find((el) => el.matches(".primary")) || first());
   }
-  const toNav = () => focus(candidates().find((el) => el.closest(".rm-nav")) || first());
+  const toNav = () => validEdit() ? editing.el : focus(candidates().find((el) => el.closest(".rm-nav")) || first());
 
   // The hint bar and the pad look appear while a controller or remote is in use.
   let bar = null;
@@ -241,7 +250,21 @@
   // Gamepad polling, with held directions repeating like a keyboard.
   const held = new Map();
   let primed = false,
-    raf = 0;
+    raf = 0,
+    lastPad = null;
+  function resetPad() {
+    held.clear();
+    primed = false;
+    lastPad = null;
+    if (editing) finish(false);
+  }
+  function getPad() {
+    try {
+      return [...(navigator.getGamepads?.() || [])].find((p) => p && p.connected !== false) || null;
+    } catch {
+      return null; // gamepad access may be unavailable or policy-blocked
+    }
+  }
   function edge(key, down, now, repeats, action) {
     const state = held.get(key);
     if (!down) {
@@ -260,16 +283,26 @@
     }
   }
   function poll(now) {
-    const pad = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find((p) => p && p.connected !== false);
+    const pad = getPad();
     if (!pad) {
+      resetPad();
       raf = 0;
       return;
+    }
+    if (document.hidden) {
+      resetPad();
+      raf = requestAnimationFrame(poll);
+      return;
+    }
+    const padKey = `${pad.index}:${pad.id}`;
+    if (padKey !== lastPad) {
+      resetPad();
+      lastPad = padKey;
     }
     // Practice owns both sticks and the face buttons. Re-arm the menu
     // on release so the same B press cannot also close the match.
     if (document.getElementById("ringside")?.hasAttribute("data-practice")) {
-      held.clear();
-      primed = false;
+      resetPad();
       raf = requestAnimationFrame(poll);
       return;
     }
@@ -291,8 +324,8 @@
     edge("menu", pressed(9), now, false, act(mainAction));
     edge("view", pressed(8), now, false, act(toNav));
     const scroll = (Math.abs(axis(3)) > 0.2 ? axis(3) : 0) + Number(pad.buttons[7]?.value || 0) - Number(pad.buttons[6]?.value || 0);
-    if (Math.abs(scroll) > 0.2) {
-      if (primed) padMode(true);
+    if (primed && Math.abs(scroll) > 0.2) {
+      padMode(true);
       scrollBy(0, scroll * SCROLL_SPEED);
     }
     if (!primed) primed = true;
@@ -303,9 +336,13 @@
     if (!raf) raf = requestAnimationFrame(poll);
   };
   addEventListener("gamepadconnected", start);
-  try {
-    if ([...(navigator.getGamepads?.() || [])].some(Boolean)) start();
-  } catch {}
+  addEventListener("gamepaddisconnected", () => {
+    resetPad();
+    if (getPad()) start();
+  });
+  document.addEventListener("visibilitychange", resetPad);
+  addEventListener("blur", resetPad);
+  if (getPad()) start();
 
   // TV remotes send arrow keys: in TV mode they move focus too, outside text fields and dropdowns.
   addEventListener("keydown", (ev) => {
@@ -313,7 +350,12 @@
     const t = ev.target,
       typing = t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["checkbox", "radio", "button", "submit"].includes(t.type)));
     const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[ev.key];
-    if (dir && !typing) {
+    if (validEdit() && (dir || ev.key === "Backspace" || ev.key === "Escape" || ev.key === "Enter")) {
+      ev.preventDefault();
+      if (dir) move(dir);
+      else if (ev.key === "Enter") finish(true);
+      else finish(false);
+    } else if (dir && !typing) {
       ev.preventDefault();
       padMode(true);
       move(dir);

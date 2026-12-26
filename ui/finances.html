@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Finances · Ringmaster</title>
     <link rel="stylesheet" href="css/ringmaster.css" />
+    <link rel="stylesheet" href="css/finance-screen.css" />
     <link rel="icon" href="../assets/branding/favicon.svg" />
     <script defer src="js/ringmaster-shell.js"></script>
     <style>
@@ -39,23 +40,28 @@
       @media (max-width: 900px) { .money-strip, .rescue { grid-template-columns: 1fr 1fr; } }
     </style>
   </head>
-  <body>
+  <body class="screen-finance">
     <main class="office">
       <h1>The bank, the books and TV</h1>
       <p class="lead">
         Every way out of trouble costs something. These options open once you
         have less than <span id="troubleLine">$25,000</span> in the bank.
       </p>
-      <div class="money-strip" id="strip"></div>
-      <div id="financeStatus"></div>
+      <nav id="financeTabs" aria-label="Finance sections" hidden><button data-finance-tab="overview" type="button" class="secondary" aria-pressed="true">Overview</button><button data-finance-tab="ledger" type="button" class="secondary" aria-pressed="false">Income &amp; costs</button><button data-finance-tab="tv" type="button" class="secondary" aria-pressed="false">TV rights</button><button data-finance-tab="sponsors" type="button" class="secondary" aria-pressed="false">Sponsors</button><button data-finance-tab="owner" type="button" class="secondary" aria-pressed="false">Owner</button><button data-finance-tab="loan" type="button" class="secondary" aria-pressed="false">Loan</button><button data-finance-tab="wages" type="button" class="secondary" aria-pressed="false">Wages</button><button data-finance-tab="release" type="button" class="secondary" aria-pressed="false">Release</button></nav>
+      <div class="money-strip" id="strip" data-finance-pane="overview"></div>
+      <div id="financeStatus" data-finance-pane="overview"></div>
+      <section class="panel finance-income" id="financeIncome" data-finance-pane="overview"></section>
+      <section class="panel finance-ledger" id="financeLedger" data-finance-pane="ledger"></section>
       <p class="message" id="financeMessage" role="status" aria-live="polite"></p>
-      <section class="panel tv-panel" id="tvPanel"></section>
-      <section class="panel sponsor-panel" id="sponsorPanel"></section>
+      <section class="panel tv-panel" id="tvPanel" data-finance-pane="tv"></section>
+      <section class="panel sponsor-panel" id="sponsorPanel" data-finance-pane="sponsors"></section>
+      <section class="panel finance-owner" id="financeOwner" data-finance-pane="owner"></section>
       <div class="rescue">
-        <section class="panel" id="loanPanel"></section>
-        <section class="panel" id="wagePanel"></section>
-        <section class="panel" id="releasePanel"></section>
+        <section class="panel" id="loanPanel" data-finance-pane="loan"></section>
+        <section class="panel" id="wagePanel" data-finance-pane="wages"></section>
+        <section class="panel" id="releasePanel" data-finance-pane="release"></section>
       </div>
+      <nav id="financePages" aria-label="Finance records" hidden><button type="button" class="secondary" id="financePrev">Previous</button><span id="financePage" aria-live="polite"></span><button type="button" class="secondary" id="financeNext">Next</button></nav>
     </main>
     <script src="js/ringmaster-state.js"></script>
     <script src="js/ringmaster-sim.js"></script>
@@ -64,6 +70,7 @@
     <script src="js/finance.js"></script>
     <script src="js/tv.js"></script>
     <script src="js/sponsors.js"></script>
+    <script src="js/seasons.js"></script><script src="js/owner.js"></script>
     <script>
       (function () {
         const S = window.RingmasterState, F = window.RingmasterFinance, R = window.RingmasterRoster, e = S.escapeHtml, m = F.money;
@@ -89,7 +96,7 @@
             ? `<h2>On ${e(deal.network)}</h2><p data-tv-deal="${deal.fee}">${m(deal.fee)} for every show until Week ${deal.endWeek} (${deal.shows} of ${T.TERMS.weeks} aired). Each show rated ${T.TERMS.floor}+ adds ${T.TERMS.exposure} popularity.</p><p class="${deal.strikes ? "cost" : ""}">Strikes: ${deal.strikes} of ${T.TERMS.strikesToCancel}. A show under ${T.TERMS.floor} is a strike; the third ends the deal.</p>`
             : tvOffer.available
               ? `<h2>${e(tvOffer.network)} wants your show</h2><p data-tv-offer="${tvOffer.fee}"><b>${m(tvOffer.fee)}</b> for every show for the next ${tvOffer.weeks} shows, starting with Week ${S.getWeek()}. Each show rated ${tvOffer.floor}+ adds ${T.TERMS.exposure} popularity from the exposure.</p><p class="cost">A show under ${tvOffer.floor} is a strike; ${tvOffer.strikes} strikes and the network walks away and will not call for ${T.TERMS.cooldown} weeks.</p><button class="button primary" id="acceptTv">Sign the TV deal</button>`
-              : `<h2>TV deal</h2><p>${e(tvOffer.reason)}</p>${T.read().past.length ? `<p>Past deals: ${T.read().past.map((d) => `Weeks ${d.startWeek}–${d.ended}${d.cancelled ? " (cancelled after 3 strikes)" : ""}`).join(", ")}.</p>` : ""}`;
+              : `<h2>TV deal</h2><p>${e(tvOffer.reason)}</p>${T.read().past.length ? `<section class="finance-tv-history"><h3>Past deals</h3>${T.read().past.map((d) => `<p class="finance-tv-row">Weeks ${d.startWeek}–${d.ended}${d.cancelled ? " (cancelled after 3 strikes)" : ""}</p>`).join("")}</section>` : ""}`;
           const Sp = window.RingmasterSponsors,
             worked = Sp.SPONSORS.map((x) => ({ x, r: Sp.relationship(x.id) })).filter(({ r }) => r.deals).sort((a, b) => b.r.level - a.r.level);
           document.getElementById("sponsorPanel").innerHTML = `<h2>Sponsors</h2><p>Sponsors remember: a segment that delivers raises the fee next time, a flop or a family brand's name on a dirty finish lowers it. Partners stay whatever your popularity; a sponsor that has pulled out will not come back.</p>${worked.length ? `<div class="rel">${worked.map(({ x, r }) => `<div data-relation="${r.status}" data-sponsor-id="${e(x.id)}" style="--c:${e(x.colour)}"><b>${e(x.name)}</b> · ${e(Sp.relationLabel(r))}<small>${r.deals} deal${r.deals === 1 ? "" : "s"} · relationship ${r.level > 0 ? "+" : ""}${r.level}</small></div>`).join("")}</div>` : '<div class="empty-state">No sponsor has worked with you yet. Add one to a segment or the ring on the booking board.</div>'}`;
@@ -113,5 +120,6 @@
         render();
       })();
     </script>
+    <script src="js/finance-screen.js"></script>
   </body>
 </html>

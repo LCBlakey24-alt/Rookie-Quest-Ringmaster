@@ -68,7 +68,7 @@ npm test
 npm run test:browser
 ```
 
-The browser and Python simulation are still separate prototypes. See the review for the remaining integration and release work.
+The browser and Python simulation are still separate prototypes. See the review for the remaining integration and release work. For console preparation and the native runtime feasibility gate, see [Xbox readiness](docs/XBOX_READINESS.md).
 
 
 A wrestling manager simulation game inspired by the depth of Football Manager, with a focus on storytelling, booking psychology, backstage politics, and business strategy.
