@@ -114,6 +114,7 @@ const start = (page, mode = "gm") => page.evaluate((mode) => {
     assert.equal(forecast.productionCost, cost);
     assert.equal(Number(await b.locator("[data-night-estimate]").getAttribute("data-night-estimate")), forecast.net);
     await go(b, "campaign_dashboard.html");
+    if(await b.locator("#hqTabs").isVisible())await b.locator('[data-screen-tab="checklist"]').click();
     assert.ok(await b.evaluate((net) => document.body.innerText.includes(
       "A steady night leaves about " + RingmasterFinance.money(net)), forecast.net));
     await go(b, "production_team.html");

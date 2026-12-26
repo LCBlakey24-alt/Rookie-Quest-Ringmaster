@@ -1,6 +1,7 @@
 // One card answers two people. Verify the whole route, including replay, on
 // unaccelerated hardware. The GM test has no winner inputs.
 const assert = require("node:assert/strict");
+const { findRoster } = require("./paged-roster-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
@@ -32,7 +33,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await go("roster_momentum.html");
       const original = await snapshot();
       const compare = '[data-compare="Raven Blade"]';
-      await p.click('[data-talent="RM001"] .open-office');
+      await (await findRoster(p, '[data-talent="RM001"] .open-office')).click();
       await p.click(".compare-link");
       await p.click('[data-offer="long"]');
       await p.keyboard.press("Escape");
