@@ -71,10 +71,16 @@ async function installPipelineProbe(page, sampleControl) {
   // One diagnostic control at a time. Flat colour only replaces the final
   // lit RGB, not skinning, depth, clipping, alpha/cutout or geometry. Never
   // used by the production source.
-  if(sampleControl==="flat-model"||sampleControl==="flat-both")
+  const materialGroups={
+    "flat-model":"1","flat-both":"1","flat-body":"defined(BODY) && !defined(CLOTH)",
+    "flat-cloth":"defined(CLOTH)","flat-boots":"defined(BOOTS)","flat-gear":"defined(GEAR)",
+    "flat-hair":"!defined(BODY) && !defined(BOOTS) && !defined(GEAR)",
+  };
+  if(materialGroups[sampleControl])
     await page.route("**/js/ringside-model.mjs",async route=>{
       const response=await route.fetch();
-      await route.fulfill({response,body:replaceExact(await response.text(),"  gl_FragColor=vec4(lit,1.);","  gl_FragColor=vec4(.5,.5,.5,1.);")});
+      const output="#if "+materialGroups[sampleControl]+"\n  gl_FragColor=vec4(.5,.5,.5,1.);\n#else\n  gl_FragColor=vec4(lit,1.);\n#endif";
+      await route.fulfill({response,body:replaceExact(await response.text(),"  gl_FragColor=vec4(lit,1.);",output)});
     });
   if(sampleControl==="flat-jacket"||sampleControl==="flat-both")
     await page.route("**/js/ringside-jacket.mjs",async route=>{
@@ -251,7 +257,7 @@ async function walkout(browser, control, still) {
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox","--enable-unsafe-swiftshader"]});
   try {
-    for(const control of ["original","flat-model","flat-jacket","flat-both"]){
+    for(const control of ["original","flat-body","flat-cloth","flat-boots","flat-gear","flat-hair","flat-model"]){
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
