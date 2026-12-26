@@ -1,6 +1,7 @@
 // Start python -m http.server 3000 in the repository root before running.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const { findRoster, countRoster } = require("./paged-roster-helpers.cjs");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 (async () => {
   const browser = await chromium.launch({
@@ -315,7 +316,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     );
     const contractsNow = await page.evaluate(() => RingmasterRoster.load().map((w) => [w.name, w.contract.weeksLeft]));
     await go("roster_momentum.html");
-    assert.equal(await page.locator("#grid [data-renew]").count(), 8);
+    assert.equal(await countRoster(page, "#grid [data-renew]"), 8);
     await page.evaluate(() => {
       const roster = RingmasterRoster.load();
       const set = (name, change) => Object.assign(roster.find((w) => w.name === name), change);
@@ -356,13 +357,13 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await go("campaign_dashboard.html");
     assert.match(await page.locator("#officeNotes").textContent(), /Kayla Stone's contract has expired/);
     await go("roster_momentum.html");
-    assert.equal(await page.locator('[data-renew="J. Strike"]').isDisabled(), true);
+    assert.equal(await (await findRoster(page, '[data-renew="J. Strike"]')).isDisabled(), true);
     const cashBeforeRenewal = await cashOf();
     const kaylaOffer = await page.evaluate(() =>
       RingmasterRoster.renewalOffer(RingmasterRoster.load().find((w) => w.name === "Kayla Stone")),
     );
     assert.equal(kaylaOffer.bonus, kaylaOffer.wage * 2);
-    await page.locator('[data-renew="Kayla Stone"]').click();
+    await (await findRoster(page, '[data-renew="Kayla Stone"]')).click();
     await page.locator("#renewalNotice").getByText(/Kayla Stone signed through Week/).waitFor();
     assert.equal(await cashOf(), cashBeforeRenewal - kaylaOffer.bonus);
     assert.equal(
@@ -552,8 +553,8 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(await page.locator('#worldRows [data-promotion="you"]').getAttribute("data-roster"), "8");
     await page.waitForFunction(() => ![...document.querySelectorAll("#worldRows [data-main-event]")].some((n) => /RM\d{3}/.test(n.textContent)));
     await go("roster_momentum.html");
-    assert.equal(await page.locator('[data-talent="RM001"] .talent-face').getAttribute("style"), "background-image:url(../assets/portraits/talent/RM001.webp);background-position:center top;background-size:cover");
-    assert.equal(await page.locator("[data-talent]").count(), 8);
+    assert.equal(await (await findRoster(page, '[data-talent="RM001"] .talent-face')).getAttribute("style"), "background-image:url(../assets/portraits/talent/RM001.webp);background-position:center top;background-size:cover");
+    assert.equal(await countRoster(page, "#grid [data-talent]"), 8);
     await go("scouting.html");
     await page.locator(".scout-card").first().waitFor();
     assert.match(await page.locator("#count").textContent(), /^1000 wrestlers found/);
@@ -584,7 +585,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(moved.rivalSize, "23,24,24,24");
     assert.match(await page.locator("#count").textContent(), /^95 wrestlers found/);
     await go("roster_momentum.html");
-    assert.equal(await page.locator(`[data-talent="${target.id}"]`).count(), 1);
+    assert.equal(await countRoster(page, `#grid [data-talent="${target.id}"]`), 1);
     console.log(`  talent: bought out ${moved.mine.name} (${target.id}, ${target.record.wins}-0) from ${target.employer} for $${quoted}`);
     // Sponsors and the broadcast card: deals are quoted on the board, shown on the match card and paid once.
     await page.evaluate(() => RingmasterState.startCampaign({ brand_name: "Sponsor Test Wrestling", mode: "booker", starting_cash: 100000 }));
@@ -948,7 +949,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.locator("#resetDefault").click();
     assert.match(await page.locator("[data-substitute]").first().textContent(), new RegExp(`replaces ${hurtName} \\(injured`));
     await go("roster_momentum.html");
-    assert.match(await page.locator(`tr[data-talent] [data-status="injured"]`).first().textContent(), /Injured/);
+    assert.match(await (await findRoster(page, `tr[data-talent] [data-status="injured"]`)).textContent(), /Injured/);
     console.log(`  stories: an idle Hot feud cooled 72 → ${crownAfter1.heat} once; chemistry by Week 3 ${singlesBoard.join(", ")} on the board and in the report; ${hurtName} hurt in Week 3, out ${hurt.injury.weeksOut} show(s), and the house card swapped them out`);
     // TV deal: offered on the finances page, quoted on the board, paid once in the report's ledger.
     await page.evaluate(() => {
@@ -1000,7 +1001,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await go("campaign_dashboard.html");
     assert.match(await page.locator("#nextChecklist").textContent(), new RegExp(`${courtedOne.rival} is courting ${courtedOne.name}`));
     await go("roster_momentum.html");
-    assert.equal(await page.locator(`[data-courted]`).count(), 1);
+    assert.equal(await countRoster(page, "[data-courted]"), 1);
     await go("booking_board_v2.html");
     await page.locator("#resetDefault").click();
     await page.locator("#runShow").click();
@@ -1237,8 +1238,13 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     for (const [file, width] of [["campaign_dashboard.html", 1920], ["booking_board_v2.html", 1920], ["post_show_report_v2.html?view=last", 1920], ["finances.html", 1280], ["main_menu.html", 1280]]) {
       await console_.setViewportSize({ width, height: 1080 });
       await console_.goto(base + file);
-      const tv = await console_.evaluate(() => ({ on: document.body.classList.contains("tv-mode"), zoom: Number(getComputedStyle(document.body).zoom), overflow: document.documentElement.scrollWidth - innerWidth }));
-      assert.ok(tv.on && tv.zoom > 1, `${file} is in TV mode: ${JSON.stringify(tv)}`);
+      const tv = await console_.evaluate(() => ({ on: document.body.classList.contains("tv-mode"), bounded: document.body.classList.contains("finance-bounded"), zoom: Number(getComputedStyle(document.body).zoom), overflow: document.documentElement.scrollWidth - innerWidth, vertical: document.documentElement.scrollHeight - innerHeight }));
+      assert.ok(tv.on, `${file} is in TV mode: ${JSON.stringify(tv)}`);
+      // Finance deliberately opts into a fixed-size TV layout, rather than
+      // zooming controls beyond the display. Legacy routes still scale.
+      if (file === "finances.html") {
+        assert.ok(tv.bounded && Math.abs(tv.zoom - 1.01) < 0.001 && tv.vertical <= 1, `bounded finance layout: ${JSON.stringify(tv)}`);
+      } else assert.ok(tv.zoom > 1, `${file} scales for TV: ${JSON.stringify(tv)}`);
       assert.ok(tv.overflow <= 1, `${file} scrolls sideways in TV mode at ${width}: ${JSON.stringify(tv)}`);
     }
     await console_.locator("#options").click();

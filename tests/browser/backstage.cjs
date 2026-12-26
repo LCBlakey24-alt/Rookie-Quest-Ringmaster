@@ -1,6 +1,7 @@
 // One card answers two people. Verify the whole route, including replay, on
 // unaccelerated hardware. The GM test has no winner inputs.
 const assert = require("node:assert/strict");
+const { findRoster } = require("./paged-roster-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
@@ -32,7 +33,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await go("roster_momentum.html");
       const original = await snapshot();
       const compare = '[data-compare="Raven Blade"]';
-      await p.click('[data-talent="RM001"] .open-office');
+      await (await findRoster(p, '[data-talent="RM001"] .open-office')).click();
       await p.click(".compare-link");
       await p.click('[data-offer="long"]');
       await p.keyboard.press("Escape");
@@ -64,7 +65,17 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       const spotlight = await p.evaluate(() => RingmasterInbox.open().find((m) => m.type === "spotlight"));
       assert.ok(spotlight, JSON.stringify(show.scores));
       const before = await snapshot();
-      await p.click('[data-open="' + spotlight.id + '"] a');
+      // Bounded HQ hides inactive panels. Open Inbox using the public tab,
+      // then follow the actual message link, preserving the same save check.
+      if (await p.locator("#hqTabs").isVisible())
+        await p.locator('[data-screen-tab="inbox"]').click();
+      const spotlightLink = p.locator('[data-open="' + spotlight.id + '"] a');
+      const nextInboxPage = p.locator('#inboxRows + .screen-pages button').last();
+      for (let visits = 0; !(await spotlightLink.isVisible()); visits++) {
+        assert.ok(visits < 100 && (await nextInboxPage.isVisible()) && !(await nextInboxPage.isDisabled()), "Spotlight message reachable through HQ Inbox tabs/pages");
+        await nextInboxPage.click();
+      }
+      await spotlightLink.click();
       await p.waitForSelector('[data-id="' + spotlight.id + '"]');
       for (const width of [390, 768, 1440, 1920]) {
         await p.setViewportSize({ width, height: 960 });

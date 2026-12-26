@@ -1,0 +1,95 @@
+name: Ringmaster layout-only release acceptance
+on:
+  pull_request:
+    paths:
+      - 'ui/**'
+      - 'tests/**'
+      - 'docs/**'
+      - 'package.json'
+      - '.github/workflows/ringmaster-layout-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-and-renderer-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact renderer modules and original suite retained
+        run: |
+          git diff --exit-code ad0b9020b1adc676a1847dceeb318e4eabf56c96 HEAD -- 'ui/js/ringside*' ui/vendor ui/assets
+          node - <<'JS'
+          const old=JSON.parse(require('child_process').execSync('git show ad0b9020b1adc676a1847dceeb318e4eabf56c96:package.json',{encoding:'utf8'}));
+          const now=require('./package.json');
+          const before=old.scripts['test:browser'].split(' && ');
+          const after=now.scripts['test:browser'].split(' && ');
+          const ci='controller-navigation one-screen roster-one-screen booking-card-desk finance-one-screen playthrough integrity locker-play show-night locker-profile backstage rivalry territory-career season-finances world-shows-page company-career match-night key-shadows standing-viewer stage-comfort stage-screens arena-workshop ragdoll-viewer production-inventory show-budget ringside-sponsors foot-plant-viewer studio-play celebration hall-light hall-setup stage-builder show-opening entrance-music shading entrance-gear ringside-fight ringside-breaks'.split(' ').map(n=>'node tests/browser/'+n+'.cjs');
+          if(before.some(cmd=>!after.includes(cmd)) || after.length!==ci.length || after.some(cmd=>!ci.includes(cmd))) throw Error('Original browser gate or focused suite is missing');
+          console.log('Original main browser checks:',before.length,'; all candidate browser checks in CI:',after.length);
+          JS
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:pins
+      - run: npm run test:motion
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+      - run: python tools/validate_wrestlers.py
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: focused
+            scripts: controller-navigation one-screen roster-one-screen booking-card-desk finance-one-screen
+          - suite: management-career
+            scripts: playthrough integrity locker-play show-night locker-profile backstage rivalry territory-career season-finances world-shows-page company-career
+          - suite: arena
+            scripts: match-night key-shadows standing-viewer stage-comfort stage-screens arena-workshop ragdoll-viewer production-inventory show-budget ringside-sponsors foot-plant-viewer
+          - suite: inherited-renderer
+            scripts: studio-play celebration hall-light hall-setup stage-builder show-opening entrance-music shading entrance-gear ringside-fight ringside-breaks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable HTTP server
+        run: |
+          echo "CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+          python3 -m http.server 3000 --bind 127.0.0.1 >/tmp/ringmaster-layout-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ui/main_menu.html >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Run all applicable and inherited genuine browser flows
+        env:
+          SINGLE_SCREENSHOTS: evidence/layout
+          ROSTER_SCREENSHOTS: evidence/roster
+          BOOKING_SCREENSHOTS: evidence/booking
+          FINANCE_SCREENSHOTS: evidence/finance
+          TEST_SCRIPTS: ${{ matrix.scripts }}
+        run: |
+          set -uo pipefail
+          failed=()
+          for suite in $TEST_SCRIPTS; do
+            echo "::group::$suite"
+            if ! node "tests/browser/$suite.cjs"; then failed+=("$suite"); fi
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then printf 'Failed browser suites: %s\n' "${failed[*]}"; exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-only-${{ matrix.suite }}-screenshots
+          path: evidence/
+          if-no-files-found: ignore

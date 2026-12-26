@@ -1,5 +1,6 @@
 // Disposable careers. Serve the browser build first, see README.
 const assert = require("node:assert/strict");
+const { findRoster } = require("./paged-roster-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 (async () => {
@@ -224,8 +225,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       );
     });
     assert.ok(
-      await page
-        .locator('[data-talent="' + actor.id + '"] .talent-face')
+      await (await findRoster(page, '[data-talent="' + actor.id + '"] .talent-face'))
         .evaluate((el) => el.style.backgroundImage.includes("data:image/webp")),
     );
     await go("booking_board_v2.html");

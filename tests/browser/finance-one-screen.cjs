@@ -77,13 +77,17 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
    await page.evaluate(()=>mockPad.buttons[0].pressed=true);await frame();
    await page.evaluate(()=>mockPad.buttons[0].pressed=false);await frame();
    assert.equal(await page.locator("[data-finance-tab=ledger]").getAttribute("aria-pressed"),"true");
-   await fit("controller ledger");await shot("controller");
+   await fit("controller ledger");
+   if(width<1000){const focus=await page.locator("[data-finance-tab=ledger]").evaluate(el=>({current:document.activeElement===el,halo:parseFloat(getComputedStyle(el).outlineOffset),outline:parseFloat(getComputedStyle(el).outlineWidth)}));assert.ok(focus.current&&focus.halo<0&&focus.outline>=4,"visible focus stays inside compact tabs");}
+   await shot("controller");
    await page.keyboard.press("Tab");await fit("keyboard");
    // Owner objectives come through the existing GM policy, not a second model.
    await page.evaluate(()=>{RingmasterState.startCampaign({brand_name:"GM finance test",mode:"gm",starting_cash:100000});RingmasterState.setCampaignState({...RingmasterState.getCampaignState(),cash:-20000});RingmasterState.setBookingCard([]);});
    await page.reload();await tab("owner");await shot("owner");
    const confidence=await page.evaluate(()=>RingmasterOwner.progress().confidence);
    assert.equal(Number(await page.locator("[data-owner-confidence]").getAttribute("data-owner-confidence")),confidence);
+   const moneyObjective=await page.evaluate(()=>RingmasterOwner.progress().objectives.find(o=>o.id==="money"));
+   assert.equal(await page.locator("[data-owner-objective=money] b").textContent(),await page.evaluate(actual=>actual===null?"Awaiting results":RingmasterFinance.money(actual),moneyObjective.actual));
    assert.equal(await allPages("[data-owner-objective]","data-owner-objective","owner"),3);
    if(width===1280){
      await tab("wages");const payBefore=await page.evaluate(()=>RingmasterRoster.payroll().total);await page.locator("#cutWages").click();
