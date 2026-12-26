@@ -1,6 +1,7 @@
 // Book, watch and settle title matches from the management screens, and check
 // what the 3D view shows after the bell. Disposable careers only.
 const assert = require("node:assert/strict");
+const { installFrameProbe, assertFrameRepeat } = require("./frame-repeat-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
@@ -29,8 +30,8 @@ async function book(page, { mode, finish }) {
 const paused = async (page) => {
   if ((await page.textContent("#togglePlay")) === "Pause") await page.click("#togglePlay");
 };
-async function look(page, time) {
-  return page.locator("#timecode").evaluate((el, time) => {
+async function look(page, time, key) {
+  return page.locator("#timecode").evaluate((el, {time, key}) => {
     el.value = time;
     el.dispatchEvent(new Event("input"));
     const canvas = document.querySelector("#ringside canvas");
@@ -38,12 +39,9 @@ async function look(page, time) {
     const dots = [];
     for (let i = 0; i < data.length; i += 4 * 97) dots.push((data[i] + data[i + 1] + data[i + 2]) / 3);
     const { scene, action, shot, belt, camera } = canvas.dataset;
-    return {
-      picture: dots,
-      ...{ scene, action, shot, belt, camera },
-      caption: document.querySelector(".rm-announcement").textContent,
-    };
-  }, time);
+    const meta = { scene, action, shot, belt, camera, time: el.value, caption: document.querySelector(".rm-announcement").textContent };
+    return { picture: dots, ...meta, repeat: key ? window.__frameProbe(key, data, meta) : null };
+  }, {time, key});
 }
 const chapter = async (page, name) =>
   Number(await page.locator("#chapter option").filter({ hasText: name }).getAttribute("value"));
@@ -63,6 +61,7 @@ const chapter = async (page, name) =>
         viewport: { width: 1280, height: 900 },
         reducedMotion: motion,
       });
+      await installFrameProbe(page);
       page.setDefaultTimeout(60000);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
@@ -96,7 +95,7 @@ const chapter = async (page, name) =>
       assert.equal(bell.caption, result);
 
       const frames = [];
-      for (let s = 0.2; s < length; s += 0.9) frames.push(await look(page, start + s));
+      for (let s = 0.2; s < length; s += 0.9) frames.push(await look(page, start + s, frames.length === 4 ? "celebration" : undefined));
       for (const f of frames) {
         assert.equal(f.scene, "3d");
         assert.equal(f.action, "celebration");
@@ -109,8 +108,8 @@ const chapter = async (page, name) =>
       if (awarded) assert.match(frames.at(-1).caption, / · (new|still) champion$/);
       else assert.equal(frames.at(-1).caption, result);
       // Any order of seeking draws the same picture.
-      const again = await look(page, start + 0.2 + 0.9 * 4);
-      assert.deepEqual(again, frames[4]);
+      const again = await look(page, start + 0.2 + 0.9 * 4, "celebration");
+      assertFrameRepeat(again.repeat, "celebration");
       // The result card still closes the match, and "View finish" still shows the finish.
       assert.equal((await look(page, last)).camera, "billing");
       await page.click("#finish");

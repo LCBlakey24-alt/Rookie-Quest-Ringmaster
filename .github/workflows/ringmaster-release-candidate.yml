@@ -81,11 +81,11 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
   render-baseline-diagnostic:
-    # Not a candidate gate: compare existing main's exact pixel assertions
-    # against the candidate on the same browser and runner. Candidate browser
-    # jobs above still fail on any real regression; never suppress that gate.
+    # Compare pristine existing main and candidate with the same strict pixel
+    # instrumentation on one pinned browser. Both comparison and normal
+    # candidate browser gates must pass.
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,7 +103,11 @@ jobs:
       - name: Install the shared pinned browser
         working-directory: baseline
         run: npx playwright install --with-deps chromium
-      - name: Compare original renderer checks on identical browser
+      - name: Apply only candidate test instrumentation to pristine main
+        run: |
+          for f in frame-repeat-helpers.cjs paged-roster-helpers.cjs celebration.cjs entrance-gear.cjs ringside-fight.cjs ringside-breaks.cjs studio-play.cjs; do cp "candidate/tests/browser/$f" "baseline/tests/browser/$f"; done
+          git -C baseline diff --exit-code -- ui
+      - name: Compare strict per-pixel checks on identical browser
         run: |
           set -uo pipefail
           browser=$(cd baseline && node -p "require('playwright').chromium.executablePath()")
@@ -112,11 +116,13 @@ jobs:
           for i in {1..20}; do if curl -fsS http://127.0.0.1:3001/ui/main_menu.html >/dev/null && curl -fsS http://127.0.0.1:3002/ui/main_menu.html >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:3001/ui/main_menu.html >/dev/null || exit 1
           curl -fsS http://127.0.0.1:3002/ui/main_menu.html >/dev/null || exit 1
-          for scenario in celebration entrance-gear ringside-fight ringside-breaks stage-comfort stage-screens foot-plant-viewer; do
+          failed=0
+          for scenario in celebration entrance-gear ringside-fight ringside-breaks studio-play stage-comfort stage-screens foot-plant-viewer; do
             for tree in baseline candidate; do
               port=3001; [ "$tree" = candidate ] && port=3002
               echo "::group::$tree $scenario"
-              if (cd "$tree" && CHROMIUM_PATH="$browser" RINGMASTER_URL="http://127.0.0.1:$port/ui/" node "tests/browser/$scenario.cjs"); then echo "DIAGNOSTIC: $tree $scenario PASS"; else echo "DIAGNOSTIC: $tree $scenario FAIL"; fi
+              if (cd "$tree" && CHROMIUM_PATH="$browser" RINGMASTER_URL="http://127.0.0.1:$port/ui/" node "tests/browser/$scenario.cjs"); then echo "DIAGNOSTIC: $tree $scenario PASS"; else echo "DIAGNOSTIC: $tree $scenario FAIL"; failed=1; fi
               echo "::endgroup::"
             done
           done
+          exit "$failed"

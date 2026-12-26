@@ -3,11 +3,13 @@
 // with reduced motion. No career is opened or saved. Serve the browser build
 // first, see README.
 const assert = require("node:assert/strict");
+const { installFrameProbe, assertFrameRepeat } = require("./frame-repeat-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
 async function open(browser, reducedMotion, errors) {
   const page = await browser.newPage({ reducedMotion });
+  await installFrameProbe(page);
   page.setDefaultTimeout(110000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => /THREE.*error|shader|GL_INVALID/i.test(m.text()) && errors.push(m.text()));
@@ -146,27 +148,26 @@ async function walkouts(browser, reducedMotion, errors) {
       await new Promise((done) => setTimeout(done, 100));
       if (canvas.dataset.scene === "cards") throw Error("3D unavailable");
     }
-    const shoot = (t, quality = "full") => {
+    const shoot = (t, quality = "full", key) => {
       canvas.dataset.quality = quality;
       const sample = program.at(t);
       draw(match, sample.t, 0, 1, sample, true);
       const { data } = canvas.getContext("2d").getImageData(0, 0, 1280, 720);
-      let hash = 2166136261,
-        sum = 0;
+      let sum = 0;
       for (let i = 0; i < data.length; i += 4) {
-        hash = Math.imul(hash ^ data[i] ^ (data[i + 1] << 8) ^ (data[i + 2] << 16), 16777619);
         sum += data[i] + data[i + 1] + data[i + 2];
       }
       const { wear, belt, scene, action } = canvas.dataset;
-      return { wear, belt, scene, action, hash, light: sum / (3 * 1280 * 720) };
+      const meta = {wear, belt, scene, action, shot: canvas.dataset.shot, quality, sample};
+      return { wear, belt, scene, action, light: sum / (3 * 1280 * 720), repeat: key ? window.__frameProbe(key, data, meta) : null };
     };
     const out = { cut: cutOf(long) };
-    out.pose = shoot(3.4);
+    out.pose = shoot(3.4, "full", "pose");
     out.walk = shoot(5.6);
     out.half = shoot(5.6, "half");
     out.other = shoot(12);
     out.bell = shoot(17);
-    out.again = shoot(3.4);
+    out.again = shoot(3.4, "full", "pose");
     out.same = JSON.stringify([long, plain]) === before;
     if (still) {
       // The camera, cloth and wall hold still while they pose.
@@ -184,7 +185,7 @@ async function walkouts(browser, reducedMotion, errors) {
     "nothing on whoever walks out bare",
   );
   assert.deepEqual([seen.bell.action, seen.bell.wear, seen.bell.belt], ["match", "", "table"]);
-  assert.deepEqual(seen.again, seen.pose, "seeking back draws the same picture");
+  assertFrameRepeat(seen.again.repeat, "seeking back draws the same picture");
   assert.ok(seen.pose.light > 14 && seen.half.light > 14, "the entrance can be seen");
   assert.ok(seen.same, "clothes are never written to the wrestler");
   if (seen.held) assert.ok(Math.abs(seen.held[0] - seen.held[1]) < 0.4, "reduced motion holds the picture");
