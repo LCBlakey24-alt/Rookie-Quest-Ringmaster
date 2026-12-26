@@ -1,7 +1,7 @@
 // Disposable careers. Serve the browser build first, see README.
 const assert = require("node:assert/strict");
 const { findRoster } = require("./paged-roster-helpers.cjs");
-const { installFrameProbe, assertFrameRepeat, assertMaterialChange } = require("./frame-repeat-helpers.cjs");
+const { installFrameProbe, assertFrameRepeat, assertMaterialChange, isRasterRepeat } = require("./frame-repeat-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 (async () => {
@@ -539,8 +539,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         redrawn.push(false);
       } else {
         // Different landing motion must produce a meaningful change to the frame.
-        const d = scripted.diff;
-        const changed = d.max > 3 || d.alpha > 0 || d.changed / d.pixels > .001 || d.totalDelta / d.pixels > .003;
+        const changed = !isRasterRepeat(scripted.diff, true);
         if (changed) assertMaterialChange(scripted, "scripted vs physics landing");
         redrawn.push(changed);
       }
