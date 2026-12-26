@@ -572,6 +572,22 @@ export function arena(show) {
     camera.fov = degrees;
     camera.updateProjectionMatrix();
   }
+  // Every prepared cast owns transient geometry, gear and material instances.
+  function releaseCast() {
+    for (const belt of belts) {
+      platform.remove(belt.body);
+      belt.dispose();
+    }
+    for (const coat of coats) coat.jacket?.dispose();
+    for (const actor of cast) {
+      scene.remove(actor.body);
+      actor.dispose();
+    }
+    cast = [];
+    worn = [];
+    belts = [];
+    coats = [];
+  }
   async function prepare(m) {
     const id = ++generation;
     const casting = Promise.all([...m.teams.flat(), ref].map(wrestler));
@@ -598,18 +614,13 @@ export function arena(show) {
       m.belt ? beltArt(m.belt.level) : null,
       set.cloth,
     ]);
-    if (id !== generation) return false;
+    if (id !== generation) {
+      for (const actor of next) actor.dispose();
+      return false;
+    }
     useRing(ringSize(show), frameOf(show));
     screens();
-    for (const belt of belts) {
-      platform.remove(belt.body);
-      belt.dispose();
-    }
-    for (const coat of coats) coat.jacket?.dispose();
-    for (const actor of cast) {
-      scene.remove(actor.body);
-      actor.dispose();
-    }
+    releaseCast();
     cast = next;
     for (const { body } of cast) scene.add(body);
     // Everybody walks in with something of their own over their ring gear.
@@ -1129,5 +1140,12 @@ export function arena(show) {
   }
   // The Workshop's own calls: what there is room for, and a stage drawn again.
   const { restage, places, room } = house;
-  return { prepare, art: house.art, draw, open, survey, restage, places, room, dispose: () => renderer.dispose() };
+  function dispose() {
+    ++generation;
+    ready = null;
+    releaseCast();
+    renderer.dispose();
+    if (!context.isContextLost()) renderer.forceContextLoss();
+  }
+  return { prepare, art: house.art, draw, open, survey, restage, places, room, dispose };
 }

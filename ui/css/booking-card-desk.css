@@ -1,0 +1,78 @@
+/* Focused order is an explicitly selected workspace, not a claim that the
+   full booking/arena/staff editor has been converted. */
+.screen-booking #deskPages[hidden],.screen-booking #deskHint[hidden],.booking-card-desk #segments article[hidden] { display:none !important; }
+.screen-booking #deskPages { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px; }
+.screen-booking #deskDetails { display:none; }
+.screen-booking #deskPages span { color:var(--muted); font-variant-numeric:tabular-nums; }
+.screen-booking #deskPages button { min-height:44px; }
+@media (orientation:landscape) and (min-width:800px) {
+  body.booking-card-desk,body.booking-card-desk.tv-mode { padding:0; zoom:1; }
+  .booking-card-desk .rm-header { height:54px; padding:0 14px; gap:14px; }
+  .booking-card-desk .rm-header img { width:118px; }
+  .booking-card-desk .rm-nav { gap:clamp(8px,1.1vw,20px); overflow:visible; flex-wrap:wrap; white-space:normal; justify-content:flex-end; }
+  .booking-card-desk .rm-nav a { padding:12px 0; font-size:12px; letter-spacing:0; }
+  .booking-card-desk .rm-edition { display:none; }
+  .booking-card-desk .wrap { max-width:none; width:100%; padding:12px 18px 0; margin:0 auto; }
+  .booking-card-desk .top { align-items:center; flex-wrap:nowrap; padding:10px 12px; gap:10px; margin-bottom:8px; }
+  .booking-card-desk .title { font-size:26px; }
+  .booking-card-desk .top #showStudio,.booking-card-desk .top .pagemenu { display:none; }
+  .booking-card-desk .board-actions,.booking-card-desk .run-actions { display:flex; flex-wrap:nowrap; gap:6px; position:static; padding:0; background:none; border:0; }
+  .booking-card-desk .board-actions button { padding:5px 9px; min-height:44px; font-size:12px; white-space:normal; }
+  .booking-card-desk .run-estimate { white-space:normal; }
+  .booking-card-desk .layout { display:block; }
+  .booking-card-desk .layout aside,.booking-card-desk #warnings,.booking-card-desk #pledges,.booking-card-desk main>.intel { display:none; }
+  .booking-card-desk .layout main { padding:10px 12px; }
+  .booking-card-desk .kpis { grid-template-columns:repeat(6,minmax(0,1fr)); margin:0 0 8px; gap:8px; }
+  .booking-card-desk .kpi { padding:6px 10px; }
+  .booking-card-desk .running-head { margin:4px 0; }
+  .booking-card-desk #segments .card { margin-top:4px; padding:10px; }
+  .booking-card-desk .seg-head { gap:10px; }
+  .booking-card-desk .seg-head .actions { flex:0 0 auto; gap:6px; margin:0; }
+  .booking-card-desk .seg-head .actions button { min-height:44px; padding:5px 9px; font-size:12px; }
+  .booking-card-desk .pill { margin:3px 3px 0 0; padding:3px 7px; }
+  .booking-card-desk #deskHint { margin:5px 0 0; text-align:center; }
+  .booking-card-desk.booking-desk-overview .running-head { display:none; }
+  .booking-card-desk .rm-footer { max-width:none; margin:5px 18px 0; padding:5px 4px; font-size:11px; }
+  body.booking-card-desk.input-pad .rm-footer { padding-bottom:46px; }
+  body.booking-card-desk.input-pad .pad-hints { bottom:4px; gap:10px; padding:4px 12px; font-size:12px; }
+}
+@media (orientation:landscape) and (min-width:800px) and (max-height:480px) {
+  .booking-card-desk .rm-header { height:48px; padding:0 8px; gap:8px; }
+  .booking-card-desk .rm-header img { width:94px; }
+  .booking-card-desk .rm-nav { gap:7px; flex-wrap:nowrap; }
+  .booking-card-desk .rm-nav a { padding:10px 0; }
+  .booking-card-desk .wrap { padding:4px 8px 0; }
+  .booking-card-desk .top { padding:4px 6px; margin-bottom:4px; gap:4px; }
+  .booking-card-desk .top #showDate { font-size:11px; }
+  .booking-card-desk .title { font-size:19px; }
+  .booking-card-desk .top #meta { font-size:12px; line-height:1.15; display:none; }
+  .booking-card-desk.booking-desk-context .top #meta { display:block; }
+  .booking-card-desk .board-actions button { padding:3px 6px; font-size:11px; }
+  .booking-card-desk .run-estimate { font-size:12px; }
+  .booking-card-desk .layout main { padding:4px 6px; }
+  .booking-card-desk .kpis { display:none; }
+  .booking-card-desk.booking-desk-overview .kpis { display:grid; }
+  .booking-card-desk.booking-desk-context .kpis { display:none; }
+  .booking-card-desk .running-head h2 { font-size:16px; }
+  .booking-card-desk .running-head { gap:4px; margin:0; display:none; }
+  .booking-card-desk.booking-desk-context .running-head { display:flex; }
+  .booking-card-desk .running-head #workload { font-size:12px; line-height:1.2; }
+  .booking-card-desk #segments .card { padding:5px; margin-top:3px; }
+  .booking-card-desk .seg-title { font-size:16px; }
+  .booking-card-desk .seg-head .actions { gap:4px; }
+  .booking-card-desk .seg-head .actions button { padding:3px 6px; }
+  .booking-card-desk .pill { margin:2px 3px 0 0; padding:1px 6px; font-size:12px; }
+  .booking-card-desk #segments .small { font-size:12px; line-height:1.25; }
+  .booking-card-desk #deskDetails { display:inline-flex; align-items:center; }
+  .booking-card-desk:not(.booking-desk-analysis) #segments .card > :not(.seg-head) { display:none; }
+  .booking-card-desk.booking-desk-analysis #segments .card > .seg-head { display:none; }
+  .booking-card-desk #deskPages { margin-top:4px; gap:6px; }
+  .booking-card-desk #deskPages button { padding:3px 8px; font-size:12px; }
+  .booking-card-desk #deskHint { margin:2px 0 0; font-size:12px; line-height:1.15; }
+  /* Keep the existing bright focus ring inside compact controls, off the
+     adjoining hint or neighbouring action. */
+  body.booking-card-desk.input-pad #deskPages button:focus { outline-offset:-3px; box-shadow:inset 0 0 0 3px rgba(212,175,55,.22) !important; }
+  .booking-card-desk .rm-footer { margin:2px 8px 0; padding:2px 4px; line-height:1.1; }
+  body.booking-card-desk.input-pad .rm-footer { padding-bottom:32px; }
+  body.booking-card-desk.input-pad .pad-hints { bottom:2px; padding:2px 8px; gap:6px; }
+}

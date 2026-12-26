@@ -26,24 +26,24 @@ const n = (v) => (Number.isInteger(v) ? v + "." : String(v));
 export const marksFragment = `
 uniform sampler2D marks;
 uniform float marked;
+vec3 clothBindDx,clothBindDy;
 // The print over this point of the resting body, and how solid it is.
 vec4 markAt(vec3 p){
   float side=abs(p.x)-.1+.18*min(p.y,0.)-.045;
-  vec2 at,run;
+  vec2 at,runDx,runDy;
   if(side>0.&&p.y<.06){
     at=vec2((p.x>0.?${n(sides.left.from)}:${n(sides.right.from)})+${n(sides.left.wide / 2)}+(p.x>0.?-1.:1.)*(p.z-${n(shin)}),p.y+1.);
     if(abs(p.z-${n(shin)})>${n(sides.left.wide / 2 - 0.01)})return vec4(0.);
-    run=vec2(p.z,p.y);
+    runDx=clothBindDx.zy;runDy=clothBindDy.zy;
   }else{
     at=vec2(p.z>.015?p.x+.3:.9-p.x,p.y+.6);
     if(abs(p.x)>.29||p.y<-.59)return vec4(0.);
-    run=p.xy;
+    runDx=clothBindDx.xy;runDy=clothBindDy.xy;
   }
   vec2 size=vec2(${n(1 / length)},${n(1 / height)});
-  // The seams of the sheet are not seams of the cloth, so the sharpness is taken
-  // from the body.
-  run*=size;
-  return textureGrad(marks,at*size,dFdx(run),dFdy(run));
+  // Take sharpness from the body, not the atlas seam. The gradients were
+  // measured coherently before the piece/side selection or these early exits.
+  return textureGrad(marks,at*size,runDx*size,runDy*size);
 }
 `;
 

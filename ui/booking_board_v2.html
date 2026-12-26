@@ -373,8 +373,8 @@
     .contender-table th{color:var(--muted);font-size:12px;background:#142132;position:sticky;top:0}
     .contender-table .unavailable{display:block;color:var(--amber,#ffb020);margin-top:4px}
     .contender-table button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-    </style></head>
-  <body>
+    </style><link rel="stylesheet" href="css/booking-card-desk.css"></head>
+  <body class="screen-booking">
     <div class="wrap">
       <section class="panel top gold">
         <div>
@@ -385,6 +385,7 @@
           <a href="creation_studio.html#shows" id="showStudio">Create a show →</a>
         </div>
         <div class="board-actions">
+          <button class="secondary" id="focusOrder" type="button" aria-pressed="false">Focused order</button>
           <button class="secondary" id="watchShow" title="Watch the TV cut or full matches with optional experimental 3D">Watch live</button>
           <details class="pagemenu"><summary>Staff &amp; pages</summary><nav aria-label="Booking pages"><a href="campaign_dashboard.html">Dashboard</a><a href="storyline_management.html">Storylines</a><a href="title_management.html">Titles</a><a href="roster_momentum.html">Roster</a><a href="broadcast_team.html">Broadcast team</a><a href="referee_team.html">Referee crew</a><a href="production_team.html">Production</a><a href="touring.html">Touring shop</a><a href="sponsors.html">Sponsors</a><a href="finances.html">Finances</a></nav></details>
           <div class="run-actions" id="runBar"><span class="run-estimate" id="runEstimate"></span><button class="secondary" id="saveCard">Save card</button><button class="primary" id="runShow" data-pad-primary disabled>Run show</button></div>
@@ -410,6 +411,8 @@
           <div id="pledges" aria-live="polite"></div>
           <div class="running-head"><h2>Running order</h2><span id="workload"></span></div>
           <div id="segments"></div>
+          <nav id="deskPages" aria-label="Running order pages" hidden><button id="deskPrev" type="button" class="secondary">Previous</button><span id="deskPage" aria-live="polite"></span><button id="deskNext" type="button" class="secondary">Next</button><button id="deskOverview" type="button" class="secondary" aria-pressed="false">Overview</button><button id="deskDetails" type="button" class="secondary" aria-pressed="false">Analysis</button><button id="deskEdit" type="button" class="secondary">Add &amp; edit</button></nav>
+          <p id="deskHint" class="small" hidden>Focused running order. Open the full booking board to change venue, review warnings and edit detailed segment fields.</p>
           <div class="intel" id="dateBrief"></div>
           <div class="intel">
             <h3>Pre-Show Intel</h3>
@@ -1270,5 +1273,6 @@ ${row("Venue hire",-p.hireDue,"",p.depositPaid?`deposit of ${money(p.depositPaid
       render();
       editor.openStoryLink();
     </script>
+  <script src="js/booking-card-desk.js"></script>
   </body>
 </html>

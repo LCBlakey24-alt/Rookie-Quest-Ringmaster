@@ -25,6 +25,7 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
       for(let week=1;week<=12;week++){
         await go("campaign_dashboard.html");
         if(week===5 || week===9){
+          if(await p.locator("#hqTabs").isVisible())await p.locator('[data-screen-tab="calendar"]').click();
           await p.locator('[data-special="'+(week+3)+'"]').click();
           // Confirming reloads the page, so the first polls can meet a
           // document whose scripts have not run yet.

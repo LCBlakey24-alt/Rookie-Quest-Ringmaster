@@ -1,5 +1,7 @@
 // Disposable careers. Serve the browser build first, see README.
 const assert = require("node:assert/strict");
+const { findRoster } = require("./paged-roster-helpers.cjs");
+const { installFrameProbe, assertFrameRepeat, assertMaterialChange, isRasterRepeat } = require("./frame-repeat-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 (async () => {
@@ -9,6 +11,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
   });
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
+    await installFrameProbe(page);
     const errors = [];
     page.setDefaultTimeout(30000);
     page.on("pageerror", (e) => errors.push(e.message));
@@ -224,8 +227,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       );
     });
     assert.ok(
-      await page
-        .locator('[data-talent="' + actor.id + '"] .talent-face')
+      await (await findRoster(page, '[data-talent="' + actor.id + '"] .talent-face'))
         .evaluate((el) => el.style.backgroundImage.includes("data:image/webp")),
     );
     await go("booking_board_v2.html");
@@ -326,11 +328,21 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         for (let i = 0; i < pixels.length; i += 64) light += pixels[i];
         return light;
       });
+    const compareAction = (key, fresh = false) =>
+      page.locator("#ringside canvas").evaluate((c, {key, fresh}) => {
+        const data = c.getContext("2d").getImageData(400, 160, 480, 360).data;
+        const { scene, action, shot, camera, belt, wear } = c.dataset;
+        const meta = {scene, action, shot, camera, belt, wear, time: document.querySelector("#timecode").value,
+          caption: document.querySelector(".rm-announcement").textContent};
+        return window.__frameProbe(key, data, meta, fresh, 480, c);
+      }, {key, fresh});
     const strike = await action();
+    await compareAction("strike", true);
     await seek(7.2);
     assert.equal(await camera(), "ring");
     assert.notEqual(await action(), strike);
     await seek(5.1);
+    assertFrameRepeat(await compareAction("strike"), "same strike frame");
     assert.equal(await action(), strike);
     assert.equal(await page.getAttribute("#ringside canvas", "data-venue-tier"), "fieldhouse");
     assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "724");
@@ -358,6 +370,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.keyboard.press("Escape");
     await page.waitForSelector("#chapter");
     assert.equal(await page.inputValue("#timecode"), "5.1");
+    assertFrameRepeat(await compareAction("strike"), "same strike frame");
     assert.equal(await action(), strike);
     // A simulated standard controller owns navigation only during practice.
     await page.evaluate(() => {
@@ -434,6 +447,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     const auto = await coverStyle();
     assert.ok(["press", "hook"].includes(auto));
     const automaticCover = await action();
+    await compareAction("automatic-cover", true);
     // Inspect the first frame and leave in the same task, before autoplay
     // can advance the half-speed clock even on a fast GPU.
     const replay = await page.evaluate(() => {
@@ -455,15 +469,18 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(await page.inputValue("#angle"), "hard");
     assert.equal(await page.inputValue("#speed"), ".25");
     assert.equal(await page.textContent("#togglePlay"), "Play");
+    assertFrameRepeat(await compareAction("automatic-cover"), "same automatic cover");
     assert.equal(await action(), automaticCover);
     assert.deepEqual(await fetchSave(), beforeChoice);
     const alternate = auto === "press" ? "hook" : "press";
     await page.selectOption("#coverStyle", alternate);
     assert.equal(await coverStyle(), alternate);
     assert.notEqual(await action(), automaticCover);
+    assertMaterialChange(await compareAction("automatic-cover"), "alternate cover pose");
     assert.equal(await page.inputValue("#timecode"), "22.04");
     assert.match(await page.textContent(".rm-announcement"), /TWO/);
     await page.selectOption("#coverStyle", "auto");
+    assertFrameRepeat(await compareAction("automatic-cover"), "same automatic cover");
     assert.equal(await action(), automaticCover);
     assert.deepEqual(await fetchSave(), beforeChoice);
     await page.selectOption("#angle", "broadcast");
@@ -501,9 +518,11 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await seek(Number(chapter) + 2);
     assert.equal(await page.getAttribute("#ringside canvas", "data-action"), "suplex");
     const lift = await action();
+    await compareAction("lift", true);
     await seek(Number(chapter) + 4);
     assert.notEqual(await action(), lift);
     await seek(Number(chapter) + 2);
+    assertFrameRepeat(await compareAction("lift"), "same lift frame");
     assert.equal(await action(), lift);
     // The landing switch redraws a fall and nothing else: same moment, same
     // caption, same save. During the lift both versions are one picture.
@@ -513,18 +532,29 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     for (const offset of [2, 4.1, 4.5, 4.9]) {
       await seek(Number(chapter) + offset);
       assert.equal(await landings(), "physics");
-      const physics = await action(),
-        words = await caption(),
+      await compareAction("physics", true);
+      const physics = await action(), words = await caption(),
         clock = await page.inputValue("#timecode");
       await page.selectOption("#chapter", "landings");
       assert.equal(await landings(), "scripted");
       assert.equal(await page.inputValue("#chapter"), "");
-      redrawn.push((await action()) !== physics);
+      const scripted = await compareAction("physics");
+      if (offset === 2) {
+        assertFrameRepeat(scripted, "lift unchanged when landing mode changes");
+        assert.equal(await action(),physics);
+        redrawn.push(false);
+      } else {
+        // Different landing motion must produce a meaningful change to the frame.
+        const changed = !isRasterRepeat(scripted.diff);
+        if (changed) assertMaterialChange(scripted, "scripted vs physics landing");
+        redrawn.push(changed);
+      }
       assert.equal(await caption(), words);
       assert.equal(await page.inputValue("#timecode"), clock);
       await page.selectOption("#chapter", "landings");
       assert.equal(await landings(), "physics");
-      assert.equal(await action(), physics);
+      assertFrameRepeat(await compareAction("physics"), "physics landing restore");
+      assert.equal(await action(),physics);
     }
     assert.equal(redrawn[0], false, "the lift belongs to the script");
     assert.ok(redrawn.includes(true), "the landing switch does nothing");

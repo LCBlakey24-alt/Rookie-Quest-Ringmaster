@@ -2,25 +2,22 @@
 // screens: every camera has to follow the fight out and back, the captions have
 // to count, and nothing may be saved. Disposable careers only.
 const assert = require("node:assert/strict");
+const { installFrameProbe, assertFrameRepeat, assertMaterialChange } = require("./frame-repeat-helpers.cjs");
 const { chromium } = require("playwright");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
-async function look(page, time, angle) {
+async function look(page, time, angle, key) {
   if (angle) await page.selectOption("#angle", angle);
-  return page.locator("#timecode").evaluate((el, time) => {
+  return page.locator("#timecode").evaluate((el, {time, key}) => {
     el.value = time;
     el.dispatchEvent(new Event("input"));
     const canvas = document.querySelector("#ringside canvas");
     const { data } = canvas.getContext("2d").getImageData(0, 100, 1280, 440);
     const dots = [];
     for (let i = 0; i < data.length; i += 4 * 97) dots.push((data[i] + data[i + 1] + data[i + 2]) / 3);
-    return {
-      picture: dots,
-      scene: canvas.dataset.scene,
-      shot: canvas.dataset.shot,
-      caption: document.querySelector(".rm-announcement").textContent,
-    };
-  }, time);
+    const meta = { scene: canvas.dataset.scene, shot: canvas.dataset.shot, time: el.value, camera: canvas.dataset.camera, caption: document.querySelector(".rm-announcement").textContent };
+    return { picture: dots, ...meta, repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
+  }, {time, key});
 }
 const paused = async (page) => {
   if ((await page.textContent("#togglePlay")) === "Pause") await page.click("#togglePlay");
@@ -38,6 +35,7 @@ const apart = (a, b) => a.picture.reduce((n, x, i) => n + Math.abs(x - b.picture
       { type: "Hardcore Match", motion: "reduce", counted: false },
     ]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: motion });
+      await installFrameProbe(page);
       page.setDefaultTimeout(60000);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
@@ -82,11 +80,14 @@ const apart = (a, b) => a.picture.reduce((n, x, i) => n + Math.abs(x - b.picture
       // No camera is left looking at an empty ring.
       for (const angle of ["impact", "hard", "mat", "arena", "overhead", "orbit"]) {
         const inside = await look(page, start + 0.2, angle),
-          away = await look(page, start + 8.9, angle);
+          away = await look(page, start + 8.9, angle, angle);
         assert.ok(apart(inside, away) > 4, `${angle} does not follow them: ${apart(inside, away)}`);
         // Any order of seeking draws the same picture.
-        await look(page, start + 3);
-        assert.deepEqual(await look(page, start + 8.9), away, angle);
+        const materiallyDifferent = await look(page, start + 3, undefined, angle);
+        assertMaterialChange(materiallyDifferent.repeat, angle + " different timestamp");
+        const back = await look(page, start + 8.9, undefined, angle);
+        assertFrameRepeat(back.repeat, angle);
+        assert.deepEqual(back.picture, away.picture, angle);
       }
       assert.deepEqual(await save(), before, "watching never writes to the save");
       assert.deepEqual(errors, []);

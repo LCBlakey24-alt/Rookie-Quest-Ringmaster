@@ -1,0 +1,21 @@
+const { test }=require("node:test");
+const assert=require("node:assert/strict");
+const { comparePixels,assertRasterRepeat,assertFrameRepeat,assertMaterialChange }=require("./frame-repeat-helpers.cjs");
+test("each individual channel and actual matrix are strict, including same-sum material changes",()=>{
+  const width=100, original=new Uint8ClampedArray(10000*4).fill(100);
+  const same={state:{camera:[1,0,0],bone:[0,1,0]},caption:"same"};
+  const exact=comparePixels(original,original.slice(),width);
+  assert.doesNotThrow(()=>assertFrameRepeat({diff:exact,before:same,after:structuredClone(same)},"identical"));
+  const single=original.slice();single[4]++;
+  assert.throws(()=>assertRasterRepeat(comparePixels(original,single,width),"single changed byte"));
+  const equalSum=original.slice();equalSum[4]+=80;equalSum[8]-=80;
+  assert.throws(()=>assertRasterRepeat(comparePixels(original,equalSum,width),"same aggregate different pixels"));
+  const alpha=original.slice();alpha[7]++;
+  assert.throws(()=>assertRasterRepeat(comparePixels(original,alpha,width),"alpha"));
+  assert.throws(()=>comparePixels(original,original.slice(4),width));
+  const moved={...same,state:{camera:[1,0,0],bone:[0,1,1]}};
+  assert.throws(()=>assertFrameRepeat({diff:exact,before:same,after:moved},"changed bone matrix"));
+  assert.doesNotThrow(()=>assertMaterialChange({diff:comparePixels(original,equalSum,width),before:same,after:moved},"changed frame and pose rejected"));
+  assert.throws(()=>assertMaterialChange({diff:exact,before:same,after:moved},"material image is not different"));
+  assert.throws(()=>assertMaterialChange({diff:comparePixels(original,equalSum,width),before:same,after:same},"material pose is not different"));
+});

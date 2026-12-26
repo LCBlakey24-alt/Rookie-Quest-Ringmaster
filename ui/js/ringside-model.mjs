@@ -406,6 +406,9 @@ void main(){
   detail=.5;
   #elif defined(CLOTH)
   float h=0.;
+  // Derive the garment atlas footprint before cloth selects a piece or
+  // markAt can return early. Derivatives inside divergent branches are undefined.
+  clothBindDx=dFdx(bind); clothBindDy=dFdy(bind);
   c=cloth(bind,vec3(.055,.061,.082),h,sheen,detail);
   N=raised(N,h);
   // The turned edge, and the inside of an open sleeve or leg, lie in shadow.

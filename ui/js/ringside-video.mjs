@@ -85,6 +85,13 @@ export function screenMaterial(
   return material;
 }
 
+// Each new programme frame is complete: clear the reused bitmap and drawing
+// state before painting, so the result cannot depend on previous replays.
+function resetScreenFrame(c, canvas) {
+  if (typeof c.reset === "function") c.reset();
+  else canvas.width = canvas.width;
+}
+
 // The screens as a set. `load` prepares a match's graphics and `animate` puts
 // the programme's picture up. A paused match paints nothing.
 export function videoFeed(show, { motion = false } = {}) {
@@ -189,12 +196,17 @@ export function videoFeed(show, { motion = false } = {}) {
         // needs a picture.
         if (shape === "home") {
           if (drawn === art) continue;
+          resetScreenFrame(c, canvas);
           art.home(c, canvas.width, canvas.height);
           drawn = art;
         } else if (shape === "stage") {
           if (!takenBy(now)) continue;
+          resetScreenFrame(c, canvas);
           art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });
-        } else art.draw(c, canvas.width, canvas.height, now, shape);
+        } else {
+          resetScreenFrame(c, canvas);
+          art.draw(c, canvas.width, canvas.height, now, shape);
+        }
         map.needsUpdate = true;
       }
     },
