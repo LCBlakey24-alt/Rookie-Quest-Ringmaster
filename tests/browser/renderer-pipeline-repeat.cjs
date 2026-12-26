@@ -68,6 +68,64 @@ function hoistJacketDerivatives(src) {
 }
 async function installPipelineProbe(page, sampleControl) {
   await installFrameProbe(page);
+  const heightControl=sampleControl==="height"||sampleControl==="height-mark";
+  const markControl=sampleControl==="mark"||sampleControl==="height-mark";
+  if(heightControl||markControl||sampleControl==="no-cloth-bump") {
+    await page.route("**/js/ringside-model.mjs",async route=>{
+      const response=await route.fetch();let src=await response.text();
+      const anchor="  c=cloth(bind,vec3(.055,.061,.082),h,sheen,detail);\n  N=raised(N,h);";
+      let replacement="  c=cloth(bind,vec3(.055,.061,.082),h,sheen,detail);";
+      const prefix=markControl?"  clothBindDx=dFdx(bind); clothBindDy=dFdy(bind);\n":"";
+      if(heightControl)replacement+=`
+      // Separate physical height from screen-space colour antialiasing.
+      // Smooth analytic footprint from distance, never a nested derivative.
+      clothHeightPixel=max(.0008,length(cameraPosition-world)*.0009);
+      clothPhysicalHeight=true;
+      float physicalH=0.,physicalSheen=.36;
+      cloth(bind,vec3(.055,.061,.082),physicalH,physicalSheen,detail);
+      clothPhysicalHeight=false;
+      N=raised(N,physicalH);`;
+      else if(sampleControl!=="no-cloth-bump")replacement+="\n  N=raised(N,h);";
+      src=replaceExact(src,anchor,prefix+replacement);
+      await route.fulfill({response,body:src});
+    });
+  }
+  if(heightControl)await page.route("**/js/ringside-wear.mjs",async route=>{
+    const response=await route.fetch();let src=await response.text();
+    src=replaceExact(src,"float band(float v,float r){return 1.-smoothstep(r,r+max(.0008,fwidth(v)),abs(v));}",`
+#ifdef CLOTH
+bool clothPhysicalHeight=false;
+float clothHeightPixel=.0008;
+#endif
+float band(float v,float r){
+#ifdef CLOTH
+  if(clothPhysicalHeight)return 1.-smoothstep(r,r+clothHeightPixel,abs(v));
+#endif
+  return 1.-smoothstep(r,r+max(.0008,fwidth(v)),abs(v));
+}`);
+    src=replaceExact(src,"float near=1.-smoothstep(.6,2.4,fwidth(along)*900.);","float near=1.-smoothstep(.6,2.4,(clothPhysicalHeight?clothHeightPixel:fwidth(along))*900.);");
+    src=replaceExact(src,"pixel=max(max(length(dFdx(p)),length(dFdy(p))),1e-5);","pixel=clothPhysicalHeight?clothHeightPixel:max(max(length(dFdx(p)),length(dFdy(p))),1e-5);");
+    src=replaceExact(src,"fwidth(around)*2100.","(clothPhysicalHeight?clothHeightPixel:fwidth(around))*2100.");
+    await route.fulfill({response,body:src});
+  });
+  if(heightControl||markControl)await page.route("**/js/ringside-marks.mjs",async route=>{
+    const response=await route.fetch();let src=await response.text();
+    if(markControl) {
+      src=replaceExact(src,"uniform float marked;","uniform float marked;\nvec3 clothBindDx,clothBindDy;");
+      src=replaceExact(src,"vec2 at,run;","vec2 at,run,runDx,runDy;");
+      src=replaceExact(src,"run=vec2(p.z,p.y);","run=vec2(p.z,p.y);runDx=clothBindDx.zy;runDy=clothBindDy.zy;");
+      src=replaceExact(src,"run=p.xy;","run=p.xy;runDx=clothBindDx.xy;runDy=clothBindDy.xy;");
+    }
+    let sample=markControl?"return textureGrad(marks,at*size,runDx*size,runDy*size);":"return textureGrad(marks,at*size,dFdx(run),dFdy(run));";
+    if(heightControl)sample=`
+    if(clothPhysicalHeight){
+      vec2 footprint=vec2(textureSize(marks,0))*size*clothHeightPixel;
+      return textureLod(marks,at*size,max(0.,log2(max(1.,max(footprint.x,footprint.y)))));
+    }
+    `+sample;
+    src=replaceExact(src,"return textureGrad(marks,at*size,dFdx(run),dFdy(run));",sample);
+    await route.fulfill({response,body:src});
+  });
   // One diagnostic control at a time. Flat colour only replaces the final
   // lit RGB, not skinning, depth, clipping, alpha/cutout or geometry. Never
   // used by the production source.
@@ -231,7 +289,7 @@ async function walkout(browser, control, still) {
       for(const p of ["keyDepth","colour","packedDepth","contact","final","copy"])out[p]=diff(a[p],b[p]);
       return out;
     }
-    const original=shoot(3.4,"full",true), repeatImmediate=shoot(3.4,"full",true);
+    const original=shoot(3.4,"full",true), appearance=canvas.toDataURL("image/png"), repeatImmediate=shoot(3.4,"full",true);
     const moved=shoot(5.6,"full",true), material=compare(original,moved,"material");
     const result=[compare(original,repeatImmediate,"immediate")];
     for(let i=0;i<3;i++){
@@ -239,7 +297,7 @@ async function walkout(browser, control, still) {
       const back=shoot(3.4,"full",true);
       result.push(compare(original,back,"seek-"+i));
     }
-    return {result,material};
+    return {result,material,appearance};
   });
   assert.deepEqual(faults,[]);
   await page.close();
@@ -251,13 +309,15 @@ async function walkout(browser, control, still) {
   }
   assert.equal(result.material.sceneExact,false,"actual different scene must differ");
   assert.ok(result.material.copy.pixels>1000,"different image must be materially different");
-  return {control,still,...result};
+  const {appearance,...measurements}=result;
+  if(process.env.PIPELINE_SCREENSHOTS){const fs=require('node:fs'), path=require('node:path');fs.mkdirSync(process.env.PIPELINE_SCREENSHOTS,{recursive:true});fs.writeFileSync(path.join(process.env.PIPELINE_SCREENSHOTS,control+'-'+(still?'reduce':'motion')+'.png'),Buffer.from(appearance.split(',')[1],'base64'));}
+  return {control,still,...measurements};
 }
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox","--enable-unsafe-swiftshader"]});
   try {
-    for(const control of ["original","flat-body","flat-cloth","flat-boots","flat-gear","flat-hair","flat-model"]){
+    for(const control of ["original","no-cloth-bump","mark","height","height-mark"]){
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
