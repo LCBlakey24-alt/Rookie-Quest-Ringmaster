@@ -11,24 +11,21 @@ function replaceExact(src, before, after) {
 }
 async function installPipelineProbe(page, sampleControl) {
   await installFrameProbe(page);
-  // Screen replay diagnostic: reset only before painting a new whole frame,
-  // never while drawing a clipped transition. Compare target vs spare.
+  // Test-only controls restore the former history-dependent board frame or
+  // exercise the actual compatibility fallback. Capture dimensions/identity.
   await page.route("**/js/ringside-video.mjs",async route=>{
     const response=await route.fetch();let src=await response.text();
     src=replaceExact(src,"      const key = JSON.stringify(now);","      const key = JSON.stringify(now);\n      window.__boardProgrammeKey=key;");
-    if(sampleControl==="board-reset"||sampleControl==="both-reset"){
-      src=replaceExact(src,"          art.home(c, canvas.width, canvas.height);","          if(c.reset)c.reset();else canvas.width=canvas.width;\n          art.home(c, canvas.width, canvas.height);");
-      src=replaceExact(src,"          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });","          if(c.reset)c.reset();else canvas.width=canvas.width;\n          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });");
-      src=replaceExact(src,"        } else art.draw(c, canvas.width, canvas.height, now, shape);","        } else {\n          if(c.reset)c.reset();else canvas.width=canvas.width;\n          art.draw(c, canvas.width, canvas.height, now, shape);\n        }");
+    const anchor="function resetScreenFrame(c, canvas) {";
+    src=replaceExact(src,anchor,anchor+"\n  const oldWidth=canvas.width,oldHeight=canvas.height;\n  window.__boardResetCount=(window.__boardResetCount||0)+1;");
+    src=replaceExact(src,"  else canvas.width = canvas.width;","  else canvas.width = canvas.width;\n  if(canvas.width!==oldWidth||canvas.height!==oldHeight||canvas.getContext('2d')!==c)throw Error('board reset changed dimensions or context');");
+    if(sampleControl==="legacy-board"){
+      assert.equal(src.split("          resetScreenFrame(c, canvas);").length,4);
+      src=src.replaceAll("          resetScreenFrame(c, canvas);","");
     }
+    if(sampleControl==="fallback-board")src=replaceExact(src,'typeof c.reset === "function"',"false");
     await route.fulfill({response,body:src});
   });
-  if(sampleControl==="spare-reset"||sampleControl==="both-reset")
-    await page.route("**/js/show-graphics.mjs",async route=>{
-      const response=await route.fetch();let src=await response.text();
-      src=replaceExact(src,"    paint(kit.spare.getContext(\"2d\"), w, h, next, shape);","    const spareContext=kit.spare.getContext(\"2d\");\n    if(spareContext.reset)spareContext.reset();else kit.spare.width=kit.spare.width;\n    paint(spareContext,w,h,next,shape);");
-      await route.fulfill({response,body:src});
-    });
   if(sampleControl==="legacy-mark"){
     // Test-only reconstruction of the exact prior undefined control flow,
     // to prove the production fix, not a cached or altered display.
@@ -178,7 +175,7 @@ async function installPipelineProbe(page, sampleControl) {
         }
         return {objects,rays};
       })():null;
-      window.__pipelineCaptured={colour,contact,packedDepth,final,background,boardKey:window.__boardProgrammeKey,
+      window.__pipelineCaptured={colour,contact,packedDepth,final,background,boardKey:window.__boardProgrammeKey,boardResetCount:window.__boardResetCount??0,
         glErrors:gl.getError(), samples:target.samples,
         uniforms:{focus:uniforms.focus.value, aperture:uniforms.aperture.value,
           lens:uniforms.lens.value.toArray(), house:uniforms.house.value.toArray(),
@@ -333,7 +330,7 @@ async function wideFight(browser,still,control='production') {
       }
       const result={sceneExact:JSON.stringify(a.state)===JSON.stringify(shot.state),
         uniformsExact:JSON.stringify(a.uniforms)===JSON.stringify(shot.uniforms),
-        keyMatrixExact:JSON.stringify(a.keyMatrix)===JSON.stringify(shot.keyMatrix),boardKeyExact:a.boardKey===shot.boardKey,boardKey:shot.boardKey,
+        keyMatrixExact:JSON.stringify(a.keyMatrix)===JSON.stringify(shot.keyMatrix),boardKeyExact:a.boardKey===shot.boardKey,boardKey:shot.boardKey,boardResetCountBefore:a.boardResetCount,boardResetCountAfter:shot.boardResetCount,
         glErrors:[a.glErrors,shot.glErrors,a.keyError,shot.keyError]};
       for(const name of ["keyDepth","colour","packedDepth","contact","final","copy","region"])
         result[name]=diff(a[name],shot[name],name==="keyDepth"?1024:name==="contact"?640:1280);
@@ -376,6 +373,10 @@ async function wideFight(browser,still,control='production') {
   for(const angle of ["impact","hard","mat","arena","overhead","orbit"]){
     await seek(start+.2,angle);
     await seek(start+8.9,angle,angle);
+    const paused=await seek(start+8.9,undefined,angle,true);
+    assert.equal(paused.boardKeyExact,true,'unchanged programme key');
+    assert.equal(paused.boardResetCountBefore,paused.boardResetCountAfter,'unchanged programme must not repaint');
+    if(control!=='legacy-board')assert.ok(paused.boardResetCountAfter>0,'actual board reset called');
     await seek(start+3);
     const r=await seek(start+8.9,undefined,angle,true);
     assert.equal(r.sceneExact,true);
@@ -395,6 +396,12 @@ async function wideFight(browser,still,control='production') {
   assert.deepEqual(faults,[]);
   await page.close();
   console.log("WIDE FIGHT EVIDENCE",JSON.stringify({control,still,results}));
+  for(const r of results){
+    assert.equal(r.sceneExact,true);assert.equal(r.uniformsExact,true);assert.equal(r.keyMatrixExact,true);assert.equal(r.boardKeyExact,true);
+    assert.deepEqual(r.glErrors,[0,0,0,0]);assert.equal(r.originalSampleDifferences,0);
+    if(control!=="legacy-board")for(const k of ["keyDepth","colour","packedDepth","contact","final","copy","region"])assert.equal(r[k].changed,0,`bit-exact ${control} ${r.angle} ${k}`);
+  }
+  if(control==="legacy-board")assert.ok(results.some(r=>r.angle==="arena"&&r.region.changed>0&&r.colour.changed>0),"prior board repaint must reproduce instability");
 }
 
 (async()=>{
@@ -404,9 +411,10 @@ async function wideFight(browser,still,control='production') {
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
-    for(const control of ['production','board-reset','spare-reset','both-reset']){
-      await wideFight(browser,false,control);
-    }
-    await wideFight(browser,true,'both-reset');
+    await wideFight(browser,false,'production');
+    await wideFight(browser,true,'production');
+    await wideFight(browser,false,'legacy-board');
+    await wideFight(browser,false,'fallback-board');
+    await wideFight(browser,true,'fallback-board');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
