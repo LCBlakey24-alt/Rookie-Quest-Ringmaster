@@ -159,7 +159,7 @@ async function walkouts(browser, reducedMotion, errors) {
       }
       const { wear, belt, scene, action } = canvas.dataset;
       const meta = {wear, belt, scene, action, shot: canvas.dataset.shot, quality, sample};
-      return { wear, belt, scene, action, light: sum / (3 * 1280 * 720), repeat: key ? window.__frameProbe(key, data, meta) : null };
+      return { wear, belt, scene, action, light: sum / (3 * 1280 * 720), repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
     };
     const out = { cut: cutOf(long) };
     out.pose = shoot(3.4, "full", "pose");

@@ -65,7 +65,7 @@ const shots = process.env.BREAK_SCREENSHOTS;
             broken: canvas.dataset.broken.split(" ").filter(Boolean).sort(),
             caption: document.querySelector(".rm-announcement").textContent,
           };
-          return { ...meta, repeat: key ? window.__frameProbe(key, data, meta) : null };
+          return { ...meta, repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
         }, {time,key});
 
       const { at } = plan[first].hits.find((h) => h.kind === "barricade");

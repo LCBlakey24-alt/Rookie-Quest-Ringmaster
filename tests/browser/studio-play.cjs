@@ -334,7 +334,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
         const { scene, action, shot, camera, belt, wear } = c.dataset;
         const meta = {scene, action, shot, camera, belt, wear, time: document.querySelector("#timecode").value,
           caption: document.querySelector(".rm-announcement").textContent};
-        return window.__frameProbe(key, data, meta, fresh);
+        return window.__frameProbe(key, data, meta, fresh, 480, c);
       }, {key, fresh});
     const strike = await action();
     await compareAction("strike", true);

@@ -16,7 +16,7 @@ async function look(page, time, angle, key) {
     const dots = [];
     for (let i = 0; i < data.length; i += 4 * 97) dots.push((data[i] + data[i + 1] + data[i + 2]) / 3);
     const meta = { scene: canvas.dataset.scene, shot: canvas.dataset.shot, time: el.value, camera: canvas.dataset.camera, caption: document.querySelector(".rm-announcement").textContent };
-    return { picture: dots, ...meta, repeat: key ? window.__frameProbe(key, data, meta) : null };
+    return { picture: dots, ...meta, repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
   }, {time, key});
 }
 const paused = async (page) => {

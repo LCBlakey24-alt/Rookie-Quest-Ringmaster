@@ -40,7 +40,7 @@ async function look(page, time, key) {
     for (let i = 0; i < data.length; i += 4 * 97) dots.push((data[i] + data[i + 1] + data[i + 2]) / 3);
     const { scene, action, shot, belt, camera } = canvas.dataset;
     const meta = { scene, action, shot, belt, camera, time: el.value, caption: document.querySelector(".rm-announcement").textContent };
-    return { picture: dots, ...meta, repeat: key ? window.__frameProbe(key, data, meta) : null };
+    return { picture: dots, ...meta, repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
   }, {time, key});
 }
 const chapter = async (page, name) =>
