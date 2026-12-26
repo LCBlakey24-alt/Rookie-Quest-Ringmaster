@@ -189,6 +189,98 @@ async function walkout(browser, control, still) {
   return {control,still,...measurements};
 }
 
+async function wideFight(browser,still) {
+  const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:still?"reduce":"no-preference"});
+  page.setDefaultTimeout(120000);
+  const faults=[];
+  page.on("pageerror",e=>faults.push(e.message));
+  page.on("console",e=>{if(/GL_INVALID|shader error/i.test(e.text()))faults.push(e.text())});
+  await installPipelineProbe(page,"production");
+  await page.goto(base+"main_menu.html");
+  await page.evaluate(()=>RingmasterState.startCampaign({brand_name:"Floor Test",mode:"booker"}));
+  await page.goto(base+"booking_board_v2.html");
+  await page.click("#clearCard");
+  await page.fill("#participants","Brick Atlas vs. L. Cross");
+  await page.selectOption("#matchType",still?"Hardcore Match":"Singles Match");
+  await page.fill("#winner","Brick Atlas");
+  await page.click("#addSegment");
+  await page.click("#watchShow");
+  await page.waitForSelector("#ringside[open] canvas");
+  const pause=async()=>{if(await page.textContent("#togglePlay")==="Pause")await page.click("#togglePlay")};
+  await pause();
+  const save=()=>page.evaluate(()=>RingmasterState.exportPrototypeSave().keys);
+  const before=await save();
+  await page.selectOption("#bout","0");
+  await page.selectOption("#length","full");
+  await page.click("#matchView");
+  const start=Number(await page.locator("#chapter optgroup option").filter({hasText:"Fight at ringside"}).first().getAttribute("value"));
+  const seek=async(t,angle,key,compare=false)=>{
+    if(angle)await page.selectOption("#angle",angle);
+    return page.locator("#timecode").evaluate((el,{t,key,compare})=>{
+      window.__pipelineCapture=!!key;
+      window.__pipelineCaptured=null;window.__keyLightCaptured=null;
+      el.value=t;el.dispatchEvent(new Event("input"));
+      window.__pipelineCapture=false;
+      if(!key)return;
+      const canvas=document.querySelector("#ringside canvas");
+      if(!window.__pipelineCaptured||!window.__keyLightCaptured)throw Error("wide capture missing: "+JSON.stringify(canvas.dataset));
+      const full=canvas.getContext("2d").getImageData(0,0,1280,720).data;
+      const region=canvas.getContext("2d").getImageData(0,100,1280,440).data;
+      const shot={...window.__pipelineCaptured,...window.__keyLightCaptured,copy:full,region,
+        state:window.__frameSceneStates.get(canvas)};
+      const frames=window.__wideFrames||(window.__wideFrames=new Map());
+      if(!compare){frames.set(key,shot);return;}
+      const a=frames.get(key);
+      function diff(a,b,w){
+        let changed=0,max=0,sum=0,first=[];
+        for(let i=0;i<a.length;i+=4){
+          let d=0,m=0;
+          for(let c=0;c<4;c++){const x=Math.abs(a[i+c]-b[i+c]);m=Math.max(m,x);d+=x}
+          if(d){changed++;if(first.length<20)first.push([i/4%w,Math.floor(i/4/w),m]);}
+          max=Math.max(max,m);sum+=d;
+        }
+        return {changed,max,sum,first};
+      }
+      const result={sceneExact:JSON.stringify(a.state)===JSON.stringify(shot.state),
+        uniformsExact:JSON.stringify(a.uniforms)===JSON.stringify(shot.uniforms),
+        keyMatrixExact:JSON.stringify(a.keyMatrix)===JSON.stringify(shot.keyMatrix),
+        glErrors:[a.glErrors,shot.glErrors,a.keyError,shot.keyError]};
+      for(const name of ["keyDepth","colour","packedDepth","contact","final","copy","region"])
+        result[name]=diff(a[name],shot[name],name==="keyDepth"?1024:name==="contact"?640:1280);
+      let originalSampleDifferences=0;
+      for(let i=0;i<a.region.length;i+=4*97)
+        if(a.region[i]+a.region[i+1]+a.region[i+2]!==region[i]+region[i+1]+region[i+2])originalSampleDifferences++;
+      result.originalSampleDifferences=originalSampleDifferences;
+      return result;
+    },{t,key,compare});
+  };
+  await seek(start+9);
+  await page.click("#risk3D");
+  await page.waitForSelector('#ringside canvas[data-scene="3d"]');
+  await pause();
+  for(let s=.4;s<17;s+=1.1)await seek(start+s,"broadcast");
+  await seek(start+9,"broadcast");
+  const results=[];
+  for(const angle of ["impact","hard","mat","arena","overhead","orbit"]){
+    await seek(start+.2,angle);
+    await seek(start+8.9,angle,angle);
+    await seek(start+3);
+    const r=await seek(start+8.9,undefined,angle,true);
+    assert.equal(r.sceneExact,true);
+    assert.equal(r.uniformsExact,true);
+    assert.equal(r.keyMatrixExact,true);
+    assert.deepEqual(r.glErrors,[0,0,0,0]);
+    results.push({angle,...r});
+    if(angle==="arena"){
+      for(let i=0;i<3;i++){await seek(start+3);const repeat=await seek(start+8.9,undefined,angle,true);assert.equal(repeat.sceneExact,true);results.push({angle:"arena-"+i,...repeat});}
+    }
+  }
+  assert.deepEqual(await save(),before);
+  assert.deepEqual(faults,[]);
+  await page.close();
+  console.log("WIDE FIGHT EVIDENCE",JSON.stringify({still,results}));
+}
+
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox","--enable-unsafe-swiftshader"]});
   try {
@@ -196,5 +288,7 @@ async function walkout(browser, control, still) {
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
+    await wideFight(browser,false);
+    await wideFight(browser,true);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -141,7 +141,7 @@ jobs:
     # Bit-exact production repeat against an isolated legacy-shader control.
     # All original browser gates also run and must pass.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
