@@ -1,5 +1,6 @@
 // Browser acceptance gate for converted routes, not a blanket assertion about all pages.
 const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path");
 const {chromium}=require("playwright");
 const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
 (async()=>{
@@ -14,18 +15,19 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
         const sizes=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,vw:innerWidth,vh:innerHeight}));
         assert.ok(sizes.w<=sizes.vw+1&&sizes.h<=sizes.vh+1,`${label} ${width}x${height}: ${JSON.stringify(sizes)}`);
       };
+      const shot=async label=>{if(process.env.SINGLE_SCREENSHOTS){fs.mkdirSync(process.env.SINGLE_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.SINGLE_SCREENSHOTS,width+"x"+height+"-"+label+".png")});}};
       await go("main_menu.html");
       await page.evaluate(tv=>{RingmasterState.startCampaign({brand_name:"Single Screen Wrestling",mode:"gm",starting_cash:200000});localStorage.setItem("ringmaster_settings",JSON.stringify({tvMode:tv}));},tv);
       await page.reload();
-      await fit("main menu");
+      await fit("main menu");await shot("menu");
       for(const id of ["#newCareer","#continueCareer","#options","#loadCareer","#exportSave"])
         assert.ok(await page.locator(id).isVisible(),id);
       await go("campaign_dashboard.html");
       await page.waitForSelector("#hqTabs");
-      await fit("HQ overview");
+      await fit("HQ overview");await shot("hq");
       for(const tab of await page.locator("#hqTabs button:visible").all()){
         const name=await tab.getAttribute("data-screen-tab");
-        await tab.click();await fit("HQ "+name);
+        await tab.click();await fit("HQ "+name);await shot("hq-"+name);
         assert.equal(await tab.getAttribute("aria-pressed"),"true");
         const panes=page.locator("[data-screen-pane]:visible");
         assert.ok((await panes.count())>0,name);
@@ -37,7 +39,7 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
       const total=Number((await page.locator("#count").textContent()).match(/\d+/)[0]);
       const seen=new Set();
       for(let pages=0;pages<30;pages++){
-        await fit("brand list");
+        await fit("brand list");if(pages===0)await shot("brands");
         for(const item of await page.locator("#grid [data-id]").all()){
           const id=await item.getAttribute("data-id");assert.ok(!seen.has(id),"duplicate "+id);seen.add(id);
         }
@@ -64,7 +66,7 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
         await page.setViewportSize(viewport);
         const panel=await page.locator("#ringside[open]").evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,width:el.clientWidth,scrollW:el.scrollWidth,canvasH:el.querySelector("canvas").getBoundingClientRect().height}));
         assert.ok(panel.scroll<=panel.height+1&&panel.scrollW<=panel.width+1&&panel.canvasH>80,JSON.stringify(panel));
-        assert.ok(await page.locator("#returnReport").isVisible());
+        assert.ok(await page.locator("#returnReport").isVisible());await shot("viewer-"+viewport.width+"x"+viewport.height);
       }
       await page.locator("#returnReport").click();
       assert.deepEqual(errors,[]);
