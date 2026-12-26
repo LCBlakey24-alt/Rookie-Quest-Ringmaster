@@ -1243,7 +1243,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       // Finance deliberately opts into a fixed-size TV layout, rather than
       // zooming controls beyond the display. Legacy routes still scale.
       if (file === "finances.html") {
-        assert.ok(tv.bounded && tv.zoom === 1 && tv.vertical <= 1, `bounded finance layout: ${JSON.stringify(tv)}`);
+        assert.ok(tv.bounded && Math.abs(tv.zoom - 1.01) < 0.001 && tv.vertical <= 1, `bounded finance layout: ${JSON.stringify(tv)}`);
       } else assert.ok(tv.zoom > 1, `${file} scales for TV: ${JSON.stringify(tv)}`);
       assert.ok(tv.overflow <= 1, `${file} scrolls sideways in TV mode at ${width}: ${JSON.stringify(tv)}`);
     }

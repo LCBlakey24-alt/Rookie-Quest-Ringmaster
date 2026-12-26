@@ -41,7 +41,7 @@
   function showOwner(){
     const panel=document.getElementById("financeOwner"),owner=window.RingmasterOwner.progress();
     if(!owner){panel.innerHTML='<h2>Owner</h2><p>You are the promoter and own the company. Owner objectives apply to General Manager careers only.</p>';return;}
-    panel.innerHTML='<h2>Owner · Season '+e(owner.season)+'</h2><p class="finance-confidence" data-owner-confidence="'+owner.confidence+'">Confidence <b>'+e(owner.confidence)+' / 100</b> · '+e(owner.status.label)+'</p><div class="owner-objectives">'+owner.objectives.map(o=>'<div class="ledger-row" data-owner-objective="'+e(o.id)+'"><span>'+e(o.label)+'<small>'+e(o.note)+'</small></span><b>'+(o.actual===null?'Awaiting results':e(String(o.actual)))+'</b></div>').join("")+'</div><p class="small"><a href="campaign_dashboard.html#ownerPanel">Full season objectives and verdicts</a></p>';
+    panel.innerHTML='<h2>Owner · Season '+e(owner.season)+'</h2><p class="finance-confidence" data-owner-confidence="'+owner.confidence+'">Confidence <b>'+e(owner.confidence)+' / 100</b> · '+e(owner.status.label)+'</p><div class="owner-objectives">'+owner.objectives.map(o=>'<div class="ledger-row" data-owner-objective="'+e(o.id)+'"><span>'+e(o.label)+'<small>'+e(o.note)+'</small></span><b>'+(o.actual===null?'Awaiting results':e(o.id==='money'?m(o.actual):String(o.actual)))+'</b></div>').join("")+'</div><p class="small"><a href="campaign_dashboard.html#ownerPanel">Full season objectives and verdicts</a></p>';
   }
   function render(){
     const bounded=landscape.matches;

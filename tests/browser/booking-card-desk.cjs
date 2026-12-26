@@ -63,7 +63,9 @@ const base=process.env.RINGMASTER_URL||"http://127.0.0.1:3000/ui/";
    await page.evaluate(()=>mockPad.buttons[0].pressed=true);await frame();
    await page.evaluate(()=>mockPad.buttons[0].pressed=false);await frame();
    assert.match(await page.locator("#deskPage").textContent(),new RegExp("Segment "+(before.length-1)+" of"));
-   await fit("controller");await shot("controller");
+   await fit("controller");
+   if(width<1000){const focus=await page.locator("#deskPrev").evaluate(el=>({current:document.activeElement===el,halo:parseFloat(getComputedStyle(el).outlineOffset),outline:parseFloat(getComputedStyle(el).outlineWidth)}));assert.ok(focus.current&&focus.halo<0&&focus.outline>=4,"visible focus stays within compact action and away from the hint");}
+   await shot("controller");
    await page.keyboard.press("Tab");await fit("keyboard");
    await page.locator("#deskEdit").click();
    assert.equal(await page.locator("body").evaluate(e=>e.classList.contains("booking-card-desk")),false);

@@ -80,3 +80,43 @@ jobs:
           name: consolidated-${{ matrix.suite }}-screenshots
           path: evidence/
           if-no-files-found: ignore
+  render-baseline-diagnostic:
+    # Not a candidate gate: compare existing main's exact pixel assertions
+    # against the candidate on the same browser and runner. Candidate browser
+    # jobs above still fail on any real regression; never suppress that gate.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ad0b9020b1adc676a1847dceeb318e4eabf56c96
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix baseline && npm ci --prefix candidate
+      - name: Install the shared pinned browser
+        working-directory: baseline
+        run: npx playwright install --with-deps chromium
+      - name: Compare original renderer checks on identical browser
+        run: |
+          set -uo pipefail
+          browser=$(cd baseline && node -p "require('playwright').chromium.executablePath()")
+          python3 -m http.server 3001 --directory baseline --bind 127.0.0.1 >/tmp/ringmaster-baseline-http.log 2>&1 &
+          python3 -m http.server 3002 --directory candidate --bind 127.0.0.1 >/tmp/ringmaster-candidate-http.log 2>&1 &
+          for i in {1..20}; do if curl -fsS http://127.0.0.1:3001/ui/main_menu.html >/dev/null && curl -fsS http://127.0.0.1:3002/ui/main_menu.html >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:3001/ui/main_menu.html >/dev/null || exit 1
+          curl -fsS http://127.0.0.1:3002/ui/main_menu.html >/dev/null || exit 1
+          for scenario in celebration entrance-gear ringside-fight ringside-breaks stage-comfort stage-screens foot-plant-viewer; do
+            for tree in baseline candidate; do
+              port=3001; [ "$tree" = candidate ] && port=3002
+              echo "::group::$tree $scenario"
+              if (cd "$tree" && CHROMIUM_PATH="$browser" RINGMASTER_URL="http://127.0.0.1:$port/ui/" node "tests/browser/$scenario.cjs"); then echo "DIAGNOSTIC: $tree $scenario PASS"; else echo "DIAGNOSTIC: $tree $scenario FAIL"; fi
+              echo "::endgroup::"
+            done
+          done
