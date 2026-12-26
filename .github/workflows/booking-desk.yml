@@ -1,0 +1,40 @@
+name: Booking running-order desk acceptance
+on:
+  pull_request:
+    paths:
+      - 'ui/booking_board_v2.html'
+      - 'ui/css/booking-card-desk.css'
+      - 'ui/css/ringmaster.css'
+      - 'ui/js/booking-card-desk.js'
+      - 'ui/js/gamepad.js'
+      - 'tests/browser/booking-card-desk.cjs'
+      - '.github/workflows/booking-desk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  booking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable static test server
+        run: |
+          python3 -m http.server 3000 --bind 127.0.0.1 > /tmp/ringmaster-booking-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:3000/ui/main_menu.html >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Verify focus desk layout, genuine order and controller
+        env:
+          BOOKING_SCREENSHOTS: booking-acceptance
+        run: node tests/browser/booking-card-desk.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking-desk-evidence
+          path: booking-acceptance/
+          if-no-files-found: ignore

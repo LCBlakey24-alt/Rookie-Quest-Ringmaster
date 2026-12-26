@@ -1268,3 +1268,71 @@ body.tv-mode .entrance-line { font-size: 24px; }
 .spot-picture .spot-map button:is(:hover, :focus-visible) { border: 2px solid #d4af37; background: #0b132499; outline: none; }
 .spot-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .spot-sets button { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+
+/* One-screen foundation: only these three converted routes opt in.
+   Tabs and pagination replace long content stacks; oversized text remains
+   readable and can expand rather than disappearing behind overflow:hidden. */
+.screen-tabs,.screen-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.screen-tabs button,.screen-pages button {
+  border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+  background: var(--card); min-height: 40px; padding: 7px 13px; font-weight: 700;
+}
+.screen-tabs button[aria-pressed="true"] {
+  background: var(--gold); border-color: var(--gold); color: var(--deep);
+}
+.screen-pages { justify-content: center; margin-top: 12px; color: var(--muted); font-size: 13px; }
+@media (min-width: 960px) and (min-aspect-ratio: 17/10) and (orientation: landscape) {
+  body:is(.screen-hq,.screen-menu,.screen-brands) { padding: 1vh 2vw; }
+  body.tv-mode:is(.screen-hq,.screen-menu,.screen-brands) { zoom: 1.02; }
+  body:is(.screen-hq,.screen-menu,.screen-brands) .rm-header { height: 54px; padding: 0 12px; gap: 15px; }
+  body:is(.screen-hq,.screen-menu,.screen-brands) .rm-header img { width: 118px; }
+  body:is(.screen-hq,.screen-menu,.screen-brands) .rm-nav { gap: clamp(9px,1.3vw,22px); flex-wrap: wrap; white-space: normal; }
+  body:is(.screen-hq,.screen-menu,.screen-brands) .rm-nav a { padding: 11px 0; font-size: 12px; }
+  body:is(.screen-hq,.screen-menu,.screen-brands) .rm-edition { display: none; }
+  body:is(.screen-hq,.screen-menu,.screen-brands) .rm-footer {
+    margin: 8px auto 0; padding: 8px 12px 46px; font-size: 11px;
+  }
+  body:is(.screen-hq,.screen-brands) .wrap { padding: 12px; }
+  .screen-hq .screen-pane-hidden,.screen-hq .screen-row-hidden { display: none !important; }
+  .screen-hq .command-title { margin-bottom: 10px; align-items: center; }
+  .screen-hq .command-title h1 { font-size: 30px; margin: 3px 0; }
+  .screen-hq .screen-tabs { margin: 0 0 12px; }
+  .screen-hq .dashboard-kpis { margin: 0 0 12px; gap: 10px; }
+  .screen-hq .dashboard-kpis .panel { padding: 12px; }
+  .screen-hq .metric-value { font-size: clamp(22px,2vw,30px); margin: 6px 0 2px; }
+  .screen-hq .command-grid { display: block; }
+  .screen-hq .event-hero { min-height: 205px; padding: 18px; }
+  .screen-hq .desk-panel { padding: 15px; margin: 0 !important; }
+  .screen-hq .section-head { margin-bottom: 10px; }
+  .screen-hq .checklist li,.screen-hq .data-row { padding: 9px 0; }
+  .screen-hq .cal-grid .cal-week { padding: 10px; }
+  .screen-hq .desk-bottom { gap: 12px; margin: 0; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .screen-hq .desk-bottom > :last-child { grid-column: auto; }
+  .screen-hq .world-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .screen-hq .world-grid .data-row { padding: 10px; }
+  .screen-menu main {
+    display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);
+    align-items: stretch; gap: 14px; max-width: 1450px; margin: 10px auto 0;
+  }
+  .screen-menu .menu-hero { min-height: 0; border-radius: 10px; }
+  .screen-menu .menu-content { padding: 18px; }
+  .screen-menu .menu-logo { width: min(85%,260px); margin-bottom: 10px; }
+  .screen-menu .menu-content h1 { font-size: clamp(43px,4.3vw,70px); margin: 12px 0; }
+  .screen-menu .menu-intro { margin: 12px 0; font-size: 15px; }
+  .screen-menu .menu-actions { margin-top: 15px; gap: 8px; max-width: 100%; }
+  .screen-menu .menu-actions .button { min-width: 0; flex: 1 1 min(44%,180px); padding: 9px 11px; }
+  .screen-menu .menu-minor { margin-top: 10px; flex-wrap: wrap; gap: 14px; }
+  .screen-menu .hero-caption { display:none; } /* decorative duplicate tagline */
+  .screen-menu .menu-lower { margin: 0; grid-template-columns: 1fr; align-content: stretch; }
+  .screen-menu .menu-lower article { padding: 15px; }
+  .screen-menu .menu-lower h2 { margin: 8px 0 5px; }
+  .screen-brands .top { padding: 12px; margin-bottom: 8px; }
+  .screen-brands .title { font-size: 28px; }
+  .screen-brands .toolbar { margin-bottom: 10px; padding: 10px; }
+  .screen-brands .grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+  .screen-brands .card { padding: 12px; min-width: 0; }
+  .screen-brands .card img { width: 64px; height: 64px; object-fit: contain; }
+  .screen-brands .stats { margin: 6px 0; font-size: 13px; line-height: 1.45; }
+  .screen-brands .bar { height: 5px; margin-top: 3px; }
+  .screen-brands .card-more { display: inline-block; margin-top: 6px; }
+}
