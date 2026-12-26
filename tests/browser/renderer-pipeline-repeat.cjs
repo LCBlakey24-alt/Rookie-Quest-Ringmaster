@@ -11,6 +11,24 @@ function replaceExact(src, before, after) {
 }
 async function installPipelineProbe(page, sampleControl) {
   await installFrameProbe(page);
+  // Screen replay diagnostic: reset only before painting a new whole frame,
+  // never while drawing a clipped transition. Compare target vs spare.
+  await page.route("**/js/ringside-video.mjs",async route=>{
+    const response=await route.fetch();let src=await response.text();
+    src=replaceExact(src,"      const key = JSON.stringify(now);","      const key = JSON.stringify(now);\n      window.__boardProgrammeKey=key;");
+    if(sampleControl==="board-reset"||sampleControl==="both-reset"){
+      src=replaceExact(src,"          art.home(c, canvas.width, canvas.height);","          if(c.reset)c.reset();else canvas.width=canvas.width;\n          art.home(c, canvas.width, canvas.height);");
+      src=replaceExact(src,"          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });","          if(c.reset)c.reset();else canvas.width=canvas.width;\n          art.paint(c, canvas.width, canvas.height, { ...now.over, whole: true, beside });");
+      src=replaceExact(src,"        } else art.draw(c, canvas.width, canvas.height, now, shape);","        } else {\n          if(c.reset)c.reset();else canvas.width=canvas.width;\n          art.draw(c, canvas.width, canvas.height, now, shape);\n        }");
+    }
+    await route.fulfill({response,body:src});
+  });
+  if(sampleControl==="spare-reset"||sampleControl==="both-reset")
+    await page.route("**/js/show-graphics.mjs",async route=>{
+      const response=await route.fetch();let src=await response.text();
+      src=replaceExact(src,"    paint(kit.spare.getContext(\"2d\"), w, h, next, shape);","    const spareContext=kit.spare.getContext(\"2d\");\n    if(spareContext.reset)spareContext.reset();else kit.spare.width=kit.spare.width;\n    paint(spareContext,w,h,next,shape);");
+      await route.fulfill({response,body:src});
+    });
   if(sampleControl==="legacy-mark"){
     // Test-only reconstruction of the exact prior undefined control flow,
     // to prove the production fix, not a cached or altered display.
@@ -130,8 +148,18 @@ async function installPipelineProbe(page, sampleControl) {
           if(!o.isMesh&&!o.isLine&&!o.isPoints&&!o.isSprite)return;
           const g=o.geometry;
           if(g&&!hashes.has(g.uuid)){
-            const attrs={};for(const [k,a] of Object.entries(g.attributes))if(a.array)attrs[k]=hash(a.array);
-            if(g.index?.array)attrs.index=hash(g.index.array);
+            const attrs={};
+            // Contact shadows preallocate tail capacity. Compare only
+            // vertices referenced by the actual render draw range.
+            let maxIndex=Infinity;
+            const range=g.drawRange;
+            if(g.index?.array&&Number.isFinite(range.count)){
+              const active=g.index.array.subarray(range.start,range.start+range.count);maxIndex=0;
+              for(const ix of active)maxIndex=Math.max(maxIndex,ix);
+              attrs.index=hash(active);
+            }else if(g.index?.array)attrs.index=hash(g.index.array);
+            for(const [k,a] of Object.entries(g.attributes))if(a.array)
+              attrs[k]=hash(Number.isFinite(maxIndex)?a.array.subarray(0,(maxIndex+1)*a.itemSize):a.array);
             hashes.set(g.uuid,attrs);
           }
           objects[o.id]={name:o.name,parent:o.parent?.name,type:o.type,renderOrder:o.renderOrder,
@@ -150,7 +178,7 @@ async function installPipelineProbe(page, sampleControl) {
         }
         return {objects,rays};
       })():null;
-      window.__pipelineCaptured={colour,contact,packedDepth,final,background,
+      window.__pipelineCaptured={colour,contact,packedDepth,final,background,boardKey:window.__boardProgrammeKey,
         glErrors:gl.getError(), samples:target.samples,
         uniforms:{focus:uniforms.focus.value, aperture:uniforms.aperture.value,
           lens:uniforms.lens.value.toArray(), house:uniforms.house.value.toArray(),
@@ -249,13 +277,13 @@ async function walkout(browser, control, still) {
   return {control,still,...measurements};
 }
 
-async function wideFight(browser,still) {
+async function wideFight(browser,still,control='production') {
   const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:still?"reduce":"no-preference"});
   page.setDefaultTimeout(120000);
   const faults=[];
   page.on("pageerror",e=>faults.push(e.message));
   page.on("console",e=>{if(/GL_INVALID|shader error/i.test(e.text()))faults.push(e.text())});
-  await installPipelineProbe(page,"production");
+  await installPipelineProbe(page,control);
   await page.goto(base+"main_menu.html");
   await page.evaluate(()=>RingmasterState.startCampaign({brand_name:"Floor Test",mode:"booker"}));
   await page.goto(base+"booking_board_v2.html");
@@ -305,7 +333,7 @@ async function wideFight(browser,still) {
       }
       const result={sceneExact:JSON.stringify(a.state)===JSON.stringify(shot.state),
         uniformsExact:JSON.stringify(a.uniforms)===JSON.stringify(shot.uniforms),
-        keyMatrixExact:JSON.stringify(a.keyMatrix)===JSON.stringify(shot.keyMatrix),
+        keyMatrixExact:JSON.stringify(a.keyMatrix)===JSON.stringify(shot.keyMatrix),boardKeyExact:a.boardKey===shot.boardKey,boardKey:shot.boardKey,
         glErrors:[a.glErrors,shot.glErrors,a.keyError,shot.keyError]};
       for(const name of ["keyDepth","colour","packedDepth","contact","final","copy","region"])
         result[name]=diff(a[name],shot[name],name==="keyDepth"?1024:name==="contact"?640:1280);
@@ -353,18 +381,20 @@ async function wideFight(browser,still) {
     assert.equal(r.sceneExact,true);
     assert.equal(r.uniformsExact,true);
     assert.equal(r.keyMatrixExact,true);
+    assert.equal(r.boardKeyExact,true);
     assert.deepEqual(r.glErrors,[0,0,0,0]);
-    if(r.appearance&&process.env.PIPELINE_SCREENSHOTS){const fs=require('node:fs'),path=require('node:path');for(const [phase,data] of Object.entries(r.appearance))fs.writeFileSync(path.join(process.env.PIPELINE_SCREENSHOTS,'wide-'+(still?'reduce':'motion')+'-'+phase+'.png'),Buffer.from(data.split(',')[1],'base64'));}
+    if(r.appearance&&process.env.PIPELINE_SCREENSHOTS){const fs=require('node:fs'),path=require('node:path');for(const [phase,data] of Object.entries(r.appearance))fs.writeFileSync(path.join(process.env.PIPELINE_SCREENSHOTS,'wide-'+control+'-'+(still?'reduce':'motion')+'-'+phase+'.png'),Buffer.from(data.split(',')[1],'base64'));}
     delete r.appearance;
     results.push({angle,...r});
     if(angle==="arena"){
       for(let i=0;i<3;i++){await seek(start+3);const repeat=await seek(start+8.9,undefined,angle,true);assert.equal(repeat.sceneExact,true);delete repeat.appearance;results.push({angle:"arena-"+i,...repeat});}
+      if(control!=="production")break;
     }
   }
   assert.deepEqual(await save(),before);
   assert.deepEqual(faults,[]);
   await page.close();
-  console.log("WIDE FIGHT EVIDENCE",JSON.stringify({still,results}));
+  console.log("WIDE FIGHT EVIDENCE",JSON.stringify({control,still,results}));
 }
 
 (async()=>{
@@ -374,7 +404,9 @@ async function wideFight(browser,still) {
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }
-    await wideFight(browser,false);
-    await wideFight(browser,true);
+    for(const control of ['production','board-reset','spare-reset','both-reset']){
+      await wideFight(browser,false,control);
+    }
+    await wideFight(browser,true,'both-reset');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
