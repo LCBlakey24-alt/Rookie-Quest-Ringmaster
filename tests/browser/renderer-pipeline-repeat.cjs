@@ -1,150 +1,34 @@
-// Read-only pipeline diagnosis. Does not alter render output or release gates.
-// Controlled shader experiments ONLY. The production modules remain unchanged.
+// Bit-exact production pipeline replay, with an isolated legacy shader control.
+// The control reintroduces only the formerly undefined mark gradient in test-browser routing.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { installFrameProbe } = require("./frame-repeat-helpers.cjs");
 const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
 
 function replaceExact(src, before, after) {
-  assert.equal(src.split(before).length,2, "unique diagnostic shader anchor: "+before);
+  assert.equal(src.split(before).length,2, "unique regression shader anchor: "+before);
   return src.replace(before,after);
-}
-function deferModelDiscard(src) {
-  // GLSL ES 3.00 §6.4: derivatives following non-uniform discard
-  // are undefined. Delay only the kill, keeping exactly its conditions.
-  const start=src.indexOf("const fragmentShader = ");
-  const stop=src.indexOf("const castShader = ",start);
-  const prefix=src.slice(0,start), tail=src.slice(stop);
-  let fs=src.slice(start,stop);
-  fs=replaceExact(fs,"  #ifdef HAIR\n  if(tucked>0.)discard;\n  #endif","  // cutouts applied after all derivative-dependent shading");
-  fs=replaceExact(fs,"  if(covered>.009)discard;","  // covered skin discarded at the end");
-  fs=replaceExact(fs,"    if(solid<.05)discard;","    // alpha cutout discarded at the end");
-  fs=replaceExact(fs,"  gl_FragColor=vec4(lit,1.);",`  #ifdef HAIR
-  if(tucked>0.)discard;
-  #endif
-  #if defined(BODY) && !defined(CLOTH) && !defined(SCULPT)
-  if(covered>.009)discard;
-  #endif
-  #if !defined(BODY) && !defined(BOOTS) && !defined(GEAR) && (!defined(LOCKS) || defined(RIBBONS))
-  if(solid<.05)discard;
-  #endif
-  gl_FragColor=vec4(lit,1.);`);
-  // The cast material must likewise sample texture before the tucked kill.
-  let cast=replaceExact(tail,"  #ifdef HAIR\n  if(tucked>0.)discard;\n  #endif","  // tucked cutout deferred");
-  cast=replaceExact(cast,"  gl_FragColor=vec4(1.);","  #ifdef HAIR\n  if(tucked>0.)discard;\n  #endif\n  gl_FragColor=vec4(1.);");
-  return prefix+fs+cast;
-}
-function hoistJacketDerivatives(src) {
-  // Every seam's derivative in coherent main() control flow. Keep the
-  // expressions and all original material selection, light/colour values.
-  const begin=src.indexOf("const fragmentShader = "), end=src.indexOf("const castShader = ",begin);
-  let fs=src.slice(begin,end);
-  const point="  float x=abs(flat3.x), y=flat3.y;";
-  const start=fs.indexOf(point)+point.length;
-  const lines=[];
-  // Capture every line(...) after the fixed initial declarations and hoist
-  // these purely geometric inputs. Nested parentheses are balanced.
-  const re=/\bline\(/g; re.lastIndex=start;
-  const hits=[];let match;
-  while((match=re.exec(fs))) {
-    const p=match.index;let depth=0,i=p+4;
-    do {if(fs[i]==="(")depth++;if(fs[i]===")")depth--;i++} while(depth>0 && i<fs.length);
-    const expr=fs.slice(p,i), variable="seamDerivative"+hits.length;
-    hits.push({p,i,expr,variable});re.lastIndex=i;
-  }
-  assert.ok(hits.length>=10,"seam derivatives identified");
-  for(const h of hits.reverse())fs=fs.slice(0,h.p)+h.variable+fs.slice(h.i);
-  const declarations=hits.reverse().map(h=>"  float "+h.variable+"="+h.expr+";").join("\n");
-  fs=replaceExact(fs,point,point+"\n"+declarations+`
-    float zipWidth=fwidth(y*1300.);
-    vec2 logoRun=flat3.xy/BACK, logoDx=dFdx(logoRun), logoDy=dFdy(logoRun);
-    vec2 discGrid=vec2(flat3.x+flat3.z*.8,y)*150.;
-    float discWidth=max(fwidth(discGrid.x),fwidth(discGrid.y));
-  `);
-  fs=replaceExact(fs,"fwidth(y*1300.))));","zipWidth)));");
-  fs=replaceExact(fs,"dFdx(run),dFdy(run)","logoDx,logoDy");
-  fs=replaceExact(fs,"max(fwidth(grid.x),fwidth(grid.y))","discWidth");
-  return src.slice(0,begin)+fs+src.slice(end);
 }
 async function installPipelineProbe(page, sampleControl) {
   await installFrameProbe(page);
-  const heightControl=sampleControl==="height"||sampleControl==="height-mark";
-  const markControl=sampleControl==="mark"||sampleControl==="height-mark";
-  if(heightControl||markControl||sampleControl==="no-cloth-bump") {
+  if(sampleControl==="legacy-mark"){
+    // Test-only reconstruction of the exact prior undefined control flow,
+    // to prove the production fix, not a cached or altered display.
     await page.route("**/js/ringside-model.mjs",async route=>{
-      const response=await route.fetch();let src=await response.text();
-      const anchor="  c=cloth(bind,vec3(.055,.061,.082),h,sheen,detail);\n  N=raised(N,h);";
-      let replacement="  c=cloth(bind,vec3(.055,.061,.082),h,sheen,detail);";
-      const prefix=markControl?"  clothBindDx=dFdx(bind); clothBindDy=dFdy(bind);\n":"";
-      if(heightControl)replacement+=`
-      // Separate physical height from screen-space colour antialiasing.
-      // Smooth analytic footprint from distance, never a nested derivative.
-      clothHeightPixel=max(.0008,length(cameraPosition-world)*.0009);
-      clothPhysicalHeight=true;
-      float physicalH=0.,physicalSheen=.36;
-      cloth(bind,vec3(.055,.061,.082),physicalH,physicalSheen,detail);
-      clothPhysicalHeight=false;
-      N=raised(N,physicalH);`;
-      else if(sampleControl!=="no-cloth-bump")replacement+="\n  N=raised(N,h);";
-      src=replaceExact(src,anchor,prefix+replacement);
-      await route.fulfill({response,body:src});
+      const response=await route.fetch();
+      const source=replaceExact(await response.text(),"  clothBindDx=dFdx(bind); clothBindDy=dFdy(bind);\n","");
+      await route.fulfill({response,body:source});
+    });
+    await page.route("**/js/ringside-marks.mjs",async route=>{
+      const response=await route.fetch();let source=await response.text();
+      source=replaceExact(source,"vec3 clothBindDx,clothBindDy;\n","");
+      source=replaceExact(source,"vec2 at,runDx,runDy;","vec2 at,run;");
+      source=replaceExact(source,"runDx=clothBindDx.zy;runDy=clothBindDy.zy;","run=vec2(p.z,p.y);");
+      source=replaceExact(source,"runDx=clothBindDx.xy;runDy=clothBindDy.xy;","run=p.xy;");
+      source=replaceExact(source,"return textureGrad(marks,at*size,runDx*size,runDy*size);","run*=size;\n  return textureGrad(marks,at*size,dFdx(run),dFdy(run));");
+      await route.fulfill({response,body:source});
     });
   }
-  if(heightControl)await page.route("**/js/ringside-wear.mjs",async route=>{
-    const response=await route.fetch();let src=await response.text();
-    src=replaceExact(src,"float band(float v,float r){return 1.-smoothstep(r,r+max(.0008,fwidth(v)),abs(v));}",`
-#ifdef CLOTH
-bool clothPhysicalHeight=false;
-float clothHeightPixel=.0008;
-#endif
-float band(float v,float r){
-#ifdef CLOTH
-  if(clothPhysicalHeight)return 1.-smoothstep(r,r+clothHeightPixel,abs(v));
-#endif
-  return 1.-smoothstep(r,r+max(.0008,fwidth(v)),abs(v));
-}`);
-    src=replaceExact(src,"float near=1.-smoothstep(.6,2.4,fwidth(along)*900.);","float near=1.-smoothstep(.6,2.4,(clothPhysicalHeight?clothHeightPixel:fwidth(along))*900.);");
-    src=replaceExact(src,"pixel=max(max(length(dFdx(p)),length(dFdy(p))),1e-5);","pixel=clothPhysicalHeight?clothHeightPixel:max(max(length(dFdx(p)),length(dFdy(p))),1e-5);");
-    src=replaceExact(src,"fwidth(around)*2100.","(clothPhysicalHeight?clothHeightPixel:fwidth(around))*2100.");
-    await route.fulfill({response,body:src});
-  });
-  if(heightControl||markControl)await page.route("**/js/ringside-marks.mjs",async route=>{
-    const response=await route.fetch();let src=await response.text();
-    if(markControl) {
-      src=replaceExact(src,"uniform float marked;","uniform float marked;\nvec3 clothBindDx,clothBindDy;");
-      src=replaceExact(src,"vec2 at,run;","vec2 at,run,runDx,runDy;");
-      src=replaceExact(src,"run=vec2(p.z,p.y);","run=vec2(p.z,p.y);runDx=clothBindDx.zy;runDy=clothBindDy.zy;");
-      src=replaceExact(src,"run=p.xy;","run=p.xy;runDx=clothBindDx.xy;runDy=clothBindDy.xy;");
-    }
-    let sample=markControl?"return textureGrad(marks,at*size,runDx*size,runDy*size);":"return textureGrad(marks,at*size,dFdx(run),dFdy(run));";
-    if(heightControl)sample=`
-    if(clothPhysicalHeight){
-      vec2 footprint=vec2(textureSize(marks,0))*size*clothHeightPixel;
-      return textureLod(marks,at*size,max(0.,log2(max(1.,max(footprint.x,footprint.y)))));
-    }
-    `+sample;
-    src=replaceExact(src,"return textureGrad(marks,at*size,dFdx(run),dFdy(run));",sample);
-    await route.fulfill({response,body:src});
-  });
-  // One diagnostic control at a time. Flat colour only replaces the final
-  // lit RGB, not skinning, depth, clipping, alpha/cutout or geometry. Never
-  // used by the production source.
-  const materialGroups={
-    "flat-model":"1","flat-both":"1","flat-body":"defined(BODY) && !defined(CLOTH)",
-    "flat-cloth":"defined(CLOTH)","flat-boots":"defined(BOOTS)","flat-gear":"defined(GEAR)",
-    "flat-hair":"!defined(BODY) && !defined(BOOTS) && !defined(GEAR)",
-  };
-  if(materialGroups[sampleControl])
-    await page.route("**/js/ringside-model.mjs",async route=>{
-      const response=await route.fetch();
-      const output="#if "+materialGroups[sampleControl]+"\n  gl_FragColor=vec4(.5,.5,.5,1.);\n#else\n  gl_FragColor=vec4(lit,1.);\n#endif";
-      await route.fulfill({response,body:replaceExact(await response.text(),"  gl_FragColor=vec4(lit,1.);",output)});
-    });
-  if(sampleControl==="flat-jacket"||sampleControl==="flat-both")
-    await page.route("**/js/ringside-jacket.mjs",async route=>{
-      const response=await route.fetch();
-      await route.fulfill({response,body:replaceExact(await response.text(),"  gl_FragColor=vec4(lit,1.);","  gl_FragColor=vec4(.5,.5,.5,1.);")});
-    });
   await page.route("**/js/ringside-keylight.mjs", async route=>{
     const response=await route.fetch();
     let src=await response.text();
@@ -175,12 +59,6 @@ float band(float v,float r){
     `);
     await route.fulfill({response,body:src});
   });
-  if(sampleControl==="model"||sampleControl==="both") await page.route("**/js/ringside-model.mjs",async route=>{
-    const response=await route.fetch();await route.fulfill({response,body:deferModelDiscard(await response.text())});
-  });
-  if(sampleControl==="jacket"||sampleControl==="both") await page.route("**/js/ringside-jacket.mjs",async route=>{
-    const response=await route.fetch();await route.fulfill({response,body:hoistJacketDerivatives(await response.text())});
-  });
   await page.route("**/js/ringside-focus.mjs", async route => {
     const response = await route.fetch();
     let src = await response.text();
@@ -188,11 +66,6 @@ float band(float v,float r){
     const after = "    renderer.render(plane, view);";
     assert.equal(src.split(init).length,2);
     assert.equal(src.split(after).length,2);
-    if(sampleControl==="no-msaa") {
-      const msaa = "depthTexture: depth, samples: 4";
-      assert.equal(src.split(msaa).length,2);
-      src=src.replace(msaa,"depthTexture: depth, samples: 0");
-    }
     src=src.replace(init, init+`
     const diagnosticTarget = new T.WebGLRenderTarget(1280,720,{depthBuffer:false});
     const diagnosticDepth = pass(\`
@@ -306,7 +179,9 @@ async function walkout(browser, control, still) {
     assert.equal(r.uniformsExact,true,"focus uniforms must be identical");
     assert.deepEqual(r.glErrors,[0,0,0,0]);
     assert.equal(r.keyMatrixExact,true,"actual key-light camera matrix must repeat");
+    if(control==="production")for(const key of ["keyDepth","colour","packedDepth","contact","final","copy"])assert.equal(r[key].pixels,0,"bit-exact production "+key+" "+r.label);
   }
+  if(control==="legacy-mark")assert.ok(result.result.some(r=>r.colour.pixels>0),"legacy divergent gradient must reproduce scene colour instability");
   assert.equal(result.material.sceneExact,false,"actual different scene must differ");
   assert.ok(result.material.copy.pixels>1000,"different image must be materially different");
   const {appearance,...measurements}=result;
@@ -317,7 +192,7 @@ async function walkout(browser, control, still) {
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium",args:["--no-sandbox","--enable-unsafe-swiftshader"]});
   try {
-    for(const control of ["original","no-cloth-bump","mark","height","height-mark"]){
+    for(const control of ["production","legacy-mark"]){
       const results=await Promise.all([walkout(browser,control,false),walkout(browser,control,true)]);
       for(const r of results)console.log("PIPELINE EVIDENCE",JSON.stringify(r));
     }

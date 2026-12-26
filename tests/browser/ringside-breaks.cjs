@@ -59,13 +59,15 @@ const shots = process.env.BREAK_SCREENSHOTS;
           el.dispatchEvent(new Event("input"));
           const canvas = document.querySelector("#ringside canvas");
           const { data } = canvas.getContext("2d").getImageData(0, 100, 1280, 440);
+          let mix = 2166136261;
+          for (let i=0;i<data.length;i+=4*31) mix = Math.imul(mix ^ data[i],16777619) >>> 0;
           const meta = {
             time: el.value, action: canvas.dataset.action, shot: canvas.dataset.shot, camera: canvas.dataset.camera,
             scene: canvas.dataset.scene,
             broken: canvas.dataset.broken.split(" ").filter(Boolean).sort(),
             caption: document.querySelector(".rm-announcement").textContent,
           };
-          return { ...meta, repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
+          return { mix, ...meta, repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
         }, {time,key});
 
       const { at } = plan[first].hits.find((h) => h.kind === "barricade");
@@ -81,8 +83,11 @@ const shots = process.env.BREAK_SCREENSHOTS;
       assert.match(hit.caption, /barricade (cracks|is wrecked)/);
       if (shots) await page.locator("#ringside canvas").screenshot({ path: `${shots}/${motion}-hit.png` });
       // Seeking back mends it, and forward again is the same picture.
-      assertFrameRepeat((await look(at - 0.1, "whole")).repeat, "intact frame");
-      assertFrameRepeat((await look(at + 0.6, "hit")).repeat, "broken frame");
+      const wholeAgain=await look(at-.1,"whole"), hitAgain=await look(at+.6,"hit");
+      assertFrameRepeat(wholeAgain.repeat,"intact frame");
+      assertFrameRepeat(hitAgain.repeat,"broken frame");
+      assert.equal(wholeAgain.mix,whole.mix);
+      assert.equal(hitAgain.mix,hit.mix);
 
       // The next match opens with it still broken, however much of it is watched.
       await page.selectOption("#bout", String(after));

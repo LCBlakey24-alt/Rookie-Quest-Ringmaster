@@ -85,7 +85,9 @@ const apart = (a, b) => a.picture.reduce((n, x, i) => n + Math.abs(x - b.picture
         // Any order of seeking draws the same picture.
         const materiallyDifferent = await look(page, start + 3, undefined, angle);
         assertMaterialChange(materiallyDifferent.repeat, angle + " different timestamp");
-        assertFrameRepeat((await look(page, start + 8.9, undefined, angle)).repeat, angle);
+        const back = await look(page, start + 8.9, undefined, angle);
+        assertFrameRepeat(back.repeat, angle);
+        assert.deepEqual(back.picture, away.picture, angle);
       }
       assert.deepEqual(await save(), before, "watching never writes to the save");
       assert.deepEqual(errors, []);

@@ -1,67 +1,29 @@
-// Renderer comparison only: compare EVERY RGBA channel in the existing
-// frame region. Permit narrowly bounded 8-bit raster rounding; no averaging
-// that could cancel a shifted pose, and alpha/match readouts stay exact.
+// Strict renderer regression: compare every RGBA channel with no tolerance.
+// Keep exact actual scene/pose/camera matrices, not an opaque image hash.
 const assert = require("node:assert/strict");
-function comparePixels(a, b, width = a.length / 4) {
-  if (a.length !== b.length || !a.length || a.length % 4 || !Number.isInteger(width) || (a.length / 4) % width) throw Error("Frame dimensions differ");
-  const height = a.length / 4 / width;
-  let edge = 0, nonEdge = 0, edgeMax = 0, nonEdgeMax = 0, tileMax = 0;
-  const tiles = new Uint32Array(Math.ceil(width / 16) * Math.ceil(height / 16));
-  // A large change may only be a local raster-edge switch: both values
-  // must be present within the other frame's immediate 5x5 neighbourhood; the post-filter samples nearby depth/color.
-  // This does NOT allow a broad brightness, pose or colour shift.
-  const local = (source, x, y, c, value) => {
-    let lo = 255, hi = 0;
-    for(let dy = -2; dy <= 2; dy++) for(let dx = -2; dx <= 2; dx++) {
-      if(x+dx < 0 || x+dx >= width || y+dy < 0 || y+dy >= height) continue;
-      const v = source[((y+dy)*width+x+dx)*4+c]; lo=Math.min(lo,v); hi=Math.max(hi,v);
+function comparePixels(a,b,width=a.length/4){
+  if(a.length!==b.length||!a.length||a.length%4||!Number.isInteger(width)||(a.length/4)%width)
+    throw Error("Frame dimensions differ");
+  let max=0,changed=0,totalDelta=0,alpha=0;
+  for(let i=0;i<a.length;i+=4){
+    let sum=0;
+    for(let c=0;c<4;c++){
+      const d=Math.abs(a[i+c]-b[i+c]);
+      max=Math.max(max,d); sum+=d; if(c===3)alpha+=d;
     }
-    return hi-lo >= 12 && value >= lo-3 && value <= hi+3;
-  };
-  let max = 0, changed = 0, totalDelta = 0, alpha = 0;
-  for (let i = 0; i < a.length; i += 4) {
-    let pixel = 0, largest = 0, localEdge = true;
-    const x = (i / 4) % width, y = Math.floor(i / 4 / width);
-    for (let c = 0; c < 4; c++) {
-      const delta = Math.abs(a[i + c] - b[i + c]);
-      if (c === 3) alpha += delta;
-      max = Math.max(max, delta); largest=Math.max(largest,delta);
-      if (c < 3 && delta > 3 && !(local(a,x,y,c,b[i+c]) && local(b,x,y,c,a[i+c]))) localEdge=false;
-      pixel += delta;
-    }
-    totalDelta += pixel;
-    changed += Number(pixel !== 0);
-    if(pixel) {
-      const ti = Math.floor(y / 16) * Math.ceil(width / 16) + Math.floor(x / 16);
-      tileMax = Math.max(tileMax, tiles[ti] += pixel);
-    }
-    if(largest > 3) {
-      if(localEdge) { edge++; edgeMax=Math.max(edgeMax,largest); }
-      else { nonEdge++; nonEdgeMax=Math.max(nonEdgeMax,largest); }
-    }
+    changed+=Number(sum!==0);totalDelta+=sum;
   }
-  return { max, changed, totalDelta, alpha, pixels: a.length / 4, edge, nonEdge, edgeMax, nonEdgeMax, tileMax };
+  return {max,changed,totalDelta,alpha,pixels:a.length/4};
 }
-function isRasterRepeat(diff, localVerified = false) {
-  if (!diff || diff.pixels <= 0 || diff.alpha !== 0 || diff.changed / diff.pixels > .001) return false;
-  if (diff.max <= 3 && diff.totalDelta / diff.pixels <= .003) return true;
-  // Only an EXACT match of actual rendered scene matrices/readouts permits
-  // this narrow local raster-edge equivalence: all >6 channel-level changes
-  // must be edge-correspondent in BOTH frames, in an immediate 5x5 window.
-  // In the same-run pristine main baseline the largest edge delta was 101;
-  // absolute pixel-area and a spatial 16x16 tile cap prevent broad or
-  // concentrated distortions being accepted. Flat-area rounding stays tiny.
-  return localVerified &&
-    diff.edgeMax <= 112 && diff.nonEdgeMax <= 6 &&
-    diff.edge / diff.pixels <= .0002 && diff.nonEdge / diff.pixels <= .00002 &&
-    diff.totalDelta / diff.pixels <= .006 && diff.tileMax <= 800;
+function isRasterRepeat(diff){
+  return !!diff && diff.pixels>0 && diff.max===0 && diff.changed===0 && diff.totalDelta===0 && diff.alpha===0;
 }
-function assertRasterRepeat(diff, label, localVerified = false) {
-  assert.ok(isRasterRepeat(diff, localVerified), `${label}: ${JSON.stringify(diff)}`);
+function assertRasterRepeat(diff,label){
+  assert.ok(isRasterRepeat(diff), "non-identical frame: "+label+": "+JSON.stringify(diff));
 }
 async function installFrameProbe(page) {
   // Observe actual matrices in the browser renderer, after film has drawn;
-  // the checked-out production files remain byte-identical on both trees.
+  // the checked-out production files are untouched by the observation.
   // Intercept strictly this local module, once; never substitute scene logic.
   await page.route("**/js/ringside-arena.mjs", async route => {
     const response = await route.fetch();
@@ -107,14 +69,14 @@ function assertFrameRepeat(report, label) {
   assert.ok(report, label + " reference missing");
   assert.ok(report.before.state && report.after.state, label + " actual scene observation missing");
   assert.deepEqual(report.after, report.before, label + " exact scene/action/pose/readout");
-  assertRasterRepeat(report.diff, label, true);
+  assertRasterRepeat(report.diff, label);
   console.log("RASTER REPEAT", label, JSON.stringify(report.diff));
 }
 function assertMaterialChange(report, label) {
   assert.ok(report, label + " reference missing");
   // This is intentionally the pixel-only comparator to prove a visibly
   // changed frame fails even if its metadata is unchanged.
-  assert.throws(() => assertRasterRepeat(report.diff, label, true));
+  assert.throws(() => assertRasterRepeat(report.diff, label));
   assert.notDeepEqual(report.after.state, report.before.state, label + " actual scene matrices differ");
   console.log("MATERIAL FRAME REJECTED", label, JSON.stringify(report.diff));
 }

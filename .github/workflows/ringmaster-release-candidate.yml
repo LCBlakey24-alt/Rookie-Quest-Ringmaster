@@ -81,9 +81,9 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
   render-baseline-diagnostic:
-    # Compare pristine existing main and candidate with the same strict pixel
-    # instrumentation on one pinned browser. Both comparison and normal
-    # candidate browser gates must pass.
+    # Reproduce the known defect on pristine main (expected strict failure)
+    # and require the fixed candidate to pass identical strict checks. Every
+    # original candidate browser suite remains a release gate.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -117,18 +117,29 @@ jobs:
           curl -fsS http://127.0.0.1:3001/ui/main_menu.html >/dev/null || exit 1
           curl -fsS http://127.0.0.1:3002/ui/main_menu.html >/dev/null || exit 1
           failed=0
+          reproduced=0
           for scenario in celebration entrance-gear ringside-fight ringside-breaks studio-play stage-comfort stage-screens foot-plant-viewer; do
             for tree in baseline candidate; do
               port=3001; [ "$tree" = candidate ] && port=3002
               echo "::group::$tree $scenario"
-              if (cd "$tree" && CHROMIUM_PATH="$browser" RINGMASTER_URL="http://127.0.0.1:$port/ui/" node "tests/browser/$scenario.cjs"); then echo "DIAGNOSTIC: $tree $scenario PASS"; else echo "DIAGNOSTIC: $tree $scenario FAIL"; failed=1; fi
+              log=$(mktemp)
+              if (cd "$tree" && CHROMIUM_PATH="$browser" RINGMASTER_URL="http://127.0.0.1:$port/ui/" node "tests/browser/$scenario.cjs") 2>&1 | tee "$log"; then
+                echo "DIAGNOSTIC: $tree $scenario PASS"
+              elif [ "$tree" = baseline ] && [[ "$scenario" =~ ^(celebration|entrance-gear|ringside-fight|ringside-breaks|studio-play)$ ]] && grep -q 'AssertionError.*non-identical frame:' "$log"; then
+                echo "DIAGNOSTIC: baseline $scenario REPRODUCED KNOWN PIXEL FAILURE"
+                reproduced=$((reproduced+1))
+              else
+                echo "DIAGNOSTIC: $tree $scenario UNEXPECTED FAIL"; failed=1
+              fi
+              rm "$log"
               echo "::endgroup::"
             done
           done
+          [ "$reproduced" -gt 0 ] || { echo "No pristine-baseline repeat failure reproduced"; failed=1; }
           exit "$failed"
   renderer-pipeline-diagnostic:
-    # Observation-only render pipeline experiment; existing failing release
-    # gates remain unchanged. No production sample setting is modified.
+    # Bit-exact production repeat against an isolated legacy-shader control.
+    # All original browser gates also run and must pass.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -110,6 +110,7 @@ const chapter = async (page, name) =>
       // Any order of seeking draws the same picture.
       const again = await look(page, start + 0.2 + 0.9 * 4, "celebration");
       assertFrameRepeat(again.repeat, "celebration");
+      assert.deepEqual(again.picture, frames[4].picture);
       // The result card still closes the match, and "View finish" still shows the finish.
       assert.equal((await look(page, last)).camera, "billing");
       await page.click("#finish");

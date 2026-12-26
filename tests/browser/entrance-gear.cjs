@@ -153,13 +153,14 @@ async function walkouts(browser, reducedMotion, errors) {
       const sample = program.at(t);
       draw(match, sample.t, 0, 1, sample, true);
       const { data } = canvas.getContext("2d").getImageData(0, 0, 1280, 720);
-      let sum = 0;
+      let hash = 2166136261, sum = 0;
       for (let i = 0; i < data.length; i += 4) {
+        hash = Math.imul(hash ^ data[i] ^ (data[i + 1] << 8) ^ (data[i + 2] << 16), 16777619);
         sum += data[i] + data[i + 1] + data[i + 2];
       }
       const { wear, belt, scene, action } = canvas.dataset;
       const meta = {wear, belt, scene, action, shot: canvas.dataset.shot, quality, sample};
-      return { wear, belt, scene, action, light: sum / (3 * 1280 * 720), repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
+      return { wear, belt, scene, action, hash, light: sum / (3 * 1280 * 720), repeat: key ? window.__frameProbe(key, data, meta, false, 1280, canvas) : null };
     };
     const out = { cut: cutOf(long) };
     out.pose = shoot(3.4, "full", "pose");
@@ -186,6 +187,8 @@ async function walkouts(browser, reducedMotion, errors) {
   );
   assert.deepEqual([seen.bell.action, seen.bell.wear, seen.bell.belt], ["match", "", "table"]);
   assertFrameRepeat(seen.again.repeat, "seeking back draws the same picture");
+  const {repeat: poseRepeat,...pose}=seen.pose, {repeat: againRepeat,...again}=seen.again;
+  assert.deepEqual(again,pose,"seeking back draws the same picture");
   assert.ok(seen.pose.light > 14 && seen.half.light > 14, "the entrance can be seen");
   assert.ok(seen.same, "clothes are never written to the wrestler");
   if (seen.held) assert.ok(Math.abs(seen.held[0] - seen.held[1]) < 0.4, "reduced motion holds the picture");

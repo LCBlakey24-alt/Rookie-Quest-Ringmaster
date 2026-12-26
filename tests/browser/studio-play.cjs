@@ -343,6 +343,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.notEqual(await action(), strike);
     await seek(5.1);
     assertFrameRepeat(await compareAction("strike"), "same strike frame");
+    assert.equal(await action(), strike);
     assert.equal(await page.getAttribute("#ringside canvas", "data-venue-tier"), "fieldhouse");
     assert.equal(await page.getAttribute("#ringside canvas", "data-crowd"), "724");
     assert.ok(Number(await page.getAttribute("#ringside canvas", "data-detailed")) >= 2);
@@ -370,6 +371,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     await page.waitForSelector("#chapter");
     assert.equal(await page.inputValue("#timecode"), "5.1");
     assertFrameRepeat(await compareAction("strike"), "same strike frame");
+    assert.equal(await action(), strike);
     // A simulated standard controller owns navigation only during practice.
     await page.evaluate(() => {
       const pad = (window.testPad = { axes: [0, 0, 0, 0], buttons: [], connected: true });
@@ -468,6 +470,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.equal(await page.inputValue("#speed"), ".25");
     assert.equal(await page.textContent("#togglePlay"), "Play");
     assertFrameRepeat(await compareAction("automatic-cover"), "same automatic cover");
+    assert.equal(await action(), automaticCover);
     assert.deepEqual(await fetchSave(), beforeChoice);
     const alternate = auto === "press" ? "hook" : "press";
     await page.selectOption("#coverStyle", alternate);
@@ -478,6 +481,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.match(await page.textContent(".rm-announcement"), /TWO/);
     await page.selectOption("#coverStyle", "auto");
     assertFrameRepeat(await compareAction("automatic-cover"), "same automatic cover");
+    assert.equal(await action(), automaticCover);
     assert.deepEqual(await fetchSave(), beforeChoice);
     await page.selectOption("#angle", "broadcast");
     const beforeFull = await fetchSave();
@@ -519,6 +523,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
     assert.notEqual(await action(), lift);
     await seek(Number(chapter) + 2);
     assertFrameRepeat(await compareAction("lift"), "same lift frame");
+    assert.equal(await action(), lift);
     // The landing switch redraws a fall and nothing else: same moment, same
     // caption, same save. During the lift both versions are one picture.
     const landings = () => page.getAttribute("#ringside canvas", "data-landings");
@@ -528,7 +533,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await seek(Number(chapter) + offset);
       assert.equal(await landings(), "physics");
       await compareAction("physics", true);
-      const words = await caption(),
+      const physics = await action(), words = await caption(),
         clock = await page.inputValue("#timecode");
       await page.selectOption("#chapter", "landings");
       assert.equal(await landings(), "scripted");
@@ -536,10 +541,11 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       const scripted = await compareAction("physics");
       if (offset === 2) {
         assertFrameRepeat(scripted, "lift unchanged when landing mode changes");
+        assert.equal(await action(),physics);
         redrawn.push(false);
       } else {
         // Different landing motion must produce a meaningful change to the frame.
-        const changed = !isRasterRepeat(scripted.diff, true);
+        const changed = !isRasterRepeat(scripted.diff);
         if (changed) assertMaterialChange(scripted, "scripted vs physics landing");
         redrawn.push(changed);
       }
@@ -548,6 +554,7 @@ const base = process.env.RINGMASTER_URL || "http://127.0.0.1:3000/ui/";
       await page.selectOption("#chapter", "landings");
       assert.equal(await landings(), "physics");
       assertFrameRepeat(await compareAction("physics"), "physics landing restore");
+      assert.equal(await action(),physics);
     }
     assert.equal(redrawn[0], false, "the lift belongs to the script");
     assert.ok(redrawn.includes(true), "the landing switch does nothing");
